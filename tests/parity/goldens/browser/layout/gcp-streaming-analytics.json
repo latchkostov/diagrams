@@ -4,34 +4,34 @@
     "nodes": {
       "group:gcp": { "kind": "group", "box": "translate(416px, 40px) 620×816", "text": "Google Cloud · analytics project" },
       "app": { "kind": "node", "box": "translate(40px, 410px) 220×72", "text": "Mobile and web apps Clickstream SDK" },
-      "collector": { "kind": "node", "box": "translate(455.55px, 104px) 220×72", "text": "Event collector Validate · batch publish" },
-      "pubsub-topic": { "kind": "node", "box": "translate(615.55px, 264px) 220×72", "text": "clickstream Topic · 7-day retention" },
-      "dataflow": { "kind": "node", "box": "translate(455.55px, 424px) 231×72", "text": "Sessionize job Streaming · 1-min windows" },
-      "raw-archive": { "kind": "node", "box": "translate(775.55px, 424px) 220×72", "text": "Raw archive Avro · by hour" },
-      "bigquery": { "kind": "node", "box": "translate(765.55px, 584px) 220×72", "text": "Analytics dataset Storage Write API" },
-      "looker": { "kind": "node", "box": "translate(775.55px, 104px) 220×72", "text": "Product dashboards Funnels · retention" },
-      "dead-letters": { "kind": "node", "box": "translate(465.55px, 584px) 220×72", "text": "clickstream-dlq Unparseable events" },
-      "dead-bucket": { "kind": "node", "box": "translate(615.55px, 744px) 220×72", "text": "Dead letters Inspect · replay" }
+      "collector": { "kind": "node", "box": "translate(456px, 104px) 220×72", "text": "Event collector Validate · batch publish" },
+      "pubsub-topic": { "kind": "node", "box": "translate(616px, 264px) 220×72", "text": "clickstream Topic · 7-day retention" },
+      "dataflow": { "kind": "node", "box": "translate(456px, 424px) 231×72", "text": "Sessionize job Streaming · 1-min windows" },
+      "raw-archive": { "kind": "node", "box": "translate(776px, 424px) 220×72", "text": "Raw archive Avro · by hour" },
+      "bigquery": { "kind": "node", "box": "translate(766px, 584px) 220×72", "text": "Analytics dataset Storage Write API" },
+      "looker": { "kind": "node", "box": "translate(776px, 104px) 220×72", "text": "Product dashboards Funnels · retention" },
+      "dead-letters": { "kind": "node", "box": "translate(466px, 584px) 220×72", "text": "clickstream-dlq Unparseable events" },
+      "dead-bucket": { "kind": "node", "box": "translate(616px, 744px) 220×72", "text": "Dead letters Inspect · replay" }
     },
     "edges": {
-      "app-to-collector": "M260,446 L335,446 Q345,446 345,436 L345,150 Q345,140 355,140 L455.6,140",
-      "collector-to-topic": "M565.6,176 L565.6,210 Q565.6,220 575.6,220 L715.6,220 Q725.6,220 725.6,230 L725.6,264",
-      "topic-to-dataflow": "M718.6,336 L718.6,370 Q718.6,380 708.6,380 L581.1,380 Q571.1,380 571.1,390 L571.1,424",
-      "topic-to-raw-archive": "M732.6,336 L732.6,375.5 Q732.6,385.5 742.6,385.5 L875.6,385.5 Q885.6,385.5 885.6,395.5 L885.6,424",
-      "dataflow-to-bigquery": "M686.6,460 L716.1,460 Q726.1,460 726.1,470 L726.1,610 Q726.1,620 736.1,620 L765.6,620",
-      "dataflow-to-dead-letters": "M571.1,496 L571.1,537.8 Q571.1,540 573.3,540 L573.3,540 Q575.6,540 575.6,542.3 L575.6,584",
-      "dead-letters-to-dead-bucket": "M575.6,656 L575.6,690 Q575.6,700 585.6,700 L715.6,700 Q725.6,700 725.6,710 L725.6,744",
-      "looker-to-bigquery": "M885.6,176 L885.6,364.5 Q885.6,374.5 875.6,374.5 L764.6,374.5 Q754.6,374.5 754.6,384.5 L754.6,530 Q754.6,540 764.6,540 L865.6,540 Q875.6,540 875.6,550 L875.6,584"
+      "app-to-collector": "M260,446 L335,446 Q345,446 345,436 L345,150 Q345,140 355,140 L456,140",
+      "collector-to-topic": "M566,176 L566,210 Q566,220 576,220 L716,220 Q726,220 726,230 L726,264",
+      "topic-to-dataflow": "M719,336 L719,370 Q719,380 709,380 L581.5,380 Q571.5,380 571.5,390 L571.5,424",
+      "topic-to-raw-archive": "M733,336 L733,375.5 Q733,385.5 743,385.5 L876,385.5 Q886,385.5 886,395.5 L886,424",
+      "dataflow-to-bigquery": "M687,460 L716.5,460 Q726.5,460 726.5,470 L726.5,610 Q726.5,620 736.5,620 L766,620",
+      "dataflow-to-dead-letters": "M571.5,496 L571.5,537.8 Q571.5,540 573.8,540 L573.8,540 Q576,540 576,542.3 L576,584",
+      "dead-letters-to-dead-bucket": "M576,656 L576,690 Q576,700 586,700 L716,700 Q726,700 726,710 L726,744",
+      "looker-to-bigquery": "M886,176 L886,364.5 Q886,374.5 876,374.5 L765,374.5 Q755,374.5 755,384.5 L755,530 Q755,540 765,540 L866,540 Q876,540 876,550 L876,584"
     },
     "labels": {
       "app-to-collector": { "style": "transform: translate(-50%, -50%) translate(345px, 293px); --fe-w: 101.55px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px;", "text": "HTTPS batches" },
-      "collector-to-topic": { "style": "transform: translate(-50%, -50%) translate(645.55px, 220px); --fe-w: 57.480000000000004px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px;", "text": "Publish" },
-      "topic-to-dataflow": { "style": "transform: translate(-50%, -50%) translate(644.8px, 380px); --fe-w: 89.83999999999999px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px;", "text": "sub: dataflow" },
-      "topic-to-raw-archive": { "style": "transform: translate(-50%, -50%) translate(839.05px, 385.5px); --fe-w: 165.9px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px; translate: 46.5001px 2.35px;", "text": "Cloud Storage subscription" },
-      "dataflow-to-bigquery": { "style": "transform: translate(-50%, -50%) translate(726.05px, 560px); --fe-w: 65.4px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px;", "text": "Sessions" },
-      "dataflow-to-dead-letters": { "style": "transform: translate(-50%, -50%) translate(571.05px, 519px); --fe-w: 83.27px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px;", "text": "Parse errors" },
-      "dead-letters-to-dead-bucket": { "style": "transform: translate(-50%, -50%) translate(650.55px, 700px); --fe-w: 82.50999999999999px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px;", "text": "sub: archive" },
-      "looker-to-bigquery": { "style": "transform: translate(-50%, -50%) translate(885.55px, 276.25px); --fe-w: 40.06px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px;", "text": "SQL" }
+      "collector-to-topic": { "style": "transform: translate(-50%, -50%) translate(646px, 220px); --fe-w: 57.480000000000004px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px;", "text": "Publish" },
+      "topic-to-dataflow": { "style": "transform: translate(-50%, -50%) translate(645.25px, 380px); --fe-w: 89.83999999999999px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px;", "text": "sub: dataflow" },
+      "topic-to-raw-archive": { "style": "transform: translate(-50%, -50%) translate(839.5px, 385.5px); --fe-w: 165.9px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px; translate: 46.5px 2.35px;", "text": "Cloud Storage subscription" },
+      "dataflow-to-bigquery": { "style": "transform: translate(-50%, -50%) translate(726.5px, 560px); --fe-w: 65.4px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px;", "text": "Sessions" },
+      "dataflow-to-dead-letters": { "style": "transform: translate(-50%, -50%) translate(571.5px, 519px); --fe-w: 83.27px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px;", "text": "Parse errors" },
+      "dead-letters-to-dead-bucket": { "style": "transform: translate(-50%, -50%) translate(651px, 700px); --fe-w: 82.50999999999999px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px;", "text": "sub: archive" },
+      "looker-to-bigquery": { "style": "transform: translate(-50%, -50%) translate(886px, 276.25px); --fe-w: 40.06px; --fe-h: 22px; font-size: 12.18px; width: max-content; height: auto; line-height: 18px;", "text": "SQL" }
     }
   },
   "tidy": {

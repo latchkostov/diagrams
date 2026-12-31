@@ -1,6 +1,6 @@
 {
   "autoLayout": {
-    "LR": { "visitors": [40, 100], "page": [406.68, 100], "catalog": [766.6800000000001, 40], "reviews": [766.6800000000001, 160] },
+    "LR": { "visitors": [40, 100], "page": [407, 100], "catalog": [767, 40], "reviews": [767, 160] },
     "TB": { "visitors": [190, 40], "page": [190, 200], "catalog": [40, 360], "reviews": [330, 360] }
   },
   "tidy": { "visitors": [0, 80], "page": [367, 80], "catalog": [727, 20], "reviews": [727, 140] },

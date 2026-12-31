@@ -1,28 +1,28 @@
 {
   "autoLayout": {
-    "viewport": "translate(-8.10148px, 287.655px) scale(1.00254)",
+    "viewport": "translate(-8.09224px, 287.686px) scale(1.00231)",
     "nodes": {
       "shoppers": { "kind": "node", "box": "translate(40px, 100px) 220×72", "text": "Shoppers Web Browser" },
       "checkout": { "kind": "node", "box": "translate(400px, 100px) 220×72", "text": "Checkout Service" },
-      "queue": { "kind": "node", "box": "translate(760.7px, 160px) 220×72", "text": "Order queue Queue" },
-      "worker": { "kind": "node", "box": "translate(1120.7px, 40px) 220×72", "text": "Order worker Service" },
-      "catalog": { "kind": "node", "box": "translate(760.7px, 40px) 220×72", "text": "Catalog API External API" },
-      "failed": { "kind": "node", "box": "translate(1120.7px, 160px) 220×72", "text": "Failed orders Database" }
+      "queue": { "kind": "node", "box": "translate(761px, 160px) 220×72", "text": "Order queue Queue" },
+      "worker": { "kind": "node", "box": "translate(1121px, 40px) 220×72", "text": "Order worker Service" },
+      "catalog": { "kind": "node", "box": "translate(761px, 40px) 220×72", "text": "Catalog API External API" },
+      "failed": { "kind": "node", "box": "translate(1121px, 160px) 220×72", "text": "Failed orders Database" }
     },
     "edges": {
       "place": "M260,136 L400,136",
-      "reserve-stock": "M620,129 L680.4,129 Q690.4,129 690.4,119 L690.4,86 Q690.4,76 700.4,76 L760.7,76",
-      "enqueue": "M620,143 L680.4,143 Q690.4,143 690.4,153 L690.4,186 Q690.4,196 700.4,196 L760.7,196",
-      "process": "M980.7,189 L1040.7,189 Q1050.7,189 1050.7,179 L1050.7,86 Q1050.7,76 1060.7,76 L1120.7,76",
-      "dead-letters": "M980.7,203 L1047.2,203 Q1050.7,203 1050.7,199.5 L1050.7,199.5 Q1050.7,196 1054.2,196 L1120.7,196"
+      "reserve-stock": "M620,129 L680.5,129 Q690.5,129 690.5,119 L690.5,86 Q690.5,76 700.5,76 L761,76",
+      "enqueue": "M620,143 L680.5,143 Q690.5,143 690.5,153 L690.5,186 Q690.5,196 700.5,196 L761,196",
+      "process": "M981,189 L1041,189 Q1051,189 1051,179 L1051,86 Q1051,76 1061,76 L1121,76",
+      "dead-letters": "M981,203 L1047.5,203 Q1051,203 1051,199.5 L1051,199.5 Q1051,196 1054.5,196 L1121,196"
     },
     "labels": {
-      "reserve-stock": { "style": "transform: translate(-50%, -50%) translate(676.175px, 129px); --fe-w: 92.69999999999999px; --fe-h: 22px;", "text": "Stock request" },
-      "dead-letters": { "style": "transform: translate(-50%, -50%) translate(1026.7px, 203px); --fe-w: 83.17px; --fe-h: 22px;", "text": "Dead letters" }
+      "reserve-stock": { "style": "transform: translate(-50%, -50%) translate(676.25px, 129px); --fe-w: 92.69999999999999px; --fe-h: 22px;", "text": "Stock request" },
+      "dead-letters": { "style": "transform: translate(-50%, -50%) translate(1027px, 203px); --fe-w: 83.17px; --fe-h: 22px;", "text": "Dead letters" }
     }
   },
   "tidy": {
-    "viewport": "translate(-88.4842px, 287.655px) scale(1.00254)",
+    "viewport": "translate(-88.349px, 287.686px) scale(1.00231)",
     "nodes": {
       "shoppers": { "kind": "node", "box": "translate(0px, 60px) 220×72", "text": "Shoppers Web Browser" },
       "checkout": { "kind": "node", "box": "translate(300px, 60px) 220×72", "text": "Checkout Service" },

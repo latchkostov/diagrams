@@ -1,49 +1,49 @@
 {
   "autoLayout": {
-    "viewport": "translate(32px, 297.566px) scale(0.68714)",
+    "viewport": "translate(32px, 297.585px) scale(0.687039)",
     "nodes": {
       "group:onprem": { "kind": "group", "box": "translate(0px, 96px) 303×176", "text": "On-prem · retail datacenter" },
       "group:platform": { "kind": "group", "box": "translate(389px, -24px) 1147×416", "text": "Kubernetes · CDC platform" },
       "sql": { "kind": "node", "box": "translate(40px, 160px) 223×72", "text": "Retail SQL Server retail-prod · CDC enabled" },
-      "debezium": { "kind": "node", "box": "translate(428.61px, 160px) 242×72", "text": "Debezium SQL Server retail-cdc · snapshot then tail" },
-      "orders-topic": { "kind": "node", "box": "translate(828.61px, 160px) 236×72", "text": "retail.dbo.orders CDC envelope · key: order_id" },
-      "customers-topic": { "kind": "node", "box": "translate(828.61px, 280px) 259×72", "text": "retail.dbo.customers CDC envelope · key: customer_id" },
-      "processor": { "kind": "node", "box": "translate(1235.92px, 100px) 260×72", "text": "Retail projections Kafka Streams · group: retail-projector" },
-      "search": { "kind": "node", "box": "translate(1637.72px, 40px) 257×72", "text": "Retail search orders-v1 · customer-v1 indexes" },
-      "warehouse": { "kind": "node", "box": "translate(1637.72px, 160px) 260×72", "text": "Retail warehouse RETAIL_ANALYTICS · MERGE by key" },
-      "s3-sink": { "kind": "node", "box": "translate(1235.92px, 220px) 220×72", "text": "S3 sink connector retail-raw-sink · Parquet" },
-      "lake": { "kind": "node", "box": "translate(1637.72px, 280px) 248×72", "text": "Retail raw lake s3://retail-cdc-raw/table/date/" },
-      "registry": { "kind": "node", "box": "translate(828.61px, 40px) 260×72", "text": "CDC schemas Avro envelopes · compatibility checks" }
+      "debezium": { "kind": "node", "box": "translate(429px, 160px) 242×72", "text": "Debezium SQL Server retail-cdc · snapshot then tail" },
+      "orders-topic": { "kind": "node", "box": "translate(829px, 160px) 236×72", "text": "retail.dbo.orders CDC envelope · key: order_id" },
+      "customers-topic": { "kind": "node", "box": "translate(829px, 280px) 259×72", "text": "retail.dbo.customers CDC envelope · key: customer_id" },
+      "processor": { "kind": "node", "box": "translate(1236px, 100px) 260×72", "text": "Retail projections Kafka Streams · group: retail-projector" },
+      "search": { "kind": "node", "box": "translate(1638px, 40px) 257×72", "text": "Retail search orders-v1 · customer-v1 indexes" },
+      "warehouse": { "kind": "node", "box": "translate(1638px, 160px) 260×72", "text": "Retail warehouse RETAIL_ANALYTICS · MERGE by key" },
+      "s3-sink": { "kind": "node", "box": "translate(1236px, 220px) 220×72", "text": "S3 sink connector retail-raw-sink · Parquet" },
+      "lake": { "kind": "node", "box": "translate(1638px, 280px) 248×72", "text": "Retail raw lake s3://retail-cdc-raw/table/date/" },
+      "registry": { "kind": "node", "box": "translate(829px, 40px) 260×72", "text": "CDC schemas Avro envelopes · compatibility checks" }
     },
     "edges": {
-      "sql-to-debezium": "M263,196 L428.6,196",
-      "debezium-to-orders-topic": "M670.6,196 L828.6,196",
-      "debezium-to-customers-topic": "M670.6,210 L739.6,210 Q749.6,210 749.6,220 L749.6,306 Q749.6,316 759.6,316 L828.6,316",
-      "orders-topic-to-processor": "M1064.6,189 L1135.8,189 Q1145.8,189 1145.8,179 L1145.8,139 Q1145.8,129 1155.8,129 L1235.9,129",
-      "customers-topic-to-processor": "M1087.6,309 L1146.8,309 Q1156.8,309 1156.8,299 L1156.8,153 Q1156.8,143 1166.8,143 L1235.9,143",
-      "processor-to-search": "M1495.9,129 L1556.8,129 Q1566.8,129 1566.8,119 L1566.8,86 Q1566.8,76 1576.8,76 L1637.7,76",
-      "processor-to-warehouse": "M1495.9,143 L1556.8,143 Q1566.8,143 1566.8,153 L1566.8,186 Q1566.8,196 1576.8,196 L1637.7,196",
-      "orders-topic-to-s3-sink": "M1064.6,203 L1168.8,203 Q1178.8,203 1178.8,213 L1178.8,239 Q1178.8,249 1188.8,249 L1235.9,249",
-      "customers-topic-to-s3-sink": "M1087.6,323 L1157.8,323 Q1167.8,323 1167.8,313 L1167.8,273 Q1167.8,263 1177.8,263 L1235.9,263",
-      "s3-sink-to-lake": "M1455.9,256 L1556.8,256 Q1566.8,256 1566.8,266 L1566.8,306 Q1566.8,316 1576.8,316 L1637.7,316",
-      "debezium-to-registry": "M670.6,182 L739.6,182 Q749.6,182 749.6,172 L749.6,86 Q749.6,76 759.6,76 L828.6,76"
+      "sql-to-debezium": "M263,196 L429,196",
+      "debezium-to-orders-topic": "M671,196 L829,196",
+      "debezium-to-customers-topic": "M671,210 L740,210 Q750,210 750,220 L750,306 Q750,316 760,316 L829,316",
+      "orders-topic-to-processor": "M1065,189 L1136,189 Q1146,189 1146,179 L1146,139 Q1146,129 1156,129 L1236,129",
+      "customers-topic-to-processor": "M1088,309 L1147,309 Q1157,309 1157,299 L1157,153 Q1157,143 1167,143 L1236,143",
+      "processor-to-search": "M1496,129 L1557,129 Q1567,129 1567,119 L1567,86 Q1567,76 1577,76 L1638,76",
+      "processor-to-warehouse": "M1496,143 L1557,143 Q1567,143 1567,153 L1567,186 Q1567,196 1577,196 L1638,196",
+      "orders-topic-to-s3-sink": "M1065,203 L1169,203 Q1179,203 1179,213 L1179,239 Q1179,249 1189,249 L1236,249",
+      "customers-topic-to-s3-sink": "M1088,323 L1158,323 Q1168,323 1168,313 L1168,273 Q1168,263 1178,263 L1236,263",
+      "s3-sink-to-lake": "M1456,256 L1557,256 Q1567,256 1567,266 L1567,306 Q1567,316 1577,316 L1638,316",
+      "debezium-to-registry": "M671,182 L740,182 Q750,182 750,172 L750,86 Q750,76 760,76 L829,76"
     },
     "labels": {
-      "sql-to-debezium": { "style": "transform: translate(-50%, -50%) translate(339.805px, 196px); --fe-w: 136.29px; --fe-h: 22px;", "text": "CDC · transaction log" },
-      "debezium-to-orders-topic": { "style": "transform: translate(-50%, -50%) translate(743.61px, 196px); --fe-w: 120.18px; --fe-h: 22px;", "text": "Order row changes" },
-      "debezium-to-customers-topic": { "style": "transform: translate(-50%, -50%) translate(749.61px, 263px); --fe-w: 143.42000000000002px; --fe-h: 22px; font-size: 16.009px; width: max-content; height: auto; line-height: 23px;", "text": "Customer row changes" },
-      "orders-topic-to-processor": { "style": "transform: translate(-50%, -50%) translate(1153.84px, 129px); --fe-w: 136.45px; --fe-h: 22px;", "text": "group: retail-projector" },
-      "customers-topic-to-processor": { "style": "transform: translate(-50%, -50%) translate(1156.77px, 236px); --fe-w: 136.45px; --fe-h: 22px;", "text": "group: retail-projector" },
-      "processor-to-search": { "style": "transform: translate(-50%, -50%) translate(1566.82px, 102.5px); --fe-w: 117.44999999999999px; --fe-h: 22px;", "text": "Bulk index / delete" },
-      "processor-to-warehouse": { "style": "transform: translate(-50%, -50%) translate(1552.37px, 143px); --fe-w: 93.8px; --fe-h: 22px; font-size: 16.009px; width: max-content; height: auto; line-height: 23px; translate: 14.45px 7.02001px;", "text": "Batch MERGE" },
-      "orders-topic-to-s3-sink": { "style": "transform: translate(-50%, -50%) translate(1142.69px, 203px); --fe-w: 134.30999999999997px; --fe-h: 22px;", "text": "group: retail-raw-sink" },
-      "customers-topic-to-s3-sink": { "style": "transform: translate(-50%, -50%) translate(1167.77px, 283px); --fe-w: 97.16999999999999px; --fe-h: 38px;", "text": "group: retail-raw-sink" },
-      "s3-sink-to-lake": { "style": "transform: translate(-50%, -50%) translate(1532.37px, 256px); --fe-w: 126.75999999999998px; --fe-h: 22px; font-size: 16.009px; width: max-content; height: auto; line-height: 23px; translate: 8.17994px 2.21103e-05px;", "text": "PutObject · Parquet" },
-      "debezium-to-registry": { "style": "transform: translate(-50%, -50%) translate(749.61px, 129px); --fe-w: 108.78px; --fe-h: 22px; font-size: 16.009px; width: max-content; height: auto; line-height: 23px;", "text": "Register schema" }
+      "sql-to-debezium": { "style": "transform: translate(-50%, -50%) translate(340px, 196px); --fe-w: 136.29px; --fe-h: 22px;", "text": "CDC · transaction log" },
+      "debezium-to-orders-topic": { "style": "transform: translate(-50%, -50%) translate(744px, 196px); --fe-w: 120.18px; --fe-h: 22px;", "text": "Order row changes" },
+      "debezium-to-customers-topic": { "style": "transform: translate(-50%, -50%) translate(750px, 263px); --fe-w: 143.42000000000002px; --fe-h: 22px; font-size: 16.011px; width: max-content; height: auto; line-height: 23px;", "text": "Customer row changes" },
+      "orders-topic-to-processor": { "style": "transform: translate(-50%, -50%) translate(1154px, 129px); --fe-w: 136.45px; --fe-h: 22px;", "text": "group: retail-projector" },
+      "customers-topic-to-processor": { "style": "transform: translate(-50%, -50%) translate(1157px, 236px); --fe-w: 136.45px; --fe-h: 22px;", "text": "group: retail-projector" },
+      "processor-to-search": { "style": "transform: translate(-50%, -50%) translate(1567px, 102.5px); --fe-w: 117.44999999999999px; --fe-h: 22px;", "text": "Bulk index / delete" },
+      "processor-to-warehouse": { "style": "transform: translate(-50%, -50%) translate(1552.5px, 143px); --fe-w: 93.8px; --fe-h: 22px; font-size: 16.011px; width: max-content; height: auto; line-height: 23px; translate: 14.5px 6.99997px;", "text": "Batch MERGE" },
+      "orders-topic-to-s3-sink": { "style": "transform: translate(-50%, -50%) translate(1143px, 203px); --fe-w: 134.30999999999997px; --fe-h: 22px;", "text": "group: retail-raw-sink" },
+      "customers-topic-to-s3-sink": { "style": "transform: translate(-50%, -50%) translate(1168px, 283px); --fe-w: 97.16999999999999px; --fe-h: 38px;", "text": "group: retail-raw-sink" },
+      "s3-sink-to-lake": { "style": "transform: translate(-50%, -50%) translate(1532.5px, 256px); --fe-w: 126.75999999999998px; --fe-h: 22px; font-size: 16.011px; width: max-content; height: auto; line-height: 23px; translate: 8.19988px -2.9441e-05px;", "text": "PutObject · Parquet" },
+      "debezium-to-registry": { "style": "transform: translate(-50%, -50%) translate(750px, 129px); --fe-w: 108.78px; --fe-h: 22px; font-size: 16.011px; width: max-content; height: auto; line-height: 23px;", "text": "Register schema" }
     }
   },
   "tidy": {
-    "viewport": "translate(-127.298px, 297.566px) scale(0.68714)",
+    "viewport": "translate(-127.205px, 297.585px) scale(0.687039)",
     "nodes": {
       "group:onprem": { "kind": "group", "box": "translate(0px, 90px) 321×302", "text": "On-prem · retail datacenter" },
       "group:platform": { "kind": "group", "box": "translate(380px, 0px) 1100×632", "text": "Kubernetes · CDC platform" },
@@ -72,17 +72,17 @@
       "debezium-to-registry": "M653,182 L713,182 Q723,182 723,172 L723,86 Q723,76 733,76 L793,76"
     },
     "labels": {
-      "sql-to-debezium": { "style": "transform: translate(-50%, -50%) translate(331px, 196px); --fe-w: 99.61px; --fe-h: 38px; font-size: 16.009px; width: max-content; height: auto; line-height: 23px;", "text": "CDC · transaction log" },
+      "sql-to-debezium": { "style": "transform: translate(-50%, -50%) translate(331px, 196px); --fe-w: 99.61px; --fe-h: 38px; font-size: 16.011px; width: max-content; height: auto; line-height: 23px;", "text": "CDC · transaction log" },
       "debezium-to-orders-topic": { "style": "transform: translate(-50%, -50%) translate(727px, 196px); --fe-w: 120.18px; --fe-h: 22px;", "text": "Order row changes" },
-      "debezium-to-customers-topic": { "style": "transform: translate(-50%, -50%) translate(723px, 263px); --fe-w: 143.42000000000002px; --fe-h: 22px; font-size: 16.009px; width: max-content; height: auto; line-height: 23px;", "text": "Customer row changes" },
+      "debezium-to-customers-topic": { "style": "transform: translate(-50%, -50%) translate(723px, 263px); --fe-w: 143.42000000000002px; --fe-h: 22px; font-size: 16.011px; width: max-content; height: auto; line-height: 23px;", "text": "Customer row changes" },
       "orders-topic-to-processor": { "style": "transform: translate(-50%, -50%) translate(1118px, 129px); --fe-w: 136.45px; --fe-h: 22px;", "text": "group: retail-projector" },
       "customers-topic-to-processor": { "style": "transform: translate(-50%, -50%) translate(1121px, 236px); --fe-w: 136.45px; --fe-h: 22px;", "text": "group: retail-projector" },
       "processor-to-search": { "style": "transform: translate(-50%, -50%) translate(1531px, 102.5px); --fe-w: 117.44999999999999px; --fe-h: 22px;", "text": "Bulk index / delete" },
-      "processor-to-warehouse": { "style": "transform: translate(-50%, -50%) translate(1516.5px, 143px); --fe-w: 93.8px; --fe-h: 22px; font-size: 16.009px; width: max-content; height: auto; line-height: 23px; translate: 14.5px 7.00001px;", "text": "Batch MERGE" },
+      "processor-to-warehouse": { "style": "transform: translate(-50%, -50%) translate(1516.5px, 143px); --fe-w: 93.8px; --fe-h: 22px; font-size: 16.011px; width: max-content; height: auto; line-height: 23px; translate: 14.5px 6.99997px;", "text": "Batch MERGE" },
       "orders-topic-to-s3-sink": { "style": "transform: translate(-50%, -50%) translate(1107px, 203px); --fe-w: 134.30999999999997px; --fe-h: 22px;", "text": "group: retail-raw-sink" },
       "customers-topic-to-s3-sink": { "style": "transform: translate(-50%, -50%) translate(1132px, 283px); --fe-w: 97.16999999999999px; --fe-h: 38px;", "text": "group: retail-raw-sink" },
-      "s3-sink-to-lake": { "style": "transform: translate(-50%, -50%) translate(1496.5px, 256px); --fe-w: 126.75999999999998px; --fe-h: 22px; font-size: 16.009px; width: max-content; height: auto; line-height: 23px; translate: 8.20001px 2.21103e-05px;", "text": "PutObject · Parquet" },
-      "debezium-to-registry": { "style": "transform: translate(-50%, -50%) translate(723px, 129px); --fe-w: 108.78px; --fe-h: 22px; font-size: 16.009px; width: max-content; height: auto; line-height: 23px;", "text": "Register schema" }
+      "s3-sink-to-lake": { "style": "transform: translate(-50%, -50%) translate(1496.5px, 256px); --fe-w: 126.75999999999998px; --fe-h: 22px; font-size: 16.011px; width: max-content; height: auto; line-height: 23px; translate: 8.2px -2.9441e-05px;", "text": "PutObject · Parquet" },
+      "debezium-to-registry": { "style": "transform: translate(-50%, -50%) translate(723px, 129px); --fe-w: 108.78px; --fe-h: 22px; font-size: 16.011px; width: max-content; height: auto; line-height: 23px;", "text": "Register schema" }
     }
   }
 }

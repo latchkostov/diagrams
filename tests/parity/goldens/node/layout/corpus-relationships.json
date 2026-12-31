@@ -1,6 +1,6 @@
 {
   "autoLayout": {
-    "LR": { "source": [40, 40], "worker": [400, 40], "vault\ninjected\tsecret": [760, 40] },
+    "LR": { "source": [0, 120], "worker": [360, 120], "vault\ninjected\tsecret": [720, 120] },
     "TB": { "source": [40, 40], "worker": [40, 200], "vault\ninjected\tsecret": [40, 360] }
   },
   "tidy": { "source": [0, 120], "worker": [360, 120], "vault\ninjected\tsecret": [720, 120] },

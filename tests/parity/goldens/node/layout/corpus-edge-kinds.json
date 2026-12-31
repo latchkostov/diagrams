@@ -1,6 +1,6 @@
 {
   "autoLayout": {
-    "LR": { "async-a": [40, 40], "sync-a": [40, 160], "labelled-a": [40, 280], "long-label-a": [40, 400], "bi-a": [40, 520], "async-b": [482.19, 40], "sync-b": [482.19, 160], "labelled-b": [482.19, 280], "long-label-b": [482.19, 400], "bi-b": [482.19, 520] },
+    "LR": { "async-a": [40, 40], "sync-a": [40, 160], "labelled-a": [40, 280], "long-label-a": [40, 400], "bi-a": [40, 520], "async-b": [482, 40], "sync-b": [482, 160], "labelled-b": [482, 280], "long-label-b": [482, 400], "bi-b": [482, 520] },
     "TB": { "async-a": [40, 40], "sync-a": [320, 40], "labelled-a": [600, 40], "long-label-a": [880, 40], "bi-a": [1160, 40], "async-b": [40, 200], "sync-b": [320, 200], "labelled-b": [600, 200], "long-label-b": [880, 200], "bi-b": [1160, 200] }
   },
   "tidy": { "async-a": [40, 40], "async-b": [482, 40], "sync-a": [40, 160], "sync-b": [482, 160], "labelled-a": [40, 280], "labelled-b": [482, 280], "long-label-a": [40, 400], "long-label-b": [482, 400], "bi-a": [40, 520], "bi-b": [482, 520] },

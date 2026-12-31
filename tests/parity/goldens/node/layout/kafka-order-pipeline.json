@@ -1,22 +1,6 @@
 {
   "autoLayout": {
-    "LR": {
-      "shopper": [40, 160],
-      "dashboard": [40, 280],
-      "gateway": [440, 160],
-      "metrics": [440, 280],
-      "orders": [840, 220],
-      "schemas": [1259.72, 100],
-      "order-events": [1259.72, 220],
-      "order-db": [1259.72, 340],
-      "inventory": [1659.72, 100],
-      "payments": [1659.72, 220],
-      "notifications": [1659.72, 340],
-      "stock-db": [2094.81, 40],
-      "payment-db": [2094.81, 160],
-      "payment-events": [2094.81, 280],
-      "notify-cache": [2094.81, 400]
-    },
+    "LR": { "shopper": [40, 160], "dashboard": [40, 280], "gateway": [440, 160], "metrics": [440, 280], "orders": [840, 220], "schemas": [1260, 100], "order-events": [1260, 220], "order-db": [1260, 340], "inventory": [1660, 100], "payments": [1660, 220], "notifications": [1660, 340], "stock-db": [2095, 40], "payment-db": [2095, 160], "payment-events": [2095, 280], "notify-cache": [2095, 400] },
     "TB": { "shopper": [360, 40], "dashboard": [680, 40], "gateway": [360, 200], "metrics": [680, 200], "orders": [520, 360], "order-db": [200, 520], "order-events": [520, 520], "schemas": [840, 520], "inventory": [200, 680], "payments": [520, 680], "notifications": [840, 680], "stock-db": [40, 840], "payment-events": [360, 840], "payment-db": [680, 840], "notify-cache": [1000, 840] }
   },
   "tidy": { "shopper": [40, 160], "gateway": [440, 160], "orders": [840, 220], "order-events": [1260, 220], "inventory": [1660, 100], "payments": [1660, 220], "notifications": [1660, 340], "stock-db": [2095, 40], "payment-db": [2095, 160], "notify-cache": [2095, 400], "payment-events": [2095, 280], "order-db": [1260, 340], "schemas": [1260, 100], "metrics": [440, 280], "dashboard": [40, 280] },

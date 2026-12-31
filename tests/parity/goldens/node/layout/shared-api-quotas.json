@@ -1,7 +1,7 @@
 {
   "autoLayout": {
     "LR": { "questions": [40, 40], "billing": [40, 160], "gateway": [400, 40], "payments": [400, 160], "assistant": [800, 100], "answer": [1200, 40], "review": [1200, 160] },
-    "TB": { "questions": [40, 40], "billing": [360, 40], "gateway": [40, 200], "payments": [360, 200], "assistant": [200, 360], "answer": [40, 520], "review": [360, 520] }
+    "TB": { "questions": [40, 40], "gateway": [40, 200], "assistant": [200, 360], "answer": [40, 520], "review": [360, 520], "billing": [360, 40], "payments": [360, 200] }
   },
   "tidy": { "questions": [40, 40], "gateway": [40, 200], "assistant": [200, 360], "answer": [40, 520], "review": [360, 520], "billing": [360, 40], "payments": [360, 200] },
   "arrange": {
