@@ -11,7 +11,7 @@ import { collapseAll, createProjection, STILL } from "./project";
 import { chooseSides, MOST_LINES } from "./sides";
 
 const shipped = new Set(examples.map(([name]) => name));
-const look = { captions: false };
+const look: { captions: boolean; hideDependencies?: boolean } = { captions: false };
 const random = [10, 25, 50].flatMap((n) =>
   [1, 2, 3, 4].map((seed): [string, DiagramFile] => [
     `${n} components #${seed}`,
@@ -85,7 +85,8 @@ describe("the sides of lines at collapsed boundaries", () => {
     expect(after).toBeLessThan(before * 0.7);
   });
 
-  it("changes nothing but the sides of lines at a card, and never a side someone chose", () => {
+  it("changes nothing but the sides of lines at a card: elsewhere, a side someone chose stays", () => {
+    let kept = 0;
     for (const [name, d, ids] of views) {
       const chose = { ...d, edges: d.edges.map((e, i) => (i % 3 ? e : { ...e, sourceSide: "top" as const })) };
       const { nodes, edges } = toFlow(chose);
@@ -98,15 +99,41 @@ describe("the sides of lines at collapsed boundaries", () => {
       const cards = new Set(chosen.nodes.flatMap((n) => (isSummaryCard(n) ? [n.id] : [])));
       chosen.edges.forEach((e, i) => {
         const was = plain.edges[i];
+        if (was.data?.sourceSide || was.data?.targetSide) {
+          const own = chose.edges.find((o) => o.id === e.id)!;
+          expect([e.data?.sourceSide, e.data?.targetSide], `${name} ${e.id}`).toEqual([own.sourceSide, own.targetSide]);
+          expect(cards.has(e.source) || cards.has(e.target), `${name} ${e.id}`).toBe(false);
+          kept++;
+        }
         if (e === was || JSON.stringify(e) === JSON.stringify(was)) return;
         expect(cards.has(e.source) || cards.has(e.target), `${name} ${e.id}`).toBe(true);
-        expect([was.data?.sourceSide, was.data?.targetSide], `${name} ${e.id}`).toEqual([undefined, undefined]);
         expect({ ...e, data: { ...e.data, sourceSide: undefined, targetSide: undefined } }).toEqual({
           ...was,
           data: { ...was.data, sourceSide: undefined, targetSide: undefined },
         });
       });
     }
+    expect(kept).toBeGreaterThan(20);
+  });
+
+  it("only lines that are shown count: hidden dependencies don't", () => {
+    const [all, flows] = [
+      [
+        [0, 3],
+        [3, 0],
+        [1, 2],
+        [2, 1],
+      ] as [number, number][],
+      [[0, 3]] as [number, number][],
+    ];
+    const d = columns(4, all);
+    const mixed = { ...d, edges: d.edges.map((e, i) => (i ? { ...e, relation: "depends" as const } : e)) };
+    const cards = collapseAll(toFlow(d).nodes);
+    const sides = (d: DiagramFile, hideDependencies: boolean) =>
+      Object.values(sidesOf(draw(d, cards, { ...look, hideDependencies }).edges)).flat();
+    expect(sides(mixed, false).some(Boolean)).toBe(true);
+    expect(sides(columns(4, flows), true).some(Boolean)).toBe(false);
+    expect(sides(mixed, true).some(Boolean)).toBe(false);
   });
 
   it("keeps both ends of every line on their cards", () => {

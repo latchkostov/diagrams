@@ -13,7 +13,7 @@ import {
   type SummaryCardNode,
 } from "../types";
 import type { InternalNode } from "@xyflow/react";
-import { routeInputFromStore, warm } from "../edges/useEdgeRoute";
+import { routeInputFromStore, warm, type RouteOptions } from "../edges/useEdgeRoute";
 import { Router } from "../geometry/router";
 import { chooseSides, MOST_LINES, type Sides } from "./sides";
 import { insideOf, lineOf, nameOf as nameOfNode, type InsideOf } from "./inside";
@@ -43,6 +43,9 @@ export interface Summary {
   /** Boxes drawn at a size of their own: what React Flow measures there isn't the document's. */
   resized: ReadonlySet<string>;
 }
+
+/** What of the view decides which way lines run. */
+type Look = Pick<RouteOptions, "captions" | "hideDependencies">;
 
 /** Something that stays where it was on screen while the rest closes up around it. */
 export interface Anchor {
@@ -243,17 +246,12 @@ export function createProjection(redraw?: () => void) {
    * The lines at a card, leaving and entering where they cross least. Only a change of place or ends is looked at, and
    * while things only move, the lines keep the sides chosen before.
    */
-  const withSides = (
-    nodes: readonly FlowNode[],
-    edges: DiagramFlowEdge[],
-    direction: "LR" | "TB",
-    captions: boolean,
-  ) => {
+  const withSides = (nodes: readonly FlowNode[], edges: DiagramFlowEdge[], direction: "LR" | "TB", look: Look) => {
     const cards = new Set(nodes.flatMap((n) => (isSummaryCard(n) ? [n.id] : [])));
     const input = routeInputFromStore(
       nodes.map((n) => ({ ...n, internals: { positionAbsolute: n.position } })) as unknown as InternalNode<FlowNode>[],
       edges,
-      { style: "smoothstep", direction, captions },
+      { style: "smoothstep", direction, ...look },
     );
     const key = JSON.stringify([input.direction, input.nodes, input.groups, input.edges]);
     const sizes = input.nodes.map(({ id, rect }) => [id, rect.width, rect.height]);
@@ -266,9 +264,7 @@ export function createProjection(redraw?: () => void) {
         redraw();
       }, STILL);
     else if (chosen?.key !== key) {
-      const free = edges.flatMap(({ id, source, target, data }) =>
-        (cards.has(source) || cards.has(target)) && !data?.sourceSide && !data?.targetSide ? [id] : [],
-      );
+      const free = edges.flatMap(({ id, source, target }) => (cards.has(source) || cards.has(target) ? [id] : []));
       chosen = { key, same, sides: chooseSides(input, new Set(free), router) };
       found = chosen.sides && router;
     }
@@ -294,7 +290,7 @@ export function createProjection(redraw?: () => void) {
     direction: "LR" | "TB" = "LR",
     anchor?: Anchor,
     /** How it's drawn, to choose the sides of lines. Without it they're the router's to choose. */
-    look?: { captions: boolean },
+    look?: Look,
   ): Summary | undefined {
     const owner = owners(nodes);
     const full = filled(nodes);
@@ -455,7 +451,7 @@ export function createProjection(redraw?: () => void) {
     });
     return {
       nodes: shown,
-      edges: look && drawn.length <= MOST_LINES ? withSides(shown, drawn, direction, look.captions) : drawn,
+      edges: look && drawn.length <= MOST_LINES ? withSides(shown, drawn, direction, look) : drawn,
       cardOf,
       cards: new Set(boundaries.keys()),
       hiddenBy: (id) => around(id, owner).filter((g) => collapsed.has(g)),

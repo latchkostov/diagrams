@@ -15,6 +15,7 @@ import type { SummaryControl } from "../../editor/types";
 import type { Settings } from "../../harness/settings";
 import { withCollapsed } from "../../model/collapsed";
 import { loadFailed, loadOnce, whenIdle } from "../../lib/lazyLoad";
+import { useShowDependencies } from "../dependencyVisibility";
 import { isGroupNode, type DiagramFlowEdge, type FlowNode, type SummaryCardNode } from "../types";
 import type { Anchor, Summary } from "./project";
 import type { SummaryHost, SummaryNow } from "./code";
@@ -47,6 +48,7 @@ export function useSummary(
 ) {
   const [state, setState] = useState<SummaryState>({ ids: start });
   const on = state.ids.size ? code : undefined;
+  const hideDependencies = !useShowDependencies();
   const project = useMemo(() => on?.createProjection(() => setState((s) => ({ ...s }))), [on]);
   const summary: Summary | undefined = useMemo(
     () =>
@@ -57,10 +59,10 @@ export function useSummary(
         direction,
         state.anchor,
         // Curves and straight lines cross wherever they leave from.
-        edgeStyle === "smoothstep" ? { captions: nodeVariant === "iconOnly" } : undefined,
+        edgeStyle === "smoothstep" ? { captions: nodeVariant === "iconOnly", hideDependencies } : undefined,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a card's spoken name and a line's count follow the language
-    [project, nodes, edges, state, direction, locale, edgeStyle, nodeVariant],
+    [project, nodes, edges, state, direction, locale, edgeStyle, nodeVariant, hideDependencies],
   );
   const hasBoundary = nodes.some(isGroupNode);
   useEffect(() => (hasBoundary ? whenIdle(() => void load().catch(() => {})) : undefined), [hasBoundary]);
