@@ -15789,6 +15789,27 @@
                         "strategy": { "enum": ["rolling", "canary", "blue-green", "all-at-once"] },
                         "factor": { "enum": [1, 2, 5, 10] },
                         "neverReady": { "const": true },
+                        "rate": { "type": "number", "minimum": 0, "maximum": 1 },
+                        "rollbackAt": { "type": "number", "minimum": 0, "maximum": 100 },
+                        "rollbackSlower": { "type": "number", "minimum": 1, "maximum": 100 },
+                        "watchMs": { "type": "number", "minimum": 0, "maximum": 600000 },
+                        "startMs": { "type": "number", "minimum": 0, "maximum": 600000 },
+                        "deadlineMs": { "type": "number", "minimum": 1, "maximum": 600000 },
+                        "share": { "type": "number", "minimum": 1, "maximum": 100 },
+                        "surge": { "type": "number", "minimum": 0, "maximum": 100 },
+                        "unavailable": { "type": "number", "minimum": 0, "maximum": 100 }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["kind", "node", "strategy", "steps"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": { "const": "deploy" },
+                        "node": { "type": "string", "minLength": 1 },
+                        "strategy": { "const": "canary" },
+                        "factor": { "enum": [1, 2, 5, 10] },
+                        "neverReady": { "const": true },
                         "steps": {
                           "type": "array",
                           "minItems": 1,
@@ -15801,7 +15822,6 @@
                         "watchMs": { "type": "number", "minimum": 0, "maximum": 600000 },
                         "startMs": { "type": "number", "minimum": 0, "maximum": 600000 },
                         "deadlineMs": { "type": "number", "minimum": 1, "maximum": 600000 },
-                        "share": { "type": "number", "minimum": 1, "maximum": 100 },
                         "surge": { "type": "number", "minimum": 0, "maximum": 100 },
                         "unavailable": { "type": "number", "minimum": 0, "maximum": 100 }
                       }

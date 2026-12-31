@@ -1,7 +1,7 @@
 {
   "diagram.v1.json": {
-    "sha256": "ea03023533dc2338dce41bce52428abcfc316d4809382946cc6c7d5a2bffceb2",
-    "bytes": 85941,
+    "sha256": "977b1fd1a7cd83ae4e907200e549203389f1b571a0a8d26abfd15256a19da90d",
+    "bytes": 89020,
     "properties": [
       "format",
       "title",
@@ -32,8 +32,8 @@
     ]
   },
   "diagram.v2.json": {
-    "sha256": "fd4140222b1daecfabaa7febbf7fbd68ab8e5fbc48225bb2ef4cbc0429c525e5",
-    "bytes": 264733,
+    "sha256": "7732c8d74b1640add08520841a8c9eca37cc5390a6dd077d2ec960041c12d598",
+    "bytes": 270891,
     "properties": [
       "format",
       "planning",
@@ -67,6 +67,6 @@
       "LegacySimulation"
     ]
   },
-  "ops.v1.json": { "sha256": "90fb779d4b28a8bab2af961358349e8e637c636de7d9fc5ecb914bf570d0af9d", "bytes": 2762610, "properties": ["ops", "layout", "dryRun", "summary"], "defs": ["Ref", "NodeProps", "Tone", "Collapsed", "PropsPatch", "Side"] },
+  "ops.v1.json": { "sha256": "86b3eb91fd137f8ee1810b78e8e6a67fabf5efb4275dad6ca2925c5a5ebcfe2a", "bytes": 2765251, "properties": ["ops", "layout", "dryRun", "summary"], "defs": ["Ref", "NodeProps", "Tone", "Collapsed", "PropsPatch", "Side"] },
   "stencils.json": { "sha256": "1cae6a3ec6610ee4d986fb5e9d48ae626930a1a3bc2932b1b01202de92cbe5fb", "bytes": 99730, "properties": [], "defs": [] }
 }
