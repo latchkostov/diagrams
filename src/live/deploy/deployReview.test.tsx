@@ -20,6 +20,7 @@ import { LiveController } from "../controller";
 import { deployResult, drillWindowWords } from "../drillWords";
 import { explainTrouble } from "../faultTrouble";
 import { liveActions, type LiveActionsHost } from "../liveActions";
+import { liveSubmenus } from "../liveSubmenus";
 import type { Trouble } from "../observedTrouble";
 import { runEndResult } from "../runEndResult";
 import { DeployFields } from "./DeployFields";
@@ -60,12 +61,15 @@ describe("the Fault menu while nothing runs", () => {
     mounted.push(() => controller.dispose());
     const registry = new ActionRegistry();
     registry.register(
-      liveActions({
-        controller,
-        slowMotionActive: () => false,
-        messageType: () => "Order",
-        openInject: vi.fn(),
-      } as unknown as LiveActionsHost),
+      liveActions(
+        {
+          controller,
+          slowMotionActive: () => false,
+          messageType: () => "Order",
+          openInject: vi.fn(),
+        } as unknown as LiveActionsHost,
+        liveSubmenus,
+      ),
     );
     const ids = () => {
       const flat = (rows: ReturnType<typeof registry.build>): string[] =>

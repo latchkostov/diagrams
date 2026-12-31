@@ -178,6 +178,8 @@ interface ListProps {
   activateFirst: boolean;
   onCloseAll: (reason: "pick" | "escape") => void;
   onBack: () => void;
+  /** Retry was pressed in this submenu: it stays open. */
+  onStay?: () => void;
   label: string;
   testId: string;
   menuId?: string;
@@ -448,7 +450,9 @@ function MenuList(p: ListProps) {
       openSub(index, viaKeyboard);
       return;
     }
-    p.onCloseAll("pick");
+    // Retry for rows that didn't download: the menu stays, and takes the keyboard to where they come.
+    if (item.loading) p.onStay?.();
+    else p.onCloseAll("pick");
     item.run?.();
   };
 
@@ -705,7 +709,7 @@ function MenuList(p: ListProps) {
       </div>
       {open && selectable(sub) && sub.children && (
         <MenuList
-          key={`${sub.id}`}
+          key={sub.id + sub.children.map((n) => (n.type === "item" && n.loading ? n.label : "")).join("")}
           items={sub.children}
           anchor={open.anchor}
           depth={p.depth + 1}
@@ -714,6 +718,7 @@ function MenuList(p: ListProps) {
           activateFirst={open.viaKeyboard}
           onCloseAll={p.onCloseAll}
           onBack={closeSub}
+          onStay={() => setOpen({ ...open, viaKeyboard: true })}
           label={sub.label}
           testId={`${p.testId}-sub`}
         />

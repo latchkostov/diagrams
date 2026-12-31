@@ -106,6 +106,7 @@ export function PaletteDialog({
     tutorials,
     onOpenTutorial,
   }));
+  const arrived = useSyncExternalStore(actionRegistry.subscribe, actionRegistry.refreshed);
   const commands = useMemo(
     () =>
       collectCommands({
@@ -139,8 +140,9 @@ export function PaletteDialog({
             notify(t("chrome.liveViewIsnTAvailableForThisDiagram"), { kind: "error" });
         },
       }),
-    // The session registers the live actions, so its arrival refreshes the list too.
-    [host.canvas, host.live, host.session, opened, locale],
+    // The session registers the live actions, so its arrival refreshes the list too, as does what they list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [host.canvas, host.live, host.session, opened, locale, arrived],
   );
   const [recent] = useState(getRecentCommands);
   const [query, setQuery] = useState("");

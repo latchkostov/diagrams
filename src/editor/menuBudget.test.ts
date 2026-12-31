@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { commentsPanel } from "../canvas/comments/panel";
 import { LiveController } from "../live/controller";
 import { liveActions, type LiveActionsHost } from "../live/liveActions";
+import { liveSubmenus } from "../live/liveSubmenus";
 import { hasOwnLatency } from "../model/ownLatency";
 import type { DiagramFile } from "../model/types";
 import { catalog } from "../stencils/catalog";
@@ -50,15 +51,18 @@ it("keeps every component's menu within twelve rows, in Edit and in Live, with C
         menuGroup: copyMenu,
         modes: ["edit", "live"],
       },
-      ...liveActions({
-        controller,
-        slowMotionActive: () => false,
-        tracing: () => null,
-        tracingMessage: () => false,
-        canReplayTrace: () => false,
-        messageType: () => "Order",
-        openInject: vi.fn(),
-      } as unknown as LiveActionsHost),
+      ...liveActions(
+        {
+          controller,
+          slowMotionActive: () => false,
+          tracing: () => null,
+          tracingMessage: () => false,
+          canReplayTrace: () => false,
+          messageType: () => "Order",
+          openInject: vi.fn(),
+        } as unknown as LiveActionsHost,
+        liveSubmenus,
+      ),
     ]);
     const context: ActionContext = {
       target: "node",
