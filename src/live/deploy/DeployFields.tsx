@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import "../../styles/deploy.css";
 import { t, useLocale } from "../../i18n";
 import { plainPercent, plainSeconds } from "../../i18n/plain";
@@ -132,8 +132,14 @@ export function DeployFields({
   );
   const undo = fault.strategy === "undo";
   const slow = (fault.factor ?? 1) > 1;
+  // A version that never gets ready fails no request: what was picked about that waits here for one that does.
+  const failing = useRef<Pick<DeployFault, "rate" | "rollbackAt">>({});
   return (
-    <div className="lv-deploy">
+    <div
+      className="lv-deploy"
+      // Deploy was pressed with a field that is wrong: the browser can only show one that is open.
+      onInvalidCapture={({ target }) => (target as Element).closest("details")?.setAttribute("open", "")}
+    >
       <label>
         <span>{t("deploy.strategy")}</span>
         <select
@@ -172,8 +178,12 @@ export function DeployFields({
                   : t("deploy.slower", { factor })
             }
             testId={`${testId}-factor`}
-            onChange={(factor) =>
+            onChange={(factor) => {
+              if (factor === NEVER_READY) failing.current = { rate: fault.rate, rollbackAt: fault.rollbackAt };
               set({
+                ...(factor === NEVER_READY
+                  ? { rate: undefined, rollbackAt: undefined }
+                  : fault.neverReady && failing.current),
                 factor: factor === NEVER_READY ? undefined : (factor as DeployFault["factor"]),
                 neverReady: factor === NEVER_READY || undefined,
                 // A deadline comes with a version that never gets ready, and goes with it.
@@ -190,8 +200,8 @@ export function DeployFields({
                     : (fault.factor ?? 1) === 1
                       ? (fault.rollbackSlower ?? SLOWER)
                       : fault.rollbackSlower,
-              })
-            }
+              });
+            }}
           />
           {(fault.neverReady || fault.deadlineMs !== undefined) && (
             <Choice

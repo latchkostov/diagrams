@@ -8,8 +8,12 @@ const GROWING = [5, 25, 50];
 const EVEN = [10, 20, 30, 40, 50, 60, 70, 80, 90];
 const same = (a: readonly number[], b: readonly number[]) => a.join() === b.join();
 
-/** What was typed as shares: numbers with anything between them that isn't one. */
-const read = (typed: string): number[] => (typed.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+/** What was typed as shares: numbers with spaces, commas or percent signs between them. Anything else is no share: 0. */
+const read = (typed: string): number[] =>
+  typed
+    .split(/[\s,;%/→،、，；]+/)
+    .filter(Boolean)
+    .map((share) => Number(share) || 0);
 
 /** How a canary grows: in one step, as most do, or in several. The share of one step is a field of its own. */
 export function CanarySteps({
@@ -26,7 +30,9 @@ export function CanarySteps({
   const [own, setOwn] = useState(!known);
   const [typed, setTyped] = useState<string>();
   const custom = !!steps && (own || !known);
-  const wrong = typed !== undefined && !isSteps(read(typed));
+  const wrong = custom && !isSteps(steps);
+  // What was typed is shown for as long as it is what the list says: an Undo shows the list it brings back.
+  const shown = steps && typed !== undefined && same(read(typed), steps) ? typed : steps?.join(", ");
   return (
     <>
       <label>
@@ -54,16 +60,15 @@ export function CanarySteps({
           <input
             type="text"
             autoComplete="off"
-            value={typed ?? steps.join(", ")}
+            value={shown}
             data-testid={`${testId}-shares`}
             aria-invalid={wrong}
             aria-describedby={wrong ? problem : undefined}
             onChange={({ target: { value } }) => {
               setTyped(value);
-              const next = read(value);
-              if (isSteps(next)) onChange(next);
+              // Also a list that can't be used: nothing may go out, or be saved, with the last good one instead.
+              onChange(read(value));
             }}
-            // A list that can't be used stays in the field, and keeps the dialog from deploying the last good one instead.
             ref={(field) => field?.setCustomValidity(wrong ? t("deploy.ownProblem") : "")}
             onBlur={() => !wrong && setTyped(undefined)}
           />

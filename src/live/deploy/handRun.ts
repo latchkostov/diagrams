@@ -1,7 +1,7 @@
 import type { DeployFault } from "../../model/faults";
 import type { DrillWindow } from "../../sim/drillReport";
 import type { VerificationContext } from "../../sim/headless";
-import { applyDue, dispatchReplayControl } from "../../sim/replayControls";
+import { applyDue, dispatchReplayControl, type TimedReplayControl } from "../../sim/replayControls";
 import type { RolloutReadout } from "../../sim/rollout";
 import { requireScalingRuntime } from "../../sim/scalingBridge";
 import { SIM_TICK_MS } from "../../sim/scheduler";
@@ -14,6 +14,10 @@ import { stencilRole } from "../../stencils/roles";
 const SLICE_MS = 12;
 /** After a deployment ended: until it is known whether losses stopped (RECOVERY_QUIET_MS, and a sample). */
 export const AFTER_MS = 2500;
+
+/** Whether a control begins a deployment, not one that rolls it back. */
+export const starts = ({ op }: TimedReplayControl) =>
+  op.kind === "fault" && op.fault.kind === "deploy" && op.fault.strategy !== "undo";
 
 export interface HandReplay {
   /** Plays up to `until` on the simulation's clock, for as long as `clock` allows. Whether it got there. */
@@ -56,14 +60,19 @@ export function replayByHand(
   };
   let cursor = 0;
   let time = 0;
+  const its = ({ time: at, op }: TimedReplayControl) =>
+    op.kind === "fault" && op.fault.kind === "deploy" && op.fault.node === node && at >= startMs;
+  // Started twice at one moment, while paused: the last one is what ran.
+  const start = context.controls.filter((c) => its(c) && c.time === startMs && starts(c)).at(-1);
   const controls = () => {
-    cursor = applyDue(context.controls, cursor, time, ({ time: at, op }) => {
-      const its = op.kind === "fault" && op.fault.kind === "deploy" && op.fault.node === node && at >= startMs;
-      const started = its && at === startMs && (op.fault as DeployFault).strategy !== "undo";
+    cursor = applyDue(context.controls, cursor, time, (control) => {
+      const { op } = control;
+      const started = control === start;
       const again = started && instead ? { ...op, fault: instead } : op;
-      if (its) recorder.fault((again as typeof op).fault, undefined, time);
-      // Free play measures times from its start. The report wants them since the deployment.
-      if (started) engine.setLatencySinceFault(true);
+      if (its(control)) recorder.fault((again as typeof op & { kind: "fault" }).fault, undefined, time);
+      // Free play measures times from its start. The report wants them since the deployment. Any other fault leaves them
+      // alone, as it did while it ran: a limit for being slow reads them.
+      engine.setLatencySinceFault(started);
       dispatchReplayControl(again, target);
     });
   };
@@ -82,7 +91,6 @@ export function replayByHand(
     endedAt: () => engine.deployment(node)?.endedAt,
     report() {
       recorder.sample(time, true);
-      // Started twice at one moment, while paused: the last one is what ran.
       return recorder
         .report()
         .filter((w) => w.startMs === startMs)
@@ -90,6 +98,10 @@ export function replayByHand(
     },
   };
 }
+
+/** The new version was out and well, and somebody rolled it back later: its report ended with its going out. */
+export const toldBefore = ({ deploy }: DrillWindow, endedAt: number) =>
+  deploy?.outMs !== undefined && deploy.undoneMs === undefined && deploy.outMs !== endedAt;
 
 /** What the component itself counted, for a run that is too long to play again: no callers, no times, no recovery. */
 export function ownNumbers(at: Pick<DrillWindow, "fault" | "startMs">, r: RolloutReadout): DrillWindow {

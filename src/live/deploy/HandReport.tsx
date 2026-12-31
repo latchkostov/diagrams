@@ -3,19 +3,22 @@ import { createPortal } from "react-dom";
 import "../../styles/deploy.css";
 import { useInteraction } from "../../canvas/interaction";
 import { t } from "../../i18n";
-import type { DeployFault } from "../../model/faults";
+import { faultTarget, type DeployFault } from "../../model/faults";
 import type { DiagramFile } from "../../model/types";
 import type { DrillWindow } from "../../sim/drillReport";
-import type { VerificationContext } from "../../sim/headless";
+import type { VerificationContext, VerificationOrigin } from "../../sim/headless";
 import type { LiveState } from "../controller";
 import { useLive } from "../context";
 import { deployResult } from "../drillWords";
 import { NoteCallout } from "../NoteCallout";
-import { AFTER_MS, ownNumbers, playInSlices, replayByHand } from "./handRun";
+import { AFTER_MS, ownNumbers, playInSlices, replayByHand, starts, toldBefore } from "./handRun";
 import { deployStory, seconds } from "./words";
 
 /** Messages one replay may play. */
 const MESSAGES = 1_000_000;
+
+/** The report somebody closed in each run: slow motion and recording take this away for a while, and it stays closed. */
+const closedIn = new WeakMap<VerificationOrigin, string>();
 
 interface Told {
   key: string;
@@ -49,21 +52,22 @@ function headline(window: DrillWindow, diagram: DiagramFile): string {
 export function HandReport({ state, caption }: { state: LiveState; caption?: Element | null }) {
   const { controller } = useLive();
   const [told, setTold] = useState<Told>();
-  const [closed, setClosed] = useState<string>();
+  const { origin } = controller.verificationContext();
+  const [closing, setClosing] = useState<string>();
+  const closed = closedIn.get(origin);
   const last = lastEnded(state);
   const key = last && `${last.node}:${last.startMs}:${last.endedAt}`;
-  const due = !!last && state.snapshot.time >= last.endedAt + AFTER_MS && !state.needsRestart;
+  const due = !!last && state.snapshot.time >= last.endedAt + AFTER_MS && !state.needsRestart && !controller.busy;
   const wanted = due && key !== closed && key !== told?.key ? key : undefined;
   useEffect(() => {
     if (!wanted) return;
     let gone = false;
-    const { node, startMs, endedAt } = lastEnded(controller.getState())!;
+    const ended = lastEnded(controller.getState());
+    if (!ended) return;
+    const { node, startMs, endedAt } = ended;
     const context = controller.verificationContext();
     const fault = context.controls
-      .filter(
-        ({ time, op }) =>
-          time === startMs && op.kind === "fault" && op.fault.kind === "deploy" && op.fault.node === node,
-      )
+      .filter((c) => c.time === startMs && starts(c) && c.op.kind === "fault" && faultTarget(c.op.fault) === node)
       .at(-1)?.op;
     if (fault?.kind !== "fault") return;
     const at = { fault: fault.fault, startMs };
@@ -72,6 +76,7 @@ export function HandReport({ state, caption }: { state: LiveState; caption?: Ele
         const run = replayByHand(context, at, { remaining: MESSAGES });
         if (!(await playInSlices(run, endedAt + AFTER_MS, () => gone))) return;
         const window = run.report();
+        if (window && toldBefore(window, endedAt)) return;
         if (window) return { key: wanted, window, context };
       } catch {
         // Too many messages: what the component itself counted has to do.
@@ -89,8 +94,8 @@ export function HandReport({ state, caption }: { state: LiveState; caption?: Ele
   // The button that closed it is gone, and the keyboard goes back to the canvas (focus policy row L3).
   const interaction = useInteraction();
   useLayoutEffect(() => {
-    if (closed) interaction?.dispatch({ type: "callout.closed", hadFocus: true });
-  }, [closed, interaction]);
+    if (closing) interaction?.dispatch({ type: "callout.closed", hadFocus: true });
+  }, [closing, interaction]);
   if (!last || !told || told.key !== key || key === closed) return null;
   const diagram = controller.currentDiagram;
   const { window, context, short } = told;
@@ -112,7 +117,10 @@ export function HandReport({ state, caption }: { state: LiveState; caption?: Ele
       report={{
         text: [headline(window, diagram), ...(short ? deployStory(window, diagram) : [])].join(" · "),
         context: () => context,
-        close: () => setClosed(key),
+        close: () => {
+          closedIn.set(origin, key);
+          setClosing(key);
+        },
       }}
     />
   );

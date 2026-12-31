@@ -7,7 +7,7 @@ import { loadScaling } from "../../sim/scalingBridge";
 import { createSimulationRun } from "../../sim/simulation";
 import { LiveController } from "../controller";
 import { compareStrategies } from "./compare";
-import { AFTER_MS, ownNumbers, playInSlices, replayByHand } from "./handRun";
+import { AFTER_MS, ownNumbers, playInSlices, replayByHand, toldBefore } from "./handRun";
 
 const shop = data as DiagramFile;
 let controller: LiveController;
@@ -143,6 +143,57 @@ describe("a deployment made by hand", () => {
       expect((await report(played, fault)).deploy).toMatchObject(own.deploy!);
       controller.dispose();
     }
+  });
+
+  it("reports the last of two that started at one moment, with the response times it had", async () => {
+    // Nothing old runs beside it: only the times from before tell that it is slow.
+    const last: DeployFault = { ...slow, strategy: "all-at-once", startMs: 500, watchMs: 4000 };
+    const both = (c: LiveController) => (c.setFault(bad), c.setFault(last));
+    const played = play({ 3000: both }, 15_000);
+    expect(played.rollout).toMatchObject({ phase: "undone", cause: "slow", strategy: "all-at-once" });
+    const window = await report(played, last);
+    expect(window.fault).toEqual(last);
+    expect(window.deploy).toMatchObject(ownNumbers({ fault: last, startMs: 3000 }, played.rollout).deploy!);
+    // Compared, it is this one that goes out another way.
+    const { rows } = (await compareStrategies(played.context, window, never))!;
+    expect(rows.find((r) => r.strategy === "all-at-once")).toMatchObject({ cause: "slow", met: window.deploy!.served });
+    expect(rows.every((r) => r.cause === "slow")).toBe(true);
+  });
+
+  it("was told before when a version that was fine is rolled back later", async () => {
+    const fine: DeployFault = { kind: "deploy", node: "checkout", strategy: "rolling", startMs: 500, watchMs: 1000 };
+    const start = (c: LiveController) => c.setFault(fine);
+    const undo = (c: LiveController) => c.setFault({ kind: "deploy", node: "checkout", strategy: "undo" });
+    const out = play({ 1000: start }, 9000);
+    expect(toldBefore(await report(out, fine), out.rollout.endedAt!)).toBe(false);
+    controller.dispose();
+    const later = play({ 1000: start, 10_000: undo }, 16_000);
+    expect(later.rollout.phase).toBe("undone");
+    expect(toldBefore(await report(later, fine), later.rollout.endedAt!)).toBe(true);
+    controller.dispose();
+    // While it goes out, that is its story.
+    const meanwhile = play({ 1000: start, 2000: undo }, 9000);
+    expect(meanwhile.rollout.phase).toBe("undone");
+    const window = await report(meanwhile, fine);
+    expect(window.deploy!.undoneMs).toBe(meanwhile.rollout.undoneAt);
+    expect(toldBefore(window, meanwhile.rollout.endedAt!)).toBe(false);
+  });
+
+  it.each([{}, { rate: 0.01 }])("is compared to its own end, however long it took: %j", async (bad) => {
+    const steps = [10, 20, 30, 40, 50, 60, 70, 80, 90];
+    const long: DeployFault = { kind: "deploy", node: "checkout", strategy: "canary", steps, startMs: 1000 };
+    const fault = { ...long, ...bad, watchMs: 10_000 };
+    const played = play({ 1000: (c) => c.setFault(fault) }, 102_000);
+    expect(played.rollout).toMatchObject({ phase: "done" });
+    expect(played.rollout.endedAt! - 1000).toBeGreaterThan(90_000);
+    const window = await report(played, fault);
+    const compared = (await compareStrategies(played.context, window, never))!;
+    expect(compared.forMs).toBeGreaterThanOrEqual(played.rollout.endedAt! - 1000);
+    // A bad version that stayed goes on having requests until the moment all of them are read.
+    const { met } = compared.rows.find((r) => r.strategy === "canary" && !r.oneStep)!;
+    const { served } = window.deploy!;
+    if (bad.rate) expect(met).toBeGreaterThanOrEqual(served);
+    else expect(met).toBe(served);
   });
 
   it("isn't played again when that would take too many messages, and stops when nobody wants it any more", async () => {

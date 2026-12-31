@@ -89,12 +89,15 @@ const count = (times: Times) => Object.values(times).reduce((sum, n) => sum + n,
 export function percentile(all: readonly Times[]): { n: number; p95: number } {
   const total: Times = {};
   let n = 0;
+  let whole = true;
   for (const times of all)
     for (const [ms, dots] of Object.entries(times)) {
       total[+ms] = (total[+ms] ?? 0) + dots;
       n += dots;
+      whole &&= Number.isInteger(dots);
     }
-  let rank = Math.ceil(n * 0.95 - EPS);
+  // Parts of dots rank by their weight, as the component's own response times do (./latency.ts).
+  let rank = whole ? Math.ceil(n * 0.95 - EPS) : n * 0.95;
   const sorted = Object.keys(total)
     .map(Number)
     .sort((a, b) => a - b);

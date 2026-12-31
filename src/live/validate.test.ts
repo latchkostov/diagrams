@@ -283,3 +283,16 @@ it("rejects configuration work before reading or allocating node records", () =>
   });
   expect(faultTimelineProblem(d, draft)).toBe(t("fault.workBudget"));
 });
+
+it("names a canary's list of steps that can't be used", () => {
+  const at = (steps: number[]): Simulation => ({
+    id: "test",
+    title: "Test",
+    traffic: [],
+    timeline: [{ atMs: 0, action: { do: "fault", fault: { kind: "deploy", node: "api", strategy: "canary", steps } } }],
+  });
+  expect(simulationFieldErrors(at([5, 25]), diagram)).toEqual([]);
+  expect(simulationFieldErrors(at([50, 20]), diagram)).toEqual([
+    { field: "sim-panel-step-0-deploy-shares", text: `Timeline 1: ${t("deploy.ownProblem")}` },
+  ]);
+});

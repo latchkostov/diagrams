@@ -29,6 +29,19 @@
 - **A share that flickered** on a component fed by a queue and by direct calls. It now shows the router's share.
 - **A deadline that disappeared.** Picking another speed dropped the `deadlineMs` a file already had.
 
+## Second round: an independent review
+
+- **A comparison longer than its place** couldn't be scrolled with the keyboard at 1280 × 720. The report is a stop for Tab
+  while it scrolls, with a focus ring, and none while it fits.
+- **A list of steps that can't be used** went into a saved simulation as the last good one. **Save** and **Run** now wait for a
+  good list and say why. In the dialog, **Deploy** opens More settings again and goes to the field, when it had been put away.
+- **"-5, 25, 50" and "1.2.3, 50"** were read as lists they aren't. Both are refused.
+- **A deployment longer than a minute** was compared only in part. All strategies are now played to the end of the one that was
+  seen, at least.
+- **A closed report came back** after slow motion or a recording. It stays closed for as long as the run lasts.
+- **Rolling back a version that had been fine** brought its old report back, saying the new version was out. It doesn't.
+- **Never ready** left the questions it hides in the file. They are set aside, and are back with another answer.
+
 ## Known limits
 
 - On a phone the report waits behind the open Properties sheet, as every note does. It is there once the sheet is closed.

@@ -197,6 +197,13 @@ describe("the measurement", () => {
     expect(percentile([{ 10: 18 }, { 500: 2 }])).toEqual({ n: 20, p95: 500 });
     expect(percentile([])).toEqual({ n: 0, p95: 0 });
   });
+  it("ranks parts of dots by their weight, as the component's own times are", () => {
+    // 98% of it took 50 ms.
+    expect(percentile([{ 50: 4.95, 500: 0.1 }]).p95).toBe(50);
+    expect(percentile([{ 50: 19.8 }, { 500: 0.3 }]).p95).toBe(50);
+    expect(percentile([{ 50: 9, 500: 0.5 }]).p95).toBe(500);
+  });
+
   it("wants both halves slow: neither a slow start nor a hiccup at the end counts", () => {
     expect(judge(100, () => 200)).toEqual({ fresh: 200, old: 100 });
     expect(judge(100, (at) => (at < 4500 ? 900 : 100))).toBeUndefined();

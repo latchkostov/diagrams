@@ -97,6 +97,23 @@ describe("fault contracts", () => {
     );
   });
 
+  it.each([
+    [{ strategy: "canary", steps: [5, 25, 50], factor: 5, rollbackSlower: 1.5 }, true],
+    [{ strategy: "canary", share: 10 }, true],
+    [{ strategy: "canary" }, true],
+    [{ strategy: "rolling", surge: 50, neverReady: true, deadlineMs: 5000 }, true],
+    [{ strategy: "canary", steps: [5, 25], share: 10 }, false],
+    [{ strategy: "rolling", steps: [5, 25] }, false],
+    [{ strategy: "canary", steps: [] }, false],
+    [{ strategy: "undo", steps: [5] }, false],
+  ])("publishes a schema that agrees with what a deployment may hold: %j", (settings, valid) => {
+    const fault = { kind: "deploy", node: "worker", ...settings };
+    expect(faultProblem(fault) === undefined).toBe(valid);
+    const published = () => checkSchema(fault, faultSchema);
+    if (valid) expect(published).not.toThrow();
+    else expect(published).toThrow();
+  });
+
   it("resolves node, boundary and connection labels for agent-authored named drills and rejects a cut dependency", () => {
     const d = faultDrillFixture();
     const sim = buildSimulation(d, {

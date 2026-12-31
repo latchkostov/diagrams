@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import data from "../../examples/bad-release.json";
 import type { DiagramFile } from "../../model/types";
-import type { DeployFault } from "../../model/faults";
+import { isSteps, type DeployFault } from "../../model/faults";
 import type { DrillWindow } from "../../sim/drillReport";
 import type { RolloutReadout } from "../../sim/rollout";
 import { loadScaling } from "../../sim/scalingBridge";
@@ -201,10 +201,14 @@ describe("a new version that is slow, grows in steps, or never gets ready", () =
 
   it("offers a version that never gets ready, and a time to give up", () => {
     const { get, change } = fields(base);
-    expect(change("f-factor", "Infinity")).toEqual({ ...base, neverReady: true, deadlineMs: 10_000 });
+    // It fails no request, so nothing about failing ones is written into a file.
+    const { rollbackAt: _, ...stuck } = base;
+    expect(change("f-rate", "50")).toEqual({ ...base, rate: 0.5 });
+    expect(change("f-factor", "Infinity")).toEqual({ ...stuck, neverReady: true, deadlineMs: 10_000 });
     expect(get("f-rate")).toBeNull();
-    expect(change("f-deadline", "Infinity")).toEqual({ ...base, neverReady: true });
-    expect(change("f-factor", "1")).toEqual(base);
+    expect(change("f-deadline", "Infinity")).toEqual({ ...stuck, neverReady: true });
+    // It comes back with a version that takes requests.
+    expect(change("f-factor", "1")).toEqual({ ...base, rate: 0.5 });
     expect(get("f-deadline")).toBeNull();
     // A deadline a file gives another version isn't lost with its speed.
     const kept = fields({ ...base, deadlineMs: 30_000 });
@@ -220,7 +224,8 @@ describe("a new version that is slow, grows in steps, or never gets ready", () =
     expect(change("f-steps", "even").steps).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90]);
     change("f-steps", "own");
     expect(change("f-shares", "1%, 10 50", "input").steps).toEqual([1, 10, 50]);
-    expect(change("f-shares", "50, 10", "input").steps).toEqual([1, 10, 50]);
+    // Not the last good list: whoever saves or deploys has to see that this one can't be used.
+    expect(change("f-shares", "50, 10", "input").steps).toEqual([50, 10]);
     expect(get("f-shares")!.getAttribute("aria-invalid")).toBe("true");
     expect(get("f-shares-problem")!.textContent).toContain("rising");
     // Left like that, it still says so, and a form with it can't be sent.
@@ -230,9 +235,40 @@ describe("a new version that is slow, grows in steps, or never gets ready", () =
     expect(shares.validity.customError).toBe(true);
     change("f-shares", "5 10", "input");
     expect(shares.validity.valid).toBe(true);
+    for (const typed of ["-5, 25, 50", "1.2.3, 50", "5, x, 50", "5-25", ""]) {
+      expect(isSteps(change("f-shares", typed, "input").steps), typed).toBe(false);
+      expect(shares.value).toBe(typed);
+      expect(shares.getAttribute("aria-invalid"), typed).toBe("true");
+    }
+    expect(change("f-shares", "2.5%, 25%; 50", "input").steps).toEqual([2.5, 25, 50]);
     // Another strategy has no steps, and one step has none.
     expect(change("f-strategy", "blue-green")).toEqual({ ...base, strategy: "blue-green" });
     expect(change("f-strategy", "canary")).toEqual(base);
+  });
+
+  it("shows the list it is given, whatever had been typed", () => {
+    const element = (steps: number[]) => (
+      <DeployFields fault={{ ...base, steps }} diagram={diagram} testId="f" onChange={() => {}} />
+    );
+    const { get, rerender } = render(element([1, 2]));
+    const shares = get<HTMLInputElement>("f-shares")!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(shares, "50, 10");
+    act(() => void shares.dispatchEvent(new Event("input", { bubbles: true })));
+    rerender(element([50, 10]));
+    expect(shares.value).toBe("50, 10");
+    rerender(element([1, 2, 3]));
+    expect(shares.value).toBe("1, 2, 3");
+    expect(shares.getAttribute("aria-invalid")).toBe("false");
+  });
+
+  it("opens More settings when what is wrong is in there", () => {
+    const { get, change } = fields({ ...base, steps: [5, 25, 50] });
+    change("f-steps", "own");
+    change("f-shares", "50, 10", "input");
+    const more = get<HTMLDetailsElement>("f-more")!;
+    more.open = false;
+    act(() => void get("f-shares")!.dispatchEvent(new Event("invalid", { cancelable: true })));
+    expect(more.open).toBe(true);
   });
 
   it("says the share a canary really gets", () => {

@@ -3,7 +3,7 @@ import { formatList } from "../../i18n/list";
 import { formatNumber } from "../../i18n/number";
 import { plainPercent } from "../../i18n/plain";
 import { DEPLOY_DEFAULTS } from "../../model/deploy";
-import type { DeployFault } from "../../model/faults";
+import { isSteps, type DeployFault } from "../../model/faults";
 import { flowEdges } from "../../model/relations";
 import type { DiagramFile } from "../../model/types";
 import type { DrillWindow } from "../../sim/drillReport";
@@ -96,6 +96,7 @@ export function deployStory({ fault, startMs, endMs, deploy }: DrillWindow, diag
  * asks. Where a router splits requests the share is exact. Undefined when nobody can say before it runs.
  */
 export function shareWords(fault: DeployFault, { nodes, edges }: DiagramFile): string | undefined {
+  if (fault.steps && !isSteps(fault.steps)) return;
   const node = nodes.find((n) => n.id === fault.node);
   const from = flowEdges(edges)
     .filter((e) => e.to === fault.node)

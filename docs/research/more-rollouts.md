@@ -74,8 +74,9 @@ three old ones takes a quarter, whatever the step says. The dialog says so with 
 (It showed the setting until now, which was wrong for a queue's readers.) A component that gets work both ways shows the
 router's share.
 
-**Your own list** is numbers with anything between them. One that doesn't rise says so and keeps the dialog from deploying,
-instead of quietly going out with the last good one.
+**Your own list** is numbers with commas, spaces or percent signs between them. One that can't be used stays in the field, says
+what one looks like, and keeps the deployment from going out and the simulation from being saved or run, instead of quietly
+using the last good one.
 
 **Linear** isn't a strategy of its own: `10, 20 … 90` is the same list, and one more word to learn less.
 
@@ -83,7 +84,7 @@ instead of quietly going out with the last good one.
 
 Free play has no end, so the report comes 2.5 simulated seconds after the deployment is over, when it is clear whether losses
 stopped. It is the note of a finished run, with a way to close it, and the run goes on. Rolled back by hand later, a version
-that had stayed gets a report of its own.
+that had stayed gets a report of its own. One that was fine has had its story, and gets no second one.
 
 It is made by playing the run so far once more, unseen, with the recorder that saved simulations have. Live already keeps
 what such a replay needs, for Checks. So nothing is added to Live's own work or size, the numbers can't differ from the

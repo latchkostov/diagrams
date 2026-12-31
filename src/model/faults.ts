@@ -128,6 +128,12 @@ export function faultProblem(value: unknown): string | undefined {
   return "invalid fault kind or magnitude";
 }
 
+const deployRanges = (without?: string): Record<string, JsonSchema> =>
+  Object.fromEntries(
+    Object.entries(DEPLOY_RANGES).flatMap(([key, [minimum, maximum]]) =>
+      key === without ? [] : [[key, { type: "number", minimum, maximum }]],
+    ),
+  );
 export const faultSchema: JsonSchema = {
   oneOf: [
     {
@@ -186,15 +192,27 @@ export const faultSchema: JsonSchema = {
         strategy: { enum: STRATEGIES },
         factor: { enum: [1, 2, 5, 10] },
         neverReady: { const: true },
+        ...deployRanges(),
+      },
+    },
+    // Steps are a canary's, and instead of its one share.
+    {
+      type: "object",
+      required: ["kind", "node", "strategy", "steps"],
+      additionalProperties: false,
+      properties: {
+        kind: { const: "deploy" },
+        node: { type: "string", minLength: 1 },
+        strategy: { const: "canary" },
+        factor: { enum: [1, 2, 5, 10] },
+        neverReady: { const: true },
         steps: {
           type: "array",
           minItems: 1,
           maxItems: MAX_STEPS,
           items: { type: "number", minimum: 1, maximum: 99 },
         },
-        ...Object.fromEntries(
-          Object.entries(DEPLOY_RANGES).map(([key, [minimum, maximum]]) => [key, { type: "number", minimum, maximum }]),
-        ),
+        ...deployRanges("share"),
       },
     },
     {

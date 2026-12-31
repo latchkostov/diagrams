@@ -565,7 +565,7 @@ export function RunningLiveSession({
         {!state.run &&
           !capturing &&
           slow.state.status !== "on" &&
-          Object.values(state.snapshot.nodes).some((n) => n.rollout?.endedAt) && (
+          Object.values(state.snapshot.nodes).some((n) => n.rollout?.endedAt !== undefined) && (
             <HandReport state={state} caption={presenting ? null : caption} />
           )}
         {events.open && !capturing && <EventLog state={state} />}

@@ -89,7 +89,7 @@ export function withStrategy(
  */
 export async function compareStrategies(
   context: VerificationContext,
-  window: Pick<DrillWindow, "fault" | "startMs">,
+  window: Pick<DrillWindow, "fault" | "startMs"> & Partial<Pick<DrillWindow, "endMs" | "deploy">>,
   stopped: () => boolean,
 ): Promise<Comparison | undefined> {
   const { diagram, simulation } = context.origin;
@@ -100,8 +100,11 @@ export async function compareStrategies(
   const budget = { remaining: MESSAGES };
   const { fault } = window;
   const ways = waysOf(stencil, fault);
-  if (!withStrategy(simulation, window, ways[0]))
-    return compareByHand(context, { fault, startMs: window.startMs }, ways, budget, stopped);
+  if (!withStrategy(simulation, window, ways[0])) {
+    const { startMs, endMs = startMs, deploy } = window;
+    const seenMs = Math.max(endMs, deploy?.outMs ?? 0, deploy?.undoneMs ?? 0, context.controls.at(-1)?.time ?? 0);
+    return compareByHand(context, { fault, startMs }, seenMs, ways, budget, stopped);
+  }
   const horizon = estimateTotalMs(simulation);
   const rows: StrategyRow[] = [];
   try {
@@ -134,6 +137,8 @@ export async function compareStrategies(
 async function compareByHand(
   context: VerificationContext,
   at: { fault: DeployFault; startMs: number },
+  /** Until when the run was seen: its deployment had ended, and the last thing was done to it. */
+  seenMs: number,
   ways: readonly Way[],
   budget: { remaining: number },
   stopped: () => boolean,
@@ -141,12 +146,11 @@ async function compareByHand(
   try {
     const replays = ways.map((way) => replayByHand(context, at, budget, otherWay(at.fault, way)));
     let until = at.startMs;
-    const seen = context.controls.at(-1)!.time;
     for (;;) {
       until += 500;
       for (const replay of replays) if (!(await playInSlices(replay, until, stopped))) return;
       const over = replays.every((r) => (r.endedAt() ?? Infinity) + AFTER_MS <= until);
-      if ((over && until >= seen) || until >= Math.max(seen, at.startMs) + LONGER_MS) break;
+      if ((over && until >= seenMs) || until >= seenMs + LONGER_MS) break;
     }
     const windows = replays.map((replay) => replay.report()!);
     return { rows: windows.map((window, i) => rowOf(ways[i], window)), forMs: until - at.startMs };
