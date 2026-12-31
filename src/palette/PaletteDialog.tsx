@@ -183,7 +183,11 @@ export function PaletteDialog({
     );
     const wasInert = background.map((c) => c.inert);
     for (const c of background) c.inert = true;
-    const closeLayer = openModalLayer(el, { opener: previousFocus, feedback: feedback.current });
+    const closeLayer = openModalLayer(el, {
+      opener: previousFocus,
+      feedback: feedback.current,
+      recoveryOnly: true,
+    });
     let focusFrame: number | undefined;
     const focusSearch = () => {
       const search = input.current;

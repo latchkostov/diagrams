@@ -65,6 +65,7 @@ export function loadFailed(retry: () => void, focus?: () => void, once?: boolean
   notices.push(
     notify(t("ai.loadFailed"), {
       kind: "error",
+      recovery: true,
       action: { label: t("common.retry"), run: () => retryFailed(focus), testId: "lazy-load-retry", focus: takesFocus },
       onDismiss: () => --reachable || asked.forEach(loadRecovered),
     }),

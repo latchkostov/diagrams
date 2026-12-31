@@ -9,6 +9,8 @@ export interface ModalLayer {
   readonly panel: HTMLElement;
   /** Where the modal's own feedback renders, inside its panel; null when it has no slot. */
   readonly feedback: HTMLElement | null;
+  /** The slot is for failed downloads alone (ToastOptions.recovery in toast.ts): other notifications wait for the modal to close. */
+  readonly recoveryOnly: boolean;
   /** What had the keyboard as it opened: where it hands the focus back when it closes. */
   readonly opener: Element | null;
 }
@@ -21,9 +23,13 @@ const emit = () => listeners.forEach((listener) => listener());
 /** Registers an open modal; remove it only after restoring background inertness and returning focus. */
 export function openModalLayer(
   panel: HTMLElement,
-  { feedback = null, opener = null }: { feedback?: HTMLElement | null; opener?: Element | null } = {},
+  {
+    feedback = null,
+    opener = null,
+    recoveryOnly = false,
+  }: { feedback?: HTMLElement | null; opener?: Element | null; recoveryOnly?: boolean } = {},
 ): () => void {
-  const layer: ModalLayer = { id: ++seq, panel, feedback, opener };
+  const layer: ModalLayer = { id: ++seq, panel, feedback, opener, recoveryOnly };
   stack = [...stack, layer];
   emit();
   return () => {
