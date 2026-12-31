@@ -6,8 +6,8 @@ import type { DeployFault } from "../../model/faults";
 import { DEPLOY_DEFAULTS, deployKind, deployStrategies } from "../../model/deploy";
 import type { DiagramFile } from "../../model/types";
 import { ReadoutDisclosure } from "../ReadoutDisclosure";
-import { CanarySteps, shareWords } from "./CanarySteps";
-import { strategyHint, strategyName } from "./words";
+import { CanarySteps } from "./CanarySteps";
+import { shareWords, strategyHint, strategyName } from "./words";
 
 type Setting = keyof typeof DEPLOY_DEFAULTS;
 /** What a new limit starts with, when the new version is picked as slow or as never ready. */
@@ -176,7 +176,13 @@ export function DeployFields({
               set({
                 factor: factor === NEVER_READY ? undefined : (factor as DeployFault["factor"]),
                 neverReady: factor === NEVER_READY || undefined,
-                deadlineMs: factor === NEVER_READY ? DEADLINE_MS : undefined,
+                // A deadline comes with a version that never gets ready, and goes with it.
+                deadlineMs:
+                  factor === NEVER_READY
+                    ? (fault.deadlineMs ?? DEADLINE_MS)
+                    : fault.neverReady
+                      ? undefined
+                      : fault.deadlineMs,
                 // A limit for being slow comes with a slow version, and goes with it.
                 rollbackSlower:
                   factor === NEVER_READY || factor === 1

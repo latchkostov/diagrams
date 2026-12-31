@@ -2,10 +2,7 @@ import { useId, useState } from "react";
 import { t } from "../../i18n";
 import { formatList } from "../../i18n/list";
 import { plainPercent } from "../../i18n/plain";
-import { DEPLOY_DEFAULTS } from "../../model/deploy";
-import { isSteps, type DeployFault } from "../../model/faults";
-import type { DiagramFile } from "../../model/types";
-import { stencilRole } from "../../stencils/roles";
+import { isSteps } from "../../model/faults";
 
 const GROWING = [5, 25, 50];
 const EVEN = [10, 20, 30, 40, 50, 60, 70, 80, 90];
@@ -66,8 +63,9 @@ export function CanarySteps({
               const next = read(value);
               if (isSteps(next)) onChange(next);
             }}
-            // What counts is what is shown once it is left: the last list that could be used.
-            onBlur={() => setTyped(undefined)}
+            // A list that can't be used stays in the field, and keeps the dialog from deploying the last good one instead.
+            ref={(field) => field?.setCustomValidity(wrong ? t("deploy.ownProblem") : "")}
+            onBlur={() => !wrong && setTyped(undefined)}
           />
           {wrong && (
             <small className="lv-deploy-wrong" id={problem} role="alert" data-testid={`${testId}-shares-problem`}>
@@ -78,25 +76,4 @@ export function CanarySteps({
       )}
     </>
   );
-}
-
-/**
- * The share a canary really gets, when a component's instances decide it: a queue hands messages to whichever of them
- * asks. Where a router splits requests the share is exact. Undefined when nobody can say before it runs.
- */
-export function shareWords(fault: DeployFault, { nodes, edges }: DiagramFile): string | undefined {
-  const node = nodes.find((n) => n.id === fault.node);
-  const from = edges.filter((e) => e.to === fault.node && (!e.relation || e.relation === "flow")).map((e) => e.from);
-  const pulled = from.filter((id) =>
-    ["queue", "topic", "stream"].includes(stencilRole(nodes.find((n) => n.id === id)?.stencil ?? "")),
-  );
-  if (!from.length || (pulled.length && pulled.length < from.length)) return;
-  if (!pulled.length) return t("deploy.byRequest");
-  if ((node?.props?.autoscaling as { mode?: string } | undefined)?.mode === "on") return;
-  const wanted = typeof node?.props?.replicas === "number" ? node.props.replicas : 1;
-  const real = (fault.steps ?? [fault.share ?? DEPLOY_DEFAULTS.share]).map((share) => {
-    const fresh = Math.max(1, Math.round((wanted * share) / 100));
-    return plainPercent((fresh / (wanted + fresh)) * 100);
-  });
-  return t("deploy.byInstance", { shares: formatList([...new Set(real)]) });
 }

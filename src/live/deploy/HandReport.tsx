@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import "../../styles/deploy.css";
+import { useInteraction } from "../../canvas/interaction";
 import { t } from "../../i18n";
 import type { DeployFault } from "../../model/faults";
 import type { DiagramFile } from "../../model/types";
@@ -106,7 +107,12 @@ export function HandReport({ state, caption }: { state: LiveState; caption?: Ele
       gone = true;
     };
   }, [wanted, controller]);
-  if (!told || told.key !== key || key === closed) return null;
+  // The button that closed it is gone, and the keyboard goes back to the canvas (focus policy row L3).
+  const interaction = useInteraction();
+  useLayoutEffect(() => {
+    if (closed) interaction?.dispatch({ type: "callout.closed", hadFocus: true });
+  }, [closed, interaction]);
+  if (!last || !told || told.key !== key || key === closed) return null;
   const diagram = controller.currentDiagram;
   const { window, context, short } = told;
   const note = (
@@ -114,7 +120,7 @@ export function HandReport({ state, caption }: { state: LiveState; caption?: Ele
       state={{
         ...state,
         run: {
-          time: state.snapshot.time,
+          time: last.endedAt,
           totalMs: 0,
           done: true,
           waiting: false,

@@ -1,8 +1,13 @@
 import { t } from "../../i18n";
+import { formatList } from "../../i18n/list";
 import { formatNumber } from "../../i18n/number";
+import { plainPercent } from "../../i18n/plain";
+import { DEPLOY_DEFAULTS } from "../../model/deploy";
 import type { DeployFault } from "../../model/faults";
+import { flowEdges } from "../../model/relations";
 import type { DiagramFile } from "../../model/types";
 import type { DrillWindow } from "../../sim/drillReport";
+import { stencilRole } from "../../stencils/roles";
 import { isolate } from "../bidi";
 
 type Strategy = DeployFault["strategy"];
@@ -70,7 +75,8 @@ export function deployStory({ fault, startMs, endMs, deploy }: DrillWindow, diag
     lines.push(fault.rollbackAt === undefined ? t("deploy.storyNoLimit") : t("deploy.storyNeverNoticed"));
   if (noticedMs === undefined && fault.rollbackSlower !== undefined) {
     if (unjudged) lines.push(t("deploy.storyUnjudged"));
-    else if (outMs !== undefined && undoneMs === undefined && (fault.factor ?? 1) > 1) lines.push(t("deploy.storyNeverSlow"));
+    else if (outMs !== undefined && undoneMs === undefined && (fault.factor ?? 1) > 1)
+      lines.push(t("deploy.storyNeverSlow"));
   }
   if (undoneMs !== undefined)
     lines.push(
@@ -83,4 +89,27 @@ export function deployStory({ fault, startMs, endMs, deploy }: DrillWindow, diag
   else if (undoneMs === undefined && outMs === undefined)
     lines.push(noticedMs === undefined ? t("deploy.storyUnfinished") : t("deploy.storyUndoing"));
   return lines;
+}
+
+/**
+ * The share a canary really gets, when a component's instances decide it: a queue hands messages to whichever of them
+ * asks. Where a router splits requests the share is exact. Undefined when nobody can say before it runs.
+ */
+export function shareWords(fault: DeployFault, { nodes, edges }: DiagramFile): string | undefined {
+  const node = nodes.find((n) => n.id === fault.node);
+  const from = flowEdges(edges)
+    .filter((e) => e.to === fault.node)
+    .map((e) => e.from);
+  const pulled = from.filter((id) =>
+    ["queue", "topic", "stream"].includes(stencilRole(nodes.find((n) => n.id === id)?.stencil ?? "")),
+  );
+  if (!from.length || (pulled.length && pulled.length < from.length)) return;
+  if (!pulled.length) return t("deploy.byRequest");
+  if ((node?.props?.autoscaling as { mode?: string } | undefined)?.mode === "on") return;
+  const wanted = typeof node?.props?.replicas === "number" ? node.props.replicas : 1;
+  const real = (fault.steps ?? [fault.share ?? DEPLOY_DEFAULTS.share]).map((share) => {
+    const fresh = Math.max(1, Math.round((wanted * share) / 100));
+    return plainPercent((fresh / (wanted + fresh)) * 100);
+  });
+  return t("deploy.byInstance", { shares: formatList([...new Set(real)]) });
 }

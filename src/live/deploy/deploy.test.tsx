@@ -206,6 +206,9 @@ describe("a new version that is slow, grows in steps, or never gets ready", () =
     expect(change("f-deadline", "Infinity")).toEqual({ ...base, neverReady: true });
     expect(change("f-factor", "1")).toEqual(base);
     expect(get("f-deadline")).toBeNull();
+    // A deadline a file gives another version isn't lost with its speed.
+    const kept = fields({ ...base, deadlineMs: 30_000 });
+    expect(kept.change("f-factor", "2").deadlineMs).toBe(30_000);
   });
 
   it("has one step until somebody asks for more, and takes only shares that rise", () => {
@@ -220,6 +223,13 @@ describe("a new version that is slow, grows in steps, or never gets ready", () =
     expect(change("f-shares", "50, 10", "input").steps).toEqual([1, 10, 50]);
     expect(get("f-shares")!.getAttribute("aria-invalid")).toBe("true");
     expect(get("f-shares-problem")!.textContent).toContain("rising");
+    // Left like that, it still says so, and a form with it can't be sent.
+    const shares = get<HTMLInputElement>("f-shares")!;
+    act(() => void shares.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+    expect(shares.value).toBe("50, 10");
+    expect(shares.validity.customError).toBe(true);
+    change("f-shares", "5 10", "input");
+    expect(shares.validity.valid).toBe(true);
     // Another strategy has no steps, and one step has none.
     expect(change("f-strategy", "blue-green")).toEqual({ ...base, strategy: "blue-green" });
     expect(change("f-strategy", "canary")).toEqual(base);
@@ -251,6 +261,8 @@ describe("a new version that is slow, grows in steps, or never gets ready", () =
       "It had too few requests to tell whether it is slow",
     );
     expect(story({ ...none, outMs: 20_000 }, slow)).toContain("It was never slow enough to roll back");
+    // Rolled back by hand before it could be judged: nothing about its speed.
+    expect(story({ ...none, undoneMs: 6000 }, slow).join()).not.toMatch(/slow|too few/);
     const stuck = { rate: undefined, neverReady: true } as const;
     const nobody = { ...none, served: 0 };
     expect(story(nobody, stuck)).toEqual([

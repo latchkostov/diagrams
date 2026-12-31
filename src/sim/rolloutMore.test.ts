@@ -97,6 +97,8 @@ describe("a version that is only slow", () => {
     const { last } = play({ factor: 5, rate: 0.5, rollbackAt: 5, rollbackSlower: 1.5 });
     expect(last.phase).toBe("undone");
     expect(last.cause).toBeUndefined();
+    // Its errors decided, not a lack of requests.
+    expect(last.unjudged).toBeUndefined();
   });
 
   it("isn't blamed for a dependency that slows both versions down", () => {

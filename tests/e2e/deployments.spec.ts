@@ -101,6 +101,11 @@ test("a slow canary that grows in steps is rolled back for being slow, and Free 
   await shares.fill("50, 20");
   await expect(shares).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByTestId("live-deploy-shares-problem")).toBeVisible();
+  // It can't go out with a list that isn't one, and doesn't quietly take the last good one.
+  await shares.press("Enter");
+  await page.getByTestId("live-deploy-submit").click();
+  await expect(page.getByTestId("live-inject-dialog")).toBeVisible();
+  await expect(shares).toHaveValue("50, 20");
   expect(
     (await new AxeBuilder({ page }).withTags(WCAG).include('[data-testid="live-inject-dialog"]').analyze()).violations,
   ).toEqual([]);
@@ -124,9 +129,10 @@ test("a slow canary that grows in steps is rolled back for being slow, and Free 
   expect(
     (await new AxeBuilder({ page }).withTags(WCAG).include('[data-testid="live-note"]').analyze()).violations,
   ).toEqual([]);
-  // Closed, it stays closed while the same run goes on.
-  await page.getByTestId("live-note-close").click();
+  // Closed, it stays closed while the same run goes on, and the keyboard is back at the canvas.
+  await page.getByTestId("live-note-close").press("Enter");
   await expect(page.getByTestId("live-note")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(false);
   const processed = async () =>
     Number((await page.getByTestId("node-processed-checkout").innerText()).replace(/\D/g, ""));
   const before = await processed();
