@@ -115,6 +115,10 @@ test.describe("in a low window", () => {
     await expect(report).toHaveCSS("outline-style", "solid");
     await page.keyboard.press("End");
     await expect(page.getByTestId("live-deploy-report-0-row-all-at-once")).toBeInViewport({ ratio: 0.95 });
+    // In a window where all of it fits, the focus stays where it was.
+    await page.setViewportSize({ width: 1280, height: 1300 });
+    await expect.poll(() => report.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    await expect(report).toBeFocused();
   });
 });
 

@@ -13,7 +13,7 @@ const read = (typed: string): number[] =>
   typed
     .split(/[\s,;%/→،、，；]+/)
     .filter(Boolean)
-    .map((share) => Number(share) || 0);
+    .map((share) => (/^[\d.]+$/.test(share) && Number(share)) || 0);
 
 /** How a canary grows: in one step, as most do, or in several. The share of one step is a field of its own. */
 export function CanarySteps({
@@ -65,6 +65,8 @@ export function CanarySteps({
             aria-invalid={wrong}
             aria-describedby={wrong ? problem : undefined}
             onChange={({ target: { value } }) => {
+              // On the way to another list this may be one of those with a name. The field stays.
+              setOwn(true);
               setTyped(value);
               // Also a list that can't be used: nothing may go out, or be saved, with the last good one instead.
               onChange(read(value));

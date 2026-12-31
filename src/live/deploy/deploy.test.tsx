@@ -235,7 +235,7 @@ describe("a new version that is slow, grows in steps, or never gets ready", () =
     expect(shares.validity.customError).toBe(true);
     change("f-shares", "5 10", "input");
     expect(shares.validity.valid).toBe(true);
-    for (const typed of ["-5, 25, 50", "1.2.3, 50", "5, x, 50", "5-25", ""]) {
+    for (const typed of ["-5, 25, 50", "1.2.3, 50", "5, x, 50", "5-25", "0x10, 50", "1e1, 50", ""]) {
       expect(isSteps(change("f-shares", typed, "input").steps), typed).toBe(false);
       expect(shares.value).toBe(typed);
       expect(shares.getAttribute("aria-invalid"), typed).toBe("true");
@@ -244,6 +244,13 @@ describe("a new version that is slow, grows in steps, or never gets ready", () =
     // Another strategy has no steps, and one step has none.
     expect(change("f-strategy", "blue-green")).toEqual({ ...base, strategy: "blue-green" });
     expect(change("f-strategy", "canary")).toEqual(base);
+  });
+
+  it("keeps the field while a list passes one that has a name", () => {
+    const { get, change } = fields({ ...base, steps: [5, 25] });
+    expect(change("f-shares", "5, 25, 50", "input").steps).toEqual([5, 25, 50]);
+    expect(get("f-shares")).not.toBeNull();
+    expect(change("f-shares", "5, 25, 50, 75", "input").steps).toEqual([5, 25, 50, 75]);
   });
 
   it("shows the list it is given, whatever had been typed", () => {

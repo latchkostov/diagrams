@@ -29,7 +29,10 @@ export function DrillReport({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => setScrolls(el.scrollHeight > el.clientHeight + 1));
+    const observer = new ResizeObserver(() =>
+      // While it has the focus it stays a stop, also when it fits: the focus would be lost with it.
+      setScrolls(el.scrollHeight > el.clientHeight + 1 || el.matches(":focus")),
+    );
     for (const part of [el, ...el.children]) observer.observe(part);
     return () => observer.disconnect();
   }, [empty]);
