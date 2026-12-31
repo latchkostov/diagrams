@@ -63,8 +63,8 @@ Crossings, before → after, as the canvas routes them with estimated card sizes
 | Slowest, 100 components      |        0.47 s |        0.51 s |            0.78 s |        0.03 s |
 
 One boundary at a time (120 in the examples): 5,413 → 5,252. Imports: Mermaid 949 → 928, infrastructure files 695 → 663,
-traces 3,861 → 3,361. Times are the best of three on a Mac
-shared with other work (load 20 on 10 cores); one boundary in an example took up to 0.05 s. Imports weren't timed.
+traces 3,861 → 3,361. Times are the best of three on a Mac shared
+with other work (load 20 on 10 cores); one boundary in an example took up to 0.05 s. Imports weren't timed.
 
 Some have more crossings and are still better overall, as lines that lay on each other now cross:
 
