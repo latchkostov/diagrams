@@ -7,7 +7,7 @@ import { loadScaling } from "../../sim/scalingBridge";
 import { createSimulationRun } from "../../sim/simulation";
 import { LiveController } from "../controller";
 import { compareStrategies } from "./compare";
-import { AFTER_MS, playInSlices, replayByHand } from "./handRun";
+import { AFTER_MS, ownNumbers, playInSlices, replayByHand } from "./handRun";
 
 const shop = data as DiagramFile;
 let controller: LiveController;
@@ -117,6 +117,32 @@ describe("a deployment made by hand", () => {
       undoneMs: window.deploy!.undoneMs! - 5000,
     });
     expect(by["all-at-once"].failed).toBeGreaterThan(by.rolling.failed);
+  });
+
+  it("has a report of its own when a version that had stayed is rolled back by hand later", async () => {
+    const stays: DeployFault = { kind: "deploy", node: "checkout", strategy: "rolling", rate: 0.5, startMs: 500 };
+    const act = (c: LiveController) => c.setFault(stays);
+    const out = play({ 3000: act }, 12_000);
+    expect(out.rollout).toMatchObject({ phase: "done", bad: true });
+    expect((await report(out, stays)).deploy).toMatchObject({ outMs: out.rollout.endedAt });
+    controller.dispose();
+    const undone = play(
+      { 3000: act, 12_000: (c) => c.setFault({ kind: "deploy", node: "checkout", strategy: "undo" }) },
+      25_000,
+    );
+    expect(undone.rollout).toMatchObject({ phase: "undone", startedAt: out.rollout.startedAt });
+    expect(undone.rollout.endedAt).toBeGreaterThan(out.rollout.endedAt!);
+    const { deploy } = await report(undone, stays);
+    expect(deploy).toMatchObject({ undoneMs: undone.rollout.undoneAt, served: undone.rollout.served });
+  });
+
+  it("agrees with the component's own numbers, which do for a run that is too long", async () => {
+    for (const fault of [bad, slow]) {
+      const played = play({ 5000: (c) => c.setFault(fault) }, 16_000);
+      const own = ownNumbers({ fault, startMs: 5000 }, played.rollout);
+      expect((await report(played, fault)).deploy).toMatchObject(own.deploy!);
+      controller.dispose();
+    }
   });
 
   it("isn't played again when that would take too many messages, and stops when nobody wants it any more", async () => {

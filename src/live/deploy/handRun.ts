@@ -2,6 +2,7 @@ import type { DeployFault } from "../../model/faults";
 import type { DrillWindow } from "../../sim/drillReport";
 import type { VerificationContext } from "../../sim/headless";
 import { applyDue, dispatchReplayControl } from "../../sim/replayControls";
+import type { RolloutReadout } from "../../sim/rollout";
 import { requireScalingRuntime } from "../../sim/scalingBridge";
 import { SIM_TICK_MS } from "../../sim/scheduler";
 import { createSimulationRun } from "../../sim/simulation";
@@ -86,6 +87,26 @@ export function replayByHand(
         .report()
         .filter((w) => w.startMs === startMs)
         .at(-1);
+    },
+  };
+}
+
+/** What the component itself counted, for a run that is too long to play again: no callers, no times, no recovery. */
+export function ownNumbers(at: Pick<DrillWindow, "fault" | "startMs">, r: RolloutReadout): DrillWindow {
+  const { served, failed, others, noticedAt, undoneAt, endedAt, cause, slower, unjudged } = r;
+  return {
+    ...at,
+    lost: failed + others,
+    callers: [],
+    deploy: {
+      served,
+      failed,
+      failedAll: failed + others,
+      ...(noticedAt !== undefined && { noticedMs: noticedAt }),
+      ...(undoneAt === undefined ? { outMs: endedAt } : { undoneMs: undoneAt }),
+      ...(cause && { cause }),
+      ...(slower && { slower }),
+      ...(unjudged && { unjudged }),
     },
   };
 }

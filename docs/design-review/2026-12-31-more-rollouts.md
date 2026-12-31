@@ -11,14 +11,27 @@
 - **The share is the real one.** The dialog explains in one sentence whether requests are split exactly or by instance, with
   the number. The card showed the wished-for share for a queue's reader. It now shows the real one.
 - **A typed list is forgiving.** "5, 25, 50", "5% 25% 50%" and "5 25 50" are the same. A list that can't be used says what one looks
-  like, and the last good one is what counts.
+  like, stays in the field, and keeps the dialog from deploying.
 - **The Free play report is the drill report**: same component, words and place. It only adds a way to close it, because the
   run goes on. Closed, it stays closed. A restart or another deployment of the component takes it away.
 - **The comparison stays small.** "Callers gave up" is a column only when somebody did, and "Canary, one step" a row only when there
   were several.
-- **Checked** in the running app at 1280 × 720 and 390 × 844, light and dark, with keyboard and axe in the browser tests.
+- **Checked** in the running production build at 1280 × 720 (light, dark, presentation) and 390 × 844 (light, dark), with
+  keyboard and axe in the browser tests.
+
+## Found in review, and fixed
+
+- **Deploying something else than what was typed.** With "50, 20" in the list, Enter or **Deploy** went out with the last
+  list that could be used. Now neither does anything until the list is right.
+- **The keyboard was lost** when × closed the report. It goes back to the canvas, as it does from a trouble callout.
+- **A wrong reason.** A version rolled back for its errors was also reported to agents as having had too few requests to judge
+  its speed. That is now said only of a version that is out.
+- **A share that flickered** on a component fed by a queue and by direct calls. It now shows the router's share.
+- **A deadline that disappeared.** Picking another speed dropped the `deadlineMs` a file already had.
 
 ## Known limits
 
-On a phone the report waits behind the open Properties sheet, as every note does. It is there once the sheet is closed.
-Which step a canary is at is in the hover text and the event log. On the card only the share changes.
+- On a phone the report waits behind the open Properties sheet, as every note does. It is there once the sheet is closed.
+- In a presentation the report lies over the middle of the diagram, as a finished drill's does, while the run goes on under it.
+  × puts it away.
+- Which step a canary is at is in the hover text and the event log. On the card only the share changes.

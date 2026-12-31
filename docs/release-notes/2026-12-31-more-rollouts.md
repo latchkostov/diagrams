@@ -5,12 +5,13 @@ or 10× slower and one more question appears: **Roll back when it takes** more t
 The card, the event log and the report then say it was rolled back because it was slow, with both times.
 
 - It compares the two versions side by side, so a slow database doesn't get the new version blamed while both run.
-- It needs 20 requests to tell. With fewer the rollout goes on, and the report says there were too few.
+- It needs 20 requests to tell. With fewer the rollout goes on, and once it is out the report says there were too few.
 
 ## A canary in steps
 
 Under **More settings**, a canary can now grow: 5%, 25%, 50% and then the rest, 10% more each time, or your own list. Each step
-is watched before the next, and any of them is undone at once. One step stays the default.
+is watched before the next, and any of them is undone at once. One step stays the default. A list that doesn't rise says what
+one looks like, and nothing is deployed until it does.
 
 The dialog says what share the new version really gets. A router can send it exactly 5%. A queue gives every instance the
 same, so there one new instance beside three old ones gets 25%, whatever the step says. The card now shows that real share

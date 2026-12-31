@@ -267,6 +267,15 @@ describe("a canary in steps", () => {
     expect(seen.filter((s) => s.step?.at === 2).at(-1)).toMatchObject({ fresh: 2, share: 2 / 6 });
   });
 
+  it("shows one steady share when only some of the work comes from a queue", () => {
+    const both = emails();
+    both.edges.push({ id: "place", from: "web", to: "api", kind: "sync", props: { travelMs: 50 } });
+    const { seen } = play({ share: 5, watchMs: 10_000 }, { diagram: both, ms: 12_000 });
+    const shares = seen.filter((s) => s.phase === "canary" && s.served > 5).map((s) => s.share);
+    expect(shares.length).toBeGreaterThan(50);
+    expect(new Set(shares)).toEqual(new Set([0.05]));
+  });
+
   it("plays one step in a list as the share it is", () => {
     const strip = ({ seen }: ReturnType<typeof play>) => seen.map(({ step: _, ...rest }) => rest);
     for (const watchMs of [0, 3000])

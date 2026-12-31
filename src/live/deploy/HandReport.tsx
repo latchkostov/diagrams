@@ -11,7 +11,7 @@ import type { LiveState } from "../controller";
 import { useLive } from "../context";
 import { deployResult } from "../drillWords";
 import { NoteCallout } from "../NoteCallout";
-import { AFTER_MS, playInSlices, replayByHand } from "./handRun";
+import { AFTER_MS, ownNumbers, playInSlices, replayByHand } from "./handRun";
 import { deployStory, seconds } from "./words";
 
 /** Messages one replay may play. */
@@ -76,29 +76,8 @@ export function HandReport({ state, caption }: { state: LiveState; caption?: Ele
       } catch {
         // Too many messages: what the component itself counted has to do.
       }
-      const r = controller.getState().snapshot.nodes[node]?.rollout;
-      if (!r) return;
-      const { served, failed, others, noticedAt, undoneAt } = r;
-      return {
-        key: wanted,
-        context,
-        short: true,
-        window: {
-          ...at,
-          lost: failed + others,
-          callers: [],
-          deploy: {
-            served,
-            failed,
-            failedAll: failed + others,
-            ...(noticedAt !== undefined && { noticedMs: noticedAt }),
-            ...(undoneAt === undefined ? { outMs: endedAt } : { undoneMs: undoneAt }),
-            ...(r.cause && { cause: r.cause }),
-            ...(r.slower && { slower: r.slower }),
-            ...(r.unjudged && { unjudged: r.unjudged }),
-          },
-        },
-      };
+      const rollout = controller.getState().snapshot.nodes[node]?.rollout;
+      return rollout && { key: wanted, context, short: true, window: ownNumbers(at, rollout) };
     };
     void replay().then((report) => {
       if (report && !gone) setTold(report);

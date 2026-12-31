@@ -1,6 +1,16 @@
 # More ways to roll out
 
-A plan, written 2026-12-25, before the code. It follows [Simulating a deployment](deployments.md).
+Planned 2026-12-25, before the code, and updated 2026-12-31 to what shipped. It follows
+[Simulating a deployment](deployments.md). What is left is in the [follow-ups](../backlog/2026-12-25-deployments.md).
+
+| Part                                        | Where                                                         |
+| ------------------------------------------- | ------------------------------------------------------------- |
+| Steps, deadlines and why it was rolled back | `src/sim/rollout.ts`                                          |
+| Measuring both versions, and "too slow"     | `src/sim/rolloutPace.ts`                                      |
+| The dialog                                  | `src/live/deploy/DeployFields.tsx`, `CanarySteps.tsx`         |
+| The report in Free play, and the replay     | `src/live/deploy/HandReport.tsx`, `handRun.ts`                |
+| Compare strategies                          | `src/live/deploy/compare.ts`                                  |
+| Hand-calculated tests                       | `src/sim/rolloutMore.test.ts`, `src/live/deploy/*.test.ts(x)` |
 
 ## What a user gets
 
@@ -42,7 +52,7 @@ ticks of the simulation: less can't be measured.
 
 | Case                                                                     | What happens                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Too few requests                                                         | Under 20 of either version there is no 95th percentile. The rollout goes on, as it does without errors to count, and is judged later if more come. The report says there were too few to judge.                                                                                                                |
+| Too few requests                                                         | Under 20 of either version there is no 95th percentile. The rollout goes on, as it does without errors to count, and is judged later if more come. Once it is out, the report says there were too few to judge.                                                                                                |
 | Slow only while it warms up                                              | The second half of the watch time is fast, so it isn't slow. A warm-up longer than half the watch time is rolled back: watch longer.                                                                                                                                                                           |
 | Everything is slow, because of a dependency                              | While both versions run, both are slow, and nothing happens. Once only the new one runs (blue-green after the switch, all at once, the end of a rolling one), it is compared with what the old one last took, and nothing can tell a slow dependency from a slow version. Real tools have the same blind spot. |
 | The old version stopped before it was measured (all at once, a function) | The component's own response times before the deployment stand in for it. A queue's reader has none, so there it can't be judged, and the report says so.                                                                                                                                                      |
@@ -61,14 +71,19 @@ step is undone at once.
 **A share the instances can't make.** 5% of 3 instances is one instance, and requests are split by a router: it gets exactly
 5%. The dialog says that one instance is the least. A queue has no router, so its readers take turns: one new reader beside
 three old ones takes a quarter, whatever the step says. The dialog says so with the number, and the card shows that share.
-(It showed the setting until now, which was wrong for a queue's readers.)
+(It showed the setting until now, which was wrong for a queue's readers.) A component that gets work both ways shows the
+router's share.
+
+**Your own list** is numbers with anything between them. One that doesn't rise says so and keeps the dialog from deploying,
+instead of quietly going out with the last good one.
 
 **Linear** isn't a strategy of its own: `10, 20 … 90` is the same list, and one more word to learn less.
 
 ## The report in Free play
 
 Free play has no end, so the report comes 2.5 simulated seconds after the deployment is over, when it is clear whether losses
-stopped. It is the note of a finished run, with a way to close it, and the run goes on.
+stopped. It is the note of a finished run, with a way to close it, and the run goes on. Rolled back by hand later, a version
+that had stayed gets a report of its own.
 
 It is made by playing the run so far once more, unseen, with the recorder that saved simulations have. Live already keeps
 what such a replay needs, for Checks. So nothing is added to Live's own work or size, the numbers can't differ from the

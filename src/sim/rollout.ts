@@ -40,8 +40,8 @@ export interface Rollout {
   /** A canary's step (the first is 0), and when that one had its share. */
   step?: number;
   stepAt?: number;
-  /** Its work comes from a queue, which knows no shares: a canary gets it by instance. */
-  pulled?: true;
+  /** All its work so far came from a queue, which knows no shares: a canary gets it by instance. */
+  pulled?: boolean;
   /** How long both versions take: only with a limit for it. */
   pace?: Pace;
   cause?: RolloutCause;
@@ -110,8 +110,8 @@ const share = (r: Rollout, instances = false): number =>
         ? r.weight
         : r.ready[NEW] / (r.ready[OLD] + r.ready[NEW] || 1);
 
-/** Whether a canary's share is one of instances, not of requests. */
-const byInstance = (r: Rollout) => r.phase === "canary" && !r.traffic && !!r.pulled;
+/** Whether a canary's share is one of instances, not of requests, for work that was `pulled` from a queue. */
+const byInstance = (r: Rollout, pulled = false) => r.phase === "canary" && !r.traffic && pulled;
 const judged = (r: Rollout): Judged => ({
   ...(r.cause && { cause: r.cause }),
   ...(r.slower && { slower: r.slower }),
@@ -419,8 +419,8 @@ export function apply(node: Node, fault: DeployFault, now: number, responses?: N
 /** The version that handles this attempt, in turn by their shares, and what it takes. */
 export function take(r: Rollout, work: Work): void {
   // Work pulled from a queue passes no router: a canary gets it by instance.
-  r.pulled = !!work.delivery || undefined;
-  r.credit += share(r, byInstance(r));
+  r.pulled = !!work.delivery && r.pulled !== false;
+  r.credit += share(r, byInstance(r, !!work.delivery));
   const side = r.credit >= 1 - 1e-9 ? NEW : OLD;
   if (side) r.credit -= 1;
   const version = (work.version = r.versions[side]);
@@ -466,7 +466,7 @@ export function readRollout(node: Node): RolloutReadout {
     old: r.traffic ? 0 : r.ready[OLD],
     fresh: r.traffic ? 0 : r.ready[NEW],
     starting: starting(r, r.phase === "undoing" ? OLD : NEW),
-    share: share(r, byInstance(r)),
+    share: share(r, byInstance(r, r.pulled)),
     served,
     failed,
     others: others(node, r),
