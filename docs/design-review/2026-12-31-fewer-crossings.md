@@ -34,7 +34,7 @@ we. Lines on top of each other can't be told apart, and a crossing can.
 ![Notification fan-out after Auto-layout, after](2026-12-31-fewer-crossings/after-notification-fanout-auto.png)
 
 **What it costs.** Boundaries side by side are wider than boundaries on top of each other. On a laptop AWS serverless
-orders fits at 32% where it was 44%, and Payments ledger at 19% where it was 33%. We kept it: at 33% nobody could tell which
+orders fits at 32% where it was 44%, and Payments ledger at 19% where it was 34%. We kept it: at 34% nobody could tell which
 boundary a component was in. A layout that wraps instead of growing wider is in the
 [backlog](../backlog/2026-12-31-fewer-crossings.md).
 
