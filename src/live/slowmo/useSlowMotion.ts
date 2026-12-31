@@ -1,11 +1,18 @@
 import { useLocale } from "../../i18n";
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { createSlowMotionView, type SlowMotionOptions, type SlowMotionView } from "./controller";
-export type { SlowMotionView } from "./controller";
+import type { SlowMotionOptions } from "./controller";
+import { createSlowMotionDoor } from "./door";
+import type { SlowState } from "./session";
+
+export type SlowMotionView = Omit<ReturnType<typeof createSlowMotionDoor>, "update" | "connect"> & {
+  state: SlowState;
+  /** The nodes and edges the replay visits (they stay lit; the rest dims). */
+  path: { nodes: ReadonlySet<string>; edges: ReadonlySet<string> } | null;
+};
 
 /** React renders snapshots and attaches the controller; lifecycle decisions run synchronously in the machine. */
 export function useSlowMotion(opts: SlowMotionOptions): SlowMotionView {
-  const [view] = useState(() => createSlowMotionView(opts));
+  const [view] = useState(() => createSlowMotionDoor(opts));
   useLayoutEffect(() => view.connect(), [view]);
   useLayoutEffect(() => {
     view.update(opts);

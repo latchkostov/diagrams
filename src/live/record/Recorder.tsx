@@ -32,7 +32,7 @@ import {
   type RecordState,
 } from "./recordModel";
 import { fixWebmDuration } from "./webmDuration";
-import type { SlowMotion } from "../slowmo/session";
+import type { SlowSession } from "../slowmo/session";
 
 /** After the run finishes, keep recording this long so the last messages land and "Done" shows. */
 const END_TAIL_MS = 1500;
@@ -64,7 +64,7 @@ export interface RecorderProps {
   /** Presentation mode exists here (the canvas; not the Lab). */
   canPresent: boolean;
   /** Slow motion: while it plays, the one option is to record it from the start. */
-  slowmo?: SlowMotion;
+  slowmo?: SlowSession;
 }
 
 /**

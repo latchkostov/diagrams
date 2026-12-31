@@ -858,7 +858,7 @@ for the Lab and tests.
 
 A paced **replay** of one message's journey (and its fan-out copies), node by node, while live is
 frozen. Code: `src/live/slowmo/` (pure: `script.ts`, `session.ts`, `sampler.ts`, `camera.ts`; drawing:
-`painter.ts`; wiring: `useSlowMotion.ts`). Research and parameters: `docs/research/watchable-simulation.md`.
+`painter.ts`; wiring: `useSlowMotion.ts`, and `door.ts`, which downloads the rest when it is needed). Research and parameters: `docs/research/watchable-simulation.md`.
 
 - **Record first, then replay.** `LiveController.lookAhead()` checkpoints the whole run (the runner's
   checkpoint in a saved simulation, the engine's in free play), the session asks the tracer for the

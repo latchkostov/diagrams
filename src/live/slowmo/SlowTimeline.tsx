@@ -1,9 +1,9 @@
 import type { CSSProperties } from "react";
 import { t, useLocale } from "../../i18n";
-import type { SlowMotion } from "./session";
+import type { SlowSession } from "./session";
 
 /** Replay readouts load on use; play controls, screen-reader captions and Esc stay outside this chunk. */
-export function SlowTimeline({ slow, state: s }: { slow: SlowMotion; state: ReturnType<SlowMotion["getState"]> }) {
+export function SlowTimeline({ slow, state: s }: { slow: SlowSession; state: ReturnType<SlowSession["getState"]> }) {
   useLocale();
   const script = s.script;
   if (!script) return null;

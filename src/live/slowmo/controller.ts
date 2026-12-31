@@ -1,6 +1,8 @@
 // Wires slow motion into the live view: the session (record ahead, then replay), the camera (fit the
-// path once, follow only when it can't be read), the keys (Space, ← →, Esc) and the painter the
+// path once, follow only when it can't be read), the keys (Space, ← →) and the painter the
 // particle renderer draws over its frozen frame. LiveView calls `frame()` from its animation loop.
+// It downloads when slow motion is about to be asked for; ./door.ts stands in for it until then, and owns what both
+// need: Esc, the offer to Retry a failed download, and the subscriptions (`key`, `changed`).
 // The canvas camera moves the view (src/canvas/camera, panePolicy rows W1–W7): slow motion owns it while it
 // runs (owner `slowmo`; a pan by hand gives it up) and supplies the geometry, from camera.ts.
 
@@ -8,44 +10,18 @@ import type { useStoreApi } from "@xyflow/react";
 import type { CameraController } from "../../canvas/camera";
 import type { SummaryStore } from "../../canvas/summary/live";
 import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
-import { isEditableTarget } from "../../editor/shortcuts";
 import type { SimSnapshot } from "../../sim/types";
 import { tracePath } from "../../trace/path";
 import type { LiveController } from "../controller";
 import { LIVE_BAR_SPACE } from "../layout";
 import { TRACE_CARD_FOOTPRINT, TRACE_CARD_TOP } from "../traceCardLayout";
-import { isRecordingActive } from "../record/framing";
 import type { CameraPlan, FlowBox, Insets, View } from "./camera";
+import { slowTraceCard } from "./card";
 import { waitingOverlay, type PaintedLabel, type SlowOverlay } from "./overlay";
 import { slowPainter, slowScript } from "./scriptChunk";
-import { t } from "../../i18n";
-import { retryFailed } from "../../lib/lazyLoad";
-import { notify, toast } from "../../interop/ui/toast";
 import { SlowMotion, type SlowSource, type SlowState } from "./session";
 
 type Store = ReturnType<typeof useStoreApi<FlowNode, DiagramFlowEdge>>;
-
-/** Things that own the keys before slow motion does (menus, dialogs, side panels). */
-const KEY_OWNERS = '[role="menu"], [role="dialog"], [data-testid="sim-panel"], [data-testid="capacity-panel"]';
-const SELECTED = ".react-flow__node.selected, .react-flow__edge.selected";
-
-export interface SlowMotionView {
-  session: SlowMotion;
-  state: SlowState;
-  /** Start slow motion (saves the view to come back to). */
-  start(source: SlowSource): void;
-  /** Back to live: the view and play state from before. */
-  end(): void;
-  /** Called every animation frame: advances the replay and returns the painter to draw over live. */
-  frame(wallMs: number, speed: number): SlowOverlay | undefined;
-  /**
-   * Called at the UI clock (~8 Hz): state for React, test hooks on the canvas. `labels`: the captions
-   * the renderer painted last (in the worker or here).
-   */
-  ui(canvas: HTMLCanvasElement, snap: SimSnapshot, labels: readonly PaintedLabel[]): void;
-  /** The nodes and edges the replay visits (they stay lit; the rest dims). */
-  path: { nodes: ReadonlySet<string>; edges: ReadonlySet<string> } | null;
-}
 
 export interface SlowMotionOptions {
   controller: LiveController;
@@ -59,7 +35,8 @@ export interface SlowMotionOptions {
   capturing: boolean;
 }
 
-export function createSlowMotionView(opts: SlowMotionOptions) {
+/** `unavailable`: the script's download failed, and slow motion is off again (the door offers Retry). */
+export function createSlowMotionView(opts: SlowMotionOptions, unavailable: (source: SlowSource) => void = () => {}) {
   const { controller, store, camera, presenting, reducedMotion, panelOpen, capturing } = opts;
   let live = { reducedMotion, panelOpen, capturing, presenting };
   let plan: CameraPlan | null = null;
@@ -103,11 +80,9 @@ export function createSlowMotionView(opts: SlowMotionOptions) {
 
   const session = new SlowMotion(controller);
   const connecting: (() => (() => void) | undefined)[] = [];
-  /** What a failed script download does while this view is mounted (see below); nothing once it's gone. */
-  let unavailable = (_source: SlowSource): void => {};
   // The script builder needs the screen: where the path's nodes are and how long its edges are.
   session.configure({
-    unavailable: (source) => unavailable(source),
+    unavailable,
     build: (trace, waiting, said) => {
       const diagram = controller.currentDiagram;
       const nodes = tracePath(trace).nodes;
@@ -128,13 +103,7 @@ export function createSlowMotionView(opts: SlowMotionOptions) {
   });
   // SlowMotion.start owns the replay download. Ordinary Live sessions must not schedule it:
   // a late idle prefetch leaves module-preload links behind across otherwise settled Live cycles.
-  connecting.push(() => {
-    const unwatch = session.watch();
-    return () => {
-      unwatch();
-      session.dispose();
-    };
-  });
+  connecting.push(() => () => session.dispose());
   // Leaving live mid-replay: React Flow's root stays (the canvas doesn't), so take the marks off it.
   connecting.push(() => () => {
     const root = store.getState().domNode;
@@ -142,57 +111,18 @@ export function createSlowMotionView(opts: SlowMotionOptions) {
     for (const el of root?.querySelectorAll("[data-slowmo-off]") ?? []) el.removeAttribute("data-slowmo-off");
   });
 
-  const start = (source: SlowSource) => {
+  /** `waited`: it was asked for before this code was here, so live is held already: how live was then. */
+  const start = (source: SlowSource, waited?: { playing: boolean; from: View }) => {
     // Rebuild before saving the camera; a surviving asynchronous capture keeps this checkpoint too.
     controller.flush();
     if (session.getState().status === "off" || session.getState().status === "armed") {
       const [x, y, zoom] = store.getState().transform;
-      before ??= { x, y, zoom };
+      before ??= waited?.from ?? { x, y, zoom };
     }
     // A right-clicked node stays selected otherwise, and Esc would clear that before leaving.
-    store.getState().unselectNodesAndEdges();
-    session.start(source);
+    if (!waited) store.getState().unselectNodesAndEdges();
+    session.start(source, waited?.playing);
   };
-  // A failed script download: the session is back to live; this view offers Retry and owns it. Retry starts through
-  // `start` (camera, selection), and leaving live dismisses the toast and disarms it.
-  connecting.push(() => {
-    let alive = true;
-    let toastId: number | undefined;
-    let waiting: number | undefined;
-    const modalOpen = () => !!document.querySelector('[aria-modal="true"]');
-    const retry = (source: SlowSource) => {
-      if (!alive) return;
-      // A dialog opened meanwhile keeps the keyboard and the screen: slow motion starts once it closes.
-      if (modalOpen()) {
-        waiting = requestAnimationFrame(() => retry(source));
-        return;
-      }
-      start(source);
-    };
-    unavailable = (source) => {
-      if (!alive) return;
-      const active = document.activeElement;
-      // Retry takes the keyboard only from the live view that asked for slow motion, never from a dialog since.
-      const owns =
-        !modalOpen() && (!active || active === document.body || !!active.closest('[data-testid="canvas-wrap"]'));
-      toastId = notify(t("ai.loadFailed"), {
-        kind: "error",
-        action: {
-          label: t("common.retry"),
-          run: () => (retry(source), retryFailed()),
-          testId: "lazy-load-retry",
-          focus: owns,
-        },
-      });
-    };
-    return () => {
-      alive = false;
-      unavailable = () => {};
-      if (waiting !== undefined) cancelAnimationFrame(waiting);
-      if (toastId !== undefined) toast.dismiss(toastId);
-    };
-  });
-  const end = () => session.end();
   session.cameraCommand = (command) => {
     if (command.take) camera.dispatch({ type: "slowmo.take" });
     else if (command.on) camera.dispatch({ type: "slowmo", on: true });
@@ -204,15 +134,15 @@ export function createSlowMotionView(opts: SlowMotionOptions) {
   };
 
   // The engine was rebuilt (restart, a structural edit): slow motion's journey no longer applies.
-  connecting.push(() => {
-    let generation = controller.getState().generation;
-    return controller.subscribe(() => {
-      const g = controller.getState().generation;
-      if (g === generation) return;
-      generation = g;
-      if (session.drop()) before = null;
-    });
-  });
+  let generation = controller.getState().generation;
+  /** Live published. */
+  const changed = () => {
+    session.changed();
+    const g = controller.getState().generation;
+    if (g === generation) return;
+    generation = g;
+    if (session.drop()) before = null;
+  };
 
   // The camera. Slow motion owns the view while it records or replays (panePolicy W1): Live's own refits and
   // narration leave it alone, and ending it gives the view back (W2). Each take, and each change of its room
@@ -243,41 +173,24 @@ export function createSlowMotionView(opts: SlowMotionOptions) {
     });
   });
 
-  // Keys: Space plays / pauses, ← → step hop by hop, Esc goes back to live. Menus, dialogs, panels,
-  // text fields and a recording keep theirs; a selection is cleared before Esc leaves.
-  connecting.push(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const status = session.getState().status;
-      if (status === "off" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
-      const t = e.target;
-      // Text fields keep their keys; a slider (the replay's timeline) doesn't, so Esc still leaves.
-      const slider = t instanceof HTMLInputElement && t.type === "range";
-      if ((isEditableTarget(t) && !(slider && e.key === "Escape")) || document.querySelector(KEY_OWNERS)) return;
-      if (e.key === "Escape") {
-        if (isRecordingActive() || document.querySelector(SELECTED)) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        session.escape();
-        return;
-      }
-      if (status !== "on") return;
-      const inControl = t instanceof Element && !!t.closest('select, input, a, [role="separator"]');
-      if (
-        (e.key === " " || e.code === "Space") &&
-        !(t instanceof Element && t.closest('button, select, a, [role="separator"]'))
-      ) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (!e.repeat) session.toggle();
-      } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && !inControl) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        session.step(e.key === "ArrowRight" ? 1 : -1);
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  });
+  /** A key the door gives slow motion: Space plays / pauses, ← → step hop by hop. */
+  const key = (e: KeyboardEvent) => {
+    if (!session.on) return;
+    const t = e.target;
+    const inControl = t instanceof Element && !!t.closest('select, input, a, [role="separator"]');
+    if (
+      (e.key === " " || e.code === "Space") &&
+      !(t instanceof Element && t.closest('button, select, a, [role="separator"]'))
+    ) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) session.toggle();
+    } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && !inControl) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      session.step(e.key === "ArrowRight" ? 1 : -1);
+    }
+  };
 
   const frame = (wallMs: number, speed: number): SlowOverlay | undefined => {
     const painter = painterNow();
@@ -318,12 +231,7 @@ export function createSlowMotionView(opts: SlowMotionOptions) {
     return painter;
   };
 
-  const ui = (canvas: HTMLCanvasElement, snap: SimSnapshot, labels: readonly PaintedLabel[]) => {
-    // Test hooks: the frozen clock and a checksum of the background dots, and slow motion's state.
-    canvas.dataset.simTime = String(snap.time);
-    let sum = 0;
-    for (const p of snap.particles) sum = (sum + p.id * 7 + Math.round(p.progress * 1000)) % 1_000_000_007;
-    canvas.dataset.particleSum = String(sum);
+  const ui = (canvas: HTMLCanvasElement, _snap: SimSnapshot, labels: readonly PaintedLabel[]) => {
     if (import.meta.env.DEV || import.meta.env.VITE_E2E === "1") canvas.dataset.slowmoMachine = session.machineState;
     slowScript()?.publishReplay(canvas, labels, store.getState().domNode, session, plan?.mode ?? "", () =>
       painterNow().reset(),
@@ -333,7 +241,9 @@ export function createSlowMotionView(opts: SlowMotionOptions) {
   return {
     session,
     start,
-    end,
+    changed,
+    card: (state: SlowState) => slowTraceCard(state, session, () => session.end()),
+    key,
     frame,
     ui,
     update(next: SlowMotionOptions) {
@@ -354,3 +264,6 @@ export function createSlowMotionView(opts: SlowMotionOptions) {
     },
   };
 }
+
+/** Slow motion in the canvas, as the door holds it once its code is here. */
+export type SlowView = ReturnType<typeof createSlowMotionView>;

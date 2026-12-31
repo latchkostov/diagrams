@@ -5,6 +5,7 @@ import { useStoreApi } from "@xyflow/react";
 import { useEffect } from "react";
 import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
 import { actionRegistry, builtinSections } from "../../editor/actions";
+import { preloadSlowMotion } from "../slowmo/door";
 import { liveActions, liveMutationGuard } from "../liveActions";
 import { suggestedMessageType } from "../storm";
 import type { CapacityInputs } from "./useCapacityInputs";
@@ -40,7 +41,9 @@ export function useLiveContextMenu({
   useEffect(
     () =>
       interaction?.subscribe(() => {
-        if (interaction.menu?.kind === "context") SimPanel.preload();
+        if (interaction.menu?.kind !== "context") return;
+        SimPanel.preload();
+        preloadSlowMotion();
       }),
     [interaction],
   );

@@ -1,4 +1,5 @@
 import { defineMachine, type Transition } from "../../lib/machine";
+import { SLOW_OFF } from "./door";
 import type { SlowSource, SlowState } from "./session";
 import type { SlowScript } from "./script";
 import type { MessageTrace } from "../../sim/types";
@@ -31,21 +32,7 @@ export type SlowCommand =
   | { type: "camera"; on: boolean; take?: boolean; restore?: boolean }
   | { type: "speed"; speed: number };
 
-export const slowInitial: SlowMachineState = {
-  value: "idle",
-  epoch: 0,
-  status: "off",
-  playing: false,
-  t: 0,
-  script: null,
-  trace: null,
-  take: 0,
-  activeRows: [],
-  real: 0,
-  caption: "",
-  done: false,
-  loading: false,
-};
+export const slowInitial: SlowMachineState = { ...SLOW_OFF, value: "idle", epoch: 0 };
 const clear = (s: SlowMachineState): SlowMachineState => ({ ...slowInitial, epoch: s.epoch + 1, take: s.take });
 const current = (s: SlowMachineState, e: { epoch: number }) => s.epoch === e.epoch;
 const exit: Transition<SlowMachineState, SlowEvent, SlowCommand> = {
