@@ -17,7 +17,7 @@ Planned 2026-12-25, before the code, and updated 2026-12-31 to what shipped. It 
 1. **A slow version is rolled back too.** Pick a version that is 2×, 5× or 10× slower, and the dialog asks one more
    thing: "Roll back when it takes" more than 1.5×, 2× or 3× as long as the old one, or never. The card, the event log and
    the report say it was rolled back **because it was slow**, with both times.
-2. **A canary in steps.** Under More settings, "How it grows": one step (as before), 5% → 25% → 50%, 10% more each time,
+2. **A canary in steps.** Under More settings, "Canary steps": one step (as before), 5% → 25% → 50%, 10% more each time,
    or your own list. The watch time is the pause at every step.
 3. **A report after a deployment made by hand** in Free play: the same words in the same place as after a saved
    simulation, with Compare strategies.
