@@ -35,7 +35,7 @@ export interface ScalingRuntime {
   shift(f: Fleet, duration: number): void;
   /** Only a run with faults needs these two, so they come with the policies: a new version of a component going out
    * (./rollout.ts), and what each fault of a timeline cost (./drillReport.ts). */
-  rollout: Pick<typeof import("./rollout"), "apply" | "tick" | "take" | "pace" | "readRollout">;
+  rollout: Pick<typeof import("./rollout"), "apply" | "tick" | "take" | "handled" | "pace" | "readRollout">;
   drills: typeof import("./drillReport").createDrillRecorder;
 }
 let installed: ScalingRuntime | undefined;

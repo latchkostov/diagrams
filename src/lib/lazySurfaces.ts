@@ -55,6 +55,7 @@ export const lazySurfaces = [
   ["live.deploy", names ? "DeployDialog" : "", names ? "live/deploy/DeployDialog" : "", "skip"],
   ["live.rollout", names ? "RolloutChip" : "", names ? "live/deploy/RolloutChip" : "", "await"],
   ["live.deploy-report", names ? "DeployReport" : "", names ? "live/deploy/DeployReport" : "", "skip"],
+  ["live.hand-report", names ? "HandReport" : "", names ? "live/deploy/HandReport" : "", "skip"],
   ["live.note", names ? "NoteCallout" : "", names ? "live/NoteCallout" : "", "await"],
   ["live.sequence", names ? "SequenceDialog" : "", names ? "live/SequenceDialog" : "", "skip"],
   ["live.recorder", names ? "Recorder" : "", names ? "live/record/Recorder" : "", "skip"],

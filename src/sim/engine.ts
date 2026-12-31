@@ -2344,10 +2344,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   function fail(node: Node, work: Work, retry: RetryDisposition): void {
     if (retry !== "inplace") finishResident(node, work);
     endWork(work, false);
-    if (work.version && node.status !== "down") {
-      work.version.served += dotsOf(work.message);
-      work.version.failed += dotsOf(work.message);
-    }
+    if (work.version && node.status !== "down")
+      requireScalingRuntime().rollout.handled(node.rollout!, work, dotsOf(work.message), true);
     // Another attempt may get the other one.
     const injected = !!work.version?.rate;
     work.version = undefined;
@@ -2614,7 +2612,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   function complete(node: Node, work: Work): void {
     endWork(work, true);
-    if (work.version) work.version.served += dotsOf(work.message);
+    if (work.version) requireScalingRuntime().rollout.handled(node.rollout!, work, dotsOf(work.message));
     if (!node.cache && work.responseAt !== undefined)
       recordLatency(
         (node.responseLatency ??= createLatencyRecorder()),
@@ -4486,6 +4484,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
                 ? value.rate
                 : value;
       if (previous && magnitude(previous) === magnitude(fault)) return;
+      const before = deployed?.responseLatency;
       if (latencySinceFault) {
         if (LUCK) opts.paths?.reset();
         latencyBudget = createLatencyBudget();
@@ -4506,7 +4505,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         const edge = faultEdges.get(fault.edge)!;
         edge.cut = fault.cut;
       } else if (fault.kind === "deploy") {
-        requireScalingRuntime().rollout.apply(deployed!, (faults.get(key) ?? fault) as DeployFault, time);
+        requireScalingRuntime().rollout.apply(deployed!, (faults.get(key) ?? fault) as DeployFault, time, before);
       } else if (fault.kind === "fail") {
         nodes.get(fault.node)!.faultRate = fault.rate || undefined;
       } else if (fault.kind === "boundary") {

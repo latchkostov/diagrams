@@ -73,8 +73,9 @@ against the real one.
 6. **Newer traces on the same diagram.** **Done:** open a newer trace file on a diagram you already have, see what changed
    and choose what to take over; its layout, names and simulations stay ([plan](research/traces-update.md),
    [follow-ups](backlog/2026-12-25-newer-traces.md)).
-7. **More ways to roll out.** Roll back on slowness too, more steps for a canary, and a report for a deployment made by
-   hand ([follow-ups](backlog/2026-12-25-deployments.md)).
+7. **More ways to roll out.** **Done:** roll back on slowness too, more steps for a canary, versions that never get ready,
+   and a report for a deployment made by hand ([how it works](research/more-rollouts.md),
+   [what is left](backlog/2026-12-25-deployments.md)).
 8. **Fewer crossings** when boundaries are collapsed, and in tidy layouts
    ([follow-ups](backlog/2026-12-24-collapse-boundaries.md)).
 

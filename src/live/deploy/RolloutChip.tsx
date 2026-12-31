@@ -28,7 +28,11 @@ export function RolloutChip({ id, name, rollout: r }: { id: string; name: string
   const share = plainPercent(Math.round(r.share * 100));
   const words = !moving
     ? r.phase === "undone"
-      ? t("deploy.chipUndone")
+      ? r.cause === "slow"
+        ? t("deploy.chipSlow")
+        : r.cause
+          ? t("deploy.chipStuck")
+          : t("deploy.chipUndone")
       : r.bad
         ? t("deploy.chipBad")
         : t("deploy.chipOut")
@@ -41,7 +45,11 @@ export function RolloutChip({ id, name, rollout: r }: { id: string; name: string
           : t("deploy.chipTraffic", { share });
   const status =
     r.phase === "undone"
-      ? t("deploy.statusUndone", { name })
+      ? r.cause === "slow"
+        ? t("deploy.statusSlow", { name })
+        : r.cause
+          ? t("deploy.statusStuck", { name })
+          : t("deploy.statusUndone", { name })
       : r.phase === "undoing"
         ? t("deploy.statusUndoing", { name })
         : r.phase === "done"
@@ -56,7 +64,10 @@ export function RolloutChip({ id, name, rollout: r }: { id: string; name: string
         className={`lv-metric lv-rollout${r.failed > 0 && r.phase !== "undone" ? " is-failover" : ""}`}
         data-testid={`node-rollout-${id}`}
         data-phase={r.phase}
-        title={t("deploy.chipServed", { served: Math.round(r.served), failed: Math.round(r.failed) })}
+        title={[
+          t("deploy.chipServed", { served: Math.round(r.served), failed: Math.round(r.failed) }),
+          ...(r.step ? [t("deploy.chipStep", { at: r.step.at, total: r.step.of })] : []),
+        ].join(" ")}
       >
         {moving && pips.length > 0 && (
           <span className="lv-rollout-pips" aria-hidden>

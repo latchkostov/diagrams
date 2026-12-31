@@ -1,4 +1,4 @@
-import { faultTarget } from "../model/faults";
+import { faultTarget, isSteps } from "../model/faults";
 import { canCutLink } from "../model/faultRuntime";
 import { t } from "../i18n";
 // Warnings for a simulation against the diagram it runs on. The runner ignores unknown node ids,
@@ -116,6 +116,8 @@ export function simulationFieldErrors(sim: Simulation, diagram: DiagramFile): Si
           : faultTargets(diagram, a.fault.kind).some((n) => n.id === faultTarget(a.fault)),
       );
       const fault = a.fault;
+      if (fault.kind === "deploy" && fault.steps && !isSteps(fault.steps))
+        add(`${id}-deploy-shares`, label(t("deploy.ownProblem")));
       if (fault.kind === "purge" && fault.rule !== undefined) {
         const table = effective?.table;
         if (!(fault.rule === "" ? table?.default : table?.rules.some((r) => r.id === fault.rule)))

@@ -26,6 +26,8 @@ const chips: Record<string, RolloutReadout> = {
   traffic: { ...rollout, strategy: "canary", phase: "canary", old: 0, fresh: 0, starting: 0, share: 0.1 },
   undoing: { ...rollout, phase: "undoing", old: 1, fresh: 3, served: 400, failed: 200 },
   undone: { ...rollout, phase: "undone", old: 4, fresh: 0, starting: 0, share: 0, endedAt: 9000 },
+  slow: { ...rollout, phase: "undone", old: 4, fresh: 0, starting: 0, share: 0, cause: "slow", endedAt: 9000 },
+  stuck: { ...rollout, phase: "undone", old: 4, fresh: 0, starting: 0, share: 0, cause: "stuck", endedAt: 9000 },
   bad: { ...rollout, phase: "done", old: 0, fresh: 4, starting: 0, share: 1, bad: true, endedAt: 9000 },
   fine: { ...rollout, phase: "done", old: 0, fresh: 4, starting: 0, share: 1, endedAt: 9000 },
 };
@@ -52,10 +54,18 @@ const windows = [
     deploy: { served: 297, failed: 147, failedAll: 514, noticedMs: 13_000, undoneMs: 16_000 },
   }),
   deployment({
-    fault: { kind: "deploy", node: "worker", strategy: "rolling", rate: 0.1 },
-    endMs: undefined,
-    recoveredMs: undefined,
-    deploy: { served: 900, failed: 88, failedAll: 88, outMs: 14_000 },
+    fault: { kind: "deploy", node: "worker", strategy: "canary", factor: 5, rollbackSlower: 1.5, steps: [5, 25, 50] },
+    lost: 12,
+    deploy: {
+      served: 40,
+      failed: 0,
+      failedAll: 0,
+      noticedMs: 13_000,
+      undoneMs: 13_000,
+      cause: "slow",
+      slower: { fresh: 1240, old: 250 },
+      elsewhere: [{ node: "caller", lost: 12, gaveUp: 12 }],
+    },
   }),
 ];
 

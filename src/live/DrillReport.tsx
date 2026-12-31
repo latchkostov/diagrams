@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import "../styles/drill-report.css";
 import { t } from "../i18n";
 import type { DiagramFile } from "../model/types";
@@ -22,10 +22,31 @@ export function DrillReport({
   context?: () => VerificationContext;
 }) {
   const heading = useId();
-  if (!windows.length) return null;
+  const ref = useRef<HTMLElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  const empty = !windows.length;
+  // Longer than its place, as with a comparison in it: the keyboard has to reach it to scroll it.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() =>
+      // While it has the focus it stays a stop, also when it fits: the focus would be lost with it.
+      setScrolls(el.scrollHeight > el.clientHeight + 1 || el.matches(":focus")),
+    );
+    for (const part of [el, ...el.children]) observer.observe(part);
+    return () => observer.disconnect();
+  }, [empty]);
+  if (empty) return null;
   const shown = windows.slice(0, DRILL_REPORT_ROWS);
   return (
-    <section className="lv-drill-report" aria-labelledby={heading} data-testid="live-drill-report">
+    <section
+      ref={ref}
+      className="lv-drill-report"
+      aria-labelledby={heading}
+      data-testid="live-drill-report"
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={scrolls ? 0 : undefined}
+    >
       <h3 className="lv-drill-title" id={heading}>
         {t("fault.reportTitle")}
       </h3>

@@ -48,8 +48,19 @@
 .lv-deploy > .lv-deploy-hint {
   margin-top: -4px;
 }
-.lv-deploy-more + .lv-deploy-hint {
+.lv-deploy-more ~ .lv-deploy-hint {
   margin-top: 8px;
+}
+.lv-deploy-hint:empty {
+  display: none;
+}
+.lv-deploy-wrong {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--status-down);
+}
+.lv-deploy input[aria-invalid="true"] {
+  border-color: var(--status-down);
 }
 @media (pointer: coarse) {
   .lv-deploy select,
@@ -138,5 +149,39 @@
 @media (pointer: coarse) {
   .lv-deploy-compare {
     min-height: 44px;
+  }
+}
+
+/* The report of a deployment made by hand has a button to close it, because the run goes on. On a phone it looks like the
+   one that closes the sheet (live.css). */
+.lv-note.is-docked:not(.is-expanded):has(> .lv-note-close) {
+  position: relative;
+}
+.lv-note-close + .lv-note-text {
+  padding-inline-end: 48px;
+}
+@media (min-width: 640px) {
+  .lv-note-close {
+    position: absolute;
+    inset-inline-end: 8px;
+    inset-block-start: 8px;
+    inline-size: 30px;
+    block-size: 30px;
+    border: 0;
+    border-radius: 7px;
+    color: var(--text-2);
+    background: transparent;
+    font-size: 18px;
+    line-height: 1;
+  }
+  .lv-note-close:hover {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+}
+@media (min-width: 640px) and (pointer: coarse) {
+  .lv-note-close {
+    inline-size: 44px;
+    block-size: 44px;
   }
 }
