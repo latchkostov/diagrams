@@ -25,7 +25,6 @@ const canvas = (page: Page) => page.getByTestId("live-canvas");
 const play = (page: Page) => page.getByTestId("live-play");
 const retry = (page: Page) => page.getByTestId("lazy-load-retry");
 const inMenu = (page: Page) => page.evaluate(() => !!document.activeElement?.closest('[role="menu"]'));
-
 async function openMenu(page: Page, node: string) {
   await waitForCameraIdle(page);
   await page.getByTestId(`node-${node}`).click({ button: "right" });
@@ -182,10 +181,13 @@ test("a submenu opened by keyboard before its rows says so, then has them with t
     await page.keyboard.press("ArrowRight");
     await expect(item(page, "sim.inject:loading")).toHaveText("Loading…");
     expect(await inMenu(page)).toBe(true);
+    const list = await page.evaluateHandle(() => document.activeElement);
     submenus.release();
     await expect(item(page, "sim.inject:1")).toHaveClass(/is-active/);
     await expect(item(page, "sim.inject:loading")).toHaveCount(0);
     expect(await inMenu(page)).toBe(true);
+    // The same list all along: one that is made anew would lose a key pressed in between.
+    expect(await list.evaluate((el) => el === document.activeElement)).toBe(true);
     await page.keyboard.press("ArrowLeft");
     await expect(item(page, "sim.inject:1")).toHaveCount(0);
     await expect(item(page, "sim.inject")).toBeVisible();
@@ -206,7 +208,8 @@ test("a blocked submenu offers Retry in its place, which keeps the menu open and
   await openMenu(page, "payments");
   await item(page, "sim.behaviour").click();
   const again = item(page, "sim.behaviour:loading");
-  await expect(again).toHaveText("Retry");
+  await expect(again).toContainText("Retry");
+  await expect(again).toContainText("couldn't be downloaded");
   await expect(retry(page)).toHaveCount(0);
   submenus.fail = false;
   await again.click();
@@ -226,32 +229,118 @@ test("a blocked submenu offers Retry in its place, which keeps the menu open and
   await expect(page.getByTestId("live-events")).toBeVisible();
 });
 
-test("Ctrl+K lists the submenus' commands once they arrive, and a blocked download offers Retry", async ({ page }) => {
+test("Ctrl+K lists the submenus' commands once they arrive, and says there when they don't, with Retry", async ({
+  page,
+}) => {
   const submenus = await holdChunk(page, SUBMENUS);
   submenus.fail = true;
   await openKafka(page);
   await page.getByTestId("node-payments").click();
   await page.keyboard.press("ControlOrMeta+k");
-  await page.getByTestId("command-input").fill("Take down");
-  await expect.poll(submenus.requested).toBe(true);
+  const search = page.getByTestId("command-input");
+  await search.fill("Take down");
   const kill = page.getByTestId("command-item-action:sim.kill");
+  const again = page.getByTestId("command-palette-feedback").getByTestId("lazy-load-retry");
+  await expect(again).toBeVisible();
   await expect(kill).toHaveCount(0);
-  // A notification waits for the palette to close, as ever.
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("command-palette")).toHaveCount(0);
-  await expect(retry(page)).toBeVisible();
+  // Inside the palette, above its footer.
+  const box = await again.boundingBox();
+  const palette = await page.getByTestId("command-palette").boundingBox();
+  if (!box || !palette) throw new Error("The palette has no place");
+  expect(box.y + box.height).toBeLessThanOrEqual(palette.y + palette.height);
   submenus.fail = false;
-  await retry(page).click();
-  await page.keyboard.press("ControlOrMeta+k");
-  await page.getByTestId("command-input").fill("Take down");
+  await page.keyboard.press("Tab");
+  await again.focus();
+  await page.keyboard.press("Enter");
+  await expect(again).toHaveCount(0);
+  await expect(search).toBeFocused();
   await expect(kill).toHaveCount(0);
   // It arrives while the palette is open: listed at once, and the typing stays.
   submenus.release();
   await expect(kill).toBeVisible();
-  await expect(page.getByTestId("command-input")).toHaveValue("Take down");
+  await expect(search).toHaveValue("Take down");
   await kill.click();
   await expect(page.getByTestId("node-badge-payments")).toHaveAttribute("data-status", "down");
 });
+
+test("a menu opened after Ctrl+K failed keeps its own failure in the menu", async ({ page }) => {
+  const submenus = await holdChunk(page, SUBMENUS);
+  submenus.fail = true;
+  await openKafka(page);
+  await page.getByTestId("node-payments").click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(retry(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("command-palette")).toHaveCount(0);
+  await openMenu(page, "payments");
+  await item(page, "sim.behaviour").click();
+  await expect(item(page, "sim.behaviour:loading")).toContainText("Retry");
+  await expect(retry(page)).toHaveCount(0);
+});
+
+test("slow motion's old Retry goes when it starts another way", async ({ page }) => {
+  const slow = await holdChunk(page, SLOW);
+  slow.fail = true;
+  await openKafka(page);
+  await askForSlowMotion(page);
+  await expect(retry(page)).toBeVisible();
+  slow.fail = false;
+  slow.release();
+  await askForSlowMotion(page);
+  await expect(canvas(page)).toHaveAttribute("data-slowmo", "playing");
+  await expect(retry(page)).toHaveCount(0);
+});
+
+test("a component selected while slow motion downloads doesn't take the first Esc", async ({ page }) => {
+  const slow = await holdChunk(page, SLOW);
+  try {
+    await openKafka(page);
+    await askForSlowMotion(page);
+    await expect(page.getByTestId("slowmo-loading")).toBeVisible();
+    await waitForCameraIdle(page);
+    await page.getByTestId("node-payments").click();
+    slow.release();
+    await expect(canvas(page)).toHaveAttribute("data-slowmo", "playing");
+    await page.keyboard.press("Escape");
+    await expect(canvas(page)).not.toHaveAttribute("data-slowmo", /./);
+    await expect(play(page)).toHaveAttribute("data-state", "playing");
+  } finally {
+    slow.release();
+  }
+});
+
+for (const when of ["while it downloads", "before Retry"] as const)
+  for (const what of ["a fix", "saving the inputs"] as const)
+    test(`${what} asked for in one simulation is not made in Free play chosen ${when}`, async ({ page }) => {
+      const edits = await holdChunk(page, EDITS);
+      try {
+        await gotoLive(page, `${KAFKA}&traffic=0&sim=black-friday&paused=1`);
+        await page.getByTestId("live-capacity").click();
+        // 3×: Payments service falls behind, and there is something to fix and to save.
+        await page.getByTestId("capacity-traffic-mult").fill("14");
+        await expect(page.getByTestId("capacity-dirty")).toBeVisible();
+        const ask = page.getByTestId(what === "a fix" ? "bottleneck-apply" : "capacity-save");
+        await ask.first().click();
+        if (when === "before Retry") {
+          edits.fail = true;
+          edits.release();
+          await expect(retry(page)).toBeVisible();
+          edits.fail = false;
+        }
+        const picker = page.getByTestId("live-sim-picker");
+        await picker.focus();
+        await picker.selectOption("");
+        await expect(picker).toHaveValue("");
+        await expect(picker).toBeFocused();
+        if (when === "before Retry") await retry(page).click();
+        else edits.release();
+        await expect(page.getByTestId("toast")).toContainText("Not done");
+        // Nothing changed: there is nothing to undo.
+        await expect(page.getByTestId("undo-button")).toBeDisabled();
+      } finally {
+        edits.release();
+      }
+    });
 
 test("Inputs applies and saves once its code is here: held it waits, blocked it offers Retry, never twice", async ({
   page,

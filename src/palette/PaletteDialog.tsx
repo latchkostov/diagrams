@@ -85,6 +85,7 @@ export function PaletteDialog({
   const locale = useLocale();
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const itemRefs = useRef(new Map<string, HTMLDivElement>());
@@ -182,7 +183,7 @@ export function PaletteDialog({
     );
     const wasInert = background.map((c) => c.inert);
     for (const c of background) c.inert = true;
-    const closeLayer = openModalLayer(el, { opener: previousFocus });
+    const closeLayer = openModalLayer(el, { opener: previousFocus, feedback: feedback.current });
     let focusFrame: number | undefined;
     const focusSearch = () => {
       const search = input.current;
@@ -205,6 +206,10 @@ export function PaletteDialog({
       closeLayer();
     };
   }, []);
+
+  // After the layer above is open: a failure shows in it.
+  const prepare = host.session?.prepare;
+  useEffect(() => prepare?.(), [prepare]);
 
   const run = (c: Command | undefined) => {
     if (!c || c.disabled) return;
@@ -415,6 +420,12 @@ export function PaletteDialog({
             </div>
           )}
         </div>
+        <div
+          ref={feedback}
+          className="ix-dialog-feedback"
+          data-feedback="inline"
+          data-testid="command-palette-feedback"
+        />
         <footer className="cmdk-foot">
           <span className="cmdk-keys" aria-hidden>
             <kbd>↑</kbd>

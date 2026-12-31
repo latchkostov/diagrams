@@ -7,6 +7,7 @@ import { emptyInputs } from "../playbackInputs";
 import { useLiveState } from "../context";
 import { LiveController } from "../controller";
 import { liveMutationGuard } from "../liveActions";
+import { listLiveSubmenus } from "../submenus";
 import type { SlowMotionView } from "../slowmo/useSlowMotion";
 import { useTraceState } from "./useTraceSpotlight";
 import { liveDiagramReader } from "../diagramReader";
@@ -171,6 +172,7 @@ export function useLiveSessionBridge({
     controller.getState,
     controller.subscribe,
     slow.session,
+    listLiveSubmenus,
   );
 }
 

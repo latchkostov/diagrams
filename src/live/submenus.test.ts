@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { t } from "../i18n";
 import type { ActionContext, MenuItem } from "../editor/actions";
 import type { LiveActionsHost } from "./liveActions";
 
@@ -7,8 +8,9 @@ import type { LiveActionsHost } from "./liveActions";
 const net = vi.hoisted(() => ({
   pending: [] as { resolve: () => void; reject: () => void }[],
   notify: vi.fn((_text: string, _options: { action: { run(): void } }) => 1),
+  dismiss: vi.fn(),
 }));
-vi.mock("../interop/ui/toast", () => ({ notify: net.notify, toast: { dismiss: vi.fn() } }));
+vi.mock("../interop/ui/toast", () => ({ notify: net.notify, toast: { dismiss: net.dismiss } }));
 vi.mock("./liveSubmenus", () => ({
   liveSubmenus: (_host: unknown, which: string) => [{ type: "item", id: `sim.${which}:row`, label: which }],
 }));
@@ -29,10 +31,10 @@ const host = {} as LiveActionsHost;
 const menu = { target: "node", nodeId: "n" } as ActionContext;
 const palette = { ...menu, surface: "palette" } as ActionContext;
 const load = async () => {
-  const { lazySubmenus, preloadLiveSubmenus, forgetLiveSubmenus } = await import("./submenus");
+  const { lazySubmenus, preloadLiveSubmenus, listLiveSubmenus, forgetLiveSubmenus } = await import("./submenus");
   const { actionRegistry } = await import("../editor/actions");
   const rows = (ctx: ActionContext) => lazySubmenus(host, "fault", ctx) as MenuItem[];
-  return { rows, preloadLiveSubmenus, forgetLiveSubmenus, refreshed: actionRegistry.refreshed };
+  return { rows, preloadLiveSubmenus, listLiveSubmenus, forgetLiveSubmenus, refreshed: actionRegistry.refreshed };
 };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 beforeEach(() => {
@@ -58,7 +60,8 @@ it("a failed download offers Retry in the submenu, without a toast; the next men
   net.pending[0].reject();
   await vi.waitFor(() => expect(refreshed()).toBe(1));
   const [retry] = rows(menu);
-  expect(retry).toMatchObject({ label: "Retry", disabled: false });
+  // The row says what failed too: it is what a screen reader reads out.
+  expect(retry).toMatchObject({ label: "Retry", hint: t("ai.loadFailed"), disabled: false });
   // Reading the rows again isn't another attempt.
   expect(net.pending).toHaveLength(1);
   expect(net.notify).not.toHaveBeenCalled();
@@ -87,19 +90,35 @@ it("the palette leaves out what isn't here, and a toast offers Retry for as long
   expect(refreshed()).toBe(2);
 });
 
-it("opening the palette again after a failure tries again, even once its toast has gone", async () => {
+it("opening the palette tries again after a failure, whose offer it takes back", async () => {
+  const { rows, refreshed, listLiveSubmenus } = await load();
+  listLiveSubmenus();
+  rows(palette);
+  expect(net.pending).toHaveLength(1);
+  net.pending[0].reject();
+  await vi.waitFor(() => expect(refreshed()).toBe(1));
+  expect(rows(palette)).toEqual([]);
+  expect(net.pending).toHaveLength(1);
+  listLiveSubmenus();
+  expect(net.dismiss).toHaveBeenCalled();
+  expect(net.pending).toHaveLength(2);
+  net.pending[1].resolve();
+  await vi.waitFor(() => expect(rows(palette)).toMatchObject([{ id: "sim.fault:row" }]));
+});
+
+it("a menu after the palette keeps its failure to itself, for as long as it is open", async () => {
+  const { rows, refreshed, preloadLiveSubmenus } = await load();
+  rows(palette);
+  net.pending[0].reject();
+  await vi.waitFor(() => expect(net.notify).toHaveBeenCalledTimes(1));
+  preloadLiveSubmenus();
+  net.pending[1].reject();
+  await vi.waitFor(() => expect(refreshed()).toBe(2));
+  expect(net.notify).toHaveBeenCalledTimes(1);
+  // No timer takes the row back to loading.
   vi.useFakeTimers();
-  try {
-    const { rows, refreshed } = await load();
-    rows(palette);
-    net.pending[0].reject();
-    await vi.waitFor(() => expect(refreshed()).toBe(1));
-    expect(rows(palette)).toEqual([]);
-    expect(net.pending).toHaveLength(1);
-    vi.advanceTimersByTime(1000);
-    expect(rows(palette)).toEqual([]);
-    expect(net.pending).toHaveLength(2);
-  } finally {
-    vi.useRealTimers();
-  }
+  vi.advanceTimersByTime(60_000);
+  vi.useRealTimers();
+  expect(rows(menu)).toMatchObject([{ label: "Retry", disabled: false }]);
+  expect(net.pending).toHaveLength(2);
 });

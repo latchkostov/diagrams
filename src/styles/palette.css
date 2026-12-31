@@ -202,6 +202,12 @@
   color: var(--text-3);
 }
 
+/* What failed to download shows between the list, which gives up the room, and the footer. */
+.cmdk [data-feedback="inline"] > .ix-toast[data-layer="dialog"] {
+  flex: none;
+  margin: 0 var(--sp-3) var(--sp-2);
+}
+
 .cmdk-foot {
   display: flex;
   align-items: center;
