@@ -32,6 +32,7 @@ const DECIDED: Record<string, Decision> = {
   "useFloatingPlacement.ts": "card",
   // A message in slow motion, hop by hop. A hop inside a card is said on the card.
   "slowmo/controller.ts": "card",
+  "slowmo/door.ts": "with the component", // Whether something drawn is selected, which Esc clears first.
   "slowmo/browser.ts": "with the component",
   "traceCardLayout.ts": "card",
   // A click while the simulation editor asks for a component: a card opens (SummaryLayer), to pick from.
@@ -48,7 +49,7 @@ const DECIDED: Record<string, Decision> = {
   // A cache's origin, from the menu of the cache.
   "cacheOriginMenu.ts": "opens",
   // Names and settings from the document. One that adds or connects says "Expand all to move, add or connect things".
-  "session/useCapacityInputs.ts": "whole diagram",
+  "liveEdits.ts": "whole diagram",
   "session/useLiveFixes.ts": "whole diagram",
   "addConsumer.ts": "whole diagram",
   "threadFixes.ts": "whole diagram",
