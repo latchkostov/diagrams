@@ -7,6 +7,7 @@ import { stencilTable } from "../../scripts/stencil-table";
 import { exportHtml, PAYLOAD_BLOCK, templateStencilIcons } from "./inject";
 import { catalog } from "../stencils/catalog";
 import * as translatedStencil from "../i18n/stencils";
+import en from "../i18n/en";
 import * as viewerStencil from "./viewer/stencilText";
 
 // The Interactive HTML template, built for real (scripts/interactive-viewer.ts): one page whose CSP allows
@@ -203,6 +204,29 @@ describe("interactive viewer template", () => {
         modules.some((id) => id.endsWith(path)),
         path,
       ).toBe(true);
+  });
+
+  it("carries nothing that changes a diagram from Live, wherever that code moves", () => {
+    for (const path of [
+      "/src/live/liveEdits.ts",
+      "/src/live/liveSubmenus.ts",
+      "/src/live/addConsumer.ts",
+      "/src/live/capacityPersistence.ts",
+      "/src/live/stormSimulation.ts",
+      "/src/canvas/placement.ts",
+    ])
+      expect(
+        modules.some((id) => id.endsWith(path)),
+        path,
+      ).toBe(false);
+    // What each of them would leave in the page, from whichever module: a storm's note, the undo step of saved inputs,
+    // the name of an added source and what saving says.
+    const [script] = blocks(template, "script");
+    const written = ["liveSession.incomingTraffic", "liveSession.savedRates"] as const;
+    for (const text of ["messages arrive at", "capacity:save:", ...written.map((key) => en[key])])
+      expect(script.includes(text), text).toBe(false);
+    // A capacity fix still tries out on the run.
+    expect(modules.some((id) => id.endsWith("/src/live/capacityFix.ts"))).toBe(true);
   });
 
   it("excludes the lazy locale loader, language dialog and catalogs from the English-only viewer", () => {
