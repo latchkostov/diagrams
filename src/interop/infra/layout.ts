@@ -1,7 +1,7 @@
 import type { DiagramFile, DiagramNode } from "../../model/types";
 import { compactColumns, layeredLayout } from "../../editor/layout";
 import { boundaryAround } from "../../editor/arrange";
-import { allOrders, fewestCrossings, ROUTED_ONCE } from "../../editor/fewestCrossings";
+import { allOrders, fewestCrossings } from "../../editor/fewestCrossings";
 import { estimateCardSize } from "../../canvas/nodes/size";
 import { boundsOf, findFree, isClear, placeToward, type Box } from "../../canvas/placement";
 import { relationOf } from "../../model/relations";
@@ -77,7 +77,6 @@ export function layoutImport(diagram: DiagramFile): DiagramFile {
   return fewestCrossings(
     allOrders(lines).map((order) => () => layoutWith(diagram, order)),
     (d) => ({ ...d, nodes: d.nodes.map((n) => ({ id: n.id, ...boxOf(n) })) }),
-    ROUTED_ONCE,
   )!;
 }
 

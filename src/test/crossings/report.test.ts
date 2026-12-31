@@ -11,13 +11,17 @@ import { fitGroups } from "../../ai/place";
 import { toFlow } from "../../canvas/convert";
 import { collapseAll, createProjection } from "../../canvas/summary/project";
 import { autoLayout, pictureOf } from "../../editor/layouts";
+import { costOf, follow } from "../../editor/fewestCrossings";
 import { tidyLayout } from "../../editor/tidy";
 import { importFiles, type ImportFile } from "../../interop/formats";
+import { parseMermaid } from "../../interop/mermaid/read";
+import { diagramToMermaid } from "../../interop/mermaid/write";
 import type { DiagramFile } from "../../model/types";
 import { measureDiagram, type Drawn } from "./measure";
 import { composeFile, examples, randomDiagram, SIZES, traceFile } from "./samples";
 
-type Row = Drawn & { ms: number };
+/** `cost` is what the app itself chooses layouts by, with every line routed. */
+type Row = Drawn & { cost: number; ms: number };
 type Results = Record<string, Record<string, Row>>;
 const out = process.env.CROSSINGS;
 
@@ -28,6 +32,11 @@ const moved = (d: DiagramFile, at: Map<string, { x: number; y: number }>): Diagr
     nodes: d.nodes.map((n) => ({ ...n, ...at.get(n.id) })),
     edges: d.edges.map(({ waypoints: _, ...e }) => e),
   });
+
+const drawn = (d: DiagramFile, collapsed?: string[]) => {
+  const at = new Map(d.nodes.map((n) => [n.id, { x: n.x, y: n.y }]));
+  return { ...measureDiagram(d, collapsed), cost: Math.round(costOf(follow(pictureOf(d)(at), true))) };
+};
 
 /** The best of three, so a busy machine shows less. */
 function timed<T>(run: () => T): [T, number] {
@@ -43,26 +52,30 @@ function timed<T>(run: () => T): [T, number] {
 
 function views(name: string, d: DiagramFile, add: (view: string, name: string, row: Row) => void) {
   const direction = d.direction ?? "LR";
-  add("as drawn", name, { ...measureDiagram(d), ms: 0 });
+  add("as drawn", name, { ...drawn(d), ms: 0 });
   const { nodes, edges } = toFlow(d);
   const all = collapseAll(nodes);
   const collapse = (view: string, key: string, ids: string[]) => {
     const [, ms] = timed(() =>
       createProjection()(nodes, edges, new Set(ids), direction, undefined, { captions: false }),
     );
-    add(view, key, { ...measureDiagram(d, ids), ms });
+    add(view, key, { ...drawn(d, ids), ms });
   };
   if (all.length) collapse("collapse all", name, all);
   if (nodes.length < 80) for (const g of d.groups ?? []) collapse("one collapsed", `${name}/${g.id}`, [g.id]);
   const [auto, autoMs] = timed(() => autoLayout(d));
-  add("auto-layout", name, { ...measureDiagram(moved(d, auto)), ms: autoMs });
+  add("auto-layout", name, { ...drawn(moved(d, auto)), ms: autoMs });
   const [tidy, tidyMs] = timed(() => tidyLayout({ nodes: sized(d), edges: d.edges, direction, picture: pictureOf(d) }));
-  if (tidy) add("tidy up", name, { ...measureDiagram(moved(d, tidy)), ms: tidyMs });
+  if (tidy) add("tidy up", name, { ...drawn(moved(d, tidy)), ms: tidyMs });
   const [skill, skillMs] = timed(() => layoutDiagram(structuredClone(d), { force: true }));
-  if (skill.ok) add("agents", name, { ...measureDiagram(skill.diagram as unknown as DiagramFile), ms: skillMs });
+  if (skill.ok) add("agents", name, { ...drawn(skill.diagram as unknown as DiagramFile), ms: skillMs });
 }
 
 async function imports(add: (view: string, name: string, row: Row) => void) {
+  for (const [name, d] of examples) {
+    const back = parseMermaid(diagramToMermaid(d, { metadata: false }), d.title);
+    if ("diagram" in back) add("mermaid", name, { ...drawn(back.diagram), ms: 0 });
+  }
   const dir = "tests/fixtures/imports";
   const read = (d: string): ImportFile[] =>
     readdirSync(`${dir}/${d}`)
@@ -82,18 +95,27 @@ async function imports(add: (view: string, name: string, row: Row) => void) {
     }
   for (const [name, view, files] of cases) {
     const o = await importFiles(files);
-    if (o.ok === true) add(view, name, { ...measureDiagram(o.diagram), ms: 0 });
+    if (o.ok === true) add(view, name, { ...drawn(o.diagram), ms: 0 });
     else console.warn(name, o);
   }
 }
 
-const COLUMNS = ["crossings", "crowded", "bends", "length", "throughCards", "throughLabels", "overlaps"] as const;
+const COLUMNS = [
+  "crossings",
+  "crowded",
+  "bends",
+  "length",
+  "throughCards",
+  "throughLabels",
+  "overlaps",
+  "cost",
+] as const;
 const total = (rows: Record<string, Row>, c: keyof Row) => Object.values(rows).reduce((n, r) => n + r[c], 0);
 
 function table(now: Results, before?: Results): string {
   const lines = [
-    "| View | Diagrams | Crossings | Crowded ends | Bends | Length (px) | Through cards | Through labels | Overlaps | Slowest (ms) | Better / worse |",
-    "| --- | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |",
+    "| View | Diagrams | Crossings | Crowded ends | Bends | Length (px) | Through cards | Through labels | Overlaps | Overall | Slowest (ms) | Better / worse |",
+    "| --- | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |",
   ];
   for (const [view, rows] of Object.entries(now)) {
     const old = before?.[view];

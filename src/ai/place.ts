@@ -1,7 +1,7 @@
 import type { DiagramFile } from "../model/types";
 import { layeredLayout } from "../editor/layout";
 import { canNest, nestedLayout } from "../editor/nestedLayout";
-import { allOrders, fewestCrossings, ROUTED_ONCE } from "../editor/fewestCrossings";
+import { allOrders, fewestCrossings } from "../editor/fewestCrossings";
 import { createBoundaryRefitter, planBoundaryRefits } from "../editor/boundaryFit";
 import { estimateCardSize } from "../canvas/nodes/size";
 import { boundsOf, FLOW_GAP, overlaps, placeFree, placeNextTo, type Box } from "../canvas/placement";
@@ -57,7 +57,7 @@ export function placeNew(
   const fresh = new Set(newIds);
   const full = mode === "full" || (mode === "auto" && fresh.size > 0 && fresh.size >= diagram.nodes.length / 2);
   if (!full && !fresh.size && !touchedGroups.length) return diagram;
-  const place = (positions?: Arrange) => placeWith(diagram, fresh, mode, touchedGroups, keepOutside, positions);
+  const place = (positions?: Arrange) => placeWith(diagram, fresh, mode, touchedGroups, keepOutside, units, positions);
   if (!full) return place();
   const { edges, direction } = diagram;
   const orders = allOrders(edges.length);
@@ -70,17 +70,13 @@ export function placeNew(
     );
   };
   const searched = orders.slice(1);
-  return fewestCrossings(
-    [flat(0), ...searched.map(canNest(diagram) ? nested : flat)],
-    (d) => ({
-      ...d,
-      nodes: [
-        ...d.nodes.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) })),
-        ...(d.annotations ?? []).filter((a) => isObstacle(a.kind)),
-      ],
-    }),
-    ROUTED_ONCE,
-  )!;
+  return fewestCrossings([flat(0), ...searched.map(canNest(diagram) ? nested : flat)], (d) => ({
+    ...d,
+    nodes: [
+      ...d.nodes.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) })),
+      ...(d.annotations ?? []).filter((a) => isObstacle(a.kind)),
+    ],
+  }))!;
 }
 
 type Arrange = (nodes: DiagramFile["nodes"]) => ReadonlyMap<string, { x: number; y: number }>;
@@ -92,6 +88,7 @@ function placeWith(
   mode: PlaceMode,
   touchedGroups: readonly string[],
   keepOutside: readonly string[],
+  units: readonly (readonly string[])[],
   positions: Arrange | undefined,
 ): DiagramFile {
   const full = !!positions;

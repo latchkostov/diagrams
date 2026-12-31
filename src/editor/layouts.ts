@@ -83,7 +83,7 @@ export function planTidy(
       return {
         nodes: solid.map((n) => ({ ...boxOf(n, nodeSize), ...p.get(n.id), group: n.data.group })),
         groups: groups.map((g) => ({ ...g, ...grown?.get(g.id), label: names.get(g.id) })),
-        edges: touching.map((e) => ({ from: e.source, to: e.target, ...e.data })),
+        edges: touching.map((e) => ({ id: e.id, from: e.source, to: e.target, ...e.data })),
         direction,
       };
     },

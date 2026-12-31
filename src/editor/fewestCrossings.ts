@@ -1,7 +1,8 @@
 // Chooses between a few finished layouts of the same diagram: the one whose lines cross least
-// (docs/research/fewer-crossings.md). A small diagram is routed as the canvas would route it; a bigger one is judged by
-// straight lines, which take no time. The first candidate is the layout as it was before orders were searched, and
-// nothing is chosen that crosses more often than it does by the same measure.
+// (docs/research/fewer-crossings.md). Straight lines, which take no time, say which are worth a look; what is chosen
+// was routed as the canvas routes it. The first candidate is the layout as it was before orders were searched, and
+// nothing is chosen that crosses more often than it does or costs more overall. Where that would take too long to
+// check, the first stands.
 
 import { auditLayout, countViolations } from "../canvas/geometry/audit";
 import { countCrossings } from "../canvas/geometry/crossings";
@@ -13,14 +14,16 @@ import { ORDERS } from "./layerOrder";
 export interface Picture {
   nodes: readonly (Rect & { id: string; group?: string })[];
   groups?: readonly (Rect & { id: string; label?: string; group?: string })[];
-  edges: readonly { from: string; to: string; sourceSide?: Side; targetSide?: Side }[];
+  edges: readonly { id?: string; from: string; to: string; sourceSide?: Side; targetSide?: Side }[];
   direction?: "LR" | "TB";
 }
 
-/** Lines routed at most to choose one layout, over all candidates: about 8 ms for a command on the canvas. */
-export const ROUTED = 64;
-/** For a whole file being read, which takes longer anyway and shows nothing before it's done. */
-export const ROUTED_ONCE = 130;
+/** Lines routed to choose one layout, over all candidates. A layout is always compared with at least one other. */
+export const ROUTED = 400;
+/** With more lines than this the layout stays as it was: routing them twice takes too long. */
+export const MOST_LINES = 150;
+/** With more lines than this only one order is tried. */
+const ALL_ORDERS = 64;
 /** A crossing is worth this much extra line (px): a layout ten times the size isn't easier to follow. */
 const CROSSING = 1500;
 
@@ -39,7 +42,7 @@ export interface Followed {
 export function follow({ nodes, groups = [], edges, direction }: Picture, routed: boolean): Followed {
   const boxes = nodes.map(({ id, x, y, width, height }) => ({ id, rect: { x, y, width, height } }));
   const headers = groups.map((g) => ({ id: g.id, rect: g, header: groupHeaderRect(g, g.label ?? "") }));
-  const drawn = edges.map((e, i) => ({ ...e, id: `${i}`, source: e.from, target: e.to }));
+  const drawn = edges.map((e, i) => ({ ...e, id: e.id ?? `${i}`, source: e.from, target: e.to }));
   let lines: { id: string; source: string; target: string; points: readonly Point[] }[];
   if (routed) {
     const routes = new Router().route({ nodes: boxes, groups: headers, edges: drawn, direction });
@@ -74,34 +77,30 @@ export function follow({ nodes, groups = [], edges, direction }: Picture, routed
   };
 }
 
-const costOf = (f: Followed) => (f.crossings + f.tangled + f.strangers) * CROSSING + f.length;
+export const costOf = (f: Followed) => (f.crossings + f.tangled + f.strangers) * CROSSING + f.length;
 
 /**
  * The best of the layouts `candidates` makes, or nothing when there is no room for the first. Straight lines pick the
- * most promising, and the router, when there are few enough lines, has the last word. What is tried depends on how
- * many lines there are, never on the clock: everyone gets the same picture.
+ * most promising, and the router has the last word. What is tried depends on how many lines there are, never on the
+ * clock: everyone gets the same picture.
  */
-export function fewestCrossings<T>(
-  candidates: readonly (() => T | null)[],
-  picture: (layout: T) => Picture,
-  budget = ROUTED,
-): T | null {
+export function fewestCrossings<T>(candidates: readonly (() => T | null)[], picture: (layout: T) => Picture): T | null {
   const first = candidates[0]();
   if (first === null) return first;
   const start = picture(first);
   const lines = start.edges.length;
-  if (lines < 2) return first;
+  if (lines < 2 || lines > MOST_LINES) return first;
   const others = candidates.slice(1).flatMap((make) => {
     const layout = make();
-    return layout === null ? [] : [{ layout, drawn: picture(layout) }];
+    if (layout === null) return [];
+    const drawn = picture(layout);
+    return [{ layout, drawn, cost: costOf(follow(drawn, false)) }];
   });
-  const tries = Math.floor(budget / lines) - 1;
-  const cheap = others.map((o) => ({ ...o, cost: costOf(follow(o.drawn, false)) })).sort((a, b) => a.cost - b.cost);
-  const routed = tries > 0;
-  const before = follow(start, routed);
+  others.sort((a, b) => a.cost - b.cost);
+  const before = follow(start, true);
   let [best, least] = [first, costOf(before)];
-  for (const { layout, drawn } of routed ? cheap.slice(0, tries) : cheap) {
-    const now = follow(drawn, routed);
+  for (const { layout, drawn } of others.slice(0, Math.max(1, Math.floor(ROUTED / lines) - 1))) {
+    const now = follow(drawn, true);
     if (
       now.crossings + now.tangled > before.crossings + before.tangled ||
       now.covered > before.covered ||
@@ -117,5 +116,5 @@ export function fewestCrossings<T>(
 export const allOrders = (lines: number) => [
   0,
   1,
-  ...(lines > ROUTED ? [] : Array.from({ length: ORDERS - 1 }, (_, i) => i + 2)),
+  ...(lines > ALL_ORDERS ? [] : Array.from({ length: ORDERS - 1 }, (_, i) => i + 2)),
 ];

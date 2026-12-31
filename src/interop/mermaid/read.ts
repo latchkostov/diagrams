@@ -10,7 +10,7 @@ import {
 import { catalog } from "../../stencils/catalog";
 import { cylinderStencils } from "../../stencils/exportShape";
 import { estimateCardSize } from "../../canvas/nodes/size";
-import { allOrders, fewestCrossings, ROUTED_ONCE } from "../../editor/fewestCrossings";
+import { allOrders, fewestCrossings } from "../../editor/fewestCrossings";
 import { layeredLayout } from "../../editor/layout";
 import { boundaryAround } from "../../editor/arrange";
 import { FALLBACK_STENCIL_ID, inferStencil } from "../infer";
@@ -540,7 +540,6 @@ function layout(nodes: DiagramNode[], edges: DiagramEdge[], groups: DiagramGroup
       edges,
       direction,
     }),
-    ROUTED_ONCE,
   )!;
   picked.nodes.forEach((n, i) => Object.assign(nodes[i], n));
   picked.groups.forEach((g, i) => Object.assign(groups[i], g));

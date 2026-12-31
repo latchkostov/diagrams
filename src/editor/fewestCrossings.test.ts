@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { placeNew } from "../ai/place";
 import { estimateCardSize } from "../canvas/nodes/size";
 import { prng } from "../lab/generators";
 import type { DiagramFile } from "../model/types";
 import { examples, randomDiagram } from "../test/crossings/samples";
 import type { Positions } from "./arrange";
-import { allOrders, fewestCrossings, follow, ROUTED, type Picture } from "./fewestCrossings";
+import { allOrders, costOf, fewestCrossings, follow, MOST_LINES, type Picture } from "./fewestCrossings";
 import { improveOrder, ORDERS } from "./layerOrder";
 import { layeredLayout } from "./layout";
 import { autoLayout } from "./layouts";
@@ -13,13 +13,14 @@ import { canNest, nestedLayout } from "./nestedLayout";
 import { tidyLayout } from "./tidy";
 import { planBoundaryRefits } from "./boundaryFit";
 
-const random = [10, 25, 50, 100].flatMap((n) =>
+const random = [10, 25, 50].flatMap((n) =>
   [1, 2, 3].map((seed): [string, DiagramFile] => [
     `${n} components #${seed}`,
     randomDiagram(n, seed, seed % 2 ? "LR" : "TB"),
   ]),
 );
-const diagrams = [...examples, ...random];
+// Those with too many lines to route several times in a test are measured by src/test/crossings/report.test.ts.
+const diagrams = [...examples, ...random].filter(([, d]) => d.edges.length <= 60);
 
 const sized = (d: DiagramFile) => d.nodes.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) }));
 const at = (d: DiagramFile, places: Positions) => sized(d).map((n) => ({ ...n, ...places.get(n.id) }));
@@ -31,7 +32,7 @@ const picture = (d: DiagramFile, places: Positions): Picture => {
   return { nodes, groups, edges: d.edges, direction: d.direction };
 };
 /** By the measure it was chosen by. */
-const judge = (d: DiagramFile, places: Positions) => follow(picture(d, places), d.edges.length * 2 <= ROUTED);
+const judge = (d: DiagramFile, places: Positions) => follow(picture(d, places), true);
 const touching = (boxes: ReturnType<typeof at>) =>
   boxes.flatMap((a, i) =>
     boxes
@@ -42,13 +43,14 @@ const touching = (boxes: ReturnType<typeof at>) =>
 const before = (d: DiagramFile) => layeredLayout({ nodes: d.nodes, edges: d.edges, direction: d.direction, order: 0 });
 
 describe("Auto-layout", () => {
-  it("never crosses more often than it did, and nothing overlaps", () => {
+  it("never comes out worse than it did, and nothing overlaps", () => {
     let [was, is] = [0, 0];
     for (const [name, d] of diagrams) {
       const places = autoLayout(d);
       const [a, b] = [judge(d, before(d)), judge(d, places)];
       expect(b.crossings + b.tangled, name).toBeLessThanOrEqual(a.crossings + a.tangled);
       expect(b.covered, name).toBeLessThanOrEqual(a.covered);
+      expect(costOf(b), name).toBeLessThanOrEqual(costOf(a));
       expect(touching(at(d, places)), name).toEqual([]);
       was += a.crossings;
       is += b.crossings;
@@ -193,17 +195,24 @@ describe("choosing between layouts", () => {
   };
   const clear = { ...crossed, nodes: [card("a", 0, 0), card("b", 0, 300), card("d", 600, 0), card("c", 600, 300)] };
   const covered = { ...clear, nodes: [...clear.nodes, card("e", 0, 20)] };
-  const choose = (list: (Picture | null)[], budget?: number) =>
+  const choose = (list: (Picture | null)[]) =>
     fewestCrossings(
       list.map((p) => () => p),
       (p) => p,
-      budget,
     );
 
-  it("takes the one that crosses less, routed or not, but not one that covers a card", () => {
+  it("takes the one that crosses less, but not one that covers a card", () => {
     expect(choose([crossed, clear])).toBe(clear);
-    expect(choose([crossed, clear], 0)).toBe(clear);
     expect(choose([crossed, covered])).toBe(crossed);
+  });
+
+  it("whichever layout comes first, the one chosen is never worse", () => {
+    for (const [name, d] of diagrams.filter(([, d]) => d.edges.length <= 30))
+      for (const start of [1, 2, 3]) {
+        const orders = [start, 0, 1, 2, 3].map((order) => () => layeredLayout({ ...d, order }));
+        const chosen = fewestCrossings(orders, (p) => picture(d, p))!;
+        expect(costOf(judge(d, chosen)), name).toBeLessThanOrEqual(costOf(judge(d, orders[0]())));
+      }
   });
 
   it("keeps the first unless another is better, and gives up when there's no room for it", () => {
@@ -214,6 +223,19 @@ describe("choosing between layouts", () => {
 
   it("tries fewer orders of a big diagram", () => {
     expect(allOrders(10)).toEqual([0, 1, 2, 3]);
-    expect(allOrders(ROUTED + 1)).toEqual([0, 1]);
+    expect(allOrders(65)).toEqual([0, 1]);
+  });
+
+  it("leaves a diagram with too many lines to check as it was, without trying anything", () => {
+    const lines = (count: number) => ({
+      ...crossed,
+      edges: Array.from({ length: count }, (_, i) => crossed.edges[i % 2]),
+    });
+    const other = vi.fn(() => clear);
+    const many = lines(MOST_LINES + 1);
+    expect(fewestCrossings<Picture>([() => many, other], (p) => p)).toBe(many);
+    expect(other).not.toHaveBeenCalled();
+    fewestCrossings<Picture>([() => lines(MOST_LINES), other], (p) => p);
+    expect(other).toHaveBeenCalled();
   });
 });
