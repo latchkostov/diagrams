@@ -29,7 +29,7 @@ boundaries are collapsed, and in the layouts the app makes itself: Auto-layout, 
 2. **Straight lines** from card to card, which take no time, say which are worth a look. Those that cross more often than
    the first even so go last.
 3. **The router has the last word.** The first and the most promising are routed as the canvas routes them, 400 lines in all
-   and always at least one other.
+   and always at least one other. Orders and shapes that come out the same are routed once.
 
 What counts is one number, the length of all lines plus 1,500 px for each of these:
 
@@ -93,7 +93,7 @@ Crossings, before → after, as the canvas routes them with estimated card sizes
 | ---------------------------- | ------------: | ------------: | ----------------: | ------------: |
 | 46 examples                  |     667 → 591 |     669 → 596 |         988 → 813 |       59 → 35 |
 | 10 components (6 made up)    |       56 → 32 |       56 → 40 |           60 → 35 |         0 → 0 |
-| 25 components (6)            |     361 → 272 |     361 → 234 |         728 → 412 |       60 → 19 |
+| 25 components (6)            |     361 → 272 |     361 → 234 |         728 → 394 |       60 → 19 |
 | 50 components (6)            |   1,189 → 885 |   1,189 → 829 |     1,563 → 1,202 |     412 → 301 |
 | 100 components (6)           | 4,422 → 4,095 | 4,437 → 3,287 |     3,528 → 3,346 | 1,792 → 1,658 |
 | 200 and 300 components (4)   |        16,428 |        16,375 |             9,342 |         6,581 |

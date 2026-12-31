@@ -122,10 +122,15 @@ export function fewestCrossings<T>(candidates: readonly (() => T | null)[], pict
   const lines = start.edges.length;
   if (lines < 2 || lines > MOST || start.nodes.length > MOST) return first;
   const plain = follow(start, false);
+  // Orders and shapes often come out the same. Each layout is tried once, so copies don't use up the lines to route.
+  const seen = new Set<string>();
   const others = candidates.slice(1).flatMap((make) => {
     const layout = make();
     if (layout === null) return [];
     const drawn = picture(layout);
+    const places = JSON.stringify(drawn.nodes.map((n) => [n.id, n.x, n.y]));
+    if (seen.has(places)) return [];
+    seen.add(places);
     const straight = follow(drawn, false);
     // One that crosses more often even with straight lines is hardly ever taken, so it is looked at last.
     return [{ layout, drawn, more: Number(straight.crossings > plain.crossings), cost: costOf(straight) }];

@@ -79,9 +79,10 @@ export function isLaidOut(diagram: DiagramFile): boolean {
   const along = new Map(nodes.map((n) => [n.id, direction === "TB" ? n.y : n.x]));
   const back = (e: { from: string; to: string }) => along.get(e.from)! > along.get(e.to)!;
   const edges = diagram.edges.map((e) => (back(e) ? { ...e, from: e.to, to: e.from } : e));
+  // Each place was rounded, so two of them can be a pixel further apart.
   const stays = (at: Positions) => {
     const moves = nodes.map((n) => ({ x: at.get(n.id)!.x - n.x, y: at.get(n.id)!.y - n.y }));
-    return moves.every((m) => Math.abs(m.x - moves[0].x) < 1 && Math.abs(m.y - moves[0].y) < 1);
+    return moves.every((m) => Math.abs(m.x - moves[0].x) < 2 && Math.abs(m.y - moves[0].y) < 2);
   };
   return (
     stays(layeredLayout({ nodes, edges, direction, order })) ||

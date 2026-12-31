@@ -19,6 +19,7 @@ import {
   keptBends,
   MOST,
   READABLE,
+  ROUTED,
   type Picture,
 } from "./fewestCrossings";
 import { ORDERS } from "./layerOrder";
@@ -82,27 +83,31 @@ describe("Auto-layout", () => {
     }
   });
 
-  it("a second time is never worse than the first, and a drawing is always laid out", () => {
-    for (const [name, d] of [...examples, ...random]) {
-      const press = (d: DiagramFile) => {
-        const places = autoLayout(d);
-        return fitGroups({
-          ...d,
-          nodes: d.nodes.map((n) => ({ ...n, ...places.get(n.id) })),
-          edges: d.edges.map(({ waypoints: _, ...e }) => e),
-        });
-      };
-      const cost = (d: DiagramFile) => costOf(judge(d, new Map(d.nodes.map((n) => [n.id, n]))));
-      const once = press(d);
-      expect(isLaidOut(once), name).toBe(true);
-      // The file has whole pixels: a fraction would move a card the second time, and its line would lose its bends.
-      for (const n of once.nodes) expect([n.x, n.y].map(Math.round), `${name} ${n.id}`).toEqual([n.x, n.y]);
-      expect(cost(press(once)), name).toBeLessThanOrEqual(cost(once) + 1);
-      // However good the drawing is: one card out of place, and it's no layout any more.
-      const [first, ...rest] = once.nodes;
-      expect(isLaidOut({ ...once, nodes: [{ ...first, x: first.x + 50 }, ...rest] }), name).toBe(false);
-    }
-  });
+  // In parts, so none of them takes long on a busy machine.
+  it.each([0, 1, 2, 3])(
+    "a second time is never worse than the first, and a drawing is always laid out (%i)",
+    (part) => {
+      for (const [name, d] of [...examples, ...random].filter((_, i) => i % 4 === part)) {
+        const press = (d: DiagramFile) => {
+          const places = autoLayout(d);
+          return fitGroups({
+            ...d,
+            nodes: d.nodes.map((n) => ({ ...n, ...places.get(n.id) })),
+            edges: d.edges.map(({ waypoints: _, ...e }) => e),
+          });
+        };
+        const cost = (d: DiagramFile) => costOf(judge(d, new Map(d.nodes.map((n) => [n.id, n]))));
+        const once = press(d);
+        expect(isLaidOut(once), name).toBe(true);
+        // The file has whole pixels: a fraction would move a card the second time, and its line would lose its bends.
+        for (const n of once.nodes) expect([n.x, n.y].map(Math.round), `${name} ${n.id}`).toEqual([n.x, n.y]);
+        expect(cost(press(once)), name).toBeLessThanOrEqual(cost(once) + 1);
+        // However good the drawing is: one card out of place, and it's no layout any more.
+        const [first, ...rest] = once.nodes;
+        expect(isLaidOut({ ...once, nodes: [{ ...first, x: first.x + 50 }, ...rest] }), name).toBe(false);
+      }
+    },
+  );
 
   it("gives the same places every time", () => {
     for (const [name, d] of diagrams) expect([...autoLayout(structuredClone(d))], name).toEqual([...autoLayout(d)]);
@@ -418,6 +423,18 @@ describe("choosing between layouts", () => {
     expect(choose([clear, structuredClone(clear), crossed])).toBe(clear);
     expect(choose([crossed, null])).toBe(crossed);
     expect(choose([null, clear])).toBeNull();
+  });
+
+  it("copies of a layout don't use up the tries", () => {
+    // Enough lines for two tries. By straight lines `poor` looks best, but it covers a card.
+    const edges = Array.from({ length: ROUTED / 4 }, (_, i) => crossed.edges[i % 2]);
+    const e = card("e", 900, 900);
+    const all = (nodes: Picture["nodes"]) => ({ nodes, edges });
+    const first = all([...crossed.nodes, e]);
+    const poor = all([card("a", 0, 0), card("b", 0, 100), card("d", 300, 0), card("c", 300, 100), card("e", 0, 20)]);
+    const good = all([...clear.nodes, e]);
+    expect(choose([first, poor, good])).toBe(good);
+    expect(choose([first, poor, structuredClone(poor), structuredClone(poor), good])).toBe(good);
   });
 
   it("tries fewer orders of a big diagram", () => {
