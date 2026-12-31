@@ -46,9 +46,12 @@ const sized = ({ nodes }: DiagramFile) => nodes.map((n) => ({ ...n, ...estimateC
 export function autoLayout(diagram: DiagramFile): Positions {
   const { nodes, edges, direction } = diagram;
   const orders = allOrders(edges.length);
-  const flat = (order?: Order) => () => layeredLayout({ nodes, edges, direction, order });
+  // Whole pixels, as in the file: the second time, every component is then exactly where it was.
+  const whole = (at: Positions): Positions =>
+    new Map([...at].map(([id, { x, y }]) => [id, { x: Math.round(x), y: Math.round(y) }]));
+  const flat = (order?: Order) => () => whole(layeredLayout({ nodes, edges, direction, order }));
   const nested = (order: Order, shape: Shape) => () => {
-    const at = nestedLayout({ ...diagram, nodes: sized(diagram) }, order, shape);
+    const at = whole(nestedLayout({ ...diagram, nodes: sized(diagram) }, order, shape));
     // One that wouldn't be known the next time could then be replaced by something worse.
     return isLaidOut({ ...diagram, nodes: nodes.map((n) => ({ ...n, ...at.get(n.id) })) }) ? at : null;
   };

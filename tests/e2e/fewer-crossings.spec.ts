@@ -86,9 +86,12 @@ test("Auto-layout a second time keeps what the first time made better", async ({
   await openOwn(page, slug);
   await command(page, "Auto-layout", "canvas.auto-layout");
   await expect.poll(async () => places(await savedDiagram(page))).not.toEqual(places(read(slug)));
-  const once = await drawn(page);
+  const cards = () =>
+    page.getByTestId(/^rf__node-/).evaluateAll((all) => all.map((n) => [n.dataset.testid, n.style.transform]));
+  const once = await cards();
+  expect(once.length).toBeGreaterThan(20);
   await command(page, "Auto-layout", "canvas.auto-layout");
-  expect(await drawn(page)).toEqual(once);
+  expect(await cards()).toEqual(once);
   expectNoErrors(consoleErrors);
 });
 

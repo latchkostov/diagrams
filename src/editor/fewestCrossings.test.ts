@@ -49,7 +49,14 @@ const touching = (boxes: ReturnType<typeof at>) =>
       .filter((b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height)
       .map((b) => `${a.id} ${b.id}`),
   );
-const before = (d: DiagramFile) => layeredLayout({ nodes: d.nodes, edges: d.edges, direction: d.direction });
+/** The layout there was before, in whole pixels, as the file has it. */
+const before = (d: DiagramFile): Positions =>
+  new Map(
+    [...layeredLayout({ nodes: d.nodes, edges: d.edges, direction: d.direction })].map(([id, { x, y }]) => [
+      id,
+      { x: Math.round(x), y: Math.round(y) },
+    ]),
+  );
 
 describe("Auto-layout", () => {
   it("never comes out worse than it did, and nothing overlaps", () => {
@@ -88,6 +95,8 @@ describe("Auto-layout", () => {
       const cost = (d: DiagramFile) => costOf(judge(d, new Map(d.nodes.map((n) => [n.id, n]))));
       const once = press(d);
       expect(isLaidOut(once), name).toBe(true);
+      // The file has whole pixels: a fraction would move a card the second time, and its line would lose its bends.
+      for (const n of once.nodes) expect([n.x, n.y].map(Math.round), `${name} ${n.id}`).toEqual([n.x, n.y]);
       expect(cost(press(once)), name).toBeLessThanOrEqual(cost(once) + 1);
       // However good the drawing is: one card out of place, and it's no layout any more.
       const [first, ...rest] = once.nodes;

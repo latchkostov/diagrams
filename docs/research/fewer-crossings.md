@@ -55,6 +55,7 @@ order it has, nothing moves. If so, that is the first layout, the one to beat. A
 
 - Pressing it again never gives a worse number than what's on the canvas. Of 246 diagrams (the examples and 200 made up),
   all are recognised and none gets worse; 6 of the first 58 did before.
+- Places are whole pixels, as in the file, so the second time no card moves a fraction and drops the bends of its lines.
 - Any other drawing is laid out, even one with a better number: 28 of 58 have one, and there the command would do nothing.
 
 Straight lines alone decided for diagrams with more than 32 lines at first. They were wrong about hybrid-enterprise-network
