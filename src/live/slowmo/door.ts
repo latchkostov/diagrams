@@ -4,11 +4,10 @@
 // code arrives. Until then it is slow motion switched off or, once asked for, waiting: live is held and the bar says
 // so, exactly as while the session waits for its script (./session.ts), and Esc gives live back.
 
-import { retryFailed, loadOnce } from "../../lib/lazyLoad";
-import { notify, toast } from "../../interop/ui/toast";
+import { loadOnce, retryOffer } from "../../lib/lazyLoad";
 import { isEditableTarget } from "../../editor/shortcuts";
-import { t } from "../../i18n";
 import { isRecordingActive } from "../record/framing";
+import { editsWaiting, sayDropped } from "../session/edits";
 import { loadSlowScript } from "./scriptChunk";
 import type { SlowMotionOptions, SlowView } from "./controller";
 import type { SlowSession, SlowSource, SlowState } from "./session";
@@ -47,9 +46,26 @@ export function createSlowMotionDoor(options: SlowMotionOptions) {
   let state = SLOW_OFF;
   /** Asked for while the code downloads: what to show, and what live goes back to. */
   let waiting: { source: SlowSource; playing: boolean; from: { x: number; y: number; zoom: number } } | undefined;
-  let generation = 0;
+  /** The run slow motion was last asked for. */
+  type Asked = { generation: number; simulation: string | undefined };
+  const run = (): Asked => {
+    const { generation, simulation } = controller.getState();
+    return { generation, simulation: simulation?.id };
+  };
+  let asked = run();
+  /** Whether what was asked for can still be watched: that message in its run, or the next one at that component. */
+  const stillThere = (source: SlowSource, was: Asked) =>
+    source.kind === "next"
+      ? was.simulation === run().simulation &&
+        (!source.node || controller.currentDiagram.nodes.some((n) => n.id === source.node))
+      : was.generation === run().generation;
 
+  let loading = false;
   const emit = () => {
+    const now = session.getState();
+    // What was selected while it downloaded would take the first Esc, which leaves slow motion.
+    if (loading && !now.loading && now.status !== "off") store.getState().unselectNodesAndEdges();
+    loading = now.loading;
     for (const l of listeners) l();
   };
   /** Ends the wait: live is itself again, playing if it was and nothing replaced its run (`resume`). */
@@ -71,14 +87,21 @@ export function createSlowMotionDoor(options: SlowMotionOptions) {
     return view;
   };
 
+  const begin = (view: SlowView, source: SlowSource, from?: typeof waiting) => {
+    view.start(source, from);
+    // After its flush, which may rebuild the run.
+    asked = run();
+  };
   const start = (source: SlowSource) => {
-    if (view ?? code) return (view ?? open(code!)).start(source);
+    offer.withdraw();
+    turn++;
+    if (view ?? code) return begin(view ?? open(code!), source);
     // As the session's own start (./session.ts): a pending Inputs rebuild first, then live stays where it is.
     controller.flush();
+    asked = run();
     if (controller.getState().needsRestart) return release(true);
     const [x, y, zoom] = store.getState().transform;
     waiting = { playing: controller.isPlaying, from: { x, y, zoom }, ...waiting, source };
-    generation = controller.getState().generation;
     store.getState().unselectNodesAndEdges();
     state = { ...SLOW_OFF, status: "capturing", loading: true };
     camera.dispatch({ type: "slowmo", on: true });
@@ -87,18 +110,19 @@ export function createSlowMotionDoor(options: SlowMotionOptions) {
     emit();
     // The script comes next: both at once, so the first start waits no longer than for the slower one.
     void loadSlowScript().catch(() => {});
-    const asked = waiting;
+    const wait = waiting;
     loadSlowMotion().then(
       (m) => {
-        if (waiting !== asked) return;
+        if (waiting !== wait) return;
         controller.flush();
+        if (waiting !== wait) return;
         if (controller.getState().needsRestart) return release(true);
         // Live stays held: the session takes it over as it is.
         waiting = undefined;
-        open(m).start(source, asked);
+        begin(open(m), source, wait);
       },
       (error: unknown) => {
-        if (waiting !== asked) return;
+        if (waiting !== wait) return;
         console.error("[diagrams] lazy load failed", error);
         release(true);
         unavailable(source);
@@ -106,19 +130,20 @@ export function createSlowMotionDoor(options: SlowMotionOptions) {
     );
   };
 
-  // A failed download (this code's, or the script's): slow motion is off and live is back; this offers Retry and owns
-  // it. Retry starts through `start` (camera, selection), and leaving live dismisses the toast and disarms it.
-  let toastId: number | undefined;
-  let modalWait: number | undefined;
+  // A failed download (this code's, or the script's): slow motion is off and live is back; this offers Retry, which any
+  // other failed part's Retry stands for too (lib/lazyLoad.tsx). Retry starts through `start` (camera, selection), and
+  // asking again or leaving live takes the offer back.
+  const offer = retryOffer();
+  /** The Retry that may still start something: each start, and leaving live, drops the one before. */
+  let turn = 0;
   const modalOpen = () => !!document.querySelector('[aria-modal="true"]');
-  const retry = (source: SlowSource) => {
-    if (!connected) return;
-    // A dialog opened meanwhile keeps the keyboard and the screen: slow motion starts once it closes.
-    if (modalOpen()) {
-      modalWait = requestAnimationFrame(() => retry(source));
-      return;
-    }
-    start(source);
+  const retry = (source: SlowSource, was: Asked, mine: number) => {
+    if (mine !== turn || !connected) return;
+    // A dialog opened meanwhile keeps the keyboard and the screen: slow motion starts once it closes. And an edit that
+    // the same Retry brings goes first: during slow motion the run must not change.
+    if (modalOpen() || editsWaiting()) return void requestAnimationFrame(() => retry(source, was, mine));
+    if (stillThere(source, was)) start(source);
+    else sayDropped();
   };
   function unavailable(source: SlowSource) {
     if (!connected) return;
@@ -126,15 +151,12 @@ export function createSlowMotionDoor(options: SlowMotionOptions) {
     // Retry takes the keyboard only from the live view that asked for slow motion, never from a dialog since.
     const owns =
       !modalOpen() && (!active || active === document.body || !!active.closest('[data-testid="canvas-wrap"]'));
-    toastId = notify(t("ai.loadFailed"), {
-      kind: "error",
-      action: {
-        label: t("common.retry"),
-        run: () => (retry(source), retryFailed()),
-        testId: "lazy-load-retry",
-        focus: owns,
-      },
-    });
+    const was = asked;
+    offer.make(() => {
+      const mine = ++turn;
+      // After every part that this Retry stands for has started again.
+      queueMicrotask(() => retry(source, was, mine));
+    }, owns);
   }
 
   // Keys: Esc goes back to live; the view has the others (Space, ← →). Menus, dialogs, panels, text fields and a
@@ -208,15 +230,18 @@ export function createSlowMotionDoor(options: SlowMotionOptions) {
       const unsubscribe = controller.subscribe(() => {
         if (view) view.changed();
         // The engine was rebuilt (restart, a structural edit) while the code downloads: what was asked for is gone.
-        else if (waiting && controller.getState().generation !== generation) release(false);
+        else if (waiting && run().generation !== asked.generation) {
+          release(false);
+          sayDropped();
+        }
       });
       window.addEventListener("keydown", onKey, true);
       return () => {
         window.removeEventListener("keydown", onKey, true);
         unsubscribe();
         connected = false;
-        if (modalWait !== undefined) cancelAnimationFrame(modalWait);
-        if (toastId !== undefined) toast.dismiss(toastId);
+        turn++;
+        offer.withdraw();
         release(false);
         disconnect?.();
       };

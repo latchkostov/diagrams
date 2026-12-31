@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DiagramFile } from "../../model/types";
+import { t } from "../../i18n";
 import { LiveController } from "../controller";
 import type { SlowMotionOptions } from "./controller";
 import type { SlowSource } from "./session";
@@ -188,7 +189,7 @@ it("a failed download gives live back and offers Retry, which starts it", async 
   // Focus fell to the page: the offer takes the keyboard.
   expect(action.focus).toBe(true);
   action.run();
-  expect(status(door)).toBe("capturing");
+  await vi.waitFor(() => expect(status(door)).toBe("capturing"));
   net.pending[1].resolve();
   await vi.waitFor(() => expect(status(door)).toBe("on"));
 });
@@ -211,12 +212,85 @@ it("leaving Live meanwhile starts nothing, and takes the offer to Retry along", 
   expect(net.pending).toHaveLength(2);
 });
 
+it("starting it takes back the offer to Retry the start before", async () => {
+  const { door } = await setup();
+  door.start(source);
+  net.pending[0].reject();
+  await vi.waitFor(() => expect(net.notify).toHaveBeenCalledTimes(1));
+  expect(net.dismiss).not.toHaveBeenCalled();
+  door.start(source);
+  expect(net.dismiss).toHaveBeenCalledWith(7);
+  net.pending[1].resolve();
+  await vi.waitFor(() => expect(status(door)).toBe("on"));
+  door.end();
+  // The old toast's button, pressed as it left: nothing starts.
+  net.notify.mock.calls[0][1].action.run();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(status(door)).toBe("off");
+});
+
+it("any part's Retry stands for slow motion too, and an edit it brings goes first", async () => {
+  const { door } = await setup();
+  const { loadFailed } = await import("../../lib/lazyLoad");
+  const edits = await import("../session/edits");
+  let waiting = false;
+  vi.spyOn(edits, "editsWaiting").mockImplementation(() => waiting);
+  door.start(source);
+  net.pending[0].reject();
+  await vi.waitFor(() => expect(net.notify).toHaveBeenCalledTimes(1));
+  loadFailed(() => (waiting = true));
+  net.notify.mock.calls[1][1].action.run();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(status(door)).toBe("off");
+  waiting = false;
+  await vi.waitFor(() => expect(status(door)).toBe("capturing"));
+  net.pending[1].resolve();
+  await vi.waitFor(() => expect(status(door)).toBe("on"));
+});
+
+const ends: Record<string, (c: LiveController) => void> = {
+  "another simulation runs": (c) => void c.selectSimulation(kafka.simulations![0]),
+  "the component is gone": (c) =>
+    c.updateDiagram({
+      ...kafka,
+      nodes: kafka.nodes.filter((n) => n.id !== "shopper"),
+      edges: kafka.edges.filter((e) => e.from !== "shopper" && e.to !== "shopper"),
+    }),
+};
+it.each(Object.keys(ends))("Retry starts nothing once %s, and says so", async (end) => {
+  const { controller, door } = await setup();
+  door.start(source);
+  net.pending[0].reject();
+  await vi.waitFor(() => expect(net.notify).toHaveBeenCalledTimes(1));
+  ends[end](controller);
+  net.notify.mock.calls[0][1].action.run();
+  await vi.waitFor(() => expect(net.notify).toHaveBeenCalledTimes(2));
+  expect(net.notify.mock.calls[1][0]).toBe(t("liveSession.askedChanged"));
+  expect(status(door)).toBe("off");
+  expect(controller.isHeld).toBe(false);
+  expect(net.pending).toHaveLength(1);
+});
+
+it("a selection made while it downloads doesn't take the first Escape", async () => {
+  const { door, view } = await setup();
+  const node = document.body.appendChild(document.createElement("div"));
+  node.className = "react-flow__node";
+  view.unselectNodesAndEdges.mockImplementation(() => node.classList.remove("selected"));
+  door.start(source);
+  node.classList.add("selected");
+  net.pending[0].resolve();
+  await vi.waitFor(() => expect(status(door)).toBe("on"));
+  press("Escape");
+  expect(status(door)).toBe("off");
+});
+
 it("a run replaced meanwhile drops the wait", async () => {
   const { controller, door } = await setup();
   door.start(source);
   controller.updateDiagram({ ...kafka, edges: kafka.edges.slice(1) });
   expect(status(door)).toBe("off");
   expect(controller.isHeld).toBe(false);
+  expect(net.notify.mock.calls.map(([text]) => text)).toEqual([t("liveSession.askedChanged")]);
   net.pending[0].resolve();
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(status(door)).toBe("off");
