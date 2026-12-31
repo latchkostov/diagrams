@@ -592,7 +592,8 @@ function checkOf(
   /** Whether something on a node's connections isn't in the script. */
   incomplete: (node: string) => boolean,
 ): { tag: string; seen: Seen; seconds?: number } | { why: Unseen } {
-  if (!isObject(metric) || !OPS.has(op) || !(value >= 0 && value < 1e12)) return { why: "unclear" };
+  if (!isObject(metric) || !OPS.has(op) || typeof value !== "number" || !(value >= 0 && value < 1e12))
+    return { why: "unclear" };
   if (!("node" in metric)) return { why: "inside" };
   const source = sources.get(metric.node);
   const target = targets.get(metric.node);

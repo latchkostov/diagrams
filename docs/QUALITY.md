@@ -400,16 +400,16 @@ locally and in PR CI, as in the full gate and Nightly. Fix a failure instead of 
 `.github/workflows/nightly.yml` runs every night (04:23 UTC) and on demand (Actions › Nightly › Run
 workflow). It covers what pull requests skip for speed, with no retries:
 
-- **Native portability:** Windows and macOS each run three unit coverage shards and three serial
+- **Native portability:** Windows and macOS each run five unit coverage shards and three serial
   heavy-file shards. Vitest partitions each project independently; coverage and heavy work no longer
   share a 15-minute step. Production E2E uses `pnpm gate full --no-docker --only e2e --shard i/n`
-  across eight Windows shards and twelve macOS shards, with auto workers and no retries. Together
+  across ten Windows shards and sixteen macOS shards, with auto workers and no retries. Together
   each OS covers all five browser projects once. E2E steps retain 25 minutes inside 35-minute jobs;
   unit/heavy steps retain 15 minutes inside 25-minute jobs. Matrices use `fail-fast: false` and
   unique per-project/OS/shard reports, with interrupted counts explicitly marked.
   [Deadline measurements](release-notes/2026-10-28-nightly-deadlines.md).
 
-- **Dev server 1/8 … 8/8:** the whole suite with `E2E_TARGET=dev`: the `chromium` and `dev` projects on
+- **Dev server 1/12 … 12/12:** the whole suite with `E2E_TARGET=dev`: the `chromium` and `dev` projects on
   the Vite dev server, and `subpath` on the production build. Checks of the e2e build itself skip
   (`E2E_TARGET` in `tests/e2e/fixtures.ts`).
 - **Build ×3 1/20 … 20/20:** the production-build suite, as on pull requests, with `--repeat-each=3`. A test

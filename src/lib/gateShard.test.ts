@@ -312,8 +312,8 @@ it("Nightly covers each OS's shards exactly once and leaves time to upload repor
   const shardRun = native.steps.find((step: { run?: string }) => step.run?.startsWith("pnpm gate"));
   expect(shardRun.run).toContain("--shard ${{ matrix.shard }}/${{ matrix.total }}");
   for (const [os, total] of [
-    ["windows-latest", 8],
-    ["macos-latest", 12],
+    ["windows-latest", 10],
+    ["macos-latest", 16],
   ] as const) {
     const entries = native.strategy.matrix.include.filter((entry: { os: string }) => entry.os === os);
     expect(entries.map((entry: { shard: number }) => entry.shard)).toEqual(

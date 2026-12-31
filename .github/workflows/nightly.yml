@@ -147,7 +147,7 @@ jobs:
           retention-days: 14
 
   native-unit:
-    name: Native ${{ matrix.project }} (${{ matrix.os }}) ${{ matrix.shard }}/3
+    name: Native ${{ matrix.project }} (${{ matrix.os }}) ${{ matrix.shard }}/${{ matrix.project == 'unit' && 5 || 3 }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -155,7 +155,11 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest]
         project: [unit, heavy]
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
+        # Unit tests run in five shards, the serial heavy ones in three.
+        exclude:
+          - { project: heavy, shard: 4 }
+          - { project: heavy, shard: 5 }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/toolchain
@@ -169,9 +173,10 @@ jobs:
         env:
           PROJECT: ${{ matrix.project }}
           SHARD: ${{ matrix.shard }}
+          TOTAL: ${{ matrix.project == 'unit' && 5 || 3 }}
         run: |
           mkdir -p "tests/.output/g/native/$PROJECT"
-          args=(--project="$PROJECT" --shard="$SHARD/3" --allowOnly=false)
+          args=(--project="$PROJECT" --shard="$SHARD/$TOTAL" --allowOnly=false)
           if [ "$PROJECT" = unit ]; then
             workers="$(node --input-type=module -e 'import os from "node:os"; import { workerCount } from "./scripts/gate/logic.mjs"; console.log(workerCount(os.availableParallelism(), os.totalmem()))')"
             args+=(--coverage --maxWorkers="$workers")
@@ -205,29 +210,34 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Completed test time in Oct 28's partial reports: 308m Windows (3 workers),
-          # 181m macOS (1). Missing timings had disabled balancing for the entire suite.
-          # Eight/twelve duration-balanced shards leave room for the unfinished tests.
-          - { os: windows-latest, shard: 1, total: 8 }
-          - { os: windows-latest, shard: 2, total: 8 }
-          - { os: windows-latest, shard: 3, total: 8 }
-          - { os: windows-latest, shard: 4, total: 8 }
-          - { os: windows-latest, shard: 5, total: 8 }
-          - { os: windows-latest, shard: 6, total: 8 }
-          - { os: windows-latest, shard: 7, total: 8 }
-          - { os: windows-latest, shard: 8, total: 8 }
-          - { os: macos-latest, shard: 1, total: 12 }
-          - { os: macos-latest, shard: 2, total: 12 }
-          - { os: macos-latest, shard: 3, total: 12 }
-          - { os: macos-latest, shard: 4, total: 12 }
-          - { os: macos-latest, shard: 5, total: 12 }
-          - { os: macos-latest, shard: 6, total: 12 }
-          - { os: macos-latest, shard: 7, total: 12 }
-          - { os: macos-latest, shard: 8, total: 12 }
-          - { os: macos-latest, shard: 9, total: 12 }
-          - { os: macos-latest, shard: 10, total: 12 }
-          - { os: macos-latest, shard: 11, total: 12 }
-          - { os: macos-latest, shard: 12, total: 12 }
+          # On 2026-12-31 the 8/12 shards ended up to 30 tests short of their 25 minutes. Ten and sixteen
+          # duration-balanced shards leave room for the suite to grow.
+          - { os: windows-latest, shard: 1, total: 10 }
+          - { os: windows-latest, shard: 2, total: 10 }
+          - { os: windows-latest, shard: 3, total: 10 }
+          - { os: windows-latest, shard: 4, total: 10 }
+          - { os: windows-latest, shard: 5, total: 10 }
+          - { os: windows-latest, shard: 6, total: 10 }
+          - { os: windows-latest, shard: 7, total: 10 }
+          - { os: windows-latest, shard: 8, total: 10 }
+          - { os: windows-latest, shard: 9, total: 10 }
+          - { os: windows-latest, shard: 10, total: 10 }
+          - { os: macos-latest, shard: 1, total: 16 }
+          - { os: macos-latest, shard: 2, total: 16 }
+          - { os: macos-latest, shard: 3, total: 16 }
+          - { os: macos-latest, shard: 4, total: 16 }
+          - { os: macos-latest, shard: 5, total: 16 }
+          - { os: macos-latest, shard: 6, total: 16 }
+          - { os: macos-latest, shard: 7, total: 16 }
+          - { os: macos-latest, shard: 8, total: 16 }
+          - { os: macos-latest, shard: 9, total: 16 }
+          - { os: macos-latest, shard: 10, total: 16 }
+          - { os: macos-latest, shard: 11, total: 16 }
+          - { os: macos-latest, shard: 12, total: 16 }
+          - { os: macos-latest, shard: 13, total: 16 }
+          - { os: macos-latest, shard: 14, total: 16 }
+          - { os: macos-latest, shard: 15, total: 16 }
+          - { os: macos-latest, shard: 16, total: 16 }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/toolchain
@@ -314,14 +324,18 @@ jobs:
           # Dev server: every project (chromium, dev, subpath) once. E2E_TARGET=dev serves both the
           # chromium and dev projects from `pnpm dev`; subpath still needs the production build, which
           # the action makes. Tests that read the e2e build skip (lazy-examples.spec.ts).
-          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 1, total: 8 }
-          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 2, total: 8 }
-          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 3, total: 8 }
-          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 4, total: 8 }
-          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 5, total: 8 }
-          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 6, total: 8 }
-          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 7, total: 8 }
-          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 8, total: 8 }
+          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 1, total: 12 }
+          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 2, total: 12 }
+          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 3, total: 12 }
+          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 4, total: 12 }
+          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 5, total: 12 }
+          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 6, total: 12 }
+          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 7, total: 12 }
+          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 8, total: 12 }
+          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 9, total: 12 }
+          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 10, total: 12 }
+          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 11, total: 12 }
+          - { suite: dev, label: Dev server, target: dev, repeat: 1, shard: 12, total: 12 }
           # Production build (as on pull requests), each test three times.
           - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 1, total: 20 }
           - { suite: repeat, label: "Build ×3", target: build, repeat: 3, shard: 2, total: 20 }
@@ -556,7 +570,7 @@ jobs:
             fi
             echo
             echo "Each test ran once on the dev server and three times on the production build, with no retries."
-            echo "Native Windows/macOS run unit and heavy tests in three shards each and every production E2E project once across 8/12 duration-balanced shards, with auto workers and no retries. Interrupted counts are partial."
+            echo "Native Windows/macOS run unit tests in five shards, heavy tests in three and every production E2E project once across 10/16 duration-balanced shards, with auto workers and no retries. Interrupted counts are partial."
             echo "Random property tests explore new seeds with FC_RUN_MULTIPLIER=20; replay the failing test with its reported FC_SEED and FC_PATH."
             echo "Fix the cause; this issue stays open until someone closes it."
           } > body.md

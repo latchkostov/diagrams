@@ -159,7 +159,11 @@ test("two browsers edit one room together over the public trackers", async ({ br
     await b.getByTestId("room-join-accept").click();
 
     result.stage = "connect";
-    result.connectMs = await timed(() => expect(b.getByTestId("node-gateway")).toBeVisible({ timeout: CONNECT_MS }));
+    // The joiner knocks once the browsers have found each other, and sees the diagram when the creator lets it in.
+    result.connectMs = await timed(async () => {
+      await a.getByTestId("room-knock-admit").click({ timeout: CONNECT_MS });
+      await expect(b.getByTestId("node-gateway")).toBeVisible({ timeout: 30_000 });
+    });
     result.pair = await selectedPair(b);
     await expect(a.getByTestId("room-chip")).toHaveAttribute("data-peers", "1", { timeout: 30_000 });
 

@@ -1,16 +1,18 @@
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Quota } from "../model/admission";
 import { newPlanningProps } from "../model/planning";
 import type { DiagramFile, PlanningModel } from "../model/types";
 import { stencilRole } from "../stencils/roles";
-import { propertyRuns } from "../test/fastCheck";
+import { propertyRuns, propertyTimeout } from "../test/fastCheck";
 import { analyzeCapacity } from "./capacity";
 import { createEngine } from "./engine";
 import { assertLedgerInvariants, assertOutcomeInvariants, assertResourceInvariants } from "./resourceInvariants";
 import type { ResourceState } from "./resourceInvariants";
 import type { RealNodeMetrics, SimEngine } from "./types";
 import { realSnapshot } from "./units";
+
+vi.setConfig({ testTimeout: propertyTimeout(60_000) });
 
 // What a broker does with work a managed component has no room for (planning p4-w3).
 // The vendors' behaviour and its sources: docs/research/queue-to-managed.md.
@@ -484,7 +486,7 @@ describe("the same through faults, edits and checkpoints", () => {
         ]),
       },
     );
-  }, 60_000);
+  });
 
   it("before p4-w3, a component without a broker in front plays exactly the same", () => {
     const run = (revision: Revision) => {

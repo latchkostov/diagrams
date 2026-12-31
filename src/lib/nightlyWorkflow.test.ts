@@ -88,9 +88,9 @@ it("balances Linux E2E shards without dropping repetitions, and retains reports 
     shard: number;
     total: number;
   }[];
-  expect(entries).toHaveLength(28);
+  expect(entries).toHaveLength(32);
   for (const [suite, target, repeat, total] of [
-    ["dev", "dev", 1, 8],
+    ["dev", "dev", 1, 12],
     ["repeat", "build", 3, 20],
   ] as const) {
     expect(entries.filter((entry) => entry.suite === suite)).toEqual(
@@ -175,11 +175,17 @@ it("partitions native coverage and all heavy assertions independently, preservin
   expect(job.strategy.matrix).toEqual({
     os: ["windows-latest", "macos-latest"],
     project: ["unit", "heavy"],
-    shard: [1, 2, 3],
+    shard: [1, 2, 3, 4, 5],
+    // Unit tests in five shards, heavy ones in three.
+    exclude: [4, 5].map((shard) => ({ project: "heavy", shard })),
   });
   const run = job.steps.find((s: { run?: string }) => s.run?.includes("vitest run"));
-  expect(run.env).toMatchObject({ PROJECT: "${{ matrix.project }}", SHARD: "${{ matrix.shard }}" });
-  expect(run.run).toContain('--project="$PROJECT" --shard="$SHARD/3"');
+  expect(run.env).toMatchObject({
+    PROJECT: "${{ matrix.project }}",
+    SHARD: "${{ matrix.shard }}",
+    TOTAL: "${{ matrix.project == 'unit' && 5 || 3 }}",
+  });
+  expect(run.run).toContain('--project="$PROJECT" --shard="$SHARD/$TOTAL"');
   expect(run.run).toContain('--coverage --maxWorkers="$workers"');
   expect(run.run).toContain("--maxWorkers=1");
   expect(run.run).toContain("--allowOnly=false");

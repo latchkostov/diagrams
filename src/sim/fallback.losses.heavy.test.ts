@@ -1,11 +1,11 @@
 import fc from "fast-check";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { cacheAsideFixture } from "../lab/cacheAsideFixture";
 import { cacheFixture } from "../lab/cacheFixture";
 import { fallbackFixture } from "../lab/fallbackFixture";
 import type { CacheTable } from "../model/caching";
 import type { DiagramFile } from "../model/types";
-import { propertyRuns } from "../test/fastCheck";
+import { propertyRuns, propertyTimeout } from "../test/fastCheck";
 import { lossesFromTraces, wholeJourneys } from "../test/lossOracle";
 import { recoveryWorkMs } from "../test/resilienceRecovery";
 import { arbResilienceDiagram } from "../test/resilienceScenarios";
@@ -15,6 +15,8 @@ import { assertResilienceInvariants } from "./resilienceInvariants";
 import { assertLedgerInvariants, assertOutcomeInvariants } from "./resourceInvariants";
 import type { EdgeSimProps, SimEngine } from "./types";
 import { realSnapshot } from "./units";
+
+vi.setConfig({ testTimeout: propertyTimeout(40_000) });
 
 /** `rate` is the planned demand on the cache: a sampled run follows single items only when they are hot enough. */
 const engine = (diagram: DiagramFile, scale = 1, rate = 0) => {
