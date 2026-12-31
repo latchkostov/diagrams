@@ -5,8 +5,13 @@
 
 /** What a line through a card's row counts for, in crossings. Different weights give different good orders to route. */
 const CARD = [0.5, 2, 0];
-/** How many orders `improveOrder` can offer. */
-export const ORDERS = CARD.length;
+type Links = readonly { from: string; to: string }[];
+/** Reorders the columns of a layered layout in place. Nothing: they stay as its sweeps left them. */
+export type Order = ((columns: string[][], links: Links) => void) | undefined;
+/** The orders there are to choose from. */
+export const ORDERS: readonly NonNullable<Order>[] = CARD.map(
+  (card) => (columns, links) => improveOrder(columns, links, card),
+);
 /** What one row of height counts for: enough to prefer the shorter of two equals. */
 const ROW = 0.05;
 /** Pairs of lines compared at most: about 5 ms. */
@@ -16,9 +21,8 @@ const REACH = 5;
 /** With more lines than this even listing the pairs takes too long. */
 const LINES = 1500;
 
-/** Reorders `columns` in place. `links` are pairs of ids; which one comes first doesn't matter. */
-export function improveOrder(columns: string[][], links: readonly { from: string; to: string }[], order = 0): void {
-  const card = CARD[order];
+/** `links` are pairs of ids; which one comes first doesn't matter. `card` is one of `CARD`. */
+function improveOrder(columns: string[][], links: Links, card: number): void {
   const ids = columns.flat();
   const at = new Map(ids.map((id, i) => [id, i]));
   // A component's row, from the middle of its column: columns are centred on one line.

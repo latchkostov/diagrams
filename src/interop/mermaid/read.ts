@@ -12,6 +12,7 @@ import { cylinderStencils } from "../../stencils/exportShape";
 import { estimateCardSize } from "../../canvas/nodes/size";
 import { allOrders, fewestCrossings } from "../../editor/fewestCrossings";
 import { layeredLayout } from "../../editor/layout";
+import type { Order } from "../../editor/layerOrder";
 import { boundaryAround } from "../../editor/arrange";
 import { FALLBACK_STENCIL_ID, inferStencil } from "../infer";
 import { LIMITS, tooLargeMessage } from "../native";
@@ -529,7 +530,7 @@ const NODE_H = 72;
 /** The order in every layer that makes the fewest lines cross. Writes the positions into `nodes` and `groups`. */
 function layout(nodes: DiagramNode[], edges: DiagramEdge[], groups: DiagramGroup[], direction: "LR" | "TB") {
   const picked = fewestCrossings(
-    allOrders(edges.length).map((order) => () => {
+    [undefined, ...allOrders(edges.length)].map((order) => () => {
       const copy = { nodes: nodes.map((n) => ({ ...n })), groups: groups.map((g) => ({ ...g })) };
       layoutWith(copy.nodes, edges, copy.groups, direction, order);
       return copy;
@@ -551,7 +552,7 @@ function layoutWith(
   edges: DiagramEdge[],
   groups: DiagramGroup[],
   direction: "LR" | "TB",
-  order: number,
+  order: Order,
 ) {
   const pos = layeredLayout({ nodes, edges, direction, order });
   const along = (p: { x: number; y: number }) => (direction === "LR" ? p.x : p.y);

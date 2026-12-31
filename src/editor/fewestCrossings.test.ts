@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { placeNew } from "../ai/place";
+import { placeWhole } from "../ai/placeWhole";
 import { estimateCardSize } from "../canvas/nodes/size";
 import { prng } from "../lab/generators";
 import type { DiagramFile } from "../model/types";
 import { examples, randomDiagram } from "../test/crossings/samples";
 import type { Positions } from "./arrange";
 import { allOrders, costOf, fewestCrossings, follow, MOST_LINES, type Picture } from "./fewestCrossings";
-import { improveOrder, ORDERS } from "./layerOrder";
+import { ORDERS } from "./layerOrder";
 import { layeredLayout } from "./layout";
 import { autoLayout } from "./layouts";
 import { canNest, nestedLayout } from "./nestedLayout";
@@ -40,7 +40,7 @@ const touching = (boxes: ReturnType<typeof at>) =>
       .filter((b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height)
       .map((b) => `${a.id} ${b.id}`),
   );
-const before = (d: DiagramFile) => layeredLayout({ nodes: d.nodes, edges: d.edges, direction: d.direction, order: 0 });
+const before = (d: DiagramFile) => layeredLayout({ nodes: d.nodes, edges: d.edges, direction: d.direction });
 
 describe("Auto-layout", () => {
   it("never comes out worse than it did, and nothing overlaps", () => {
@@ -95,8 +95,8 @@ describe("a whole diagram placed for an agent", () => {
   it("overlaps nothing, keeps members in their boundary, and gives the same places every time", () => {
     for (const [name, d] of diagrams) {
       const ids = d.nodes.map((n) => n.id);
-      const placed = placeNew(d, ids, "full");
-      expect(placeNew(structuredClone(d), ids, "full"), name).toEqual(placed);
+      const placed = placeWhole(d, ids, "full");
+      expect(placeWhole(structuredClone(d), ids, "full"), name).toEqual(placed);
       expect(touching(sized(placed)), name).toEqual([]);
       const groups = new Map(placed.groups?.map((g) => [g.id, g]));
       for (const n of sized(placed)) {
@@ -112,7 +112,7 @@ describe("a whole diagram placed for an agent", () => {
 describe("one boundary at a time", () => {
   it("nothing overlaps, and no boundary is around a stranger", () => {
     for (const [name, d] of diagrams.filter(([, d]) => canNest(d))) {
-      const places = nestedLayout({ ...d, nodes: sized(d) }, 1);
+      const places = nestedLayout({ ...d, nodes: sized(d) }, ORDERS[0]);
       expect([...places.keys()].sort(), name).toEqual(d.nodes.map((n) => n.id).sort());
       const drawn = picture(d, places);
       expect(touching(at(d, places)), name).toEqual([]);
@@ -148,21 +148,20 @@ describe("the order within columns", () => {
       const { columns, links } = layers(seed);
       // Without a price for cards in the way, crossings are nearly all that counts.
       const next = columns.map((c) => [...c]);
-      improveOrder(next, links, ORDERS - 1);
+      ORDERS.at(-1)!(next, links);
       expect(next.map((c) => [...c].sort())).toEqual(columns);
       expect(straight(next, links)).toBeLessThanOrEqual(straight(columns, links));
     }
   });
 
   it("doesn't depend on which way a line points, or on lines drawn twice", () => {
-    for (let order = 0; order < ORDERS; order++) {
-      const { columns, links } = layers(order + 7);
+    for (const [i, order] of ORDERS.entries()) {
+      const { columns, links } = layers(i + 7);
       const [a, b] = [columns.map((c) => [...c]), columns.map((c) => [...c])];
-      improveOrder(a, links, order);
-      improveOrder(
+      order(a, links);
+      order(
         b,
         [...links, ...links].map(({ from, to }, i) => (i % 2 ? { from, to } : { from: to, to: from })),
-        order,
       );
       // The first of two equal lines decides the order they're looked at in, which is the same here.
       expect(b).toEqual(a);
@@ -179,7 +178,7 @@ describe("the order within columns", () => {
       { from: "b", to: "y" },
       { from: "c", to: "x" },
     ];
-    improveOrder(columns, links);
+    ORDERS[0](columns, links);
     expect(straight(columns, links)).toBe(0);
   });
 });
@@ -208,8 +207,8 @@ describe("choosing between layouts", () => {
 
   it("whichever layout comes first, the one chosen is never worse", () => {
     for (const [name, d] of diagrams.filter(([, d]) => d.edges.length <= 30))
-      for (const start of [1, 2, 3]) {
-        const orders = [start, 0, 1, 2, 3].map((order) => () => layeredLayout({ ...d, order }));
+      for (const start of ORDERS) {
+        const orders = [start, undefined, ...ORDERS].map((order) => () => layeredLayout({ ...d, order }));
         const chosen = fewestCrossings(orders, (p) => picture(d, p))!;
         expect(costOf(judge(d, chosen)), name).toBeLessThanOrEqual(costOf(judge(d, orders[0]())));
       }
@@ -222,8 +221,8 @@ describe("choosing between layouts", () => {
   });
 
   it("tries fewer orders of a big diagram", () => {
-    expect(allOrders(10)).toEqual([0, 1, 2, 3]);
-    expect(allOrders(65)).toEqual([0, 1]);
+    expect(allOrders(10)).toEqual(ORDERS);
+    expect(allOrders(65)).toEqual([ORDERS[0]]);
   });
 
   it("leaves a diagram with too many lines to check as it was, without trying anything", () => {

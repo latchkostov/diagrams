@@ -39,8 +39,9 @@ export function autoLayout(diagram: DiagramFile): Positions {
   const orders = allOrders(edges.length);
   return fewestCrossings<Positions>(
     [
+      () => layeredLayout({ nodes, edges, direction }),
       ...orders.map((order) => () => layeredLayout({ nodes, edges, direction, order })),
-      ...(canNest(diagram) ? orders.slice(1).map((o) => () => nestedLayout({ ...diagram, nodes: sized }, o)) : []),
+      ...(canNest(diagram) ? orders.map((o) => () => nestedLayout({ ...diagram, nodes: sized }, o)) : []),
     ],
     pictureOf(diagram),
   )!;

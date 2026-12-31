@@ -6,8 +6,8 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { it } from "vitest";
 import { estimateCardSize } from "../../canvas/nodes/size";
-import { layoutDiagram } from "../../ai/skill/layout";
 import { fitGroups } from "../../ai/place";
+import { placeWhole } from "../../ai/placeWhole";
 import { toFlow } from "../../canvas/convert";
 import { collapseAll, createProjection } from "../../canvas/summary/project";
 import { autoLayout, pictureOf } from "../../editor/layouts";
@@ -67,8 +67,9 @@ function views(name: string, d: DiagramFile, add: (view: string, name: string, r
   add("auto-layout", name, { ...drawn(moved(d, auto)), ms: autoMs });
   const [tidy, tidyMs] = timed(() => tidyLayout({ nodes: sized(d), edges: d.edges, direction, picture: pictureOf(d) }));
   if (tidy) add("tidy up", name, { ...drawn(moved(d, tidy)), ms: tidyMs });
-  const [skill, skillMs] = timed(() => layoutDiagram(structuredClone(d), { force: true }));
-  if (skill.ok) add("agents", name, { ...drawn(skill.diagram as unknown as DiagramFile), ms: skillMs });
+  const ids = d.nodes.map((n) => n.id);
+  const [placed, placedMs] = timed(() => placeWhole(d, ids, "full", [], ids));
+  add("agents", name, { ...drawn(placed), ms: placedMs });
 }
 
 async function imports(add: (view: string, name: string, row: Row) => void) {

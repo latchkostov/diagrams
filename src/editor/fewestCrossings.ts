@@ -112,9 +112,5 @@ export function fewestCrossings<T>(candidates: readonly (() => T | null)[], pict
   return best;
 }
 
-/** Every order a layout can be made with: 0 as it was, then the searched ones. */
-export const allOrders = (lines: number) => [
-  0,
-  1,
-  ...(lines > ALL_ORDERS ? [] : Array.from({ length: ORDERS - 1 }, (_, i) => i + 2)),
-];
+/** The searched orders a layout can be made with: what comes first for a candidate is the layout without one. */
+export const allOrders = (lines: number) => (lines > ALL_ORDERS ? ORDERS.slice(0, 1) : ORDERS);

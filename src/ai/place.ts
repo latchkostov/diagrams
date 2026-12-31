@@ -1,7 +1,5 @@
 import type { DiagramFile } from "../model/types";
 import { layeredLayout } from "../editor/layout";
-import { canNest, nestedLayout } from "../editor/nestedLayout";
-import { allOrders, fewestCrossings } from "../editor/fewestCrossings";
 import { createBoundaryRefitter, planBoundaryRefits } from "../editor/boundaryFit";
 import { estimateCardSize } from "../canvas/nodes/size";
 import { boundsOf, FLOW_GAP, overlaps, placeFree, placeNextTo, type Box } from "../canvas/placement";
@@ -9,7 +7,6 @@ import type { LayoutMode } from "./index";
 import { indexGroupAncestry, sanitizeGroupParents } from "../model/groupHierarchy";
 import { boundaryAround } from "../editor/arrange";
 import { locate } from "../patterns/spot";
-import { isObstacle } from "../canvas/annotations";
 
 export function fitGroupToContents(diagram: DiagramFile, groupId: string): DiagramFile {
   return fitGroups(diagram, new Set([groupId]));
@@ -40,6 +37,13 @@ export function fitGroups(diagram: DiagramFile, requested?: ReadonlySet<string>)
  */
 export type PlaceMode = LayoutMode | "incremental";
 
+/** Where every component goes in a whole new layout. */
+export type Arrange = (nodes: DiagramFile["nodes"]) => ReadonlyMap<string, { x: number; y: number }>;
+
+/** Whether placing `fresh` lays out the whole diagram. */
+export const laysOutAll = (diagram: DiagramFile, fresh: ReadonlySet<string>, mode: PlaceMode) =>
+  mode === "full" || (mode === "auto" && fresh.size > 0 && fresh.size >= diagram.nodes.length / 2);
+
 /**
  * Gives the nodes in `newIds` positions and fits the boundaries they touch. A new node without a
  * boundary joins its only neighbour's, unless it's in `keepOutside`: an op that took it out, or a
@@ -53,45 +57,11 @@ export function placeNew(
   touchedGroups: readonly string[] = [],
   keepOutside: readonly string[] = [],
   units: readonly (readonly string[])[] = [],
+  arrange: Arrange = (nodes) => layeredLayout({ nodes, edges: diagram.edges, direction: diagram.direction }),
 ): DiagramFile {
   const fresh = new Set(newIds);
-  const full = mode === "full" || (mode === "auto" && fresh.size > 0 && fresh.size >= diagram.nodes.length / 2);
+  const full = laysOutAll(diagram, fresh, mode);
   if (!full && !fresh.size && !touchedGroups.length) return diagram;
-  const place = (positions?: Arrange) => placeWith(diagram, fresh, mode, touchedGroups, keepOutside, units, positions);
-  if (!full) return place();
-  const { edges, direction } = diagram;
-  const orders = allOrders(edges.length);
-  const flat = (order: number) => () => place((nodes) => layeredLayout({ nodes, edges, direction, order }));
-  // Each boundary laid out on its own keeps what belongs together close.
-  const nested = (order: number) => () => {
-    const nodes = diagram.nodes.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) }));
-    return place((homes) =>
-      nestedLayout({ ...diagram, nodes: nodes.map((n, i) => ({ ...n, group: homes[i].group })) }, order)!,
-    );
-  };
-  const searched = orders.slice(1);
-  return fewestCrossings([flat(0), ...searched.map(canNest(diagram) ? nested : flat)], (d) => ({
-    ...d,
-    nodes: [
-      ...d.nodes.map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) })),
-      ...(d.annotations ?? []).filter((a) => isObstacle(a.kind)),
-    ],
-  }))!;
-}
-
-type Arrange = (nodes: DiagramFile["nodes"]) => ReadonlyMap<string, { x: number; y: number }>;
-
-/** `placeNew` with a full layout's positions, or, without any, each new node beside its neighbour. */
-function placeWith(
-  diagram: DiagramFile,
-  fresh: ReadonlySet<string>,
-  mode: PlaceMode,
-  touchedGroups: readonly string[],
-  keepOutside: readonly string[],
-  units: readonly (readonly string[])[],
-  positions: Arrange | undefined,
-): DiagramFile {
-  const full = !!positions;
   let nodes = diagram.nodes.map((n) => ({ ...n }));
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
   const neighbors = new Map<string, Set<string>>();
@@ -131,9 +101,9 @@ function placeWith(
     }
     return result;
   };
-  if (positions) {
-    const at = positions(nodes);
-    nodes = nodes.map((n) => ({ ...n, ...at.get(n.id) }));
+  if (full) {
+    const positions = arrange(nodes);
+    nodes = nodes.map((n) => ({ ...n, ...positions.get(n.id) }));
   } else {
     const boxes: Box[] = [
       ...nodes.filter((n) => !fresh.has(n.id)).map((n) => ({ ...n, ...estimateCardSize(n.label, n.sublabel) })),

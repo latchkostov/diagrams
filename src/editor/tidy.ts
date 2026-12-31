@@ -6,6 +6,7 @@
 
 import { allOrders, fewestCrossings, type Picture } from "./fewestCrossings";
 import { layeredLayout } from "./layout";
+import type { Order } from "./layerOrder";
 import type { Positions } from "./arrange";
 import { COPY_MARGIN, findClearTranslation } from "../canvas/placement";
 
@@ -113,7 +114,7 @@ export function tidyLayout(input: TidyInput): Positions | null {
   const edges = input.edges.filter((e) => ids.has(e.from) && ids.has(e.to));
   const own = (at: Positions) => ({ nodes: nodes.map((n) => ({ ...n, ...at.get(n.id) })), edges, direction });
   return fewestCrossings(
-    allOrders(edges.length).map((order) => () => tidyWith(input, order)),
+    [undefined, ...allOrders(edges.length)].map((order) => () => tidyWith(input, order)),
     input.picture ?? own,
   );
 }
@@ -128,7 +129,7 @@ export interface TidyInput {
   picture?: (positions: Positions) => Picture;
 }
 
-function tidyWith({ nodes, edges, direction = "LR", others = [], accept }: TidyInput, order: number): Positions | null {
+function tidyWith({ nodes, edges, direction = "LR", others = [], accept }: TidyInput, order: Order): Positions | null {
   const out: Positions = new Map();
   if (nodes.length < 2) return out;
   const ids = new Set(nodes.map((n) => n.id));

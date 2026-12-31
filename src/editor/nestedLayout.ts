@@ -6,6 +6,7 @@ import { sanitizeGroupParents } from "../model/groupHierarchy";
 import type { DiagramFile } from "../model/types";
 import { boundaryAround, type Box, type Positions } from "./arrange";
 import { compactColumns, layeredLayout } from "./layout";
+import type { Order } from "./layerOrder";
 
 /** A diagram whose components have their size. */
 export type Nested = Omit<DiagramFile, "nodes"> & { nodes: (Box & { group?: string })[] };
@@ -20,7 +21,7 @@ export const canNest = (d: Pick<DiagramFile, "groups" | "annotations">) =>
  */
 export function nestedLayout(
   { nodes, edges, groups = [], annotations = [], direction }: Nested,
-  order: number,
+  order: Order,
 ): Positions {
   const parents = new Map(sanitizeGroupParents(groups, new Set<string>()).map((g) => [g.id, g.group]));
   const home = new Map(nodes.map((n) => [n.id, n.group !== undefined && parents.has(n.group) ? n.group : undefined]));

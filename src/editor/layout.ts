@@ -4,7 +4,7 @@
 // it, and rows are spaced by the tallest node, so nodes never overlap and labels have room between them.
 
 import { estimateCardSize } from "../canvas/nodes/size";
-import { improveOrder } from "./layerOrder";
+import type { Order } from "./layerOrder";
 import { pillHeight, pillWidth, wrapLines } from "../canvas/geometry/labels";
 
 export interface LayoutInput {
@@ -12,8 +12,8 @@ export interface LayoutInput {
   nodes: { id: string; x: number; y: number; width?: number; height?: number; label?: string; sublabel?: string }[];
   edges: { from: string; to: string; label?: string }[];
   direction?: "LR" | "TB";
-  /** Which of `improveOrder`'s orders the columns take, from 1; 0 leaves them as the sweeps did. */
-  order?: number;
+  /** Puts the components of each column in a better order (layerOrder.ts). */
+  order?: Order;
 }
 
 /** Minimum pitch per direction: `along` between layers, `across` between siblings in a layer. */
@@ -32,7 +32,7 @@ export function layeredLayout({
   nodes,
   edges,
   direction = "LR",
-  order = 1,
+  order,
 }: LayoutInput): Map<string, { x: number; y: number }> {
   const ids = nodes.map((n) => n.id);
   const known = new Set(ids);
@@ -96,7 +96,7 @@ export function layeredLayout({
     }
   }
 
-  if (order) improveOrder(layers, edges, order - 1);
+  order?.(layers, edges);
   const tallest = Math.max(...layers.map((l) => l?.length ?? 0));
   const result = new Map<string, { x: number; y: number }>();
   const { origin } = LAYOUT_GRID;

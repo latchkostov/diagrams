@@ -1,5 +1,6 @@
 import type { DiagramFile, DiagramNode } from "../../model/types";
 import { compactColumns, layeredLayout } from "../../editor/layout";
+import type { Order } from "../../editor/layerOrder";
 import { boundaryAround } from "../../editor/arrange";
 import { allOrders, fewestCrossings } from "../../editor/fewestCrossings";
 import { estimateCardSize } from "../../canvas/nodes/size";
@@ -35,7 +36,7 @@ function laneLayout(
   units: Unit[],
   edges: { from: string; to: string }[],
   linked: (id: string) => boolean,
-  order: number,
+  order: Order,
 ): Map<string, { x: number; y: number }> {
   const isolated = units.filter((u) => !linked(u.id));
   const pack = isolated.length > PACK_OVER;
@@ -75,12 +76,12 @@ function laneLayout(
 export function layoutImport(diagram: DiagramFile): DiagramFile {
   const lines = diagram.edges.length;
   return fewestCrossings(
-    allOrders(lines).map((order) => () => layoutWith(diagram, order)),
+    [undefined, ...allOrders(lines)].map((order) => () => layoutWith(diagram, order)),
     (d) => ({ ...d, nodes: d.nodes.map((n) => ({ id: n.id, ...boxOf(n) })) }),
   )!;
 }
 
-function layoutWith(diagram: DiagramFile, order: number): DiagramFile {
+function layoutWith(diagram: DiagramFile, order: Order): DiagramFile {
   const nodes = diagram.nodes.map((n) => ({ ...n }));
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const flows = diagram.edges.filter((e) => relationOf(e) === "flow");
