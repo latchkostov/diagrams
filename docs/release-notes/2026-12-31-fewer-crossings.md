@@ -6,7 +6,7 @@ Lines cross less often, so it's easier to see where one goes.
   examples with every boundary collapsed, 59 crossings became 35. Expand, and every line is as it was.
 - **Auto-layout** tries several orders for the components, and lays out each boundary by itself, then keeps the picture
   that is easiest to follow. Boundaries no longer lie over each other or around components they don't hold in most
-  examples. Such a layout can be wider than before.
+  examples. A long row of boundaries can turn or break in two, so names stay readable when all of it is on the screen.
 - **Tidy up**, **imports** (Mermaid, Compose, Kubernetes, AsyncAPI, Terraform, traces) and diagrams laid out for **AI
   agents** in the app do the same.
 

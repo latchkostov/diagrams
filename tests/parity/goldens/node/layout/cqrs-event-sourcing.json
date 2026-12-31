@@ -1,7 +1,7 @@
 {
   "autoLayout": {
     "LR": { "app": [40, 300], "gateway": [400, 300], "publisher": [1579, 560], "integration-topic": [2421, 300], "fraud": [2781, 300], "command-handler": [800, 314], "event-store": [1179.3600000000001, 314], "query-api": [1619, 224], "balances-db": [2000, 164], "statements": [2000, 284], "balance-proj": [1619, 104], "statement-proj": [1619, 344] },
-    "TB": { "app": [520, 40], "gateway": [520, 200], "publisher": [990, 784], "integration-topic": [520, 1208], "fraud": [500, 1368], "command-handler": [520, 424], "event-store": [520, 584], "query-api": [350, 848], "balances-db": [210, 1008], "statements": [500, 1008], "balance-proj": [80, 848], "statement-proj": [620, 848] }
+    "TB": { "app": [550, 40], "gateway": [550, 200], "publisher": [1050, 784], "integration-topic": [550, 1208], "fraud": [530, 1368], "command-handler": [550, 424], "event-store": [550, 584], "query-api": [380, 848], "balances-db": [220, 1008], "statements": [540, 1008], "balance-proj": [80, 848], "statement-proj": [680, 848] }
   },
   "tidy": { "app": [40, 160], "gateway": [400, 160], "command-handler": [760, 100], "event-store": [1139, 160], "publisher": [1499, 40], "integration-topic": [1880, 40], "query-api": [760, 220], "balances-db": [1880, 160], "statements": [1880, 280], "balance-proj": [1499, 160], "statement-proj": [1499, 280], "fraud": [2261, 160] },
   "arrange": {

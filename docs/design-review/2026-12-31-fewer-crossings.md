@@ -18,8 +18,16 @@ its side with three others and cross them; it now leaves from below.
 **Lines hold still while things move.** When somebody in a room drags, lines keep their sides until nothing has moved for
 0.4 seconds. Changing sides under the pointer looked like a fault.
 
-**Auto-layout.** AWS serverless orders goes from 16 crossings to 8. What helps more is that its boundaries come apart:
-Reconciliation no longer lies over Ordering, and Stripe is no longer drawn inside AWS.
+**Auto-layout.** Payments ledger had its boundaries on top of each other: 123 times a component stood in a boundary it
+isn't part of. Now each stands alone, with 38 crossings (39 before). At the zoom where all of it fits a laptop (26 %, was
+31 %) no name covers another. Webhooks and the edge read downwards, so the picture isn't one long strip.
+
+![Payments ledger after Auto-layout, before](2026-12-31-fewer-crossings/before-payments-ledger-auto.png)
+
+![Payments ledger after Auto-layout, after](2026-12-31-fewer-crossings/after-payments-ledger-auto.png)
+
+AWS serverless orders goes from 16 crossings to 3. Reconciliation no longer lies over Ordering, and Stripe is no longer
+drawn inside AWS.
 
 ![AWS serverless orders after Auto-layout, before](2026-12-31-fewer-crossings/before-aws-serverless-orders-auto.png)
 
@@ -33,10 +41,17 @@ we. Lines on top of each other can't be told apart, and a crossing can.
 
 ![Notification fan-out after Auto-layout, after](2026-12-31-fewer-crossings/after-notification-fanout-auto.png)
 
-**What it costs.** Boundaries side by side are wider than boundaries on top of each other. On a laptop AWS serverless
-orders fits at 32% where it was 44%, and Payments ledger at 19% where it was 34%. We kept it: at 34% nobody could tell which
-boundary a component was in. A layout that wraps instead of growing wider is in the
-[backlog](../backlog/2026-12-31-fewer-crossings.md).
+**It has to be readable on a laptop.** The first version put boundaries side by side in one long row: Payments ledger fitted
+at 19 %, with names on top of each other. Now size counts as soon as the overview can't name every component, and a
+boundary can read across the flow, or the row can break in two. We went through all 46 examples in the app, on a canvas
+of 1440 x 800:
 
-**Waiting.** Up to 25 components the command answers in about a tenth of a second, and at 100 in about half a second, measured
-on a busy machine. Above 150 connections nothing is compared and it's as fast as before.
+- In the 17 whose layout changed there is one name on another that wasn't there before (Black Friday commerce, at 25 %
+  before and after).
+- Most fit about as before. Webhook ingestion fits at 80 % (was 55 %).
+- Two fit clearly smaller. Recommendations fits at 25 %, was 40 %: 21 of its 45 names are shortened, and in return none of
+  its boundaries overlap, where 107 times a component stood in a wrong one. Delivery dispatch fits at 29 %, was 38 %, with
+  two names shortened and 96 components in wrong boundaries fewer.
+
+**Waiting.** Up to 50 components the command answers in about a tenth of a second, and at 100 in about a fifth, measured on
+a busy machine. Above 150 connections nothing is compared and it's as fast as before.

@@ -15,7 +15,7 @@
       "orders-db": [3083.0699999999997, 254],
       "payments": [3083.0699999999997, 134]
     },
-    "TB": { "customers": [440, 40], "staff": [80, 104], "branch-router": [80, 264], "edge-router": [240, 528], "firewall": [240, 688], "spine-1": [110, 848], "spine-2": [380, 848], "leaf": [240, 1008], "adc": [240, 1168], "web-1": [110, 1328], "web-2": [380, 1328], "orders-db": [380, 1488], "payments": [110, 1488] }
+    "TB": { "customers": [440, 40], "staff": [80, 104], "branch-router": [80, 264], "edge-router": [240, 528], "firewall": [230, 688], "spine-1": [90, 848], "spine-2": [390, 848], "leaf": [230, 1008], "adc": [240, 1168], "web-1": [90, 1328], "web-2": [390, 1328], "orders-db": [390, 1488], "payments": [90, 1488] }
   },
   "tidy": { "customers": [380, 40], "staff": [670, 40], "branch-router": [530, 200], "edge-router": [530, 360], "firewall": [530, 520], "spine-1": [380, 680], "spine-2": [670, 680], "leaf": [530, 840], "adc": [530, 1000], "web-1": [380, 1160], "web-2": [670, 1160], "orders-db": [670, 1320], "payments": [380, 1320] },
   "arrange": {
