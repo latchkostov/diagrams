@@ -49,9 +49,12 @@ of 1440 x 800:
 - In the 17 whose layout changed there is one name on another that wasn't there before (Black Friday commerce, at 25 %
   before and after).
 - Most fit about as before. Webhook ingestion fits at 80 % (was 55 %).
-- Two fit clearly smaller. Recommendations fits at 25 %, was 40 %: 21 of its 45 names are shortened, and in return none of
+- Two fit clearly smaller. Recommendations fits at 25 %, was 40 %: 21 of its 48 names are shortened, and in return none of
   its boundaries overlap, where 107 times a component stood in a wrong one. Delivery dispatch fits at 29 %, was 38 %, with
   two names shortened and 96 components in wrong boundaries fewer.
 
 **Waiting.** Up to 50 components the command answers in about a tenth of a second, and at 100 in about a fifth, measured on
-a busy machine. Above 150 connections nothing is compared and it's as fast as before.
+a busy machine. Above 150 connections or components nothing is compared and it's as fast as before.
+
+**Pressing it twice** is common, and at first the second time could undo the first: Payments ledger's boundaries lay over each
+other again. Now Auto-layout knows its own layouts, and only takes something better.

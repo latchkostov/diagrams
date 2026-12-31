@@ -10,8 +10,8 @@ Lines cross less often, so it's easier to see where one goes.
 - **Tidy up**, **imports** (Mermaid, Compose, Kubernetes, AsyncAPI, Terraform, traces) and diagrams laid out for **AI
   agents** in the app do the same.
 
-The new layout is used only when it's better than the one you would have had. Above 150 connections you get the same layout
-as before, because comparing takes too long there.
+The new layout is used only when it's better than the one you would have had, and pressing Auto-layout again never makes it
+worse. Above 150 connections or components you get the same layout as before, because comparing takes too long there.
 
 Nothing moves by itself. A saved diagram opens as you left it, and the sides and bends you chose stay. Undo takes a
 layout back in one step.

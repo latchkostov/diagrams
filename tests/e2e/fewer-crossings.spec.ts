@@ -67,7 +67,7 @@ test("Auto-layout untangles a diagram, and one Undo puts every place and line ba
   page,
   consoleErrors,
 }) => {
-  // 16 crossings by the layout it had before, 8 now (src/test/crossings).
+  // 16 crossings by the layout it had before, 3 now (src/test/crossings).
   const slug = "aws-serverless-orders";
   await openOwn(page, slug);
   const before = await drawn(page);
@@ -77,6 +77,18 @@ test("Auto-layout untangles a diagram, and one Undo puts every place and line ba
   await page.getByTestId("undo-button").click();
   await expect.poll(async () => places(await savedDiagram(page))).toEqual(places(read(slug)));
   await expect.poll(() => drawn(page)).toEqual(before);
+  expectNoErrors(consoleErrors);
+});
+
+test("Auto-layout a second time keeps what the first time made better", async ({ page, consoleErrors }) => {
+  // The second time brought back 103 components in boundaries they aren't in, before it knew its own layouts.
+  const slug = "payments-ledger";
+  await openOwn(page, slug);
+  await command(page, "Auto-layout", "canvas.auto-layout");
+  await expect.poll(async () => places(await savedDiagram(page))).not.toEqual(places(read(slug)));
+  const once = await drawn(page);
+  await command(page, "Auto-layout", "canvas.auto-layout");
+  expect(await drawn(page)).toEqual(once);
   expectNoErrors(consoleErrors);
 });
 
