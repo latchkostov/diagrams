@@ -11,6 +11,11 @@ export function propertyRuns(usual: number, env: Env = process.env): number {
   return usual * multiplier;
 }
 
+/** A slow property's time limit (ms): it grows with the runs, up to ten times, so Nightly's step can still report. */
+export function propertyTimeout(usualMs: number, env: Env = process.env): number {
+  return usualMs * Math.min(10, propertyRuns(1, env));
+}
+
 /** CI repeats one corpus; local runs and the explicit Nightly override explore new seeds. */
 export function fastCheckConfig(env: Env): GlobalParameters {
   const requested = env.FC_SEED ?? (env.CI ? "20261018" : "random");

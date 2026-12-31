@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { fastCheckConfig, propertyRuns } from "./fastCheck";
+import { fastCheckConfig, propertyRuns, propertyTimeout } from "./fastCheck";
 
 describe("shared fast-check configuration", () => {
   it("is installed for every Vitest file", () => {
@@ -28,6 +28,9 @@ describe("shared fast-check configuration", () => {
   });
 
   it("rejects malformed overrides instead of silently running another corpus", () => {
+    expect([undefined, "3", "20"].map((x) => propertyTimeout(40_000, { FC_RUN_MULTIPLIER: x }))).toEqual([
+      40_000, 120_000, 400_000,
+    ]);
     for (const FC_SEED of ["oops", "", "1.5", "2147483648", "-2147483649"])
       expect(() => fastCheckConfig({ FC_SEED })).toThrow(/FC_SEED/);
     for (const FC_RUN_MULTIPLIER of ["0", "-1", "1.5", "oops"])

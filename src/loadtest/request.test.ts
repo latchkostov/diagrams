@@ -279,6 +279,11 @@ describe("a diagram that isn't one the app writes", () => {
     expect(plan.targets.map((x) => x.covered)).toEqual([false, true]);
   });
 
+  it.each([[[1e-7]], ["1e-7"], [true], [null]])("can't check an expectation whose value is %j", (value) => {
+    const { plan } = run((d) => void (d.simulations![0].expectations![0].value = value as never));
+    expect(plan.checks[0]).toMatchObject({ why: "unclear" });
+  });
+
   it("doesn't stop the dialog", () => {
     const junk = fc.oneof(fc.anything(), fc.constantFrom<unknown>(null, 5, "x", [], {}, [null], { id: "e" }, Infinity));
     const places: ((d: DiagramFile, x: never) => void)[] = [

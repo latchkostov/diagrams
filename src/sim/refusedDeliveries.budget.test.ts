@@ -1,7 +1,9 @@
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { design, engine, quota, real } from "../test/waitingDesigns";
-import { propertyRuns } from "../test/fastCheck";
+import { propertyRuns, propertyTimeout } from "../test/fastCheck";
+
+vi.setConfig({ testTimeout: propertyTimeout(60_000) });
 
 // Rate budgets count real requests, however many of them a dot stands for: what one request can't pay is never let in,
 // and a dot is only ever cut between requests (planning p4-w3).
@@ -136,4 +138,4 @@ it("cuts dots between requests only, and every one of them is worked on, given u
     }),
     { numRuns: propertyRuns(60) },
   );
-}, 60_000);
+});
