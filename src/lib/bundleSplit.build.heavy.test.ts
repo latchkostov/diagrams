@@ -756,6 +756,7 @@ describe("production bundle split", () => {
       ["scaling policies", /[/\\]src[/\\]sim[/\\](?:scalingRuntime|cloudScalers|keda|hpa)\.ts$/],
       ["Live overflow items", /[/\\]src[/\\]live[/\\]LiveMoreItems\.tsx$/],
       ["edit-mode capacity", /[/\\]src[/\\]live[/\\]session[/\\]EditCapacity\.tsx$/],
+      ["offers to send traffic", /[/\\]src[/\\]live[/\\](?:TrafficHint|TrafficOfferButtons|trafficOffers)\.tsx?$/],
     ];
     for (const build of [plain(), rooms]) {
       expect(found(bundled(closure([canvasChunk(build)], build)), canvasFeatures)).toEqual([]);

@@ -52,13 +52,14 @@ export class LiveSync {
   #choice?: { sim: Chosen; run: (sim: Simulation | null) => void };
   /** Out of the wait for the runtimes. */
   #withdraw?: () => void;
+  #ended = false;
   readonly #known = new Set<string>();
   #draftId: () => string | undefined = () => undefined;
 
   constructor(controller: LiveController) {
     this.#controller = controller;
     controller.documentWaits = () => {
-      if (this.#following || !(this.#diagram ?? this.#simulations)) return false;
+      if (this.#ended || this.#following || !(this.#diagram ?? this.#simulations)) return false;
       const id = controller.getState().simulation?.id;
       // A simulation the document hasn't got (an unsaved draft) stays as it is.
       return id === undefined || (this.#known.has(id) && id !== this.#draftId());
@@ -86,6 +87,7 @@ export class LiveSync {
 
   /** `save` folds the run's inputs into the document: once the run has the document as it is. */
   save(save: () => void): void {
+    if (this.#ended) return;
     if (this.#following) return save();
     this.#save = save;
     this.#settle();
@@ -96,6 +98,7 @@ export class LiveSync {
    * newer choice replaces one that still waits. (While following, the run turns it away itself, as it does a save.)
    */
   choose(sim: Chosen, run: (sim: Simulation | null) => void): void {
+    if (this.#ended) return;
     if (this.#following) {
       const chosen = sim();
       if (chosen !== undefined) run(chosen);
@@ -115,9 +118,19 @@ export class LiveSync {
     this.#settle();
   }
 
+  /**
+   * The session is mounted. Returns its end. What waits is kept past that end: React's development double mount ends
+   * a session and mounts the same one again.
+   */
+  mount(): () => void {
+    this.#ended = false;
+    this.#settle();
+    return () => this.dispose();
+  }
+
   /** The session ended: nothing that waits reaches its run. */
   dispose(): void {
-    this.#diagram = this.#simulations = this.#save = this.#choice = undefined;
+    this.#ended = true;
     this.#release();
   }
 
@@ -128,6 +141,7 @@ export class LiveSync {
 
   /** The run takes all it can of what it hasn't yet; the rest waits for the runtimes. */
   #settle = (): void => {
+    if (this.#ended) return;
     if (this.#following && this.#diagram) this.#controller.updateBeside(this.#diagram.read());
     if (!this.#following && this.#take()) this.#withdraw ??= whenRuntimes(this.#settle);
     else this.#release();

@@ -1,4 +1,4 @@
-import { savedDiagram } from "./fixtures";
+import { savedCurrentDiagram, savedDiagram } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { test, expect, gotoCanvas, expectNoErrors, gotoLive, fitDiagram, pauseClock } from "./fixtures";
 import { interactionJournalMark, interactionLog } from "./fixtures";
@@ -403,9 +403,8 @@ test.describe("inputs & capacity", () => {
     await page.getByTestId("lab-json-apply").click();
     await page.getByTestId("lab-open-editor").click();
     await page.getByTestId("live-toggle").click();
-    await expect(page.getByTestId("live-notice")).toHaveText(
-      "Nothing is sending traffic yet. Right-click a node (or press Shift+F10) and choose Inject to send a request, or add a traffic source.",
-    );
+    await expect(page.getByTestId("live-notice")).toContainText("Nothing is sending traffic yet.");
+    await expect(page.getByTestId("send-traffic-api")).toBeVisible();
     await page.getByTestId("live-capacity").click();
 
     // Not a dead end: it names where traffic could enter.
@@ -545,6 +544,8 @@ test.describe("entry points (sixth review)", () => {
     expect(added.nodes).toEqual([...before.nodes, `node-${id}`].sort());
     const newEdges = added.edges.filter((e) => !before.edges.includes(e));
     expect(newEdges).toHaveLength(1);
+    // A person's request into a service, as one drawn by hand.
+    expect((await savedCurrentDiagram(page)).edges.find((e) => e.from === id)?.kind).toBe("sync");
 
     // One undo takes the node and its edge away together, leaving the original topology.
     await page.getByTestId("undo-button").click();

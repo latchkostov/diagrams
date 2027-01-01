@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isClear } from "../canvas/placement";
 import { getStencil } from "../stencils/registry";
 import { toFlow } from "../canvas/convert";
 import type { EdgeMark } from "../canvas/edgeMarks";
@@ -510,6 +511,47 @@ describe("creating", () => {
     // Its centre is just inside, though a nominal card's there would not be.
     const inside = g.api.createConnected({ from: "a", clone: true, at: { x: 300, y: 1290 } })!;
     expect(dataOf(g.nodes(), inside.id).group).toBe("g");
+  });
+
+  it("connects a card added in the same step by what it is: a person's request, a dependency", () => {
+    const kinds = ["client.user", "service.node"].map((stencil) => {
+      const h = lagging();
+      const id = h.api.asOne(() => {
+        const added = h.api.addNode(stencil, { x: -2000, y: 0 })!;
+        h.api.connect(added, "a");
+        return added;
+      });
+      return h.edges().find((e) => e.source === id)!.data!.kind;
+    });
+    expect(kinds).toEqual(["sync", "async"]);
+    const h = lagging();
+    h.api.asOne(() => h.api.connect("a", h.api.addNode("prometheus", { x: -2000, y: 0 })!));
+    expect(h.edges().at(-1)!.data!.relation).toBe("telemetry");
+  });
+
+  it("finds a place outside every boundary, in front of the outermost one around a card", () => {
+    const d = file();
+    d.groups = [
+      { id: "outer", label: "", x: 9900, y: 9900, width: 900, height: 600 },
+      { id: "inner", label: "", x: 10000, y: 10000, width: 500, height: 300, group: "outer" },
+      { id: "beside", label: "", x: 9200, y: 9900, width: 650, height: 400 },
+    ];
+    d.nodes.push({ ...card("deep", 10100, 10100), group: "inner" });
+    const clear = (toward: "left" | "up") => {
+      const spot = lagging(d).api.nextSpot("deep", toward, "outside")!;
+      for (const g of d.groups!) expect(isClear(spot, [{ ...g, width: g.width!, height: g.height! }])).toBe(true);
+      return spot;
+    };
+    expect(clear("up").y).toBeLessThan(9900);
+    expect(clear("left").x).toBeLessThan(9900);
+    // No way given: the way the diagram reads.
+    for (const [direction, way] of [
+      ["TB", "down"],
+      ["LR", "right"],
+    ] as const) {
+      const { api } = lagging({ ...d, direction });
+      expect(api.nextSpot("deep", undefined, "outside")).toEqual(api.nextSpot("deep", way, "outside"));
+    }
   });
 
   it("grows from the staged card, and previews from the one in the store", () => {

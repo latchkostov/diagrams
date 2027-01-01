@@ -206,7 +206,13 @@ export function ControlBar({ state, slim = false }: { state: LiveState; slim?: b
       {(!state.run || slowOn) && <ViewMenu />}
       <MoreMenu state={state} />
       {ui.notice && (
-        <div className="lv-notice" role="status" data-testid="live-notice">
+        <div
+          className="lv-notice"
+          // With buttons in it, only its words are the status.
+          role={typeof ui.notice === "string" ? "status" : undefined}
+          data-testid="live-notice"
+          data-toast-avoid
+        >
           {ui.notice}
         </div>
       )}

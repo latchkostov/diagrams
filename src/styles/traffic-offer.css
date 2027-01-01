@@ -1,0 +1,41 @@
+/* "Nothing is sending traffic yet." with its buttons (src/live/TrafficOfferButtons.tsx). Its own file: exported files never
+   have it. */
+.traffic-hint,
+.traffic-offers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.btn.traffic-offer {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: 12px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.traffic-offer-hint {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.lv-notice:has(.traffic-offers) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  border-radius: 14px;
+}
+
+@media (pointer: coarse) {
+  .btn.traffic-offer {
+    min-height: 44px;
+  }
+}

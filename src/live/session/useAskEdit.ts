@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 import type { SessionProps } from "../LiveSession";
+import { watchBridge } from "../watchBridge";
 import { editsFor, type AskEdit } from "./edits";
 import type { LiveSessionState } from "./useLiveSessionState";
 import type { TraceSpotlight } from "./useTraceSpotlight";
@@ -27,7 +28,7 @@ export function useAskEdit({
       editsFor({
         controller,
         getDiagram: () => now.current.getDiagram(),
-        view: () => [now.current.presenting, now.current.capturing],
+        view: () => [now.current.presenting, now.current.capturing, !!watchBridge.follower],
         locked: () => !!slowRef.current?.session.active,
       })(request, edit),
     [controller, slowRef],

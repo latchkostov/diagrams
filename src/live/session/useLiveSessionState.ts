@@ -78,7 +78,7 @@ export function useLiveSessionState({
   }, []);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
   const [sync] = useState(() => new LiveSync(controller));
-  useEffect(() => () => sync.dispose(), [sync]);
+  useEffect(() => sync.mount(), [sync]);
   const previousTraffic = useRef(state.traffic);
   useEffect(() => {
     const stopped = previousTraffic.current && !state.traffic;

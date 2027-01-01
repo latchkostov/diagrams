@@ -28,12 +28,12 @@ export type LiveFitReason = "pane" | "panel" | "card" | "narration" | "added";
 
 /**
  * Work held as data until the pane settles (and, for the canvas's pane work, until no menu is open). `panel`: a
- * node Live added is brought in clear of the open side panel.
+ * node Live added is brought in clear of the open side panel. `focus`: these instead of the whole diagram.
  */
 export type PaneWork =
   | { cause: PaneCause; autoFocus?: boolean }
   | { cause: Exclude<LiveCause, "live.added"> }
-  | { cause: "live.added"; panel: boolean };
+  | { cause: "live.added"; panel: boolean; focus?: readonly string[] };
 
 /** Live's room on the canvas: what covers the right of the pane, and the note that has the view's focus. */
 export interface LiveRoom {
@@ -117,8 +117,8 @@ export type CameraEvent =
   | { type: "live.panel"; open: boolean }
   /** Live's trace card opened or closed. */
   | { type: "live.card"; open: boolean }
-  /** Live added a node (a consumer, a dead-letter queue, an entry point): bring it into view once it's measured. */
-  | { type: "live.added"; panel: boolean }
+  /** Live added a node (a consumer, a dead-letter queue, an entry point): bring it into view once it's measured (`focus`: it, and not the whole diagram). */
+  | { type: "live.added"; panel: boolean; focus?: readonly string[] }
   /**
    * Slow motion started (recording ahead, then replaying) or ended. It takes the view (owner `slowmo`) and gives it
    * back to its owner from before; `restore`: the view to go back to.

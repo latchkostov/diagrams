@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { DiagramFile, Simulation } from "../model/types";
 import kafka from "../examples/kafka-order-pipeline.json";
 import { LiveController } from "./controller";
@@ -51,6 +51,28 @@ describe("LiveSync: the document's changes into the run, following-aware", () =>
     expect(c.getState().simulation).toEqual(edited);
     sync.setFollowing(false);
     expect(ops).toHaveLength(2);
+  });
+
+  it("once it ended, saves and chooses nothing, also while following, and no document waits", () => {
+    for (const following of [false, true]) {
+      const c = new LiveController(diagram, { replayDelayMs: 0 });
+      const sync = new LiveSync(c);
+      sync.setFollowing(following);
+      sync.dispose();
+      const [save, run] = [vi.fn(), vi.fn()];
+      sync.save(save);
+      sync.choose(() => steady, run);
+      sync.diagram(() => withNodeProps(diagram, "payments", { failureRate: 0.5 }));
+      expect([save, run].flatMap((f) => f.mock.calls)).toEqual([]);
+      expect(c.documentWaits?.()).toBe(false);
+      // Mounted again, it goes on: with what changed meanwhile, and not with what was asked of a session that was over.
+      const end = sync.mount();
+      sync.setFollowing(false);
+      expect(c.effectiveProps("payments").failureRate).toBe(0.5);
+      expect([save, run].flatMap((f) => f.mock.calls)).toEqual([]);
+      end();
+      c.dispose();
+    }
   });
 
   it("while following, passes on what the run doesn't take: prices, cost inputs, simulations to compare with", () => {

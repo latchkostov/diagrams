@@ -239,8 +239,11 @@ export function useHistory(
       flush();
       flushSync(change);
       flush();
+      // A card it made is done: a name given later is an edit of its own.
+      const made = ctl.openTransaction;
+      if (made !== undefined) ctl.end(made);
     },
-    [flush],
+    [ctl, flush],
   );
 
   const begin = useCallback(

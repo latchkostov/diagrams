@@ -50,6 +50,7 @@ const DECIDED: Record<string, Decision> = {
   "cacheOriginMenu.ts": "opens",
   // Names and settings from the document. One that adds or connects says "Expand all to move, add or connect things".
   "liveEdits.ts": "whole diagram",
+  "trafficOffers.ts": "whole diagram",
   "session/useLiveFixes.ts": "whole diagram",
   "addConsumer.ts": "whole diagram",
   "threadFixes.ts": "whole diagram",

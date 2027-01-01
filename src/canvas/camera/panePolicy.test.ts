@@ -423,6 +423,12 @@ describe("panePolicy: the agreed rules, row by row", () => {
       [LIVE("added", { panel: true })],
     ],
     [
+      "L9 or only the nodes it names, where the whole diagram would be too small",
+      state({ mode: "live", owner: "manual" }),
+      [{ type: "live.added", panel: false, focus: ["source", "web"] }, settled()],
+      [NOTE("added", ["source", "web"])],
+    ],
+    [
       "S1 a pane change (the Inspector opening) doesn't drop slow motion's take",
       state({ mode: "live" }),
       [

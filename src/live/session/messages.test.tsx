@@ -38,32 +38,10 @@ it("a dead-letter wait translates at display time and clears after a language sw
   expect(render(true)).toBe("<p></p>");
 });
 
-it("Free play explains missing traffic sources in the existing hint slot", () => {
-  function Notice({
-    source = false,
-    traffic = true,
-    simulation = null,
-    resourceError,
-    notice,
-  }: {
-    source?: boolean;
-    traffic?: boolean;
-    simulation?: object | null;
-    resourceError?: string;
-    notice?: string;
-  }) {
+it("says what stopped the run before the last notice, and nothing without either", () => {
+  function Notice({ resourceError, notice }: { resourceError?: string; notice?: string }) {
     const actions = useTraceActions({
-      session: {
-        controller: {},
-        state: {
-          simulation,
-          traffic,
-          resourceError,
-          snapshot: { nodes: { api: { role: source ? "source" : "processor" } } },
-        },
-        panel: { open: true },
-        notice,
-      },
+      session: { controller: {}, state: { resourceError }, panel: { open: true }, notice },
       spotlight: { slowRef: { current: null } },
       presenting: false,
     } as unknown as Parameters<typeof useTraceActions>[0]);
@@ -75,12 +53,7 @@ it("Free play explains missing traffic sources in the existing hint slot", () =>
         <Notice {...props} />
       </ReactFlowProvider>,
     );
-  expect(render()).toContain(
-    "Nothing is sending traffic yet. Right-click a node (or press Shift+F10) and choose Inject to send a request, or add a traffic source.",
-  );
-  expect(render({ source: true })).toBe("<p></p>");
-  expect(render({ traffic: false })).toBe("<p></p>");
-  expect(render({ simulation: {} })).toBe("<p></p>");
-  expect(render({ resourceError: "Budget reached" })).toBe("<p>Budget reached</p>");
+  expect(render()).toBe("<p></p>");
   expect(render({ notice: "Saved" })).toBe("<p>Saved</p>");
+  expect(render({ resourceError: "Budget reached", notice: "Saved" })).toBe("<p>Budget reached</p>");
 });

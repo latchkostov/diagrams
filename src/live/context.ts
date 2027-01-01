@@ -1,4 +1,4 @@
-import { createContext, useContext, useSyncExternalStore } from "react";
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 import type { DiagramFile, Simulation } from "../model/types";
 import type { LiveController, LiveState } from "./controller";
 import type { SlowSession } from "./slowmo/session";
@@ -42,7 +42,7 @@ export interface LiveUi {
   openCapacity(open?: boolean): void;
   events: { open: boolean; nodeId: string | null };
   showEvents(nodeId: string | null, open?: boolean): void;
-  notice: string | null;
+  notice: ReactNode;
   /** Leave live mode; null where live is always on (Lab stages). */
   exit: (() => void) | null;
   /** "Record video…": the setup dialog, then the share prompt, countdown and recording. */

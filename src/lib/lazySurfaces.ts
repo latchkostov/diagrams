@@ -49,6 +49,7 @@ export const lazySurfaces = [
   ["live.cache", names ? "cacheRuntime" : "", names ? "sim/cache/cacheRuntime" : "", "await"],
   ["live.scaling", names ? "scalingRuntime" : "", names ? "sim/scalingRuntime" : "", "await"],
   ["live.edit-capacity", names ? "EditCapacity" : "", names ? "live/session/EditCapacity" : "", "skip"],
+  ["live.traffic-hint", names ? "TrafficHint" : "", names ? "live/TrafficHint" : "", "skip"],
   ["live.trouble", names ? "TroubleCallout" : "", names ? "live/TroubleCallout" : "", "skip"],
   ["live.events", names ? "EventLog" : "", names ? "live/EventLog" : "", "skip"],
   ["live.inject", names ? "InjectDialog" : "", names ? "live/InjectDialog" : "", "skip"],

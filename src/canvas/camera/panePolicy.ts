@@ -50,7 +50,8 @@ import type {
  * | L6  | pane.settled                  | as L5, owner narration                     | reveal off-screen subject at same zoom |
  * | L7  | pane.settled                  | live panel work, owner manual              | reveal with edges if covered            |
  * | L8  | pane.settled                  | live.panel, live.card, owner manual        | nothing                                 |
- * | L9  | pane.settled                  | live.added                                 | liveFit clear of the panel, any owner   |
+ * | L9  | pane.settled                  | live.added                                 | liveFit clear of the panel, any owner;  |
+ * |     |                               |                                            | with a focus, reveal that (as L6)       |
  * | L10 | narration                     | following a shared run, owner manual       | the note's focus kept; the view stays   |
  * | W1  | slowmo(on)                    |                                            | owner slowmo; resume := owner           |
  * | W1a | slowmo(on)                    | starting with pending work                 | pending := slowmo.take (fold the work) |
@@ -233,7 +234,9 @@ export function decide(state: PolicyState, event: CameraEvent): Decision {
       return next({ live, pending: state.pending?.cause === "panel" ? state.pending : { cause: event.type } });
     }
     case "live.added":
-      return state.slowmo ? next({}) : next({ pending: { cause: "live.added", panel: event.panel } });
+      return state.slowmo
+        ? next({})
+        : next({ pending: { cause: "live.added", panel: event.panel, focus: event.focus } });
     case "slowmo": {
       if (event.on)
         return state.slowmo
@@ -337,7 +340,10 @@ function liveWork(state: PolicyState, work: LiveWork): CameraCommand[] {
     case "slowmo.take":
       return state.slowmo ? [{ type: "slowmoPlan" }] : [];
     case "live.added":
-      return state.slowmo ? [] : [{ type: "liveFit", reason: "added", panel: work.panel, card: false }];
+      if (state.slowmo) return [];
+      return work.focus
+        ? [{ type: "noteFit", reason: "added", focus: work.focus, panel: work.panel, card: false }]
+        : [{ type: "liveFit", reason: "added", panel: work.panel, card: false }];
     case "narration":
       return refit(state, "narration");
     case "live.panel":

@@ -1,6 +1,4 @@
-import { useStoreApi } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
 import type { useLocale } from "../../i18n";
 import type { NodeStatus } from "../../sim/types";
 import { inChallenge } from "../../challenges/route";
@@ -115,13 +113,11 @@ export function useCapacityInputs({
 
 export function useCapacityEntry({
   editor,
-  store,
   session,
   camera,
   interaction,
   askEdit,
 }: Pick<SessionProps, "editor"> & {
-  store: ReturnType<typeof useStoreApi<FlowNode, DiagramFlowEdge>>;
   session: LiveSessionState;
   camera: CameraController;
   interaction: Pick<InteractionController, "dispatch">;
@@ -135,9 +131,9 @@ export function useCapacityEntry({
   const addEntry = useCallback(
     (targetId: string) =>
       askEdit({ id: `entry:${targetId}`, components: [targetId] }, (m) => {
-        if (editor) m.addEntry({ editor, store, flash, camera, interaction }, targetId);
+        if (editor) m.addEntry({ editor, flash, camera, interaction }, targetId);
       }),
-    [askEdit, editor, store, flash, camera, interaction],
+    [askEdit, editor, flash, camera, interaction],
   );
 
   return { addEntry };

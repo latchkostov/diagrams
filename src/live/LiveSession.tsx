@@ -92,6 +92,7 @@ import { useLiveContextMenu } from "./session/useLiveContextMenu";
 import { useLiveDiagramChanges, useLiveFixes } from "./session/useLiveFixes";
 import { useLiveKeyboard } from "./session/useLiveKeyboard";
 import { useLivePanelLayout, useLiveSessionBridge, useLiveSessionState } from "./session/useLiveSessionState";
+import { useTrafficHint } from "./session/useTrafficHint";
 import { useSlowTraceCard, useTraceActions, useTraceSlowMotion, useTraceSpotlight } from "./session/useTraceSpotlight";
 import { SlowCaption } from "./slowmo/SlowBar";
 import { RecorderLoading, SequenceLoading } from "./SequenceLoading";
@@ -337,7 +338,9 @@ export function RunningLiveSession({
   useEffect(() => {
     camera.dispatch({ type: "narration.subject", id: noteSubject && drawn ? drawn.at([noteSubject])[0] : noteSubject });
   }, [camera, noteSubject, drawn]);
-  const { addEntry } = useCapacityEntry({ session, editor, store, camera, interaction, askEdit });
+  const { addEntry } = useCapacityEntry({ session, editor, camera, interaction, askEdit });
+  const trafficHint = useTrafficHint({ session, editor, presenting, camera, askEdit, drawn });
+  const notice = shownNotice ?? trafficHint;
 
   useLiveContextMenu({
     announce,
@@ -398,7 +401,7 @@ export function RunningLiveSession({
       openCapacity,
       events,
       showEvents,
-      notice: shownNotice,
+      notice,
       exit: alwaysOn ? null : onExit,
       openRecord,
       startTrace,
@@ -433,7 +436,7 @@ export function RunningLiveSession({
       openCapacity,
       events,
       showEvents,
-      shownNotice,
+      notice,
       onExit,
       openRecord,
       alwaysOn,
