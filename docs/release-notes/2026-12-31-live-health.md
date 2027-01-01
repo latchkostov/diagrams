@@ -27,8 +27,8 @@ export goldens are the same.
 
 | Gzip download     |  Before |   After |   Limit |
 | ----------------- | ------: | ------: | ------: |
-| Agent skill (zip) | 828,341 | 823,726 | 828,856 |
-| Live session      | 121,323 | 122,131 | 126,300 |
-| Canvas first view | 361,495 | 361,515 | 363,600 |
+| Agent skill (zip) | 828,341 | 823,735 | 828,856 |
+| Live session      | 121,313 | 122,135 | 126,300 |
+| Canvas first view | 361,554 | 361,563 | 363,600 |
 
 The exported HTML viewer no longer carries the video recorder: nothing in an exported file could open it.
