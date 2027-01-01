@@ -35,6 +35,9 @@ export function formatClock(ms: number): string {
   return `${m}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 }
 
+/** The same within a sentence: "42.0 s". */
+export const clockWords = (ms: number) => formatClock(ms).replace("s", " s");
+
 /** Durations typed by people: 0 → "0 s", 1500 → "1.5 s", 90000 → "90 s". */
 export function formatSeconds(ms: number): string {
   return `${trim((Math.max(0, ms) / 1000).toFixed(1))} s`;

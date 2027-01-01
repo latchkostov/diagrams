@@ -1,6 +1,6 @@
 import type { VerificationContext } from "../../sim/headless";
 import { applyDue, dispatchReplayControl, type TimedReplayControl } from "../../sim/replayControls";
-import { playedDiagram } from "../../sim/playedDiagram";
+import type { Addition } from "../../sim/additions";
 import { requireScalingRuntime } from "../../sim/scalingBridge";
 import { SIM_TICK_MS } from "../../sim/scheduler";
 import { createSimulationRun } from "../../sim/simulation";
@@ -20,14 +20,13 @@ const SLICE_MS = 12;
  */
 export function replayLive(context: VerificationContext, budget: { remaining: number }) {
   const { diagram, simulation, initialTraffic } = context.origin;
-  const played = playedDiagram(context);
-  const run = createSimulationRun(diagram, simulation, { messageBudget: budget, played });
+  const run = createSimulationRun(diagram, simulation, { messageBudget: budget });
   run.setTraceActions(false);
   const { engine } = run;
   engine.setTraffic(initialTraffic);
   const scale = resolveScale(simulation.scale);
   const recorder = requireScalingRuntime().drills(
-    simulationSetup(played, simulation).diagram,
+    simulationSetup(diagram, simulation).diagram,
     diagram.nodes.filter((n) => stencilRole(n.stencil) === "source").map((n) => n.id),
     engine,
     (dots) => toRealUnits(dots, scale),
@@ -48,7 +47,13 @@ export function replayLive(context: VerificationContext, budget: { remaining: nu
     run.resume();
     sample();
   };
-  const target = { engine, resume, inject: run.inject, setMultipliers: run.setMultipliers };
+  let played = diagram;
+  const extend = (added: Addition) => {
+    run.extend(added);
+    played = { ...played, nodes: [...played.nodes, ...added.nodes], edges: [...played.edges, ...added.edges] };
+    recorder.extend(simulationSetup(played, simulation).diagram);
+  };
+  const target = { engine, resume, inject: run.inject, setMultipliers: run.setMultipliers, extend };
   let cursor = 0;
   const replay = {
     engine,

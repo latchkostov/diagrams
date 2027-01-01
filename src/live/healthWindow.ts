@@ -75,6 +75,7 @@ type Frame = {
   edges: Record<string, Pick<EdgeSimState, "calls" | "breaker">>;
 };
 type Sample = { time: number; nodes: Record<string, number[]>; edges: Record<string, number[]> };
+const NONE: number[] = Array<number>(11).fill(0);
 /** The counters first; then what settles, as it was at this sample, so that seeking back restores it. */
 const nodeCounts = (n: Frame["nodes"][string], ...settled: number[]) => [
   n.failed,
@@ -151,12 +152,17 @@ export class HealthWindow {
     const held = (at: number) => at >= 0 && time - at < (this.settles ? HOLD_MS : 1);
     const delta = (now: number, was: number | undefined) => (was === undefined ? 0 : Math.max(0, now - was));
     const few = LITTLE_TRAFFIC * scale;
+    // One that an earlier sample doesn't have joined the run later: all its counters began at zero then.
+    const nodeAt = (at: Sample | undefined, id: string) => at && (at.nodes[id] ?? NONE);
+    const edgeAt = (at: Sample | undefined, id: string, from?: string) =>
+      at && (at.edges[id] ?? (from && !at.nodes[from] ? NONE : undefined));
     for (const id in frame.nodes) {
       const n = frame.nodes[id];
-      const then = oldest?.nodes[id];
+      const real = oldest?.nodes[id];
+      const then = nodeAt(oldest, id);
       const prev = last?.nodes[id];
       // Where its window starts: a window back, or two when hardly anything finished in them.
-      const far = long?.nodes[id];
+      const far = nodeAt(long, id);
       const start =
         far &&
         delta(n.processed, far[6]) +
@@ -167,11 +173,11 @@ export class HealthWindow {
           : then;
       const mid = middle?.nodes[id]?.[3] ?? 0;
       const grew =
-        then &&
+        real &&
         (sample || !this.settles) &&
         time - oldest.time >= HEALTH_WINDOW_MS - HEALTH_SAMPLE_MS &&
-        n.backlog - then[3] >= queueGrowthThreshold(then[3], scale) &&
-        mid >= then[3] &&
+        n.backlog - real[3] >= queueGrowthThreshold(real[3], scale) &&
+        mid >= real[3] &&
         n.backlog >= mid &&
         n.backlog > (recent?.nodes[id]?.[3] ?? n.backlog) &&
         n.backlog >= (prev?.[3] ?? 0)
@@ -200,6 +206,7 @@ export class HealthWindow {
         ...(n.cacheDetails ? { cache: n.cacheDetails } : {}),
       });
     }
+    const callers = new Map(edges.map((e) => [e.id, e.from]));
     for (const id in frame.edges) {
       const { calls: c, breaker } = frame.edges[id];
       if (!c) {
@@ -211,8 +218,8 @@ export class HealthWindow {
       if (!c.windowRequests) pressed = false;
       else if (sample) pressed = pressed ? c.windowAttempts! >= 1.1 * c.windowRequests : retryPressure(c);
       if (sample) sample.edges[id] = callCounts(c, pressed);
-      const then = oldest?.edges[id];
-      const far = long?.edges[id];
+      const then = edgeAt(oldest, id, callers.get(id));
+      const far = edgeAt(long, id, callers.get(id));
       const little = !!far && far !== then && delta(c.succeeded ?? 0, far[2]) + delta(c.failed, far[0]) <= few;
       const start = little ? far : then;
       const failed = delta(c.failed, start?.[0]);

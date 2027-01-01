@@ -1,5 +1,7 @@
 import { faultLabel } from "../model/faultWords";
+import { hasCacheRules } from "../model/caching";
 import { startingCacheRates } from "./cache/cacheBridge";
+import { JOINS } from "./joins";
 import { simulationSetup } from "./topology";
 import { faultTimelineProblem, FaultTimelineError } from "../model/faultRuntime";
 import type { DiagramFile, Expectation, Simulation, TrafficShape } from "../model/types";
@@ -158,8 +160,9 @@ export function createSimulationRun(
     capacity: resolveMultiplier(simulation.multipliers?.capacity),
   };
   const injectionCredits = new Map<string, number>();
-  const { played = diagram } = opts;
-  const inputs = new Map(played.nodes.map((node) => [node.id, node]));
+  /** With what joined the run so far. */
+  let whole = diagram;
+  const inputs = new Map(diagram.nodes.map((node) => [node.id, node]));
   const sourceIds = diagram.nodes
     .filter((node) => (opts.roleOf ?? stencilRole)(node.stencil) === "source")
     .map((node) => node.id);
@@ -191,7 +194,7 @@ export function createSimulationRun(
   const drilled = timeline.some((step) => step.action.do === "fault");
   engine.setLatencySinceFault(drilled);
   const drills = drilled
-    ? requireScalingRuntime().drills(simulationSetup(played, simulation).diagram, sourceIds, engine, (n) =>
+    ? requireScalingRuntime().drills(simulationSetup(diagram, simulation).diagram, sourceIds, engine, (n) =>
         toRealUnits(n, scale),
       )
     : undefined;
@@ -338,6 +341,7 @@ export function createSimulationRun(
         SOURCE_VOLUME_CAP
     )
       throw new WorkBudgetError("The simulation exceeds its scripted traffic budget");
+    if (JOINS) reads(diagram);
     assertScaling(diagram, [simulation]);
     scriptedSamples = 0;
     seedEngine(engine, seed);
@@ -375,6 +379,25 @@ export function createSimulationRun(
     refresh();
   }
 
+  /** Everything around the engine reads another diagram from now on: with what joined, or without it again. */
+  function reads(next: DiagramFile): void {
+    if (next === whole) return;
+    whole = next;
+    inputs.clear();
+    for (const node of next.nodes) inputs.set(node.id, node);
+    drills?.extend(simulationSetup(next, simulation).diagram);
+  }
+
+  function setCacheRates(): void {
+    engine.setCacheRates(
+      startingCacheRates(whole, {
+        ...simulation,
+        multipliers,
+        setup: { ...simulation.setup, props: engine.configuration() },
+      }) ?? {},
+    );
+  }
+
   function checkpoint() {
     const engineState = engine.checkpoint();
     const saved = structuredClone({
@@ -395,6 +418,7 @@ export function createSimulationRun(
     const drillState = drills?.checkpoint();
     const clock = scheduler.checkpoint();
     const savedEpoch = epoch;
+    const savedWhole = whole;
     const token = Object.freeze({
       time: metrics.time,
       bytes: engineState.bytes + checkpointBytes({ saved, manualState, drillState }) + 128,
@@ -402,6 +426,7 @@ export function createSimulationRun(
     checkpoints.set(token, () => {
       if (epoch !== savedEpoch) throw new Error("Checkpoint belongs to a previous run");
       engine.restore(engineState);
+      if (JOINS) reads(savedWhole);
       const copy = structuredClone(saved);
       ({ multipliers, speed, cursor, done, waiting, idleSince, note, expectations, credits, fired, scriptedSamples } =
         copy);
@@ -462,13 +487,14 @@ export function createSimulationRun(
         capacity: resolveMultiplier(patch.capacity, multipliers.capacity),
       };
       engine.setCapacityMultiplier(multipliers.capacity);
-      engine.setCacheRates(
-        startingCacheRates(diagram, {
-          ...simulation,
-          multipliers,
-          setup: { ...simulation.setup, props: engine.configuration() },
-        }) ?? {},
-      );
+      setCacheRates();
+    },
+    extend(added) {
+      if (!JOINS) return;
+      engine.extend(added);
+      reads({ ...whole, nodes: [...whole.nodes, ...added.nodes], edges: [...whole.edges, ...added.edges] });
+      // What its callers ask a cache for includes the new ones now.
+      if (hasCacheRules(whole)) setCacheRates();
     },
     setSpeed(value) {
       speed = clampSpeed(value, speed);

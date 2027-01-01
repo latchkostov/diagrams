@@ -72,6 +72,8 @@ export interface ReplayTarget {
   /** Real messages, sampled at the run's dot scale (fractions carry over, as live). */
   inject(node: string, count: number, opts?: InjectOptions): void;
   setMultipliers?: SimulationRun["setMultipliers"];
+  /** The run's own, which tells everything around its engine too; Free play's is the engine's. */
+  extend(added: Addition): void;
 }
 
 /** Applies one control. Live playback, scrubbing, rebuilds and verification all apply controls only through here. */
@@ -93,7 +95,7 @@ export function dispatchReplayControl(op: ReplayControl, target: ReplayTarget): 
     case "props":
       return engine.setNodeProps(op.node, op.patch);
     case "extend":
-      return engine.extend(op);
+      return target.extend(op);
     case "configuration":
       for (const [id, status] of Object.entries(op.statuses ?? {})) engine.setNodeStatus(id, status);
       engine.setNodePropsBatch(op.patches, op.capacity);

@@ -414,8 +414,8 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
   nothing consumes it. Partitions can't change that: add a consumer." (a queue: "Messages wait in it until a consumer
   takes them."), and one action, **Add a consumer**: a service one gap downstream, reading it (the stencil of a
   service that publishes to it, else a generic service), named "Kafka Topic consumer", one undoable step, in live
-  view or editing. In Free play the run goes on, and the consumer works off what the topic kept ([below](#a-component-joins-a-run)). In a
-  saved simulation or a shared run, the run restarts with it.
+  view or editing. The run goes on, and the consumer works off what the topic kept ([below](#a-component-joins-a-run)). A shared run
+  restarts with it.
 - **Paused and down** keep their own words ("Kafka Topic is paused"), separate from nobody reading it. "Can't keep up
   at all" is left for a broker whose consumers can't take any of its messages.
 - **Partitions** only cap how many consumers in one group work at once: they don't speed up publishing, and with no
@@ -920,7 +920,7 @@ without edge counters or event-log copies. Use it for animation; call `snapshot(
 
 ## A component joins a run
 
-In Free play, a component that is added as **the first reader of a topic or queue** joins the run as it goes on, with its
+A component that is added as **the first reader of a topic or queue** joins the run as it goes on, with its
 connections. It may call or send to what is there. `additionOf` (`src/sim/additions.ts`) decides, and
 `SimEngine.extend` does it.
 
@@ -938,12 +938,38 @@ connections. It may call or send to what is there. `additionOf` (`src/sim/additi
   moment. The run's origin stays the diagram from before; whoever plays it again looks components up in `playedDiagram`
   (`src/sim/playedDiagram.ts`). Fixes are only tried on what was there from the start.
 
+**In a saved simulation** the same holds, and the timeline goes to before and after that moment (`src/live/controller.ts`):
+
+- **The addition stays when the timeline goes back.** What was done by hand later is cut off there, as always. The addition
+  waits, and joins again at its time: in playback, in a seek, and when an input plays the run again. Until then its card
+  says "Joins at 42.0 s", and no second consumer is offered.
+- **It joins with the settings it has by then**, as every other component has them in a run that is played again. What the
+  saved simulation sets for it comes over them, the first time too.
+- **Before its moment nothing can be done to it**: no fault, injection or setting by hand, and no cut of its connections.
+  Messages injected at all sources go to those of that moment: a topic is no source before something reads it.
+- **A pausing note in the same moment** keeps its place before or after the addition.
+- **The run has a diagram that grows** (`SimulationRun.extend`): its drill report and the rates its caches expect include what
+  joined. A fault's report names it only for what was lost after it joined.
+- **Undo** takes the run to just before the addition. If the timeline is before it already, the addition is only
+  forgotten. Slow motion ends first, as with every other change: what it has recorded ahead was never played. Without a
+  checkpoint from before the addition (a change of Inputs drops them, also one that was reset), the run is played again from
+  its start with what was done by hand. If a setting changed during that time, that would be another run, so it restarts.
+- **Its recent numbers begin when it joins.** Cards and problems count all of it from then on, with no sample from before.
+- **The saved simulation doesn't change.** The next run has the component from 0:00, as the diagram has.
+- It restarts when its run has ended, when another addition still waits, and when the script (traffic, timeline,
+  expectations, what it sets for connections) names the component, because then it has to be there from the start. So does
+  an autoscaled one that the simulation sets something for: that may hold its autoscaler from the start.
+
 Everything else that is added, removed or reconnected restarts the run: a source, a second reader, a component that only
-an existing service would call, one with a cache, and a connection drawn later. So does any addition in a saved simulation or a
-shared run. Live says why when it is the kind of run, or a component that isn't a first reader. The viewers have none of this code (`src/sim/joins.ts`).
+an existing service would call, one with a cache, and a connection drawn later. So does any addition in a
+shared run. Live says why when it is a shared run, or a component that isn't a first reader. The viewers have none of this code (`src/sim/joins.ts`).
 
 `src/sim/additions.test.ts` compares a reader that joins with the same reader in the diagram from the start, down until
-that moment: every 10 ms, over random designs.
+that moment: every 10 ms, over random designs. `src/live/savedAdditions.test.ts` does it for saved simulations with load
+steps, faults, deployments, autoscaling, notes, messages injected by hand, settings from the simulation and settings that
+change while the timeline is before the addition, and goes back and forth in them. `src/live/savedReplays.test.ts` does
+things by hand around that moment (traffic, faults, settings, messages, slow motion) and goes back and forth, and compares with
+a run that did them once; also without an addition.
 
 ## Runner checkpoints and live scrubbing
 
@@ -957,6 +983,26 @@ steps and actions produces the same state as uninterrupted playback.
 Live scrubbing keeps the origin plus at most 23 recent checkpoints, spaced five seconds apart.
 It restores the nearest retained checkpoint at or before the requested time and advances the
 remaining interval, skipping pausing notes on the way. Older positions can use the retained origin.
+
+**A replay may use nothing of today.** What a run read at a moment comes from one of these, whether it starts at a checkpoint,
+at an addition or at the beginning (`src/live/controller.ts`):
+
+| What a replay reads                                        | Where it comes from                                    |
+| ---------------------------------------------------------- | ------------------------------------------------------ |
+| Continuous traffic on or off, which settings by hand hold  | The log up to that moment (`#stateAt`)                 |
+| Faults, statuses, settings, messages and Continue by hand  | The log: each is done again on its tick                |
+| What joined the run, and the nodes "all sources" means     | The additions that have joined by then                 |
+| Queues, caches, script, load multipliers, injection credit | The checkpoint, or the run played again from its start |
+| Health samples and the list of controls                    | The checkpoint, cut off there                          |
+| The diagram's settings, Inputs and the saved simulation    | Today's, on purpose: see below                         |
+| Speed and the message that is followed                     | Today's: they don't change the numbers                 |
+
+A change of a setting, Inputs or the saved simulation drops the older checkpoints, and a new one is taken with it, unless more waits than one can hold. Going
+back to after the change keeps what was before it. Going back to **before** it plays the run from its start with the new values.
+
+**Continuous traffic stays as the person has it** after going back. The way there is played with the switch as it was then.
+If it says something else by now, it's set again at the point where the timeline lands, as a change of its own in the log.
+
 Plan and diagram changes invalidate incompatible samples. Automatic replay after changing rates or
 sampling runs in cancellable slices of at most 200 ticks / roughly six milliseconds, yielding to
 browser frames between slices. Restart and leaving live view cancel pending and active replay.
@@ -1012,7 +1058,8 @@ frozen. Code: `src/live/slowmo/` (pure: `script.ts`, `session.ts`, `sampler.ts`,
   slices (at most 2 s simulated or ~6 ms of work, then a browser frame) until the journey is done, at
   most **30 s** of simulated time ahead. Pausing notes pass as in `seek`, and the timeline's trace
   actions wait, so the tracer keeps the chosen message. Then the checkpoint is
-  restored exactly and the tracer keeps following the same root, so after slow motion live shows the
+  restored exactly. Until then the clock and the picture stay where they were, and whatever is logged or published, changes
+  the run or what is followed ends the recording first. The tracer keeps following the same root, so after slow motion live shows the
   very journey that was replayed (runs are deterministic; a unit test compares the steps).
 - **Nothing can arrive** (free play with no traffic and an empty system, a finished run): the session
   is _armed_. The live trace waits (the card offers **Send one now**) and slow motion starts once the

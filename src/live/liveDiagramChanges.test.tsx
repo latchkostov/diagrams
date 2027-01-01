@@ -109,7 +109,7 @@ describe("says that the simulation restarted when a run could have lost somethin
       expect(c.snapshot().time).toBeGreaterThan(2000);
       expect(c.snapshot().events).toEqual([]);
     });
-    expect(said).toEqual([t("liveSession.restartedSaved")]);
+    expect(said).toEqual(restarted);
   });
 
   it("Free play with a source whose first message is still to come", () => {

@@ -43,6 +43,19 @@ The review made it smaller. Where a case isn't surely right, the run restarts:
 - **One helper has the whole diagram** of a run that is played again (`src/sim/playedDiagram.ts`): messages sent by hand,
   reports, comparisons, slow calls, the story, fixes and size limits read it. A fix is never tried on what joined.
 
+## Step 2 as built
+
+- **About 250 lines, and no change of the file format.** A seek back leaves the addition in the run's list, not in its log: the
+  log stays what happened until now. What waits joins again at its time, whoever steps the run.
+- **No sentence of its own says that a saved simulation restarts** any more. The one about first readers is true there, too.
+- **Undo needs no copy of the run.** It is a seek to a checkpoint from just before.
+- **Random designs found two mistakes** that reading didn't: a seek that stops at a note of that very moment lost the
+  addition, and a drill report named the new consumer for what was lost before it was there.
+- **The review found three more**, all in what a replay works out again: who was a source when messages were injected, what
+  the simulation sets for the new component, and a setting that was cleared. The random designs have all three now. They
+  found a fourth: an autoscaled component was measured over the time before it joined.
+- **One addition waits at a time.** With the timeline before one, adding another restarts the run.
+
 ## The engine
 
 `load` (`src/sim/engine.ts`) compiles everything and clears everything. An addition needs only part of it:

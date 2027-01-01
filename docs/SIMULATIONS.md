@@ -287,6 +287,7 @@ too large, one line says that the story couldn't be worked out.
 - **A fault:** how things are after a step against how they were before it. What cancels out within a step, or is hidden by
   something else, isn't told. An end is told only when its start was. Failures start only where nothing failed before, and nothing is
   said of a component whose own settings changed in the same step.
+- **A component joins the run**, when somebody added it while the run went on.
 - **All threads are waiting** for calls, for at least two seconds, while work is held up.
 - **Work starts piling up:** a queue whose lowest level rises for ten seconds, which can be the run's first ten.
 - **Retries at least double the calls** from one component to another, over ten seconds. A retry is a call that left before; one that

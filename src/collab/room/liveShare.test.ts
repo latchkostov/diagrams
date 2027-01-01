@@ -1155,7 +1155,7 @@ describe("Watch together: traffic across rewinds", () => {
     late.follower.dispose();
   }
 
-  it("preserves the checkpoint switch before other controls on its tick, including a retained opposite switch", () => {
+  it("replays a switch at its place among other controls of its tick, and today's from where the rewind lands", () => {
     const { room, host, driver, w } = hostAndGuest(steady, 500);
     expect(host.tick).toBe(500);
     host.inject("shopper", 50);
@@ -1165,10 +1165,15 @@ describe("Watch together: traffic across rewinds", () => {
     host.setTraffic(true);
     host.setSpeed(2);
     host.seek(6_000);
-    expect(host.settings.traffic).toBe(false);
+    expect(host.settings.traffic).toBe(true);
     checkTraffic(room, host, w);
-    const controls = (c: LiveController) => c.verificationContext().controls.filter((e) => e.time === 5_000);
-    expect(controls(host).map((e) => e.op.kind)).toEqual(["traffic", "inject", "traffic", "sendOne"]);
+    const controls = (c: LiveController) => c.verificationContext().controls;
+    expect(controls(host).map((e) => [e.time, e.op.kind])).toEqual([
+      [5_000, "inject"],
+      [5_000, "traffic"],
+      [5_000, "sendOne"],
+      [6_000, "traffic"],
+    ]);
     expect(controls(w.controller)).toEqual(controls(host));
     w.follower.dispose();
     driver.dispose();
@@ -1207,7 +1212,7 @@ describe("Watch together: traffic across rewinds", () => {
     driver.dispose();
   });
 
-  it("uses the rebuilt origin, including cut Inputs, before replaying a retained switch", () => {
+  it("rebuilds from the switch the run began with, including cut Inputs", () => {
     const { room, host, driver, w } = hostAndGuest(steady, 200);
     host.setInputs({ ...emptyInputs(), capacity: 2 });
     framesUntil(host, [w], () => host.tick >= 350);
@@ -1216,22 +1221,21 @@ describe("Watch together: traffic across rewinds", () => {
     host.setInputs({ ...emptyInputs(), capacity: 3 });
     host.setTraffic(true);
     host.seek(4_000);
-    expect(host.verificationContext().origin.initialTraffic).toBe(true);
-    expect(host.settings.traffic).toBe(false);
+    expect(host.verificationContext().origin.initialTraffic).toBe(false);
+    expect(host.settings.traffic).toBe(true);
     checkTraffic(room, host, w);
     w.follower.dispose();
     driver.dispose();
   });
 
-  it.each(["rates", "handoff"])("retains a repeated checkpoint assignment for %s after sharing", (action) => {
+  it.each(["rates", "handoff"])("keeps traffic off until it was switched on, for %s after sharing", (action) => {
     const room = new Room();
     const host = new LiveController(diagram);
     host.selectSimulation(steady);
     host.advanceTo(500);
     host.advanceTo(800);
     host.seek(6_000);
-    // Off is redundant now, but matters if a later rebuild starts with traffic on.
-    expect(host.verificationContext().controls).toContainEqual({ time: 5_000, op: { kind: "traffic", on: false } });
+    expect(host.verificationContext().controls).toEqual([]);
     expect(host.controlLog().some(({ op }) => op.kind === "traffic")).toBe(false);
     const driver = new LiveDriver(room.channel("host"), session(host), () => {}, undefined, timers);
     const w = watcher(room, "guest");
@@ -1241,7 +1245,7 @@ describe("Watch together: traffic across rewinds", () => {
     host.setTraffic(true);
     framesUntil(host, [w], () => host.tick >= 900);
     if (action === "handoff") {
-      expect(driver.handoff("guest")).toMatchObject({ rebuildOnAdoption: true });
+      expect(driver.handoff("guest")?.entries.filter(({ op }) => op.kind === "traffic")).toHaveLength(1);
     } else {
       host.setInputs({ ...emptyInputs(), rates: { shopper: 450 } });
       host.flush();
@@ -1291,7 +1295,10 @@ describe("Watch together: traffic across rewinds", () => {
     host.seek(9_500);
     framesUntil(host, [w], () => !host.busy);
     expect(host.tick).toBe(950);
-    expect(host.verificationContext().controls).toContainEqual({ time: 5_000, op: { kind: "traffic", on: false } });
+    expect(host.verificationContext().controls).toEqual([
+      { time: 3_000, op: { kind: "traffic", on: true } },
+      { time: 8_000, op: { kind: "traffic", on: false } },
+    ]);
     checkTraffic(room, host, w);
     w.follower.dispose();
     driver.dispose();
@@ -1348,6 +1355,8 @@ describe("Watch together: traffic across rewinds", () => {
       host.setInputs({ ...emptyInputs(), capacity: 2 });
       if (traffic) host.setTraffic(true);
       framesUntil(host, [w], () => host.tick >= 950);
+      // As when its checkpoints were too big to keep.
+      host["checkpoints"] = [];
       host.seek(7_000);
       expect(host.tick).toBe(700);
       expect(host.verificationContext().controls.some(({ op }) => op.kind === "configuration")).toBe(false);
@@ -1356,6 +1365,18 @@ describe("Watch together: traffic across rewinds", () => {
       driver.dispose();
     },
   );
+
+  it("keeps the shared run on the way back to just after an edit, before the next checkpoint", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 600);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    framesUntil(host, [w], () => host.tick >= 850);
+    const before = driver.runId;
+    host.seek(6_500);
+    expect(driver.runId).toBe(before);
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
 
   it("keeps the shared run when a later checkpoint already includes a retained edit", () => {
     const { room, host, driver, w } = hostAndGuest(steady, 200);
@@ -1486,7 +1507,6 @@ describe("Watch together: traffic across rewinds", () => {
     host.setPlaying(true);
     framesUntil(host, [w], () => host.tick >= 900);
     sameAfterPause(host, w);
-    expect(driver.handoff("guest")).toMatchObject({ rebuildOnAdoption: false });
     w.follower.dispose();
     driver.dispose();
   });
@@ -1573,7 +1593,8 @@ describe("Watch together: traffic across rewinds", () => {
 
   it.each(["count", "bytes"])("stops before sending a replacement log past the room's %s bound", (bound) => {
     const { room, host, driver, w } = hostAndGuest(steady, 300);
-    host.setTraffic(true);
+    // A rewind across an edit sends the run again.
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
     const real = host.verificationContext.bind(host);
     const before = driver.runId;
     const sent = room.delivered.length;
@@ -1620,9 +1641,11 @@ describe("Watch together: traffic across rewinds", () => {
     // Frame boundaries determine the checkpoint tick. Offset only the host's next one.
     if (restored === 5_010) host.advance(4);
     framesUntil(host, [w], () => host.tick >= 550);
-    // An in-place Inputs patch clears checkpoints. Keep it before the target so the seek cuts only traffic.
+    // An in-place Inputs patch before the target, so the seek cuts only traffic.
     if (restored === null) host.setInputs(emptyInputs());
     framesUntil(host, [w], () => host.tick >= 800);
+    // As when they were too big to keep.
+    if (restored === null) host["checkpoints"] = [];
     expect(host.trafficHint()).toBeUndefined();
     host.setTraffic(true);
     if (restored === 5_010) {

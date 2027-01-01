@@ -6,7 +6,7 @@ import { faultTopology } from "../model/faultRuntime";
 import type { DiagramFile } from "../model/types";
 import { CallPaths } from "../sim/callPath";
 import { resolveNodeProps } from "../sim/defaults";
-import { playedDiagram } from "../sim/playedDiagram";
+import { playedDiagram, withoutJoined } from "../sim/playedDiagram";
 import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../sim/headless";
 import { dispatchReplayControl, type ReplayControl } from "../sim/replayControls";
 import { brokerRole, compileTopology, deadLetterRoutes } from "../sim/topology";
@@ -34,6 +34,8 @@ export type StoryEvent =
   /** `part`: one rule of its cache. */
   | { kind: "purge"; node: string; part?: true }
   | { kind: "release"; node: string }
+  /** It was added while the run went on. */
+  | { kind: "join"; node: string }
   | { kind: "threads"; node: string }
   | { kind: "queue"; node: string }
   | { kind: "retries"; from: string; to: string };
@@ -48,6 +50,7 @@ export interface StoryRequest {
 }
 
 const ORDER: Record<StoryEvent["kind"], number> = {
+  join: -1,
   status: 0,
   boundary: 0,
   slow: 0,
@@ -76,6 +79,7 @@ const replay = (run: SimulationRun, op: ReplayControl): void =>
     resume: () => run.resume(),
     inject: (node, count, opts) => run.inject(node, count, opts),
     setMultipliers: (patch) => run.setMultipliers(patch),
+    extend: (added) => run.extend(added),
   });
 
 /** The faults of a run, moment by moment (./storyRules.ts). */
@@ -111,7 +115,7 @@ class Faults {
     const keep = (node: string) => {
       if (!this.#before.has(node)) this.#before.set(node, this.#settings(node));
     };
-    const { setFault, setNodeStatus, setNodeProps, setNodePropsBatch } = engine;
+    const { extend, setFault, setNodeStatus, setNodeProps, setNodePropsBatch } = engine;
     engine.setFault = (fault, applying) =>
       setFault(fault, () => {
         applying?.();
@@ -119,6 +123,11 @@ class Faults {
         if (fault.kind === "purge") this.#purge(fault.node, fault.rule);
         if (fault.kind === "deploy" && fault.strategy !== "undo") this.#released.add(fault.node);
       });
+    // What joins where everything is down is down, too.
+    engine.extend = (added) => {
+      extend(added);
+      this.#changed = true;
+    };
     engine.setNodeStatus = (node, status) => {
       setNodeStatus(node, status);
       this.#changed = true;
@@ -304,7 +313,13 @@ export function tellStory({ context, untilMs, mark }: StoryRequest): StoryMoment
   // What was done once the run had ended isn't part of it.
   const during = context.controls.filter(({ time }) => time < untilMs);
   const budget = { remaining: FOLLOW_LIMITS.messages };
-  const run = createHeadlessRun(diagram, simulation, budget, { ...context, controls: during }, calls);
+  const run = createHeadlessRun(
+    withoutJoined(diagram, context.controls),
+    simulation,
+    budget,
+    { ...context, controls: during },
+    calls,
+  );
   const { engine } = run;
   const faults = new Faults(run, context);
 
@@ -366,7 +381,10 @@ export function tellStory({ context, untilMs, mark }: StoryRequest): StoryMoment
   for (const { op } of later) replay(run, op);
   if (endMark(run.units.realSnapshot(), context) !== mark) return;
 
-  const moments = [...faults.told, ...calls.told];
+  const joins = context.controls.flatMap(({ time, op }) =>
+    op.kind === "extend" ? op.nodes.map(({ id }) => ({ atMs: time, kind: "join" as const, node: id })) : [],
+  );
+  const moments = [...joins, ...faults.told, ...calls.told];
   for (const queue of queues.values()) queue.end();
   for (const [node, rule] of threads) {
     const growing: Span[] = (feeds.get(node) ?? []).flatMap((id) => queues.get(id)?.growths ?? []);

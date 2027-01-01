@@ -3081,14 +3081,39 @@ describe("completion regressions", () => {
     expect(s.live!.getState().running!.id).toBe("within-budget");
   });
 
-  it("backlog-lag: the connected consumer keeps up in the rebuilt run", async () => {
+  it.each(["goes on", "starts again"])("backlog-lag: what the lesson says is true when the run %s", async (how) => {
     const s = sandbox(backlogLag);
-    await reach(s, backlogLag, 3);
+    await reach(s, backlogLag, 2);
+    play(s, 10_000);
+    const { processed, backlog } = s.live!.realSnapshot().nodes[s.subject("queue")];
+    expect(backlog).toBeGreaterThanOrEqual(50);
+    // A shared run takes no additions.
+    const off = how === "starts again" ? s.live!.onOp(() => {}) : undefined;
+    const update = vi.spyOn(s.live!, "updateDiagram");
+    addConsumer(s.editor as unknown as EditorApi, s.subject("queue"));
+    off?.();
     expect(backlogLag.steps[state(s).index].id).toBe("consumer-progress");
-    expect(s.live!.getState().snapshot.nodes[s.subject("worker")].processed).toBe(0);
+    const said = [backlogLag.steps[2].done, backlogLag.steps[3].goal, backlogLag.steps[3].done, backlogLag.finish.text]
+      .map((words) => (words as () => string)())
+      .join(" ");
+    const added = update.mock.results.map((r) => r.value as string);
+    const after = s.live!.realSnapshot();
+    if (how === "goes on") {
+      // "Live goes on when a queue gets its first consumer, and keeps its counters."
+      expect(added).toContain("joined");
+      expect(added).not.toContain("reloaded");
+      expect(after.nodes[s.subject("queue")]).toMatchObject({ processed });
+      expect(after.time).toBeGreaterThanOrEqual(10_000);
+    } else {
+      // "When it has to start again instead, it says so." (useLiveDiagramChanges, for "reloaded")
+      expect(added).toContain("reloaded");
+      expect(after).toMatchObject({ time: 0 });
+    }
+    expect(said).not.toMatch(/Adding .*restarts|counters start again|new run/);
+    expect(after.nodes[s.subject("worker")].processed).toBe(0);
     s.hover({ kind: "node", id: s.subject("worker") });
     expect(state(s).value).toBe("active");
-    play(s, 10000);
+    play(s, 20_000);
     expect(state(s).value).toBe("finished");
     expect(s.live!.getState().snapshot.nodes[s.subject("worker")].processed).toBeGreaterThanOrEqual(50);
     expect(s.live!.getState().snapshot.nodes[s.subject("queue")].backlog).toBeLessThanOrEqual(10);

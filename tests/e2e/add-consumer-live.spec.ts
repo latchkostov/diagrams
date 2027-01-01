@@ -14,7 +14,7 @@ import {
 
 const SLUG = "kafka-order-pipeline";
 
-async function open(page: Page) {
+async function open(page: Page, simulations?: object[]) {
   const start = {
     format: "diagrams/v1",
     title: "Orders",
@@ -23,6 +23,7 @@ async function open(page: Page) {
       { id: "topic", stencil: "kafka.topic", label: "Orders", x: 300, y: 200 },
     ],
     edges: [{ id: "e1", from: "in", to: "topic", props: { travelMs: 50 } }],
+    ...(simulations && { simulations }),
   };
   await page.addInitScript(
     ([key, value]) => {
@@ -106,6 +107,65 @@ test("Undo takes the run back to before the consumer", async ({ page, consoleErr
   const back = await count(page, "topic", "backlog");
   expect(back).toBeGreaterThan(60);
   await expect.poll(() => count(page, "topic", "backlog")).toBeGreaterThan(back);
+  expectNoErrors(consoleErrors);
+});
+
+test("a consumer added in a simulation joins it, and the timeline goes to before and after", async ({
+  page,
+  consoleErrors,
+}) => {
+  test.setTimeout(90_000);
+  await open(page, [
+    {
+      id: "rush",
+      title: "Rush",
+      durationMs: 60_000,
+      scale: 1,
+      traffic: [{ id: "a", node: "in", shape: { kind: "constant", ratePerSec: 20, durationMs: 60_000 } }],
+    },
+  ]);
+  await page.getByTestId("live-sim-picker").selectOption("rush");
+  const clock = async () => Number(await page.getByTestId("live-clock").getAttribute("data-ms"));
+  await expect.poll(() => count(page, "topic", "backlog"), { timeout: 30_000 }).toBeGreaterThan(40);
+  await page.getByTestId("trouble-add-consumer").click({ timeout: 15_000 });
+  await expect(page.getByTestId("toast").filter({ hasText: "Added a consumer of Orders." })).toBeVisible();
+  const id = ((await savedDiagram(page)) as Saved).nodes.find((n) => n.label === "Orders consumer")?.id ?? "";
+  await expect.poll(() => count(page, id, "processed"), { timeout: 20_000 }).toBeGreaterThan(20);
+  await expect(page.getByTestId("live-notice")).toHaveCount(0);
+
+  const seek = async (fraction: number) => {
+    const input = page.getByTestId("live-timeline-input");
+    await input.evaluate(
+      (el, value) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(el, String(value));
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      },
+      Math.round(Number(await input.getAttribute("max")) * fraction),
+    );
+    await input.dispatchEvent("pointerup");
+    await expect.poll(clock).toBe(60_000 * fraction);
+  };
+  await page.getByTestId("live-play").click();
+  await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "paused");
+  await seek(0.5);
+  const at30 = await count(page, id, "processed");
+  expect(at30).toBeGreaterThan(20);
+  // Selected, its details are in the panel.
+  await page.locator(".react-flow__pane").click({ position: { x: 300, y: 560 } });
+  await page.getByTestId(`node-${id}`).hover();
+  await expect(page.getByTestId(`node-detail-${id}`)).toContainText(/Joined at \d+\.\d s/);
+  await page.mouse.move(700, 200);
+  await seek(0.01);
+  await expect(page.getByTestId(`node-joins-${id}`)).toHaveText(/^Joins at \d+\.\d s$/);
+  await expect(page.getByTestId(`node-badge-${id}`)).toHaveCount(0);
+  await seek(0.5);
+  await expect(page.getByTestId(`node-joins-${id}`)).toHaveCount(0);
+  await expect.poll(() => count(page, id, "processed")).toBe(at30);
+
+  await page.getByTestId("undo-button").click();
+  await expect(page.getByTestId("live-notice")).toContainText("The run is back where it was just before the addition.");
+  expect(await clock()).toBeLessThan(30_000);
+  await expect.poll(() => names(page)).toEqual(["Shops", "Orders"]);
   expectNoErrors(consoleErrors);
 });
 

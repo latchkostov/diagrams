@@ -3,7 +3,7 @@ import { snapshotDigest } from "../sim/digest";
 import { randomDraws } from "../sim/engine";
 import { advanceHeadless, createHeadlessRun } from "../sim/headless";
 import { emptyInputs } from "./playbackInputs";
-import type { DiagramFile, Simulation } from "../model/types";
+import type { DiagramFile } from "../model/types";
 import { additionWorld, line, node, whole } from "../test/additionWorlds";
 import { LiveController } from "./controller";
 import { replayLive } from "./deploy/replay";
@@ -258,12 +258,6 @@ describe("a consumer added in Free play", () => {
 });
 
 describe("what starts the run again, and why", () => {
-  const sim = {
-    id: "s",
-    title: "Rush",
-    durationMs: 60_000,
-    traffic: [{ id: "a", node: "src", shape: { kind: "constant", ratePerSec: 30, durationMs: 60_000 } }],
-  } as unknown as Simulation;
   const cases: [string, DiagramFile, string | undefined][] = [
     ["a component with no connection", plus(shop(), { nodes: [node("x", "service.java")], edges: [] }), "reader"],
     [
@@ -309,12 +303,7 @@ describe("what starts the run again, and why", () => {
     expect(c.snapshot().time).toBe(0);
   });
 
-  it("a saved simulation, and a run that is shared", () => {
-    const saved = live();
-    saved.selectSimulation(sim);
-    play(saved, 3000);
-    expect(saved.updateDiagram(plus(shop()))).toBe("reloaded");
-    expect(saved.joinRefusal).toBe("saved");
+  it("a run that is shared", () => {
     const shared = live();
     play(shared, 3000);
     shared.onOp(() => {});

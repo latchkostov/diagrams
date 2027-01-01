@@ -14,7 +14,7 @@ import { useInteraction } from "../canvas/interaction";
 import type { LiveState } from "./controller";
 import type { SummaryStore } from "../canvas/summary/live";
 import { useLive } from "./context";
-import { formatClock } from "./format";
+import { clockWords } from "./format";
 import { LiveIcon } from "./icons";
 import { PanelIcon } from "./panelIcons";
 import { RunStory } from "./lazyRunStory";
@@ -256,7 +256,7 @@ export function NoteCallout({
             <PanelIcon name="note" size={13} />
             <span>{state.simulation?.title ?? t("liveView.note")}</span>
             <span className="lv-note-time" data-testid="live-note-time">
-              {t("workbench.noteAt", { time: formatClock(note.atMs).replace("s", " s") })}
+              {t("workbench.noteAt", { time: clockWords(note.atMs) })}
             </span>
           </div>
         )}

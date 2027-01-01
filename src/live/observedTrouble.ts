@@ -601,6 +601,8 @@ function troubles(frame: WatchedFrame, d: Shape, samples: readonly Sample[]): Tr
     )
       continue;
     if (n.noConsumer) {
+      // The diagram has a reader by now: after a seek back, it is still to join the run.
+      if (d.groups.get(id)?.length) continue;
       out.push({
         key: `lag:${id}`,
         kind: "lag",

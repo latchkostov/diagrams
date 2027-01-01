@@ -149,7 +149,7 @@ export function confirmedResilienceFix({
     advanceHeadless(run, horizon, () => {
       const snapshot = realSnapshot(run.engine.snapshot()),
         now = snapshot.time;
-      health.observe(snapshot, run);
+      health.observe(snapshot, run, d.edges);
       const fault = recoveryFault(snapshot, path);
       const node = snapshot.nodes[connection.to],
         processed = snapshot.edges[edge]?.calls?.succeeded ?? 0;

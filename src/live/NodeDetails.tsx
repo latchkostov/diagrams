@@ -17,7 +17,8 @@ import { flowEdges, relationOf } from "../model/relations";
 import type { CompiledTopology } from "../sim/topology";
 import { NodeSections as Sections } from "./lazyNodeSections";
 import { HoverCard } from "./HoverCard";
-import { formatCount } from "./format";
+import { clockWords, formatCount } from "./format";
+import { JOINS } from "../sim/joins";
 import { callPolicy } from "../sim/callPolicy";
 import type { EdgeSimProps } from "../sim/types";
 import { hotPartitionText } from "./hotPartition";
@@ -93,6 +94,13 @@ export function NodeDetails(props: BadgeProps & { topology: CompiledTopology }) 
       label: partition,
       value: "",
       wraps: true,
+    });
+  const join = JOINS && ui.controller.joinOf(node.id);
+  if (join)
+    summary.facts.splice(Math.max(0, summary.problems.length - 1), 0, {
+      key: "joined",
+      label: t("liveView.joinedAt", { time: clockWords(join.atMs) }),
+      value: "",
     });
   return (
     <HoverCard

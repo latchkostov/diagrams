@@ -44,6 +44,18 @@ function watch(d: DiagramFile, seconds: number, setup?: (e: ReturnType<typeof cr
 }
 
 describe("trouble seen in playback", () => {
+  it("offers a consumer where nobody reads, but not where one is still to join the run (after a seek back)", () => {
+    const d = diagram(50);
+    const before = { ...d, nodes: d.nodes.slice(0, 2), edges: d.edges.slice(0, 1) };
+    const offers = (drawn: DiagramFile) =>
+      watch(drawn, 20, (engine) => {
+        engine.load(before);
+        engine.setTraffic(true);
+      }).filter((trouble) => trouble.action.kind === "add-consumer");
+    expect(offers(before)).toHaveLength(1);
+    expect(offers(d)).toEqual([]);
+  });
+
   it.each([0, 1])("the callout rejects tick-unsafe timeouts with %s ms network delay", (networkDelayMs) => {
     const d = waitingFixture();
     d.nodes[0].props!.ratePerSec = 150;

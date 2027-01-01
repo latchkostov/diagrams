@@ -1,6 +1,6 @@
 import type { DiagramFile, Simulation } from "../../model/types";
 import type { LiveController, ReplayStart } from "../../live/controller";
-import { REPLAYED, type LiveOp, type LogEntry } from "../../live/controlLog";
+import type { LiveOp, LogEntry } from "../../live/controlLog";
 import { createFollowClock, TICK_MS, type SimClock } from "../../live/simClock";
 import type { TimedReplayControl } from "../../sim/replayControls";
 import type { LiveInputs } from "../../live/capacityModel";
@@ -111,8 +111,6 @@ export interface RunSnapshot {
   id: string;
   start: RunStart;
   entries: WireEntry[];
-  /** The former driver needs the same checkpoint switches in its local log as the new driver. */
-  rebuildOnAdoption?: boolean;
   /** The last op's seq: the next driver's ops come after it. */
   seq: number;
 }
@@ -154,43 +152,6 @@ const titleOf = (sim: Simulation | null) => sim?.title ?? "Free play";
 const sizeOf = (e: WireEntry) => JSON.stringify(e).length;
 /** Changes a seek back doesn't undo: the host's run is rebuilt with them in place. */
 const PERSISTENT = new Set<LiveOp["kind"]>(["patch", "commit", "inputs", "base"]);
-
-/** Keep the position of a switch among other controls on its tick. Rebuilds can start from either value. */
-function* trafficChanges(initial: boolean | "either", history: readonly (TimedReplayControl | WireEntry)[]) {
-  let on = initial;
-  let last = -1;
-  let position = 0;
-  for (const e of history) {
-    const time = "time" in e ? e.time : tickTime(e.tick);
-    if (last !== time) position = 0;
-    last = time;
-    const op = e.op;
-    if (op.kind === "traffic") {
-      if (initial !== "either" && op.on === on) continue;
-      on = op.on;
-      yield { time, position, on };
-    } else if (op.kind === "configuration" || PERSISTENT.has(op.kind) || REPLAYED.has(op.kind)) position++;
-  }
-}
-
-function sameTraffic(
-  initial: boolean | "either",
-  controls: readonly TimedReplayControl[],
-  entries: readonly WireEntry[],
-): boolean {
-  const sent = trafficChanges(initial, entries);
-  for (const change of trafficChanges(initial, controls)) {
-    const next = sent.next();
-    if (
-      next.done ||
-      next.value.time !== change.time ||
-      next.value.position !== change.position ||
-      next.value.on !== change.on
-    )
-      return false;
-  }
-  return !!sent.next().done;
-}
 
 /** Entries in one slice of a run's log, at most (./liveWire.ts takes up to 500). */
 const ENTRIES_PER_SLICE = 400;
@@ -279,7 +240,7 @@ export function runOrigin(c: LiveController): RunStart | undefined {
   if (!fresh && !first) return undefined;
   const inputs = log.filter((e) => e.op.kind === "inputs");
   if (inputs.length > 1 || (inputs[0] && inputs[0].tick > 0)) return undefined;
-  if (log.some((e) => e.op.kind === "patch" || e.op.kind === "commit" || e.op.kind === "extend")) return undefined;
+  if (log.some((e) => e.op.kind === "patch" || e.op.kind === "commit") || c.hasJoins) return undefined;
   if (!fresh && log.some((e) => e.op.kind === "base")) return undefined;
   const state = c.getState();
   const seek = log.some((e) => e.op.kind === "seek");
@@ -315,8 +276,6 @@ export class LiveDriver {
     entries: WireEntry[];
     bytes: number;
     broken: boolean;
-    /** The wire contains checkpoint controls that aren't in the local log used by an Inputs rebuild. */
-    replay?: boolean;
     /** The run's own op numbering (it outlives a driver: the next one goes on from here). */
     seq: number;
   };
@@ -331,7 +290,6 @@ export class LiveDriver {
   private readonly asking = new Set<string>();
   private answer?: () => void;
   private lastShow = "";
-  private afterEdit?: () => void;
 
   constructor(
     private readonly channel: LiveChannel,
@@ -361,13 +319,12 @@ export class LiveDriver {
       const origin = runOrigin(c);
       if (origin) {
         const log = c.controlLog();
-        if (!log.some((e) => e.op.kind === "seek") || !this.shareReplay(origin, log, true))
-          this.begin(c.runId, origin, log);
+        if (log.some((e) => e.op.kind === "seek")) this.shareReplay(origin, log);
+        else this.begin(c.runId, origin, log);
       }
     }
     this.stops.push(
       c.onOp((entry, _origin, replayFrom) => this.logged(entry, replayFrom)),
-      () => this.afterEdit?.(),
       channel.onMessage((_sender, from, message) => {
         if (message.t === "hello") this.asked(from);
       }),
@@ -417,12 +374,10 @@ export class LiveDriver {
       this.channel.send({ t: "handoff", run: run.id, to, tick: clock.tick, seq: run.seq });
     }
     this.show();
-    return run && { id: run.id, start: run.start, entries: run.entries, seq: run.seq, rebuildOnAdoption: run.replay };
+    return run && { id: run.id, start: run.start, entries: run.entries, seq: run.seq };
   }
 
   private begin(number: number, start: RunStart, entries: readonly WireEntry[]): void {
-    this.afterEdit?.();
-    this.afterEdit = undefined;
     const copies: WireEntry[] = [];
     let bytes = 0;
     for (const e of entries) {
@@ -467,16 +422,13 @@ export class LiveDriver {
   }
 
   /**
-   * A rewind can insert a switch at the restored checkpoint, even before a retained toggle. The
-   * controller log omits that switch. Share the actual trail if the wire would play different traffic.
+   * A seek back across an edit: the controller has the edit from the start of its run now, which the log doesn't say. Shares
+   * the run as it was played instead. Everything else a rewind replays is in the log, as guests have it.
    * Play and speed come from the bootstrap clock, never from abandoned playback commands.
    */
-  private shareReplay(start: RunStart, entries: readonly WireEntry[], force = false): boolean {
+  private shareReplay(start: RunStart, entries: readonly WireEntry[]): void {
     const c = this.watched.controller;
     const { origin, controls } = c.verificationContext();
-    if (!force && origin.initialTraffic === start.traffic && sameTraffic(start.traffic, controls, entries))
-      return false;
-
     // In saved simulations each in-place edit contributes one configuration control. Earlier edits
     // were folded into the engine by a rebuild. Keep the original wire ops for the remaining edits,
     // including successive Inputs snapshots (the controller log keeps only the latest).
@@ -484,8 +436,7 @@ export class LiveDriver {
     const offset = editOffset(controls, edits);
     if (offset === undefined) {
       // Do not send a seek that would knowingly put guests on a different timeline.
-      this.withdraw(c.runId);
-      return true;
+      return this.withdraw(c.runId);
     }
     let index = Math.max(0, offset);
     let skip = -offset;
@@ -511,9 +462,6 @@ export class LiveDriver {
       if (replay.length > MAX_RUN_ENTRIES) break;
     }
     this.begin(c.runId, baseline, replay);
-    // Even a repeated assignment can change playback when the next engine starts with traffic flipped.
-    if (this.run) this.run.replay = !sameTraffic("either", controls, c.controlLog());
-    return true;
   }
 
   private logged(entry: LogEntry, replayFrom?: ReplayStart): void {
@@ -527,34 +475,14 @@ export class LiveDriver {
     if (!run || run.broken) return;
     // A seek back cut the controller's log there: so does this copy.
     if (entry.op.kind === "seek") {
-      let on = run.start.traffic;
-      let traffic = false;
       let persistent = false;
       run.entries = run.entries.filter((e) => {
-        // Only a transition in the replayed or discarded part can change traffic history.
-        if (replayFrom !== undefined && e.op.kind === "traffic" && e.op.on !== on) {
-          on = e.op.on;
-          if (e.tick >= replayFrom.tick) traffic = true;
-        }
         // An edit clears checkpoints. Rebuilding from zero applies its values from the
         // start, even if the rewind landed after the edit and kept it in the log.
         if (PERSISTENT.has(e.op.kind) && (e.tick > entry.tick || replayFrom?.rebuilt)) persistent = true;
         return e.tick <= entry.tick;
       });
-      if ((traffic || persistent) && this.shareReplay(run.start, run.entries, persistent)) return;
-    }
-    // A rates/scale change replays the controller log from scratch. A guest would replay
-    // the extra checkpoint switch too, so replace the shared history once the rebuild finishes.
-    if (run.replay && REWRITES.has(entry.op.kind) && !this.afterEdit) {
-      const c = this.watched.controller;
-      const before = c.getState().generation;
-      this.afterEdit = c.subscribe(() => {
-        if (c.busy) return;
-        this.afterEdit?.();
-        this.afterEdit = undefined;
-        if (run === this.run && !run.broken && before !== c.getState().generation)
-          this.shareReplay(this.startNow(), [], true);
-      });
+      if (persistent) return this.shareReplay(run.start, run.entries);
     }
     const copy = wire({ ...entry, seq: ++run.seq });
     run.entries.push(copy);
@@ -781,8 +709,7 @@ export class LiveFollower {
       this.appliedSeq = this.seen = adopt.seq;
       // Holding where it handed over until the next driver's beacons say how the run goes on.
       this.setClock({ tick: c.tick, playing: false, speed: c.settings.speed, on: c.isPlaying });
-      if (adopt.rebuildOnAdoption) this.rebuild(true);
-      else this.publish({ phase: "following" });
+      this.publish({ phase: "following" });
     } else {
       this.publish({ phase: "joining" });
       this.ask();

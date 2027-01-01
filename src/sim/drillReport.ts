@@ -3,6 +3,7 @@ import { faultActive, outageMembership } from "../model/faultRuntime";
 import type { DiagramFile } from "../model/types";
 import { ownFailures } from "../model/deploy";
 import { revisionAtLeast } from "../model/revisions";
+import { JOINS } from "./joins";
 import { follow, type Judged } from "./rollout";
 import type { EdgeSimProps, SimEngine } from "./types";
 
@@ -82,6 +83,8 @@ interface Open {
     hit: string[];
     hitBase: number;
     callerBase: Record<string, number>;
+    /** As `hitBase`, for callers that joined the run since: nothing that was lost before is theirs. */
+    joinedBase?: Record<string, number>;
     /** For a deployment: the losses when it began. */
     before?: Tally;
     fallback?: FallbackBase[];
@@ -95,8 +98,8 @@ interface Tally {
   timedOut: Record<string, number>;
   /** Requests refused on the way because too many were waiting or being handled already. */
   refused: number;
-  /** The connections on the way. */
-  calls: { failed: number; timedOut: number; shortCircuited: number }[];
+  /** By connection on the way. */
+  calls: Record<string, { failed: number; timedOut: number; shortCircuited: number }>;
 }
 
 interface State {
@@ -125,10 +128,12 @@ export function createDrillRecorder(
   const trouble = (node: string) =>
     read(node, "dropped") + read(node, "timedOut") + read(node, "shortCircuited") + engine.fallbackCalls(node);
   const hitDropped = (hit: readonly string[]) => hit.reduce((sum, node) => sum + read(node, "dropped"), 0);
-  const flow = diagram.edges.filter((e) => !e.relation || e.relation === "flow");
-  const withFallback = [
+  const readFlow = () => diagram.edges.filter((e) => !e.relation || e.relation === "flow");
+  let flow = readFlow();
+  const readFallback = () => [
     ...new Set(flow.filter((e) => (e.props as EdgeSimProps | undefined)?.caller?.fallback).map((e) => e.from)),
   ];
+  let withFallback = readFallback();
   const answered = (open: Open, now: number) => {
     const answers = open.scratch!.fallback?.filter((base) => {
       const calls = engine.fallbackCalls(base.node);
@@ -158,9 +163,10 @@ export function createDrillRecorder(
   const affectedCallers = (open: Open) => {
     const scratch = open.scratch!;
     // Losses inside the fault count against every caller sending into it; a caller's own counters name it alone.
-    return hitDropped(scratch.hit) > scratch.hitBase
-      ? open.window.callers
-      : open.window.callers.filter((id) => trouble(id) > scratch.callerBase[id]);
+    const dropped = hitDropped(scratch.hit);
+    return open.window.callers.filter(
+      (id) => dropped > (scratch.joinedBase?.[id] ?? scratch.hitBase) || trouble(id) > scratch.callerBase[id],
+    );
   };
   /** Everything that waits for the component's answer, however far up, and the calls it waits on. */
   const waitingFor = (node: string) => {
@@ -187,10 +193,12 @@ export function createDrillRecorder(
         (sum, id) => sum + (nodes[id]?.shed ?? 0) + (nodes[id]?.rejectionReasons?.concurrency ?? 0),
         0,
       ),
-      calls: [...way].map((id) => {
-        const { failed = 0, timedOut = 0, shortCircuited = 0 } = edges[id]?.calls ?? {};
-        return { failed, timedOut, shortCircuited };
-      }),
+      calls: Object.fromEntries(
+        [...way].map((id) => {
+          const { failed = 0, timedOut = 0, shortCircuited = 0 } = edges[id]?.calls ?? {};
+          return [id, { failed, timedOut, shortCircuited }];
+        }),
+      ),
     };
   };
   /** What a deployment's own failures don't explain, once: at its end. */
@@ -203,16 +211,17 @@ export function createDrillRecorder(
     let refused = real(after.refused - before.refused);
     // A breaker's refusals count too, unless what opened it was mostly failures that aren't the version's.
     const its = refused + ownFailures(fault, deploy);
-    after.calls.forEach((call, i) => {
-      const from = before.calls[i];
+    for (const [id, call] of Object.entries(after.calls)) {
+      // What joined meanwhile had nothing yet when the fault began.
+      const from = before.calls[id] ?? { failed: 0, timedOut: 0, shortCircuited: 0 };
       const timedOut = real(call.timedOut - from.timedOut);
       const short = real(call.shortCircuited - from.shortCircuited);
       if (real(call.failed - from.failed) - timedOut - short <= timedOut + its) refused += short;
-    });
+    }
     const more = diagram.nodes
       .map(({ id }) => {
-        const lost = real(after.lost[id] - before.lost[id]) - (waiting.has(id) ? deploy.failedAll : 0);
-        const gaveUp = Math.min(lost, real(after.timedOut[id] - before.timedOut[id]) + refused);
+        const lost = real(after.lost[id] - (before.lost[id] ?? 0)) - (waiting.has(id) ? deploy.failedAll : 0);
+        const gaveUp = Math.min(lost, real(after.timedOut[id] - (before.timedOut[id] ?? 0)) + refused);
         return { node: id, lost, ...(waiting.has(id) && id !== fault.node && gaveUp >= 0.5 && { gaveUp }) };
       })
       .filter(({ lost }) => lost >= 0.5)
@@ -254,7 +263,35 @@ export function createDrillRecorder(
     }
   };
 
+  const fallbackBase = (node: string): FallbackBase => {
+    const calls = engine.fallbackCalls(node);
+    return { node, calls, degraded: read(node, "degraded"), last: calls };
+  };
+
   return {
+    /**
+     * Something joined the run, or a checkpoint from before it is about to be restored: this is its diagram now. Call it
+     * after the engine has it. Whoever joined counts in the windows that are open, from nothing.
+     */
+    extend(next: DiagramFile) {
+      if (!JOINS) return;
+      diagram = next;
+      flow = readFlow();
+      withFallback = readFallback();
+      for (const { window, scratch } of state.open) {
+        if (!scratch) continue;
+        ({ hit: scratch.hit, callers: window.callers } = target(window.fault));
+        for (const id of window.callers)
+          if (!(id in scratch.callerBase)) {
+            scratch.callerBase[id] = trouble(id);
+            (scratch.joinedBase ??= {})[id] = hitDropped(scratch.hit);
+          }
+        if (withFallback.length)
+          scratch.fallback = withFallback.map(
+            (node) => scratch.fallback?.find((base) => base.node === node) ?? fallbackBase(node),
+          );
+      }
+    },
     reset() {
       state = { open: [], lastSample: 0 };
     },
@@ -299,10 +336,7 @@ export function createDrillRecorder(
             callerBase: Object.fromEntries(callers.map((id) => [id, trouble(id)])),
             ...(fault.kind === "deploy" && { before: tally(fault.node) }),
             ...(withFallback.length && {
-              fallback: withFallback.map((node) => {
-                const calls = engine.fallbackCalls(node);
-                return { node, calls, degraded: read(node, "degraded"), last: calls };
-              }),
+              fallback: withFallback.map(fallbackBase),
             }),
           },
         });
