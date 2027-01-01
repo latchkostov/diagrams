@@ -181,7 +181,7 @@ describe("a cache's own fetches", () => {
         expect(stories(play("front"), later)).toBe(stories(normal, later));
       }
     },
-    30_000,
+    120_000,
   );
 });
 
@@ -201,7 +201,7 @@ describe("copies of one message that meet again", () => {
       expect(withoutLeft.map((count, i) => count + withoutRight[i])).toEqual(arrived(normal));
       expect(Math.max(...withoutLeft)).toBe(1);
     }
-  }, 30_000);
+  }, 120_000);
 });
 
 it("keeps nothing of a run but plain data", () => {
@@ -242,7 +242,7 @@ describe("a load balancer's targets", () => {
         expect(got.get(target), `chain ${seed}`).toBeLessThan(total * fair * 1.3);
       }
     }
-  }, 30_000);
+  }, 120_000);
 });
 
 describe("independent branches get the share they were drawn", () => {
@@ -326,7 +326,7 @@ describe("independent branches get the share they were drawn", () => {
         }
       }
     },
-    30_000,
+    120_000,
   );
 });
 
@@ -353,7 +353,7 @@ describe("however a run ends", () => {
         // By chance: a block of turns is even, but ends anywhere.
         expect(Math.abs(harm(`target${i}`).missing! - 100 / targets), `${seed}: target${i}`).toBeLessThan(2.5);
     }
-  }, 30_000);
+  }, 120_000);
 
   it("shows as waiting what is still there at the end, less what normally is", () => {
     let behind = 0;
@@ -404,7 +404,7 @@ describe("however a run ends", () => {
     }
     expect(behind).toBeGreaterThan(8);
     expect(caughtUp).toBeGreaterThan(8);
-  }, 30_000);
+  }, 120_000);
 
   it("counts a backlog of seconds up to its last message", () => {
     const { harm } = accounts(

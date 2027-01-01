@@ -311,7 +311,10 @@ const bash = (script: string, cwd: string, env: Record<string, string>) =>
 it("refuses spec names that a shell or Playwright could read as something else", () => {
   const root = fixture();
   writeFileSync(join(root, "tests/e2e/b.spec.ts"), "");
-  for (const bad of ["a --list b.spec.ts", "-g.spec.ts", "a\u00a0b.spec.ts", "a$(id).spec.ts", "a*.spec.ts"]) {
+  const names = ["a --list b.spec.ts", "-g.spec.ts", "a\u00a0b.spec.ts", "a$(id).spec.ts"];
+  // Windows has no file of this name.
+  if (process.platform !== "win32") names.push("a*.spec.ts");
+  for (const bad of names) {
     const file = join(root, "tests/e2e", bad);
     writeFileSync(file, "");
     expect(() => planShards(1, root), bad).toThrow("Spec file names may hold only");
