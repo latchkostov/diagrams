@@ -50,12 +50,10 @@ if (files.length !== 1) fail(USAGE);
 const [file] = files;
 const theme = opts["--theme"] ?? "light";
 if (theme !== "light" && theme !== "dark") fail(`--theme must be light or dark, not "${theme}".`);
-// For reproducible output (tests): the footer's "Exported on" date.
 const exportedOn = opts["--exported-on"];
 if (exportedOn !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(exportedOn))
   fail(`--exported-on must be a date like 2026-10-12, not "${exportedOn}".`);
 
-// The same checks as validate.mjs: the viewer opens only what the app would.
 const { errors, diagram } = checkFile(file);
 if (errors.length) {
   console.error(`${file} has ${errors.length} error${errors.length === 1 ? "" : "s"}; fix them first:`);
@@ -79,7 +77,6 @@ if (opts["--no-autoplay"]) start = null;
 const template = readViewer();
 const iconSvgs = readIcons();
 const title = opts["--title"]?.trim() || diagram.title;
-// exportHtml's two steps, so the payload can be checked between them.
 const payload = buildPayload(template, {
   diagram,
   iconSvgs,
@@ -90,7 +87,6 @@ const payload = buildPayload(template, {
   ...(exportedOn ? { exportedOn } : {}),
 });
 
-/** Why the viewer would refuse this payload, or show it with something missing; undefined if it's fine. */
 function viewerProblem() {
   const shown = parsePayload(scriptSafeJson(payload));
   if (!shown.ok) return shown.error;
@@ -107,8 +103,6 @@ if (problem) {
   console.error(`Can't export ${file}: the viewer wouldn't show the file as made. ${problem}`);
   process.exit(1);
 }
-// Read only the user-selected path. Strip a single final line ending for ordinary text files;
-// preserve every other character, including spaces. Never print or persist the password.
 let password = opts["--password"];
 if (opts["--password-file"] !== undefined) {
   try {
@@ -120,7 +114,6 @@ if (opts["--password-file"] !== undefined) {
 let html;
 if (password === undefined) html = injectPayload(template, payload);
 else {
-  // The viewer's password box is a single line, so a password with a line break inside could never be typed.
   if (/[\r\n]/.test(password))
     fail("The password can't contain a line break; put it on one line. Nothing was written.", 1);
   if (password.length < MIN_PASSWORD_LENGTH)
@@ -128,16 +121,11 @@ else {
   const strength = passwordStrength(password);
   if (strength.level === "weak") console.error(`warning: ${strength.hint}`);
   const locked = await lockPayload(payload, password);
-  // Never write a file its own password wouldn't open: decrypt it again, as the viewer will.
   const opened = await unlockPayloadText(locked.encrypted, password, PAYLOAD_LIMITS.totalChars * 3);
   if (opened !== JSON.stringify(payload)) fail(`Can't export ${file}: the encrypted file didn't open again.`, 1);
   html = injectLocked(template, locked);
 }
 
-// --out: a file ending in .html, or a folder for <title>.html. By default, <title>.html beside the diagram. A
-// password-protected file's name says nothing of the diagram: "Diagram (password protected) <random>.html".
-// Nothing is ever replaced unless --force says so: a named --out that exists is refused, and a default name that's
-// taken gets the next free one, " (2)" and on, which the script says.
 const out = opts["--out"];
 const named = Boolean(out && /\.html?$/i.test(out));
 const wanted = named
@@ -153,7 +141,6 @@ if (!opts["--force"] && existsSync(target)) {
 }
 mkdirSync(path.dirname(target), { recursive: true });
 try {
-  // "wx": fails rather than replace a file that appeared since the check.
   writeFileSync(target, html, { flag: opts["--force"] ? "w" : "wx" });
 } catch (err) {
   if (err?.code === "EEXIST") fail(`${target} appeared while exporting. Nothing was written; run it again.`, 1);

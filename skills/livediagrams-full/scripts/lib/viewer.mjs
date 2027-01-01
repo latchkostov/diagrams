@@ -1,5 +1,3 @@
-// The shipped viewer is plain JavaScript/CSS plus real fonts. Join the original bytes only;
-// no evaluation, decompression, downloads or transformed executable payloads.
 import { readFileSync } from "node:fs";
 
 export function assembleViewer(read) {
