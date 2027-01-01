@@ -28,6 +28,7 @@ const CHANGES: Record<LiveOpKind | ReplayControl["kind"], boolean> = {
   fault: true,
   status: true,
   props: true,
+  extend: true,
 };
 
 /** Whether anybody changed the run while it was there: by hand, in a panel, in the diagram, or from another browser. */

@@ -1,11 +1,19 @@
 import { useStore } from "@xyflow/react";
 import { useEffect } from "react";
 import { t } from "../../i18n";
+import type { JoinRefusal } from "../controller";
 import { sendsAnything } from "../sending";
 import { writeLiveParams } from "../urlParams";
 import { useFollowing } from "../watchBridge";
 import type { SessionProps } from "../LiveSession";
 import type { LiveSessionState } from "./useLiveSessionState";
+
+/** What was added made the run start again, and why it couldn't join. */
+const RESTARTED = {
+  reader: () => t("liveSession.restartedReader"),
+  saved: () => t("liveSession.restartedSaved"),
+  shared: () => t("liveSession.restartedShared"),
+} satisfies Record<JoinRefusal, () => string>;
 
 export function useLiveDiagramChanges({
   session,
@@ -39,7 +47,17 @@ export function useLiveDiagramChanges({
         !sendsAnything(controller.currentDiagram, inputs);
       return getDiagram();
     };
-    return sync.diagram(read, () => idle || flash(t("liveSession.restarted")), 200);
+    return sync.diagram(
+      read,
+      (update) => {
+        if (idle) return;
+        if (update === "back") flash(t("liveSession.wentBack"));
+        if (update !== "reloaded") return;
+        const { joinRefusal: why } = controller;
+        flash(why ? RESTARTED[why]() : t("liveSession.restarted"));
+      },
+      200,
+    );
     // All of the document that Live reads: the panels take it from the run's diagram.
   }, [nodes, edges, prices, planning, simulations, editor, controller, sync, getDiagram, flash]);
 

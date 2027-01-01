@@ -4,6 +4,7 @@
 
 import type { DiagramFile, Expectation, SimRole } from "../model/types";
 import type { Emits } from "../model/emitsMapping";
+import type { Addition } from "./additions";
 
 export type QueuePriority = "critical" | "normal" | "sheddable";
 export interface QueuePolicy {
@@ -586,6 +587,11 @@ export interface SimEngine {
   ): import("./cache/cacheState").CacheItemObservation | undefined;
   /** Replace the diagram being simulated. Resets all state. */
   load(diagram: DiagramFile, cacheRates?: Record<string, Record<string, { rate: number; fetchMs: number }>>): void;
+  /**
+   * Adds components that read from a topic or queue, with their connections, to the run as it is (docs/SIMULATION.md).
+   * The caller decides what can join (src/sim/additions.ts). Throws before anything changes.
+   */
+  extend(added: Addition): void;
   /** Advance the simulation by dtMs of wall time (multiplied by speed). Internally fixed-step. */
   step(dtMs: number): void;
   /** Full inspection state, including a detached copy of the recent event log. */

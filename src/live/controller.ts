@@ -4,6 +4,8 @@ import type { Fault } from "../model/faults";
 import { faultTimelineProblem } from "../model/faultRuntime";
 import { draftProblem } from "./draftProblem";
 import { simulationProjection } from "../sim/simulationContent";
+import { additionOf, onlyRenames } from "../sim/additions";
+import { JOINS } from "../sim/joins";
 // The live view's model: one engine (free play) or one simulation run (a saved simulation), plus
 // the playback state around it. Pure TypeScript with no DOM or React, so it is unit-tested directly.
 // The UI drives it from requestAnimationFrame (`advance`) and reads `snapshot()` every frame;
@@ -71,7 +73,7 @@ import { hasCacheRules } from "../model/caching";
 import { DEFAULT_SEED } from "./storm";
 import { snapshotContinuity } from "./snapshotContinuity";
 import { HealthWindow } from "./healthWindow";
-import { trimCheckpoints } from "./checkpointRing";
+import { CHECKPOINT_BYTES, trimCheckpoints } from "./checkpointRing";
 import { own, replayed, tickTime, timeTick, type LiveOp, type LogEntry, type OpOrigin } from "./controlLog";
 
 export const SPEEDS = [0.25, 0.5, 1, 2, 4, 8] as const;
@@ -149,7 +151,10 @@ type OpListener = (entry: LogEntry, origin: OpOrigin, replayFrom?: ReplayStart) 
 
 type TraceIntent = { kind: "idle" } | { kind: "root"; rootId: number } | { kind: "pending"; request: TraceRequest };
 
-export type DiagramUpdate = "none" | "patched" | "reloaded" | "refused";
+/** `joined`: what was added is in the run, which goes on. `back`: it was taken out again, and the run is where it was then. */
+export type DiagramUpdate = "none" | "patched" | "joined" | "back" | "reloaded" | "refused";
+/** Why a component that was added didn't join the run: it reads from no topic or queue, or this run takes none. */
+export type JoinRefusal = "reader" | "saved" | "shared";
 export type SimulationSelection = "rejected" | "selected" | "selected-refused";
 
 /** Shared simulation content, excluding props/scripts that the controller patches separately. */
@@ -166,6 +171,9 @@ const valueKey = (value: unknown) =>
   );
 /** What the run takes from a node. What it would cost to run isn't part of running it. */
 const propsKey = ({ costInputs: _, ...props }: Record<string, unknown> = {}) => valueKey(props) ?? "{}";
+/** All that a run of Free play is made from: the diagram's structure and settings, and the inputs. */
+const freeKey = (d: DiagramFile, inputs: LiveInputs) =>
+  structuralKey(d) + JSON.stringify(d.nodes.map((n) => [n.id, propsKey(n.props)])) + valueKey(inputs);
 /** What the panels read from the diagram and the run doesn't take: what things cost, and what to compare with. */
 const besideKey = (d: DiagramFile) => valueKey([d.prices, d.simulations, d.nodes.map((n) => n.props?.costInputs)]);
 const withCost = ({ costInputs: _, ...props }: Record<string, unknown>, costInputs: unknown) =>
@@ -231,6 +239,10 @@ export class LiveController {
     bytes: number;
   }[] = [];
   #checkpointAt = 0;
+  /** For Undo: the run just before each addition, oldest first (#join). `back` goes when later ones took its room. */
+  #joins: { key: string; bytes: number; back?: () => void }[] = [];
+  /** Set by updateDiagram: why what was added made the run start again, when a word about it helps. */
+  joinRefusal: JoinRefusal | undefined;
   #log: LogEntry[] = [];
   #seq = 0;
   /** The last logged op the engine's state reflects: `seq` live, behind it while a replay catches up. */
@@ -248,6 +260,7 @@ export class LiveController {
   #playing = false;
   /** Slow motion holds live still (see `hold`): play, step, continue and seek wait. */
   #held = false;
+  #release?: () => void;
   #speed = 1;
   #traffic = false;
   /** What the current engine was built from, detached (see `verificationContext`). */
@@ -429,6 +442,8 @@ export class LiveController {
         case "restart":
         case "select":
         case "reload":
+        case "extend":
+          // A shared run takes no additions: it starts again (updateDiagram).
           return;
         default:
           return unreachable(op);
@@ -631,6 +646,7 @@ export class LiveController {
       case "inject":
       case "sendOne":
       case "fault":
+      case "extend":
         return this.#mutate(op);
       case "injectSources":
         for (const id of this.#sourceIds()) this.#mutate({ kind: "inject", node: id, count: op.count });
@@ -868,10 +884,12 @@ export class LiveController {
   /**
    * Slow motion owns the engine while it records ahead and replays (src/live/slowmo/session.ts):
    * held, live stays paused and play, step, continue and seek do nothing, whichever control asks.
-   * Rebuilds (restart, a structural edit) still happen; slow motion drops itself then.
+   * Rebuilds (restart, a structural edit) still happen; slow motion drops itself then. `release` ends it first when
+   * something joins the run.
    */
-  hold(on: boolean): void {
+  hold(on: boolean, release?: () => void): void {
     this.#held = on;
+    this.#release = release;
   }
 
   get isHeld(): boolean {
@@ -1333,7 +1351,7 @@ export class LiveController {
       )
         this.#scheduleReplay();
       else this.#patchRun(prev, next);
-    } else if (this.#needsRestart || freePlayScale(this.#diagram, this.#inputs) !== this.#freeScale) {
+    } else if (this.#needsRestart || freePlayScale(this.#started(), this.#inputs) !== this.#freeScale) {
       this.#scheduleReplay();
     } else {
       this.#patchFree();
@@ -1363,6 +1381,19 @@ export class LiveController {
     }
     return patches;
   }
+
+  /** The diagram as it is, without what joined the run: that leaves the dots at the size they have. */
+  #started(): DiagramFile {
+    if (!JOINS || !this.#joins.length) return this.#diagram;
+    const { nodes, edges } = this.#diagram;
+    return {
+      ...this.#diagram,
+      nodes: nodes.filter((n) => !this.#joined(n.id)),
+      edges: edges.filter((e) => ![e.from, e.to].some(this.#joined)),
+    };
+  }
+
+  #joined = (id: string): boolean => !this.#runOrigin.diagram.nodes.some((n) => n.id === id);
 
   #patchRun(prev: Simulation, next: Simulation): void {
     this.checkpoints = [];
@@ -1579,12 +1610,19 @@ export class LiveController {
   updateDiagram(next: DiagramFile): DiagramUpdate {
     assertRuntimes(next);
     const key = structuralKey(next);
+    this.joinRefusal = undefined;
+    const changed = key !== this.#structKey;
+    if (changed && this.#goBack(next, key)) return "back";
+    // The name of what joined is only words: its messages keep the type they had.
+    if (JOINS && changed && this.#joins.length && onlyRenames(this.#diagram, next, this.#joined)) this.#structKey = key;
+    const joined = key !== this.#structKey && !this.#needsRestart && this.#join(next, key);
     const previousNodes = new Map(this.#diagram.nodes.map((n) => [n.id, n]));
     const resourceChanged = next.nodes.some((n) => {
       const before = previousNodes.get(n.id);
       return (
-        valueKey(before?.props?.resources) !== valueKey(n.props?.resources) ||
-        valueKey(before?.props?.autoscaling) !== valueKey(n.props?.autoscaling)
+        (before || !joined) &&
+        (valueKey(before?.props?.resources) !== valueKey(n.props?.resources) ||
+          valueKey(before?.props?.autoscaling) !== valueKey(n.props?.autoscaling))
       );
     });
     if (this.#needsRestart || key !== this.#structKey || resourceChanged) {
@@ -1623,13 +1661,91 @@ export class LiveController {
     if (!patched) {
       this.engine.setNodePropsBatch(patches);
       this.#takeBeside(next);
-      return "none";
+      // What its callers ask a cache for includes the new ones now.
+      if (joined && hasCacheRules(next)) this.#patchFree();
+      if (changed) this.publish();
+      return joined ? "joined" : "none";
     }
     const nodes = Object.fromEntries(
       next.nodes.filter((n) => n.id in patches || n.id in statuses).map((n) => [n.id, n.props ?? {}]),
     );
     this.#applyDiagramPatch(patches, statuses, nodes, next);
-    return "patched";
+    return joined ? "joined" : "patched";
+  }
+
+  /** What was added to the diagram joins the run as it goes on, if it can. Otherwise nothing changes. */
+  #join(next: DiagramFile, key: string): boolean {
+    const added = JOINS && additionOf(this.#diagram, next, this.#opts.roleOf);
+    if (!JOINS || !added) return false;
+    this.joinRefusal = this.#base ? "saved" : this.#opListeners.size ? "shared" : added.reads ? undefined : "reader";
+    if (this.joinRefusal || !added.joins || this.busy) return false;
+    this.#release?.();
+    if (this.#held) return false;
+    const op = { kind: "extend" as const, ...added.joins };
+    // Free play as it is now, and the way back to it.
+    const cp = this.engine.checkpoint();
+    const health = this.#health.checkpoint();
+    const credits = this.#injector.checkpoint();
+    const trail = this.#trail.length;
+    const seq = this.#seq;
+    const traffic = this.#traffic;
+    const tweaks = this.#tweaks;
+    const free = this.#freeApplied;
+    const point = {
+      key: freeKey(this.#diagram, this.#inputs),
+      bytes: cp.bytes,
+      back: () => {
+        this.engine.restore(cp);
+        this.#applySpeed();
+        this.#health.restore(health, this.#generation);
+        this.#injector.restore(credits);
+        this.runHistory.reset();
+        this.#continuity = {};
+        this.#trail.length = trail;
+        this.#log = this.#log.filter((e) => e.seq <= seq);
+        this.#seq = this.#applied = seq;
+        this.#traffic = traffic;
+        this.#tweaks = tweaks;
+        this.#freeApplied = free;
+        this.#resourceError = undefined;
+      },
+    };
+    try {
+      this.#mutate(op);
+    } catch (error) {
+      if (error instanceof LifecycleBudgetError) return false;
+      throw error;
+    }
+    this.#record(op);
+    this.#structKey = key;
+    for (const n of op.nodes) this.#nodeProps.set(n.id, propsKey(n.props));
+    this.#joins.push(point);
+    // The same room as the checkpoints of a saved simulation. The oldest go first, and undoing those is a restart.
+    let bytes = 0;
+    for (const join of [...this.#joins].reverse()) if ((bytes += join.bytes) > CHECKPOINT_BYTES) join.back = undefined;
+    return true;
+  }
+
+  /**
+   * An addition was undone: the run goes back to the moment before it, and what was done by hand since is dropped.
+   * Not when a setting or an input is another one by now, which stays: then the run starts again.
+   */
+  #goBack(next: DiagramFile, key: string): boolean {
+    if (!JOINS || !this.#joins.length || this.#needsRestart || this.busy) return false;
+    const at = this.#joins.map((join) => join.key).lastIndexOf(freeKey(next, this.#inputs));
+    const back = this.#joins[at]?.back;
+    if (!back) return false;
+    this.#release?.();
+    if (this.#held) return false;
+    back();
+    this.#joins.length = at;
+    this.#diagram = next;
+    this.#structKey = key;
+    this.#rememberProps(next);
+    this.#invalidateVerification();
+    this.#dirty = true;
+    this.publish();
+    return true;
   }
 
   /**
@@ -1838,6 +1954,7 @@ export class LiveController {
       structuredClone({ diagram: this.#diagram, simulation: start, initialTraffic: this.#traffic }),
     );
     this.#trail = [];
+    this.#joins = [];
     this.#invalidateVerification();
     this.#tweaks = new Map();
     this.#injector = createRealCountInjector(

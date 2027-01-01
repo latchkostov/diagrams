@@ -15,7 +15,7 @@ import { whenRuntimes } from "../runtimeWait";
 // builds on, and only for those. Everything builds on the diagram. A saved simulation's edit, and a save of the Inputs,
 // build on the simulation that runs; a choice that leaves it for another doesn't.
 
-/** The editor's diagram into the run: prop edits patch it, structural ones restart it. */
+/** The editor's diagram into the run: prop edits patch it, a new reader can join it, other structural ones restart it. */
 export function syncDiagram(controller: LiveController, diagram: DiagramFile): DiagramUpdate {
   return controller.as("sync", () => controller.updateDiagram(diagram));
 }
@@ -46,7 +46,7 @@ export class LiveSync {
   #controller: LiveController;
   #following = false;
   // What the run hasn't taken yet, in the order it will.
-  #diagram?: { read: () => DiagramFile; reloaded: () => void };
+  #diagram?: { read: () => DiagramFile; done: (update: DiagramUpdate) => void };
   #simulations?: readonly Simulation[];
   #save?: () => void;
   #choice?: { sim: Chosen; run: (sim: Simulation | null) => void };
@@ -67,11 +67,11 @@ export class LiveSync {
   }
 
   /**
-   * The diagram changed in the editor (`read` gives it as it is when the run takes it; `reloaded`: it restarted). The
+   * The diagram changed in the editor (`read` gives it as it is when the run takes it; `done`: it took it, and how). The
    * run takes it after `quietMs` without another, or with whatever comes first. Returns the timer's cleanup.
    */
-  diagram(read: () => DiagramFile, reloaded: () => void = () => {}, quietMs = 0): () => void {
-    this.#diagram = { read, reloaded };
+  diagram(read: () => DiagramFile, done: (update: DiagramUpdate) => void = () => {}, quietMs = 0): () => void {
+    this.#diagram = { read, done };
     if (!quietMs) this.#settle();
     const timer = quietMs && setTimeout(this.#settle, quietMs);
     return () => clearTimeout(timer);
@@ -155,7 +155,7 @@ export class LiveSync {
       const diagram = edited.read();
       if (needsRuntimes(diagram, [])) return true;
       this.#diagram = undefined;
-      if (syncDiagram(c, diagram) === "reloaded") edited.reloaded();
+      edited.done(syncDiagram(c, diagram));
     }
     const saved = this.#simulations;
     if (saved) {

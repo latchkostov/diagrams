@@ -8,6 +8,7 @@ import type { CacheRuntime } from "../cache/cacheBridge";
 import { callPolicy } from "../callPolicy";
 import { resolveProps } from "../defaults";
 import { Deque } from "../deque";
+import { JOINS } from "../joins";
 import { createRetryWindow } from "../retryPolicy";
 import { compileFilter, compileMix, compileTable, type CompiledRoute } from "../routeMatching";
 import { ShedQueue } from "../shedQueue";
@@ -152,11 +153,12 @@ export function createGraph(
     node.mixDeficit = node.mix ? node.mix.routes.map(() => 0) : [];
   }
 
-  /** Fills the emptied node map from the document. */
-  function buildNodes(diagram: DiagramFile, startingCacheRates: typeof cacheRates): void {
+  /** Fills the emptied node map from the document, or adds what it doesn't have yet. */
+  function buildNodes(diagram: Pick<DiagramFile, "nodes">, startingCacheRates?: typeof cacheRates): void {
     const planning = getPlanning();
-    callSettings = new Map();
-    cacheRates = startingCacheRates;
+    // A checkpoint from before an addition keeps the settings there were.
+    callSettings = new Map(nodes.size ? callSettings : undefined);
+    if (!nodes.size) cacheRates = startingCacheRates;
     for (const input of diagram.nodes) {
       const role = roleOf(input.stencil);
       const rawProps = { ...input.props };
@@ -260,14 +262,18 @@ export function createGraph(
     travelTo: travelByConsumer(edges),
   });
 
-  /** Joins the built nodes with their edges and consumer groups, once the request routes are compiled. */
-  function connectNodes(diagram: DiagramFile, compiled: CompiledTopology): void {
+  /**
+   * Joins the built nodes with their edges and consumer groups, once the request routes are compiled. In a running
+   * graph, only those of the components in `added` are new: a group that exists keeps what it holds.
+   */
+  function connectNodes(diagram: DiagramFile, compiled: CompiledTopology, added?: ReadonlySet<Node>): void {
     const planning = getPlanning(),
       routes = getRoutes();
     const edgeProps = routes || waits() ? new Map(diagram.edges.map((e) => [e.id, e.props])) : undefined;
-    const edgeById = new Map<string, Edge>();
+    const edgeById = new Map(faultEdges);
     const deadLetter = deadLetterRoutes(compiled);
     for (const input of compiled.edges) {
+      if (faultEdges.has(input.id)) continue;
       const from = nodes.get(input.from)!,
         to = nodes.get(input.to)!;
       const edge: Edge = {
@@ -313,7 +319,7 @@ export function createGraph(
         from.targets.set(edge.id, edge);
       }
     }
-    for (const node of nodes.values()) {
+    for (const node of added ?? nodes.values()) {
       node.frees =
         node.waits &&
         node.outgoing.filter((e) => callEligible(node.role, e, !!node.cache)).every((e) => !e.policy?.blocking);
@@ -321,12 +327,21 @@ export function createGraph(
     }
     for (const [id, groups] of compiled.groups) {
       const node = nodes.get(id)!;
-      node.groups = groups.map((group) => newGroup(group, edgeById));
+      node.groups = groups.map((group) => {
+        const made = newGroup(group, edgeById);
+        const was = node.groups.find(({ name }) => name === group.name);
+        if (!JOINS || !was) return made;
+        const { edges, members, travelTo } = made;
+        // Who comes to a group has the next turn, if the others just finished a round.
+        if (edges.length > was.edges.length && was.edges.some((edge) => edge.delivered))
+          was.cursor ||= was.edges.length;
+        return Object.assign(was, { edges, members, travelTo });
+      });
     }
   }
 
-  function resetNodes(): void {
-    for (const node of nodes.values()) {
+  function resetNodes(only: Iterable<Node> = nodes.values()): void {
+    for (const node of only) {
       node.latency = undefined;
       node.responseLatency = undefined;
       delete node.keys;
@@ -399,8 +414,8 @@ export function createGraph(
     }
   }
 
-  function resetEdges(): void {
-    for (const edge of edges) {
+  function resetEdges(only = edges): void {
+    for (const edge of only) {
       edge.calls = {
         inFlight: 0,
         held: 0,
@@ -425,5 +440,16 @@ export function createGraph(
     }
   }
 
-  return [compileCaches, compileNodeRouting, buildNodes, connectNodes, resetNodes, resetEdges] as const;
+  return [
+    compileCaches,
+    compileNodeRouting,
+    buildNodes,
+    connectNodes,
+    resetNodes,
+    resetEdges,
+    () => {
+      const was = callSettings;
+      return () => void (callSettings = was);
+    },
+  ] as const;
 }

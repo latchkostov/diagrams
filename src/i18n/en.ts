@@ -465,6 +465,13 @@ const en = {
   "liveSession.recordedFor": "Recorded for {duration} of simulated time: {summary}.",
   "liveSession.longReplay": "This slow motion runs {duration}: → skips to the next hop.",
   "liveSession.restarted": "The diagram changed, so the simulation restarted.",
+  "liveSession.restartedReader":
+    "The diagram changed, so the simulation restarted. Only a component that reads from a topic or queue can be added without a restart.",
+  "liveSession.restartedSaved":
+    "The diagram changed, so the simulation restarted. In a saved simulation, a new component means a restart.",
+  "liveSession.restartedShared":
+    "The diagram changed, so the simulation restarted. In a shared run, a new component means a restart.",
+  "liveSession.wentBack": "The run is back where it was just before the addition.",
   "liveSession.addedDeadLetter":
     "Added a dead-letter queue: messages that run out of deliveries go there (undo with Ctrl+Z).",
   "liveSession.askedChanged":
@@ -6748,7 +6755,7 @@ const en = {
   "tutorials.healthChecks.finishV2":
     "You compared the same seeded outage with health checks off and on; surviving-zone work and bounded drops showed the routing effect. Remaining capacity still matters, and health checks do not replicate application state.",
   "tutorials.backlogLag.finishV3":
-    "You added a consumer; a new run showed completed work and bounded backlog. Adding topology restarts Live, so this does not prove the old backlog drained.",
+    "You added a consumer; a new run showed completed work and bounded backlog. Here, adding topology restarts Live, so this does not prove the old backlog drained.",
   "tutorials.scaleOnBacklog.continueTitle": "Continue startup",
   "tutorials.scaleOnBacklog.continueGoal":
     "Press the narration’s Continue to let the worker finish starting. The next note will hold the Ready reading.",

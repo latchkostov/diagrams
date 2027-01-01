@@ -1,6 +1,7 @@
 import { Deque } from "../deque";
 import { hasServiceTime } from "../defaults";
 import { triggerFits } from "../../model/kedaBindings";
+import { JOINS } from "../joins";
 import { LUCK } from "../luck";
 import { STEP } from "../timing";
 import { shareOut } from "../brokerDelivery";
@@ -446,7 +447,7 @@ export function createBroker(
       seat(node, message);
     } else if (message.order) message.order = message.place = undefined; // It had them in another topic.
     if (!node.groups.length) {
-      // A queue without a consumer (including a DLQ queue) retains its backlog.
+      // A queue without a consumer (including a DLQ queue) retains its backlog, until one is added (shareKept).
       enqueue(node, { message, remaining: 0 });
       message.family.parked++;
       if (message.family.trace) {
@@ -455,6 +456,11 @@ export function createBroker(
       }
       return;
     }
+    share(node, message);
+  }
+
+  /** A message goes to every group that takes it. */
+  function share(node: Node, message: Message): void {
     const accepting = node.groups.filter((group) => group.edges.some((edge) => accepts(edge, message)));
     if (!accepting.length) {
       gone(node, message, "end", "no subscription accepts it");
@@ -465,6 +471,16 @@ export function createBroker(
       if (LUCK && luck) copies[i].lane = luck.lane(copies[i].lane, place(node, group));
       join(node, group, copies[i]);
     });
+  }
+
+  /** The topic or queue has its first readers: what it kept is theirs, in order, as if it came now. */
+  function shareKept(node: Node, kept: readonly Work[]): void {
+    if (!JOINS) return;
+    for (const { message } of kept) {
+      message.family.parked--;
+      lineage.reopen(message.family);
+      share(node, message);
+    }
   }
 
   function returned(trip: Trip): void {
@@ -775,5 +791,6 @@ export function createBroker(
     arrange,
     giveBack,
     laneDone,
+    shareKept,
   ] as const;
 }

@@ -28,8 +28,8 @@ const edited = (props: Record<string, unknown>) => ({
 });
 const line = { atMs: 1000, kind: "status", node: "worker", status: "down" } as const;
 
-/** Each kind of thing that can be done, and whether it leaves the run as it is. */
-const CONTROLS: Record<LiveOpKind, [leaves: boolean, act: (c: LiveController) => void]> = {
+/** Each kind of thing that can be done, and whether it leaves the run as it is. Nothing joins a saved simulation. */
+const CONTROLS: Record<Exclude<LiveOpKind, "extend">, [leaves: boolean, act: (c: LiveController) => void]> = {
   play: [true, (c) => c.setPlaying(true)],
   speed: [true, (c) => c.setSpeed(4)],
   step: [true, (c) => c.step(250)],

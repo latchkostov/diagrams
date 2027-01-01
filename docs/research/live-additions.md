@@ -1,7 +1,7 @@
 # Add a consumer without restarting the run: plan
 
 From the [backlog](../backlog/2026-12-31-add-consumer-restarts.md), approved by the owner. Written 2027-01-01 on master
-`530f0e5e`. A plan only: a prototype was written to test it, and deleted.
+`530f0e5e`, and tested with a prototype. Step 1 is built: [what is different from the plan](#step-1-as-built).
 
 ## What a person gets
 
@@ -20,6 +20,20 @@ decides what has to work first: the first reader, not a further one.
 4. **Undo goes back to the moment before the addition.** Any other removal still restarts.
 5. **Start with what reads from a topic or queue.** Everything else restarts as today, and Live says why.
 6. **Hot keys' engine change lands first**, with one request to it (below).
+
+## Step 1 as built
+
+- **Hot keys landed first** and had all three things asked for below, so nothing had to be prepared.
+- **Only components that read themselves join.** A consumer that is added together with its own new database restarts the
+  run: the database reads from nothing. The plan was open about this.
+- **Undo says no time**, as Free play has no clock on the bar: "The run is back where it was just before the addition."
+- **Three sentences say why the run restarted**, not one: in a saved simulation or a shared run, "only what reads can join"
+  would be wrong, as nothing can.
+- **A second reader in one group is compared only when there are enough partitions.** A reader that is down keeps its
+  partitions, so with too few of them the comparison isn't fair. That case is covered by counting messages.
+- **100,000 kept messages:** 42 to 50 ms to add, 138 to 151 ms for the state that Undo needs (30 MiB).
+- **Size:** Live +1.6 kB (126.2 of 126.3 kB, so it is full), Canvas +0, skill zip +0.5 kB with the build constant (`JOINS`,
+  `src/sim/joins.ts`) and +1.6 kB without.
 
 ## The engine
 
