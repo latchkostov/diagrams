@@ -1,11 +1,11 @@
 {
   "withIcons": {
-    "sha256": "9903a126d32d7cb82904b8bdf31b93856735257b43dee48062f14ba1d118ddab",
-    "bytes": 193656,
+    "sha256": "f18a0b3300ea69c51aa8430684647623ad83cb311e742abaede7dc782595bb4b",
+    "bytes": 181428,
     "inlined": {
       "adyen": "generic-external-api 8115696d1b46c6c6",
       "airflow": "airflow bb347b1c98e3b7d4",
-      "argocd": "argo f05272f641716862",
+      "argocd": "argo 6aa7cc8cfe8645d8",
       "client.mobile": "client-mobile d67b2ae30eb449e3",
       "client.partner": "client-partner ab557544ad77cdc8",
       "cloudflare": "cloudflare 3dc0e02be1da2a1d",
@@ -20,7 +20,7 @@
       "kafka.topic": "kafka 81e432d1da74c5fe",
       "keycloak": "keycloak 1ee749d35b97a4d0",
       "kong": "kong 0372a0b2e4a644bf",
-      "postgres": "postgresql 5bc8dcc1fbb1ec10",
+      "postgres": "postgresql 9b3915a7d62ce5fd",
       "redis.cache": "redis a2b5f283f87eccc0",
       "service.go": "go 6f494b4da5a84f2a",
       "service.java": "java a7012363e0756258",

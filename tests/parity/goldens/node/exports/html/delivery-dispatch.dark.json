@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "ecb44702c468afeaaf1921d7a06c7d2b76aafbf4808d7f83de100ca97c2e85a4", "bytes": 138533 },
+  "file": { "sha256": "28b26ea270e977cd3416c92154ea95d968e1d36cb9a0bfa1ee3b969bde164527", "bytes": 120788 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -727,7 +727,7 @@
     },
     "icons": {
       "client-mobile": { "sha256": "b59f9659c6a761a2d7413154aa557fbddef653dd248cfc9ac6a240556c09625b", "bytes": 419 },
-      "flink": { "sha256": "e054482f1f069e432b744e4eb50d76bc3eb8f8d11cea02000c2f0535f9ff6ca6", "bytes": 73080 },
+      "flink": { "sha256": "24e9e68c6c6ec3e455a0dd498f76aaec70e4185c89e0d21cc5c2427be4bff340", "bytes": 55335 },
       "gcp-bigquery": { "sha256": "e8ef923d5b9029086b69d18e67323040f9f38d7c39f5ccca7095f027bf1f4496", "bytes": 929 },
       "gcp-cloud-load-balancing": { "sha256": "2c97acbee4558f37ef5dd08cf900391ed1534ab6a627b954d40c2fccf7f1e63d", "bytes": 840 },
       "gcp-cloud-run": { "sha256": "2b8dd430d769a3f7580b05db939225808889f58fc3afcfbd611a069b0a0d6703", "bytes": 460 },

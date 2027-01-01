@@ -256,7 +256,7 @@ svg width=2256 height=857 viewBox=0 0 2256 857
           div #node-order-db .dn.dn-card width:260px height:72px color:rgb(233, 235, 239) font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239)
             div .nb.nb-card width:260px height:72px color:rgb(233, 235, 239) background-color:rgb(26, 30, 38) display:flex font-size:13.9px font-weight:400 border-top-color:rgb(43, 49, 61) border-top-width:1px border-radius:14px
               div #card-icon .nb-tile width:44px height:44px color:rgb(233, 235, 239) background-color:oklab(0.873429 -0.00706616 -0.0213077) display:grid font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239) border-radius:11px
-                img .stencil-icon width=26 height=26 src=data:…9b9cad0c width:36px height:26px left:22px top:22px color:rgb(233, 235, 239) font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239)
+                img .stencil-icon width=26 height=26 src=data:…0376103f width:36px height:26px left:22px top:22px color:rgb(233, 235, 239) font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239)
               div .nb-text width:175px height:34.8125px color:rgb(233, 235, 239) display:flex font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239)
                 div .nb-name width:175px height:16.875px color:rgb(233, 235, 239) font-size:12.9px font-weight:620 border-top-color:rgb(233, 235, 239)
                   span .nb-name-size width:auto height:auto color:rgb(233, 235, 239) visibility:hidden font-size:12.9px font-weight:620 border-top-color:rgb(233, 235, 239) "Orders database"
@@ -286,7 +286,7 @@ svg width=2256 height=857 viewBox=0 0 2256 857
           div #node-payment-db .dn.dn-card width:260px height:72px color:rgb(233, 235, 239) font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239)
             div .nb.nb-card width:260px height:72px color:rgb(233, 235, 239) background-color:rgb(26, 30, 38) display:flex font-size:13.9px font-weight:400 border-top-color:rgb(43, 49, 61) border-top-width:1px border-radius:14px
               div #card-icon .nb-tile width:44px height:44px color:rgb(233, 235, 239) background-color:oklab(0.873429 -0.00706616 -0.0213077) display:grid font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239) border-radius:11px
-                img .stencil-icon width=26 height=26 src=data:…9b9cad0c width:36px height:26px left:22px top:22px color:rgb(233, 235, 239) font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239)
+                img .stencil-icon width=26 height=26 src=data:…0376103f width:36px height:26px left:22px top:22px color:rgb(233, 235, 239) font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239)
               div .nb-text width:175px height:34.8125px color:rgb(233, 235, 239) display:flex font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239)
                 div .nb-name width:175px height:16.875px color:rgb(233, 235, 239) font-size:12.9px font-weight:620 border-top-color:rgb(233, 235, 239)
                   span .nb-name-size width:auto height:auto color:rgb(233, 235, 239) visibility:hidden font-size:12.9px font-weight:620 border-top-color:rgb(233, 235, 239) "Payment ledger"
@@ -336,7 +336,7 @@ svg width=2256 height=857 viewBox=0 0 2256 857
           div #node-stock-db .dn.dn-card width:248px height:72px color:rgb(233, 235, 239) font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239)
             div .nb.nb-card width:248px height:72px color:rgb(233, 235, 239) background-color:rgb(26, 30, 38) display:flex font-size:13.9px font-weight:400 border-top-color:rgb(43, 49, 61) border-top-width:1px border-radius:14px
               div #card-icon .nb-tile width:44px height:44px color:rgb(233, 235, 239) background-color:oklab(0.873429 -0.00706616 -0.0213077) display:grid font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239) border-radius:11px
-                img .stencil-icon width=26 height=26 src=data:…9b9cad0c width:36px height:26px left:22px top:22px color:rgb(233, 235, 239) font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239)
+                img .stencil-icon width=26 height=26 src=data:…0376103f width:36px height:26px left:22px top:22px color:rgb(233, 235, 239) font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239)
               div .nb-text width:163px height:34.8125px color:rgb(233, 235, 239) display:flex font-size:13.9px font-weight:400 border-top-color:rgb(233, 235, 239)
                 div .nb-name width:163px height:16.875px color:rgb(233, 235, 239) font-size:12.9px font-weight:620 border-top-color:rgb(233, 235, 239)
                   span .nb-name-size width:auto height:auto color:rgb(233, 235, 239) visibility:hidden font-size:12.9px font-weight:620 border-top-color:rgb(233, 235, 239) "Inventory database"

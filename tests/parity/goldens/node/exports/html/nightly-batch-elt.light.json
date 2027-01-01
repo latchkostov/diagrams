@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "a3b46586013ae073d6e585f056886b20a64114e65dc5d51aac8415ab491065d9", "bytes": 44689 },
+  "file": { "sha256": "cde1b85a236fec3e33604b54df35c5f960fbd84d40b67f47fe3099827703d839", "bytes": 40349 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -321,8 +321,8 @@
       "airbyte": { "sha256": "16679f47f3a7c7a5b38f92170150d1bdd6a2477cf55b0c232e9ca175133ccb34", "bytes": 1312 },
       "airflow": { "sha256": "37cca726072562fb6fade75fb22591d5dee56c3986da88ef9660f38826d7148f", "bytes": 2248 },
       "dbt": { "sha256": "277cb9b85ff052ed1952ff33c11de68f9e347fef036090f1516d15b320b2b612", "bytes": 1922 },
-      "postgresql": { "sha256": "95779d4aab758053d1839595cc9716e1eedb1021a015a00331e54268a5daf5c0", "bytes": 7732 },
-      "salesforce": { "sha256": "de54ab290a0640eade87155cadc960bbfe79fd70100484b32cf6fbf575e892c7", "bytes": 8353 },
+      "postgresql": { "sha256": "ff764edfa8295e5149af8e20e2a93c03c9ff06326ed1a517c1c673279a0db1b6", "bytes": 5658 },
+      "salesforce": { "sha256": "804810b31cd448b584045cd50a8e2efb9594ba2ae045cd5f4913beab8db761b7", "bytes": 6087 },
       "slack": { "sha256": "71fdc97bb78137eaa0b1456347583c1ab22b28190454ce9e1f52b0cc1508e9af", "bytes": 1546 },
       "snowflake": { "sha256": "1c46c348a8d8022f5601aa7862264a8f6b4f61f8574e0d5a2d4e8769352a94f4", "bytes": 3098 },
       "stripe": { "sha256": "d73033ac5105145a1a5dc226c8c4a9b744369e2c0ae7234e97671c799656fd31", "bytes": 738 },

@@ -1,8 +1,8 @@
 {
   "withIcons": {
-    "sha256": "9464166fc914327c6204fc4b40b372e98ac02b33add92abbadead1dfd3b457c0",
-    "bytes": 14834,
-    "inlined": { "client.browser": "client-browser 0022934839e05a07", "postgres": "postgresql 5bc8dcc1fbb1ec10", "service.go": "go 6f494b4da5a84f2a" }
+    "sha256": "0e7f3e667575e45332df23f850b41c5331261bc645df36123edfda1543f3cb18",
+    "bytes": 12030,
+    "inlined": { "client.browser": "client-browser 0022934839e05a07", "postgres": "postgresql 9b3915a7d62ce5fd", "service.go": "go 6f494b4da5a84f2a" }
   },
   "readBack": [
     {

@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "01cc927f859d00e6e6c2627bdd341ee3fcc7a70a4c4a1138a36c7fb60f0bfe15", "bytes": 107666 },
+  "file": { "sha256": "9e724428dbbc911a49296087620c941a296ff9440f3955fd979262aa72fa2cf3", "bytes": 101540 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -610,7 +610,7 @@
       "generic-scheduler": { "sha256": "266deca56e169c26ee822773d0161086c467ac0822e7830b434cdaa2555a3919", "bytes": 374 },
       "go": { "sha256": "f1f50429f38e0fa91b2c77cf600cee410845b58e30935a09cb206cfc88efff9c", "bytes": 2404 },
       "grafana": { "sha256": "47b2cb370fb846522ea552fc41a39ffb273b24d0a7fe51dd73342e3c1b78b090", "bytes": 6627 },
-      "jaeger": { "sha256": "fd15fc2d9c8b8221db0191a5aada7d8a834535d6bae2e4da1f424f7ffdcde758", "bytes": 15924 },
+      "jaeger": { "sha256": "d8b13300a5558097ed1e8f68b577f808e5af125386966d29efebd12b7033d17f", "bytes": 11872 },
       "java": { "sha256": "5267ef9b941ed3577d43b258c86bd6f218c30356da4c8edf6ef49a989845b337", "bytes": 2011 },
       "kafka": { "sha256": "938a96212aef8da520eca3435f23c1a3304ce25fbfaf0e5712ce548353abc5ef", "bytes": 4092 },
       "loki": { "sha256": "ff06ec74d8e6e41d93bc884de48e2a04db2e3b510c9b223fee38a446527636e1", "bytes": 7470 },
@@ -618,7 +618,7 @@
       "nginx": { "sha256": "0b7c9147e93090490bd07edcdd07571ab142981f96b3cc1401846a8a358de524", "bytes": 1015 },
       "nodejs": { "sha256": "5d31625856d847dbfd22e16f061e65622e638f5621e5b49b8fec1fdde933de7e", "bytes": 1848 },
       "opentelemetry": { "sha256": "f63f485eeb2c9f8ea4fae5254560233fd7ed5eb977c7d93840d7db40b58f0618", "bytes": 1576 },
-      "postgresql": { "sha256": "95779d4aab758053d1839595cc9716e1eedb1021a015a00331e54268a5daf5c0", "bytes": 7732 },
+      "postgresql": { "sha256": "ff764edfa8295e5149af8e20e2a93c03c9ff06326ed1a517c1c673279a0db1b6", "bytes": 5658 },
       "prometheus": { "sha256": "2b147486fae92dd21bfe25b3a06203ddfb3145861cd736c5a3235c020f158ee8", "bytes": 1233 },
       "redis": { "sha256": "985d03e20de4a6caf7eccc34ba6b73e2a5bab3aa1dc1b0d3e0613b5342a1e30e", "bytes": 3257 },
       "slack": { "sha256": "71fdc97bb78137eaa0b1456347583c1ab22b28190454ce9e1f52b0cc1508e9af", "bytes": 1546 },

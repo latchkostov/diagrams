@@ -60,7 +60,7 @@
   "icons": {
     "go": { "sha256": "f1f50429f38e0fa91b2c77cf600cee410845b58e30935a09cb206cfc88efff9c", "bytes": 2404 },
     "nodejs": { "sha256": "5d31625856d847dbfd22e16f061e65622e638f5621e5b49b8fec1fdde933de7e", "bytes": 1848 },
-    "postgresql": { "sha256": "95779d4aab758053d1839595cc9716e1eedb1021a015a00331e54268a5daf5c0", "bytes": 7732 }
+    "postgresql": { "sha256": "ff764edfa8295e5149af8e20e2a93c03c9ff06326ed1a517c1c673279a0db1b6", "bytes": 5658 }
   },
   "options": { "theme": "dark", "banner": "Confidential: internal use only", "startSimulation": null, "exportedOn": "2026-01-01" }
 }

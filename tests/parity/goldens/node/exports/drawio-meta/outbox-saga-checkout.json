@@ -1,13 +1,13 @@
 {
   "withIcons": {
-    "sha256": "204b9f82195eed7559545bb44eb6d4a247a63c974a443c7dea565fcefadba903",
-    "bytes": 95771,
+    "sha256": "5f52d7538e6b37c20e4246d3499d44f2468ac4c744b24bf7ae5cb3efdc2ae93a",
+    "bytes": 87359,
     "inlined": {
       "client.mobile": "client-mobile d67b2ae30eb449e3",
       "generic.saga": "generic-saga 91b9922172e569f4",
       "kafka.connect": "kafka 81e432d1da74c5fe",
       "kafka.topic": "kafka 81e432d1da74c5fe",
-      "postgres": "postgresql 5bc8dcc1fbb1ec10",
+      "postgres": "postgresql 9b3915a7d62ce5fd",
       "sendgrid": "sendgrid 3bdd8a6b83eaa245",
       "service.dotnet": "dotnet 625b7d68f63c47d9",
       "service.go": "go 6f494b4da5a84f2a",

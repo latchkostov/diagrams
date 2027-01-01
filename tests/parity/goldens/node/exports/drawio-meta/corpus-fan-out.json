@@ -1,8 +1,8 @@
 {
   "withIcons": {
-    "sha256": "5f2ea7dff764bbcc5d509fad91800e75e88bbb0d5f2bed3b9d06b451320b0b8b",
-    "bytes": 385083,
-    "inlined": { "client.browser": "client-browser 0022934839e05a07", "kafka.topic": "kafka 81e432d1da74c5fe", "postgres": "postgresql 5bc8dcc1fbb1ec10", "service.go": "go 6f494b4da5a84f2a" }
+    "sha256": "49906fb403acf85cdca9b4d6eccd292f3aa8f4904ff711744fc311fe7eee1856",
+    "bytes": 309375,
+    "inlined": { "client.browser": "client-browser 0022934839e05a07", "kafka.topic": "kafka 81e432d1da74c5fe", "postgres": "postgresql 9b3915a7d62ce5fd", "service.go": "go 6f494b4da5a84f2a" }
   },
   "readBack": [
     {

@@ -1,8 +1,8 @@
 {
   "withIcons": {
-    "sha256": "90b954ee82ff924282ab674cc515e30afb3e9d72588fce860eee63ad1fcb970a",
-    "bytes": 59756,
-    "inlined": { "kafka.topic": "kafka 81e432d1da74c5fe", "postgres": "postgresql 5bc8dcc1fbb1ec10", "service.dotnet": "dotnet 625b7d68f63c47d9", "service.go": "go 6f494b4da5a84f2a", "service.java": "java a7012363e0756258" }
+    "sha256": "a661b4694d80fd6ed39905d119b41fafd4b8b6d4c65acc8254670989625f507b",
+    "bytes": 51344,
+    "inlined": { "kafka.topic": "kafka 81e432d1da74c5fe", "postgres": "postgresql 9b3915a7d62ce5fd", "service.dotnet": "dotnet 625b7d68f63c47d9", "service.go": "go 6f494b4da5a84f2a", "service.java": "java a7012363e0756258" }
   },
   "readBack": [
     {

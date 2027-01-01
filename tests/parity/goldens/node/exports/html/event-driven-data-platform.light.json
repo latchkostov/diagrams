@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "0a898f1ca955b4366b6b59c553af37d8356f1f4f00bb589197ce37d790994b65", "bytes": 53941 },
+  "file": { "sha256": "58bb122562936c76f9dc367b449afa5ba814906708132f5ef512c4226f362b4f", "bytes": 51867 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -535,7 +535,7 @@
       "java": { "sha256": "5267ef9b941ed3577d43b258c86bd6f218c30356da4c8edf6ef49a989845b337", "bytes": 2011 },
       "kafka": { "sha256": "938a96212aef8da520eca3435f23c1a3304ce25fbfaf0e5712ce548353abc5ef", "bytes": 4092 },
       "nodejs": { "sha256": "5d31625856d847dbfd22e16f061e65622e638f5621e5b49b8fec1fdde933de7e", "bytes": 1848 },
-      "postgresql": { "sha256": "95779d4aab758053d1839595cc9716e1eedb1021a015a00331e54268a5daf5c0", "bytes": 7732 },
+      "postgresql": { "sha256": "ff764edfa8295e5149af8e20e2a93c03c9ff06326ed1a517c1c673279a0db1b6", "bytes": 5658 },
       "redis": { "sha256": "985d03e20de4a6caf7eccc34ba6b73e2a5bab3aa1dc1b0d3e0613b5342a1e30e", "bytes": 3257 },
       "snowflake": { "sha256": "1c46c348a8d8022f5601aa7862264a8f6b4f61f8574e0d5a2d4e8769352a94f4", "bytes": 3098 },
       "tableau": { "sha256": "85a540831948e7c77de1fce976ca45a7705f9317fd2294b088eaada95fe5020d", "bytes": 1507 }

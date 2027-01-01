@@ -1,8 +1,8 @@
 {
   "withIcons": {
-    "sha256": "4ce41242cb8bab416833f23859f2a4411b99caedb5baf0d187fe47b91b97afed",
-    "bytes": 54207,
-    "inlined": { "airbyte": "airbyte b96bf95b64e790ae", "airflow": "airflow bb347b1c98e3b7d4", "dbt": "dbt cc2f047830e81153", "postgres": "postgresql 5bc8dcc1fbb1ec10", "salesforce": "salesforce 1f61f16fca90283f", "slack": "slack 1134b9dd8b5c1937", "snowflake": "snowflake 59e951b014400340", "stripe": "stripe 2a95514be7dd30ec", "tableau": "tableau 3b50230b61a39450" }
+    "sha256": "61eaca0858793f8fcb6948ee56c7cf59f38243743603bb96abd5f0aec8f83dc5",
+    "bytes": 48223,
+    "inlined": { "airbyte": "airbyte b96bf95b64e790ae", "airflow": "airflow bb347b1c98e3b7d4", "dbt": "dbt cc2f047830e81153", "postgres": "postgresql 9b3915a7d62ce5fd", "salesforce": "salesforce aed163d7da89bc95", "slack": "slack 1134b9dd8b5c1937", "snowflake": "snowflake 59e951b014400340", "stripe": "stripe 2a95514be7dd30ec", "tableau": "tableau 3b50230b61a39450" }
   },
   "readBack": [
     {

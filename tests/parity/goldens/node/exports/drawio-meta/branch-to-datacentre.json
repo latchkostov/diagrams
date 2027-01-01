@@ -1,7 +1,7 @@
 {
   "withIcons": {
-    "sha256": "5906345ee2a23edc02211c1cb45e1bb74a62bd76c6d77acd18dc20898a47cb73",
-    "bytes": 41003,
+    "sha256": "de7552b2e57145d6efed9ebf4e2bf04c54a800fad8e01cf8a3db1092f1316e16",
+    "bytes": 38199,
     "inlined": {
       "arista.switch": "net-switch c2f4dc3f7e8bbddd",
       "cisco.isr": "net-router 470e17f3277c44a1",
@@ -11,7 +11,7 @@
       "f5.bigip": "net-adc 5a4604d3be814648",
       "juniper.mx": "net-router 470e17f3277c44a1",
       "paloalto.ngfw": "net-firewall 6643d189423b9fb6",
-      "postgres": "postgresql 5bc8dcc1fbb1ec10",
+      "postgres": "postgresql 9b3915a7d62ce5fd",
       "service.dotnet": "dotnet 625b7d68f63c47d9",
       "service.java": "java a7012363e0756258"
     }

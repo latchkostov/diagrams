@@ -1,14 +1,14 @@
 {
   "withIcons": {
-    "sha256": "530be3c83a8e67991bea0164f8c07d98c4fbe42c50527bc334809b1be6ed29f1",
-    "bytes": 195753,
+    "sha256": "b297a11368930b3bc86d591188d40d683def3ba19c6fd0bc011df883aebf2ce5",
+    "bytes": 170869,
     "inlined": {
       "aws.iam-role": "aws-iam-role bd4cb5cfaa081156",
       "client.browser": "client-browser 0022934839e05a07",
       "client.mobile": "client-mobile d67b2ae30eb449e3",
       "client.partner": "client-partner ab557544ad77cdc8",
       "elasticsearch": "elasticsearch d154cead8640e871",
-      "flink": "flink c8f2d493877447b7",
+      "flink": "flink 764857c8413115fe",
       "generic.cache": "generic-cache da1ea7485f4f757b",
       "generic.cdn": "generic-cdn 6b4780f7c80bf9cd",
       "generic.email": "generic-email ce10423898f3e51d",

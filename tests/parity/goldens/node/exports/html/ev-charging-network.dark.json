@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "030759386889e3373ac5c6d5d1d74308b099e11336a5cc718bb5b42fdb0ffe0e", "bytes": 163840 },
+  "file": { "sha256": "7b00f7c2661448fd20fbbc77c9dd6f9e5c7ce1c5f6dffe18172ae87ab040c2ee", "bytes": 146095 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -628,7 +628,7 @@
       "client-team": { "sha256": "97188e1a712bb021aee225d34dbc0d8fead61fa2097a3f38c83a20b9f97a024e", "bytes": 552 },
       "databricks": { "sha256": "7271c6a9a99129b93ed43f23f41d19d8d4cc87422350223ad25698eef07077e4", "bytes": 621 },
       "dotnet": { "sha256": "993caba10a755f1f3ba9e25ff9fd3d529ed2d04cefe18a76d40aece85c6a7f36", "bytes": 1020 },
-      "flink": { "sha256": "e054482f1f069e432b744e4eb50d76bc3eb8f8d11cea02000c2f0535f9ff6ca6", "bytes": 73080 },
+      "flink": { "sha256": "24e9e68c6c6ec3e455a0dd498f76aaec70e4185c89e0d21cc5c2427be4bff340", "bytes": 55335 },
       "generic-batch-job": { "sha256": "c5e8748f24bb852e0fc782d36cb9a95bf4b4333cc0313a228b980298f041c2ee", "bytes": 732 },
       "generic-email": { "sha256": "f0db58eaa97e89831f8591e9a1557e2470bca8fd215a0b887d8430147f9ddd19", "bytes": 447 },
       "generic-external-api": { "sha256": "d3a95660f5a9fb8dbd298a79af1604cd83926a306583abeee407a7389b130be8", "bytes": 369 },

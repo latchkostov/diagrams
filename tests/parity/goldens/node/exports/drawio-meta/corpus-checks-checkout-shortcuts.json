@@ -1,8 +1,8 @@
 {
   "withIcons": {
-    "sha256": "ffdf50bd7da42c73c498db9ad81621d929da244eea6862f09c4535bf1faf571a",
-    "bytes": 20066,
-    "inlined": { "client.browser": "client-browser 0022934839e05a07", "client.mobile": "client-mobile d67b2ae30eb449e3", "nginx": "nginx 8d6595e217ce21f1", "postgres": "postgresql 5bc8dcc1fbb1ec10", "service.dotnet": "dotnet 625b7d68f63c47d9", "service.java": "java a7012363e0756258" }
+    "sha256": "4e6d04682a04cb970e6497c0cf692d9f8a1e5411ae9c7fe50e217614077b5259",
+    "bytes": 17262,
+    "inlined": { "client.browser": "client-browser 0022934839e05a07", "client.mobile": "client-mobile d67b2ae30eb449e3", "nginx": "nginx 8d6595e217ce21f1", "postgres": "postgresql 9b3915a7d62ce5fd", "service.dotnet": "dotnet 625b7d68f63c47d9", "service.java": "java a7012363e0756258" }
   },
   "readBack": [
     {

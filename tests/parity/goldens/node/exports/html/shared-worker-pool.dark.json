@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "82d4d4fff9d7c17bf2e559ede2c17b90f41709ac635f4fdf5e66c7465918246c", "bytes": 27083 },
+  "file": { "sha256": "a6cc35292c59de2ea7fb6ad39cdc353b7b6d2cc131af038547e1a9e30c5d5604", "bytes": 25009 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -162,7 +162,7 @@
       "generic-webhook": { "sha256": "f73d0eda19274f25a80e339ef1119c82f8aed73222085462017cf001b6c0ebed", "bytes": 595 },
       "go": { "sha256": "f1f50429f38e0fa91b2c77cf600cee410845b58e30935a09cb206cfc88efff9c", "bytes": 2404 },
       "kafka": { "sha256": "938a96212aef8da520eca3435f23c1a3304ce25fbfaf0e5712ce548353abc5ef", "bytes": 4092 },
-      "postgresql": { "sha256": "95779d4aab758053d1839595cc9716e1eedb1021a015a00331e54268a5daf5c0", "bytes": 7732 }
+      "postgresql": { "sha256": "ff764edfa8295e5149af8e20e2a93c03c9ff06326ed1a517c1c673279a0db1b6", "bytes": 5658 }
     },
     "options": { "theme": "dark", "banner": "Confidential: internal use only", "startSimulation": null, "exportedOn": "2026-01-01" }
   }

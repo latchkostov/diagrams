@@ -1,8 +1,8 @@
 {
   "withIcons": {
-    "sha256": "89c81d5f3eccb3e8b64cf15eb12dd03dd50b53280cf3ae005cf09966a42435cb",
-    "bytes": 22810,
-    "inlined": { "generic.queue": "generic-queue e831fa8bafcc6fa3", "generic.webhook": "generic-webhook 2a9d64776a349ed2", "postgres": "postgresql 5bc8dcc1fbb1ec10", "service.java": "java a7012363e0756258", "service.node": "nodejs ad81b1a87b698cc5" }
+    "sha256": "3eb513a38e2b7e2c6854224ddec39ded7a15aa99c5e5cdc1d46451425580eb24",
+    "bytes": 20006,
+    "inlined": { "generic.queue": "generic-queue e831fa8bafcc6fa3", "generic.webhook": "generic-webhook 2a9d64776a349ed2", "postgres": "postgresql 9b3915a7d62ce5fd", "service.java": "java a7012363e0756258", "service.node": "nodejs ad81b1a87b698cc5" }
   },
   "readBack": [
     {

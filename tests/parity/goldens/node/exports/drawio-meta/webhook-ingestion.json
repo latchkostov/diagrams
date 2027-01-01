@@ -1,12 +1,12 @@
 {
   "withIcons": {
-    "sha256": "ba543d1ec0ad0c35604310e871ded20cddfd3d2350d784d95964901b3a70ed0b",
-    "bytes": 45949,
+    "sha256": "25d94e21b15d75a011ac8bed2fda8024fae738d2e828b296d5960406a7f85959",
+    "bytes": 43145,
     "inlined": {
       "client.team": "client-team 932a5c20d72853c7",
       "cloudflare": "cloudflare 3dc0e02be1da2a1d",
       "generic.webhook": "generic-webhook 2a9d64776a349ed2",
-      "postgres": "postgresql 5bc8dcc1fbb1ec10",
+      "postgres": "postgresql 9b3915a7d62ce5fd",
       "rabbitmq.exchange": "rabbitmq 20a5353f6121d5b6",
       "rabbitmq.queue": "rabbitmq 20a5353f6121d5b6",
       "redis.cache": "redis a2b5f283f87eccc0",

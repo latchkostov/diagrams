@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "e27a6fb201fd5a7bcced2d2634ad0bb945e1b0f118005dfb99caa21e285be6e4", "bytes": 102150 },
+  "file": { "sha256": "76294e959944fef8d51533fba0a0b561bf420d104ae724e45f4d4c1f6395e61e", "bytes": 97298 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -859,7 +859,7 @@
     },
     "icons": {
       "airflow": { "sha256": "37cca726072562fb6fade75fb22591d5dee56c3986da88ef9660f38826d7148f", "bytes": 2248 },
-      "argo": { "sha256": "cdefeeda022d43b02cb0b9c8056c76787a0d0a0da89b8fbb866bafa5a14a739f", "bytes": 12427 },
+      "argo": { "sha256": "e14e17374fe805b1c6f9923947ceb30442f49f6ad4446bfbbcb60c6e31f53476", "bytes": 9649 },
       "aws-lambda": { "sha256": "66901bf03fc8e947cfd6633a5cee9bec3d7ee5b68d96a74622779e8e9cf5bcb7", "bytes": 1953 },
       "aws-s3": { "sha256": "9eb9da8cd09cf6770410a45ab3dacc830aea6752f0d6be88305f249e70f713df", "bytes": 2031 },
       "aws-sqs": { "sha256": "8c262db53d2142510d9951733380ba5041e572cc26a0bb1751a102d647f05c24", "bytes": 6604 },
@@ -880,7 +880,7 @@
       "keycloak": { "sha256": "631746c0820c8af511b79d09d4c318880675d6153bca1e13dacb0e7744cfd73a", "bytes": 1898 },
       "kong": { "sha256": "2cd1ef1fa23dd2249d2100c267a39ad87631328d4cd74930e91aca1a3d148ceb", "bytes": 762 },
       "nodejs": { "sha256": "5d31625856d847dbfd22e16f061e65622e638f5621e5b49b8fec1fdde933de7e", "bytes": 1848 },
-      "postgresql": { "sha256": "95779d4aab758053d1839595cc9716e1eedb1021a015a00331e54268a5daf5c0", "bytes": 7732 },
+      "postgresql": { "sha256": "ff764edfa8295e5149af8e20e2a93c03c9ff06326ed1a517c1c673279a0db1b6", "bytes": 5658 },
       "python": { "sha256": "24ad742e3267f1dbf1cdd067693d7972380f3982a63e0142dd2f6e2a08bde610", "bytes": 1797 },
       "redis": { "sha256": "985d03e20de4a6caf7eccc34ba6b73e2a5bab3aa1dc1b0d3e0613b5342a1e30e", "bytes": 3257 },
       "snowflake": { "sha256": "1c46c348a8d8022f5601aa7862264a8f6b4f61f8574e0d5a2d4e8769352a94f4", "bytes": 3098 },
