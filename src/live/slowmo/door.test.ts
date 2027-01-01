@@ -89,6 +89,10 @@ const press = (key: string) => {
 };
 const status = (door: { session: { getState(): { status: string } } }) => door.session.getState().status;
 
+/** The first time, the script behind the door loads too: on a busy machine that takes longer than waitFor's second. */
+const plays = (door: Parameters<typeof status>[0]) =>
+  vi.waitFor(() => expect(status(door)).toBe("on"), { timeout: 10_000 });
+
 it("holds live while its code downloads, then replays from that moment and gives the view back", async () => {
   const { controller, door, view, dispatch } = await setup();
   const said = vi.fn();
@@ -108,7 +112,7 @@ it("holds live while its code downloads, then replays from that moment and gives
   // The view moved meanwhile: Esc still goes back to where slow motion was asked for.
   view.transform = [-500, -300, 1.25];
   net.pending[0].resolve();
-  await vi.waitFor(() => expect(status(door)).toBe("on"));
+  await plays(door);
   expect(controller.snapshot().time).toBe(time);
   expect(controller.isHeld).toBe(true);
   expect(press("Escape").defaultPrevented).toBe(true);
@@ -122,7 +126,7 @@ it("leaves a paused run paused", async () => {
   const { controller, door } = await setup({ playing: false });
   door.start(source);
   net.pending[0].resolve();
-  await vi.waitFor(() => expect(status(door)).toBe("on"));
+  await plays(door);
   door.end();
   expect(controller.isHeld).toBe(false);
   expect(controller.isPlaying).toBe(false);
@@ -171,7 +175,7 @@ it("watches the message asked for last, as live was before the first", async () 
   door.start({ kind: "next", node: "payments" });
   expect(net.pending).toHaveLength(1);
   net.pending[0].resolve();
-  await vi.waitFor(() => expect(status(door)).toBe("on"));
+  await plays(door);
   expect(controller.getState().trace?.current?.steps.some((s) => JSON.stringify(s).includes("payments"))).toBe(true);
   door.end();
   expect(controller.isPlaying).toBe(true);
@@ -191,7 +195,7 @@ it("a failed download gives live back and offers Retry, which starts it", async 
   action.run();
   await vi.waitFor(() => expect(status(door)).toBe("capturing"));
   net.pending[1].resolve();
-  await vi.waitFor(() => expect(status(door)).toBe("on"));
+  await plays(door);
 });
 
 it("leaving Live meanwhile starts nothing, and takes the offer to Retry along", async () => {
@@ -221,7 +225,7 @@ it("starting it takes back the offer to Retry the start before", async () => {
   door.start(source);
   expect(net.dismiss).toHaveBeenCalledWith(7);
   net.pending[1].resolve();
-  await vi.waitFor(() => expect(status(door)).toBe("on"));
+  await plays(door);
   door.end();
   // The old toast's button, pressed as it left: nothing starts.
   net.notify.mock.calls[0][1].action.run();
@@ -245,7 +249,7 @@ it("any part's Retry stands for slow motion too, and an edit it brings goes firs
   waiting = false;
   await vi.waitFor(() => expect(status(door)).toBe("capturing"));
   net.pending[1].resolve();
-  await vi.waitFor(() => expect(status(door)).toBe("on"));
+  await plays(door);
 });
 
 const ends: Record<string, (c: LiveController) => void> = {
@@ -279,7 +283,7 @@ it("a selection made while it downloads doesn't take the first Escape", async ()
   door.start(source);
   node.classList.add("selected");
   net.pending[0].resolve();
-  await vi.waitFor(() => expect(status(door)).toBe("on"));
+  await plays(door);
   press("Escape");
   expect(status(door)).toBe("off");
 });
@@ -305,5 +309,5 @@ it("a failed download ahead of time says nothing; asking tries again", async () 
   door.start(source);
   expect(net.pending).toHaveLength(2);
   net.pending[1].resolve();
-  await vi.waitFor(() => expect(status(door)).toBe("on"));
+  await plays(door);
 });
