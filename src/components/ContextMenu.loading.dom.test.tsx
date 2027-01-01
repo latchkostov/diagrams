@@ -57,8 +57,10 @@ function openFaults(children: MenuNode[]) {
 it("rows that arrive fill the open submenu, which keeps the keyboard", () => {
   const list = openFaults([loading]);
   expect(active(list)).toBeUndefined();
+  expect(list.getAttribute("aria-busy")).toBe("true");
   show(faults([item("slow"), item("fail")]));
   expect(sub()).toBe(list);
+  expect(list.hasAttribute("aria-busy")).toBe(false);
   expect(document.activeElement).toBe(list);
   expect(lost).not.toHaveBeenCalled();
   expect(active(list)).toBe("slow");

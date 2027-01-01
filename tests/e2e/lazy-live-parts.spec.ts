@@ -272,10 +272,49 @@ test("a menu opened after Ctrl+K failed keeps its own failure in the menu", asyn
   await expect(retry(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("command-palette")).toHaveCount(0);
+  // Nobody waits for them any more.
+  await expect(retry(page)).toHaveCount(0);
   await openMenu(page, "payments");
   await item(page, "sim.behaviour").click();
   await expect(item(page, "sim.behaviour:loading")).toContainText("Retry");
   await expect(retry(page)).toHaveCount(0);
+});
+
+test("Ctrl+K with nothing selected asks for no submenus", async ({ page }) => {
+  const submenus = await holdChunk(page, SUBMENUS);
+  submenus.fail = true;
+  await openKafka(page);
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("command-input").fill("Record");
+  await expect(page.getByTestId(/^command-item-action:/).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("command-palette")).toHaveCount(0);
+  await animationFrames(page);
+  expect(submenus.requested()).toBe(false);
+  await expect(retry(page)).toHaveCount(0);
+});
+
+test("Retry in Ctrl+K doesn't start slow motion that failed before it", async ({ page }) => {
+  const [slow, submenus] = await Promise.all([SLOW, SUBMENUS].map((part) => holdChunk(page, part)));
+  slow.fail = submenus.fail = true;
+  await openKafka(page);
+  await askForSlowMotion(page);
+  await expect(retry(page)).toBeVisible();
+  await page.getByTestId("node-payments").click();
+  await page.keyboard.press("ControlOrMeta+k");
+  const again = page.getByTestId("command-palette-feedback").getByTestId("lazy-load-retry");
+  await expect(again).toBeVisible();
+  slow.fail = submenus.fail = false;
+  slow.release();
+  submenus.release();
+  await page.getByTestId("command-input").fill("Take down");
+  await again.click();
+  await expect(page.getByTestId("command-item-action:sim.kill")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("command-palette")).toHaveCount(0);
+  await animationFrames(page, 20);
+  await expect(page.getByTestId("slowmo-loading")).toHaveCount(0);
+  await expect(canvas(page)).not.toHaveAttribute("data-slowmo", /./);
 });
 
 test("slow motion's old Retry goes when it starts another way", async ({ page }) => {
@@ -308,6 +347,36 @@ test("a component selected while slow motion downloads doesn't take the first Es
     slow.release();
   }
 });
+
+for (const then of ["an example becomes the person's own copy", "another diagram opens"] as const)
+  test(`inputs saved just before ${then}`, async ({ page }) => {
+    const edits = await holdChunk(page, EDITS);
+    try {
+      await gotoLive(page, `${KAFKA}&traffic=0&sim=black-friday&paused=1`);
+      await page.getByTestId("live-capacity").click();
+      await page.getByTestId("capacity-replicas-payments-inc").click();
+      await page.getByTestId("capacity-save").click();
+      const shown = page.getByTestId("example-picker");
+      if (then === "another diagram opens") {
+        await openExample(page, "slow-payment-provider");
+        await expect(shown).toHaveAttribute("data-diagram-slug", "slow-payment-provider");
+        await expect(page.getByTestId("toast")).toContainText("Not done");
+        return;
+      }
+      await waitForCameraIdle(page);
+      await page.getByTestId("capacity-close").click();
+      await page.getByTestId("node-shopper").click();
+      await page.keyboard.press("F2");
+      await page.getByTestId("inspector-field-label").fill("Shop");
+      await page.keyboard.press("Enter");
+      await expect(shown).not.toHaveAttribute("data-diagram-slug", "kafka-order-pipeline");
+      edits.release();
+      await expect(page.getByTestId("live-notice")).toContainText("Saved");
+      await expect(page.getByTestId("toast")).toHaveCount(0);
+    } finally {
+      edits.release();
+    }
+  });
 
 for (const when of ["while it downloads", "before Retry"] as const)
   for (const what of ["a fix", "saving the inputs"] as const)

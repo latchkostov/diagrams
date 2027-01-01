@@ -7,7 +7,7 @@ import type { LiveActionsHost } from "./liveActions";
 
 const net = vi.hoisted(() => ({
   pending: [] as { resolve: () => void; reject: () => void }[],
-  notify: vi.fn((_text: string, _options: { action: { run(): void } }) => 1),
+  notify: vi.fn((_text: string, _options: { action: { run(): void }; onDismiss(): void }) => 1),
   dismiss: vi.fn(),
 }));
 vi.mock("../interop/ui/toast", () => ({ notify: net.notify, toast: { dismiss: net.dismiss } }));
@@ -31,10 +31,10 @@ const host = {} as LiveActionsHost;
 const menu = { target: "node", nodeId: "n" } as ActionContext;
 const palette = { ...menu, surface: "palette" } as ActionContext;
 const load = async () => {
-  const { lazySubmenus, preloadLiveSubmenus, listLiveSubmenus, forgetLiveSubmenus } = await import("./submenus");
+  const { lazySubmenus, preloadLiveSubmenus, openLivePalette, forgetLiveSubmenus } = await import("./submenus");
   const { actionRegistry } = await import("../editor/actions");
   const rows = (ctx: ActionContext) => lazySubmenus(host, "fault", ctx) as MenuItem[];
-  return { rows, preloadLiveSubmenus, listLiveSubmenus, forgetLiveSubmenus, refreshed: actionRegistry.refreshed };
+  return { rows, preloadLiveSubmenus, openLivePalette, forgetLiveSubmenus, refreshed: actionRegistry.refreshed };
 };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 beforeEach(() => {
@@ -90,19 +90,34 @@ it("the palette leaves out what isn't here, and a toast offers Retry for as long
   expect(refreshed()).toBe(2);
 });
 
-it("opening the palette tries again after a failure, whose offer it takes back", async () => {
-  const { rows, refreshed, listLiveSubmenus } = await load();
-  listLiveSubmenus();
+it("the palette asks only by listing them, and once: closing it takes the wish and the offer back", async () => {
+  const { rows, refreshed, openLivePalette } = await load();
+  openLivePalette()();
+  expect(net.pending).toHaveLength(0);
+
+  // Opened on something with submenus: its first list is drawn just before it says so.
+  rows(palette);
+  const close = openLivePalette();
+  net.pending[0].reject();
+  await vi.waitFor(() => expect(net.notify).toHaveBeenCalledTimes(1));
+  rows(palette);
+  // Dismissed, it doesn't come back with the next change on the canvas.
+  net.notify.mock.calls[0][1].onDismiss();
+  rows(palette);
   rows(palette);
   expect(net.pending).toHaveLength(1);
-  net.pending[0].reject();
-  await vi.waitFor(() => expect(refreshed()).toBe(1));
-  expect(rows(palette)).toEqual([]);
-  expect(net.pending).toHaveLength(1);
-  listLiveSubmenus();
-  expect(net.dismiss).toHaveBeenCalled();
+  close();
+
+  // The next time it opens tries again. Closed before that fails, nobody is told.
+  rows(palette);
   expect(net.pending).toHaveLength(2);
-  net.pending[1].resolve();
+  openLivePalette()();
+  net.pending[1].reject();
+  await vi.waitFor(() => expect(refreshed()).toBe(2));
+  expect(net.notify).toHaveBeenCalledTimes(1);
+
+  rows(palette);
+  net.pending[2].resolve();
   await vi.waitFor(() => expect(rows(palette)).toMatchObject([{ id: "sim.fault:row" }]));
 });
 

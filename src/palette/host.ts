@@ -60,8 +60,8 @@ export interface SessionHost {
   /** Replays a saved simulation, or `draft`, in the running session. */
   run(simulationId: string, draft?: Simulation): void;
   disabledHint?: string;
-  /** The palette opens: what it lists of the live view may have to download first. */
-  prepare?(): void;
+  /** The palette opens, which may need more of the live view; returns what to call when it closes. */
+  prepare?(): () => void;
   /** What's running now (the AI panel's Explain, in live view). */
   state?(): LiveState;
   /** Told when `state()` changes (about 8 times a second while playing): a tutorial step waiting on traffic. */

@@ -628,6 +628,7 @@ function MenuList(p: ListProps) {
         role={p.searchable ? undefined : "menu"}
         aria-label={p.label}
         aria-activedescendant={!p.searchable ? activeId : undefined}
+        aria-busy={p.items.some((n) => isLoading(n) && n.disabled) || undefined}
         tabIndex={-1}
         data-testid={p.testId}
         data-depth={p.depth}
