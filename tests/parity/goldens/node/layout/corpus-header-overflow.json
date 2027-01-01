@@ -1,5 +1,5 @@
 {
-  "autoLayout": { "LR": { "service": [100, 100] }, "TB": { "service": [100, 100] } },
+  "autoLayout": { "LR": { "service": [40, 40] }, "TB": { "service": [40, 40] } },
   "tidy": {},
   "arrange": {
     "alignLeft": { "service": [100, 100] },

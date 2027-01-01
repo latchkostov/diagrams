@@ -1,6 +1,6 @@
 {
   "autoLayout": {
-    "LR": { "source": [80, 180], "worker": [440, 180] },
+    "LR": { "source": [40, 40], "worker": [400, 40] },
     "TB": { "source": [40, 40], "worker": [40, 200] }
   },
   "tidy": { "source": [80, 180], "worker": [440, 180] },
