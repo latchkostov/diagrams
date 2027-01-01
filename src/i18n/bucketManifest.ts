@@ -41,6 +41,8 @@ export const catalogBuckets = {
   liveView: ["liveView", "capacityView"],
   // Live's panels and dialogs, each its own download: simulations, capacity, a traced message, recording.
   livePanels: ["simPanel", "capacityPanel", "traceCard", "recorder", "trafficImport", "deploy"],
+  // What Try it in the simulation measured, in Inputs & capacity.
+  tryTraffic: ["tryTraffic"],
   // The File dialogs: share, embed, export, paste, passwords, Private diagram and Clear everything.
   exports: [
     "htmlExport",

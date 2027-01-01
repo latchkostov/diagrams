@@ -6,6 +6,7 @@ import type { EdgeSimProps, SimulationRun } from "../sim/types";
 import type { Arrivals } from "./arrivals";
 import { createLuck, type Sent } from "./commonLuck";
 import { isBroker, type CheckContext } from "./context";
+import { seedOf } from "./runSeed";
 import { OUTAGE_MS, type OutagePlan } from "./outagePlan";
 
 // What one outage did, message by message, for What breaks first. Both runs send the same messages with the same luck
@@ -87,9 +88,6 @@ export interface Account {
   /** Each component's own counters at the end, and how many of its calls its fallbacks answered. */
   totals: ReadonlyMap<string, Readonly<Record<Field | "lost" | "fallback", number>>>;
 }
-
-/** The seed a simulation is played with here: its own, or the engine's for one that has none. */
-export const seedOf = ({ seed }: Pick<Simulation, "seed">) => seed ?? 1;
 
 /** A run that keeps an account of its messages. Call `read` after every STEP, so no peak is missed, and `account` at the end. */
 export function watch(

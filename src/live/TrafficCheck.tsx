@@ -2,6 +2,7 @@ import { memo, useEffect, useState } from "react";
 import { t, useLocale } from "../i18n";
 import { resolveMultiplier } from "../sim/units";
 import { trafficHeadroom } from "./trafficHeadroom";
+import { useTryTraffic, type TryOptions } from "./tryTraffic/useTryTraffic";
 import { findings, outcome, type Result, type Workload } from "./trafficCheckWords";
 
 export type { Workload };
@@ -57,7 +58,14 @@ function GrowthProjection({ start, result, checking }: { start: number; result?:
 
 /** The heat map owns the workload identity. A new plan immediately hides old results
  * and cancels further probes, even if only the live replica count changed. */
-export const TrafficCheck = memo(function TrafficCheck({ workload }: { workload: Workload }) {
+export const TrafficCheck = memo(function TrafficCheck({
+  workload,
+  tryIt,
+}: {
+  workload: Workload;
+  /** Try it in the simulation, beside it; omitted where there is no Live. */
+  tryIt?: TryOptions;
+}) {
   useLocale();
   const [request, setRequest] = useState<{ workload: Workload; result?: Result } | null>(null);
   if (request && request.workload !== workload) setRequest(null);
@@ -91,17 +99,31 @@ export const TrafficCheck = memo(function TrafficCheck({ workload }: { workload:
     };
   }, [checking]);
 
+  const trying = useTryTraffic(
+    workload,
+    result?.kind === "exceeded" ? result.traffic : result?.kind === "not-exceeded" ? null : undefined,
+    tryIt,
+  );
+
   const lines = result ? findings(result, workload) : [];
   return (
     <div className="cap-traffic-check">
-      <button
-        type="button"
-        className="cap-preset"
-        data-testid="capacity-check-traffic"
-        onClick={() => setRequest(request ? null : { workload })}
-      >
-        {checking ? t("capacityPanel.checkCancel") : result ? t("capacityPanel.checkClear") : t("capacityPanel.check")}
-      </button>
+      <div className="cap-presets">
+        <button
+          type="button"
+          className="cap-preset"
+          data-testid="capacity-check-traffic"
+          onClick={() => setRequest(request ? null : { workload })}
+        >
+          {checking
+            ? t("capacityPanel.checkCancel")
+            : result
+              ? t("capacityPanel.checkClear")
+              : t("capacityPanel.check")}
+        </button>
+        {trying?.button}
+      </div>
+      {trying?.hint}
       <div role="status" aria-atomic="true" data-testid="capacity-traffic-result">
         {result && (
           <>
@@ -129,6 +151,7 @@ export const TrafficCheck = memo(function TrafficCheck({ workload }: { workload:
         start={resolveMultiplier(workload[1].multipliers?.traffic)}
         result={result}
       />
+      {trying?.result}
     </div>
   );
 });

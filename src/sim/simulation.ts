@@ -109,6 +109,14 @@ function trafficVolume(shape: TrafficShape): number {
   return volume;
 }
 
+/** Real messages a shape sends until then, before the traffic multiplier. */
+export function sentBy(shape: TrafficShape, untilMs: number): number {
+  if (shape.kind !== "burst") return trafficArea(shape, 0, untilMs);
+  const { startMs, endMs } = trafficWindow(shape);
+  if (startMs > untilMs) return 0;
+  return positive(shape.count) * (endMs > untilMs ? (untilMs - startMs) / (endMs - startMs) : 1);
+}
+
 export function estimateTotalMs(simulation: Simulation): number {
   if (simulation.durationMs !== undefined) return Math.min(CAP, positive(simulation.durationMs));
   return Math.min(

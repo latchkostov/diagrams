@@ -8870,6 +8870,12 @@ const en = {
   "capacityPanel.checkMore": "{count, plural, one {{count} more} other {{count} more}}",
   "capacityPanel.checkBasis":
     "Uses peak rates and current replicas. Tests the current setting and higher slider stops. Excludes future events, bursts and scaling changes.",
+  // Beside "Check traffic limits": plays the simulation with more and more traffic, to see when it stops working.
+  "capacityPanel.try": "Try it in the simulation",
+  "capacityPanel.tryStop": "Stop trying",
+  "capacityPanel.tryStopHint": "Keeps what was found so far (Esc)",
+  "capacityPanel.tryAgain": "Try again",
+  "capacityPanel.tryHint": "The check calculates. Trying plays rising traffic and measures.",
   "capacityPanel.growth": "Project traffic growth",
   "capacityPanel.growthMonthly": "Monthly growth",
   "capacityPanel.growthInvalid": "Enter at least 0.01%.",
@@ -8880,6 +8886,114 @@ const en = {
   "capacityPanel.growthAgain": "Check traffic limits again to update the projection.",
   "capacityPanel.growthBasis":
     "Assumes a fixed monthly growth rate and traffic mix. Overload may occur between tested settings.",
+  // "Try it in the simulation": what was measured. {traffic}, {holds} and {fails} are multipliers of the diagram's
+  // traffic, like "4×". "Holds" means that it kept working: nothing much was lost and no work piled up.
+  "tryTraffic.running": "Playing rising traffic…",
+  "tryTraffic.now": "Now at {traffic}.",
+  // The same traffic once more, with other random numbers.
+  "tryTraffic.nowAgain": "Now at {traffic} again, with other luck.",
+  "tryTraffic.stopped": "Stopped before anything was measured.",
+  "tryTraffic.edited": "Stopped: the diagram or its inputs changed.",
+  "tryTraffic.stale": "This result is from before your last change.",
+  "tryTraffic.holdsNot": "Measured: holds at {holds}, not at {fails}",
+  "tryTraffic.holdsAll": "Measured: holds at all traffic played, up to {holds}",
+  "tryTraffic.holdsSoFar": "Measured: holds at {holds}. Above that isn't certain.",
+  "tryTraffic.fails": "Measured: doesn't hold at {fails}",
+  "tryTraffic.failsAll": "Measured: doesn't hold at any traffic played, from {lowest} to {highest}",
+  "tryTraffic.unclear": "Couldn't tell at what traffic it holds",
+  // The search ended before everything was played twice.
+  "tryTraffic.soFar.holdsNot": "So far: held at {holds}, not at {fails}",
+  "tryTraffic.soFar.holds": "So far: held at {holds}",
+  "tryTraffic.soFar.fails": "So far: didn't hold at {fails}",
+  // Why a traffic level says nothing. {name} is a component, {label} one of the diagram's own expectations.
+  "tryTraffic.unsure.tooBig": "{traffic} is too big to play here.",
+  "tryTraffic.unsure.few":
+    "At {traffic}, nothing went wrong in what was played. But {name} sends so little that too few of its messages were in it.",
+  "tryTraffic.unsure.none": "At {traffic}, not one message was sent.",
+  "tryTraffic.unsure.pending": "“{label}” can't be judged: what it's about isn't in the diagram.",
+  "tryTraffic.unsure.unfinished": "At {traffic}, “{label}” couldn't be judged: no request had finished.",
+  "tryTraffic.unsure.rising": "At {traffic}, what waited at {name} only began to grow near the end of the run.",
+  "tryTraffic.unsure.outage":
+    "At {traffic}, the trouble came after the simulation itself changed {name} or took it down: the traffic may not be why.",
+  "tryTraffic.unsure.scaling":
+    "At {traffic}, something gave way while replicas were still being added: a longer run might hold.",
+  // One of the diagram's own expectations, in its author's words.
+  "tryTraffic.missed": "Expectation not met: {label}",
+  // {name} is a component. Another sentence follows that says how it gave way.
+  "tryTraffic.first": "First to give way: {name}, {seconds} s into the run.",
+  "tryTraffic.firstAtOnce": "First to give way: {name}, from the start of the run.",
+  "tryTraffic.waiting": "What waited there kept growing, to {count, number} by the end.",
+  "tryTraffic.refused": "It turned away {percent} of what reached it.",
+  "tryTraffic.lost": "It gave up on {percent} of its work, because answers came too late.",
+  "tryTraffic.lostFor":
+    "It gave up on {percent} of its work, because answers came too late. It mostly waited for {names}.",
+  "tryTraffic.dead": "{percent} of its messages ran out of deliveries.",
+  // After tryTraffic.waiting. {names} take work from a queue.
+  "tryTraffic.readers": "Not keeping up: {names}.",
+  "tryTraffic.waitsFor": "It mostly waited for {names}.",
+  // After tryTraffic.missed, when no component lost work or kept falling behind. {name} is a component.
+  "tryTraffic.noSignAt": "That's measured at {name}. No component stood out as the first to give way.",
+  "tryTraffic.noSign": "No component stood out as the first to give way.",
+  "tryTraffic.otherRun": "In the other run it was {name} first.",
+  // The expectations are met at {traffic}, but {name} gave way. {how} is a sentence, like "It turned away 5% of what reached it."
+  "tryTraffic.allTheSame": "At {traffic} the expectations are met, but {name} gave way all the same. {how}",
+  "tryTraffic.between": "Nothing between {holds} and {fails} was played.",
+  "tryTraffic.mixed": "At {levels}, one run held and one didn't.",
+  "tryTraffic.early.time": "Time ran out before this was certain.",
+  "tryTraffic.early.stop": "You stopped it before this was certain.",
+  "tryTraffic.early.failed": "It broke off before this was certain.",
+  "tryTraffic.once": "Not every setting here was checked with a second run.",
+  // The simulation advances in steps of 10 ms, so what takes {name} 4 ms is played as 10 ms.
+  "tryTraffic.brief":
+    "Work at {name} is shorter than 50 ms, and the simulation rounds it up to steps of 10 ms: really it may hold more.",
+  "tryTraffic.lasted": "Each run lasted {seconds} s; something that piles up slowly can need longer.",
+  "tryTraffic.calculated":
+    "The calculation puts the first overload at {traffic}: it compares peak rates with capacity, and leaves out queues, timeouts and retries.",
+  "tryTraffic.calculatedNone":
+    "The calculation finds no overload: it compares peak rates with capacity, and leaves out queues, timeouts and retries.",
+  "tryTraffic.play": "Play {traffic}",
+  "tryTraffic.playHint": "Plays this run in Live. Nothing is added to the diagram.",
+  "tryTraffic.playStale": "Something changed since: try again first",
+  "tryTraffic.playTooMuch":
+    "Live can't open this run: with the diagram's saved simulations, it's more traffic than one file may have.",
+  // The title of the unsaved simulation that Play opens.
+  "tryTraffic.simulation": "{simulation} at {traffic}",
+  "tryTraffic.simulationOwn": "Traffic at {traffic}",
+  // A component, and the boundary around it.
+  "tryTraffic.inBoundary": "{name}, in {boundary}",
+  "tryTraffic.about": "How it was measured",
+  // Names the list of traffic levels below.
+  "tryTraffic.levels": "Traffic played",
+  "tryTraffic.level.held": "{traffic}: held",
+  "tryTraffic.level.heldTwice": "{traffic}: held twice",
+  "tryTraffic.level.failed": "{traffic}: didn't hold",
+  "tryTraffic.level.failedTwice": "{traffic}: didn't hold, twice",
+  "tryTraffic.level.mixed": "{traffic}: held once, and once not",
+  "tryTraffic.level.unclear": "{traffic}: couldn't tell",
+  "tryTraffic.about.own": "Played with the diagram's own rates. All sources rise together.",
+  "tryTraffic.about.saved": "Played “{simulation}” whole, with its stages. All sources rise together.",
+  // {rate} is a number of messages per second.
+  "tryTraffic.about.peak": "1× is {rate} messages/s at its busiest.",
+  "tryTraffic.about.peaks":
+    "At 1×, the sources' own peaks add up to {rate} messages/s. They needn't be at the same time.",
+  "tryTraffic.about.warm": "The first {seconds} s of each run, while traffic climbs and settles, don't count.",
+  "tryTraffic.about.warmScaling":
+    "The first {seconds} s of each run, while traffic climbs and replicas are added, don't count.",
+  "tryTraffic.about.losses":
+    "It holds if no component loses or turns away more than 1% of its work, and nothing keeps piling up.",
+  "tryTraffic.about.expectations":
+    "{count, plural, one {It holds if the saved expectation is met.} other {It holds if the # saved expectations are met.}}",
+  // {labels} are expectations like “Exactly 300 orders arrive”.
+  "tryTraffic.about.exact": "Left out, because they are about an exact amount of traffic: {labels}.",
+  "tryTraffic.about.luck": "The settings on both sides of the answer were played again with other luck.",
+  "tryTraffic.about.between": "Traffic between these settings, or beyond them, can do differently.",
+  "tryTraffic.about.dots":
+    "{count, plural, one {A dot stood for up to # message.} other {A dot stood for up to # messages.}}",
+  "tryTraffic.about.fresh": "Every run starts fresh: what you took down in Live is up.",
+  "tryTraffic.none.traffic": "Nothing sends traffic, so there's nothing to raise. Add traffic first.",
+  "tryTraffic.none.time": "Time ran out before anything was measured: this diagram is too big to try here.",
+  "tryTraffic.none.failed": "Couldn't play the traffic.",
+  "tryTraffic.none.unsupported": "This browser can't play it in the background.",
   // The card that follows one message through the diagram.
   "traceCard.name": "Message trace",
   "traceCard.nameOf": "Message trace: {type} #{id}",

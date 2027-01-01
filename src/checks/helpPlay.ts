@@ -1,5 +1,5 @@
 import "../sim/cache/cacheRuntime";
-import type { DiagramFile, Simulation } from "../model/types";
+import type { DiagramFile } from "../model/types";
 import { WorkBudgetError } from "../sim/engine";
 import { arrivalsOf } from "./arrivals";
 import { buildContext, type CheckContext } from "./context";
@@ -7,7 +7,7 @@ import { startWork } from "./evidence";
 import { EVIDENCE_LIMITS } from "./evidenceLimits";
 import { helpChanges } from "./helpChanges";
 import { HELP_LIMITS, HELP_RUNS, withChange, type HelpChoice, type HelpKind } from "./helpPlan";
-import { seedOf } from "./outageDamage";
+import { runSeed } from "./runSeed";
 import { watchedMs, type OutageMeasure } from "./outagePlan";
 import { baseline, playNormal, playOutage, type Normal } from "./outageSweep";
 
@@ -39,10 +39,6 @@ export type HelpStep =
 
 /** How it ended. `traffic`: no message reaches the component in this run. */
 export type HelpEnd = "complete" | "time" | "tooBig" | "traffic";
-
-/** Each run's own seed. Counted in the 32 bits the engine takes of one: past 2^53, a seed plus 1 can be itself. */
-const runSeed = (simulation: Simulation, run: number) =>
-  run ? ((seedOf(simulation) >>> 0) + run) >>> 0 : seedOf(simulation);
 
 /** Pure and deterministic, as the sweep is: the clock only decides how far it gets. */
 export function* playHelp(diagram: DiagramFile, opts: HelpOptions): Generator<HelpStep, HelpEnd, void> {

@@ -2,6 +2,7 @@ import { revisionAtLeast } from "../model/revisions";
 import { RunHistory } from "./runHistory";
 import type { Fault } from "../model/faults";
 import { faultTimelineProblem } from "../model/faultRuntime";
+import { draftProblem } from "./draftProblem";
 import { simulationProjection } from "../sim/simulationContent";
 // The live view's model: one engine (free play) or one simulation run (a saved simulation), plus
 // the playback state around it. Pure TypeScript with no DOM or React, so it is unit-tested directly.
@@ -23,7 +24,6 @@ import { simulationProjection } from "../sim/simulationContent";
 // engine's trail. The trail and the origin the engine was built from are the verification context.
 
 import { resourceBudgetExceeded, MAX_LIFECYCLE_REPLICAS, LifecycleBudgetError } from "../model/resourceBudget";
-import { simulationProblem, validateDiagram } from "../interop/native";
 import { flowEdges } from "../model/relations";
 import type { DiagramFile, Simulation } from "../model/types";
 import { createRealCountInjector } from "../sim/injection";
@@ -1173,24 +1173,11 @@ export class LiveController {
   /** Switch between free play (null) and a saved simulation. Rebuilds, keeps play / pause, clears inputs. */
   selectSimulation(sim: Simulation | null): SimulationSelection {
     if (sim) assertRuntimes(this.#diagram, [sim]);
-    const problem = sim && (simulationProblem(sim) ?? faultTimelineProblem(this.#diagram, sim));
+    const problem = sim && draftProblem(this.#diagram, sim);
     if (problem) {
       this.#resourceError = problem;
       this.publish();
       return "rejected";
-    }
-    if (sim && revisionAtLeast(this.#diagram.planning?.revision, "p3-a1")) {
-      const candidate = {
-        ...this.#diagram,
-        simulations: [...(this.#diagram.simulations ?? []).filter((s) => s.id !== sim.id), sim],
-      };
-      const validated = validateDiagram(candidate);
-      const error = simulationProblem(sim) ?? (!validated.ok ? validated.error : undefined);
-      if (error) {
-        this.#resourceError = error;
-        this.publish();
-        return "rejected";
-      }
     }
     this.#cancelReplay();
     this.#base = sim;

@@ -268,6 +268,13 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     stub: (root) =>
       `import ${JSON.stringify(normalizePath(resolve(root, "src/styles/readout.css")))}; export const AutoscalingFields = () => null;`,
   },
+  // A file shows Inputs & capacity and calculates its limits, but plays nothing in the background: it has no workers of
+  // its own to fetch, and the skill download keeps its size budget.
+  {
+    name: "trying more traffic in the simulation",
+    path: "/src/live/tryTraffic/useTryTraffic.tsx",
+    stub: () => "export const useTryTraffic = () => undefined;",
+  },
   // Monthly use shows in a file, with the prices saved in it; typing prices and the inspector's copy need an editor.
   {
     name: "typing into a Monthly use row",
