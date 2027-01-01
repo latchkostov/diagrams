@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { CapacityChip } from "./CapacityLayer";
+import { CapacityChip } from "./capacityMarks";
 import type { NodeHeat } from "./capacityModel";
 
 it("keeps capacity text accessible while reserving raw numeric diagnostics for E2E", () => {

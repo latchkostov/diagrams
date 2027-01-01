@@ -25,7 +25,7 @@ import {
 import { profileOf } from "../stencils/profiles";
 import { scalingFixLabel } from "./scalingFindings";
 import { resourcePlan } from "../sim/resourcePlanning";
-import { requestResponseMs } from "../sim/timing";
+import { requestResponseMs } from "../sim/responseTime";
 import { activeCall } from "../sim/topology";
 import { fitsRef, requestTargetMatches } from "./context";
 import type { Simulation } from "../model/types";

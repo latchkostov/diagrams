@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DIAGRAM_FORMAT, type DiagramFile, type Simulation } from "../model/types";
 import { formatClock, formatCount, formatRate, formatSpeed, heatOf } from "./format";
-import { PathCache, pointOnSamples, sampleIndex, samplePath, type PathLike } from "./pathSampler";
+import { PathCache, samplePath, type PathLike } from "./pathSampler";
+import { pointOnSamples, sampleIndex } from "./pathPoint";
 import {
   fractionToTime,
   markerSeekTime,
@@ -11,7 +12,8 @@ import {
   trafficBands,
 } from "./timelineMath";
 import { blankSimulation, defaultShape, knownMessageTypes } from "./simDrafts";
-import { suggestedMessageType, uniqueSimId } from "./storm";
+import { suggestedMessageType } from "./storm";
+import { uniqueSimId } from "./simIds";
 import { createStormSimulation } from "./stormSimulation";
 import { simulationWarnings } from "./validate";
 import { downstreamOfEdge, edgesWithin } from "./graph";

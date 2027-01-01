@@ -34,11 +34,13 @@ import type {
 import type { LiveState } from "./controller";
 import { useLive } from "./context";
 import { blankSimulation, defaultShape, knownMessageTypes } from "./simDrafts";
-import { suggestedMessageType, uniqueSimId } from "./storm";
+import { suggestedMessageType } from "./storm";
+import { uniqueSimId } from "./simIds";
 import { simulationWarnings, simulationFieldErrors, type SimWarning } from "./validate";
 import { FIELDS, shapeSummary, WHENS } from "./simulationWords";
 import { Sparkline } from "./TrafficSparkline";
 import { LiveIcon } from "./icons";
+import { PanelIcon } from "./panelIcons";
 import { TrafficDialog } from "../traffic/lazyTrafficDialog";
 import { LoadTestDialog } from "../loadtest/lazyLoadTestDialog";
 import { formatSeconds } from "./format";
@@ -267,7 +269,7 @@ export function SimPanel({
                 }
                 data-testid="sim-panel-add-traffic"
               >
-                <LiveIcon name="plus" size={13} /> {translate("simPanel.addTraffic")}
+                <PanelIcon name="plus" size={13} /> {translate("simPanel.addTraffic")}
               </button>
             </Section>
 
@@ -392,7 +394,7 @@ export function SimPanel({
                 }
                 data-testid="sim-panel-add-expectation"
               >
-                <LiveIcon name="plus" size={13} /> {translate("simPanel.addExpectation")}
+                <PanelIcon name="plus" size={13} /> {translate("simPanel.addExpectation")}
               </button>
             </Disclosure>
 
@@ -493,7 +495,7 @@ export function SimPanel({
               <ul className="lv-warnings" data-testid="sim-panel-warnings">
                 {warnings.map((w, i) => (
                   <li key={i}>
-                    <LiveIcon name="warn" size={13} /> {w.text}
+                    <PanelIcon name="warn" size={13} /> {w.text}
                   </li>
                 ))}
               </ul>
@@ -513,7 +515,7 @@ export function SimPanel({
                 data-testid="sim-panel-delete"
                 title={translate("simPanel.delete")}
               >
-                <LiveIcon name="trash" size={13} />
+                <PanelIcon name="trash" size={13} />
               </button>
             )}
             <span className="lv-grow" />
@@ -534,7 +536,7 @@ export function SimPanel({
               aria-describedby={invalid ? "sim-panel-invalid" : undefined}
               data-testid="sim-panel-save"
             >
-              <LiveIcon name="save" size={13} /> {translate("file.save")}
+              <PanelIcon name="save" size={13} /> {translate("file.save")}
             </button>
           </footer>
         )}
@@ -633,7 +635,7 @@ function SimList({
         </div>
       ))}
       <button className="lv-add" onClick={onNew} data-testid="sim-panel-new">
-        <LiveIcon name="plus" size={13} /> {translate("simPanel.new")}
+        <PanelIcon name="plus" size={13} /> {translate("simPanel.new")}
       </button>
     </div>
   );
@@ -655,7 +657,7 @@ function Section({
       <h4>
         {title}
         {count !== undefined && <span>{count}</span>}
-        {warn && <LiveIcon name="warn" size={12} className="lv-warn-icon" />}
+        {warn && <PanelIcon name="warn" size={12} className="lv-warn-icon" />}
       </h4>
       {children}
     </section>
@@ -691,7 +693,7 @@ function Disclosure({
         <LiveIcon name="chevron" size={12} className="lv-disclosure-chevron" />
         <span className="lv-disclosure-title">{title}</span>
         {count !== undefined && count > 0 && <span className="lv-disclosure-count">{count}</span>}
-        {warn && <LiveIcon name="warn" size={12} className="lv-warn-icon" />}
+        {warn && <PanelIcon name="warn" size={12} className="lv-warn-icon" />}
         {hint && <small>{hint}</small>}
       </summary>
       <div className="lv-disclosure-body">{children}</div>
@@ -769,7 +771,7 @@ function Warnings({ list }: { list: SimWarning[] }) {
     <div className="lv-inline-warn">
       {list.map((w, i) => (
         <span key={i}>
-          <LiveIcon name="warn" size={12} /> {w.text}
+          <PanelIcon name="warn" size={12} /> {w.text}
         </span>
       ))}
     </div>
@@ -850,7 +852,7 @@ function TrafficCard({
           aria-label={translate("simPanel.removeTraffic")}
           data-testid={`${t}-remove`}
         >
-          <LiveIcon name="trash" size={13} />
+          <PanelIcon name="trash" size={13} />
         </button>
       </div>
       <div className="lv-row2">
@@ -1154,7 +1156,7 @@ function StepRow({ index, step, diagram, purge, types, warnings, onChange, onRem
           aria-label={translate("simPanel.removeStep")}
           data-testid={`${t}-remove`}
         >
-          <LiveIcon name="trash" size={13} />
+          <PanelIcon name="trash" size={13} />
         </button>
       </div>
       {a.do === "fault" ? (
@@ -1361,7 +1363,7 @@ function ExpectationRow({ index, exp, diagram, live, warnings, onChange, onRemov
           aria-label={translate("simPanel.removeExpectation")}
           data-testid={`${t}-remove`}
         >
-          <LiveIcon name="trash" size={13} />
+          <PanelIcon name="trash" size={13} />
         </button>
       </div>
       <div className="lv-inline">

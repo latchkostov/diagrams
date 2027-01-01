@@ -90,7 +90,8 @@ import { repairedRun, type RepairTarget } from "./repair";
 import { resolve } from "./paths";
 import { simulationEdges } from "../sim/topology";
 import { LiveSync } from "../live/session/liveSync";
-import { capacitySaveCandidate, capacitySaveError } from "../live/capacityPersistence";
+import { capacitySaveCandidate } from "../live/inputEdits";
+import { capacitySaveError } from "../live/capacityPersistence";
 import {
   addNameFixture,
   liveControlsFixture,

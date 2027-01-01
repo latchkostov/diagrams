@@ -2,7 +2,8 @@ import { LIMITS, simulationVolume } from "../interop/native";
 import { t } from "../i18n";
 import type { DiagramFile, Simulation, TimelineStep } from "../model/types";
 import { autoScale } from "../sim/scale";
-import { DEFAULT_SEED, DEFAULT_STORM_TYPE, suggestedMessageType, uniqueSimId } from "../live/storm";
+import { DEFAULT_SEED, DEFAULT_STORM_TYPE, suggestedMessageType } from "../live/storm";
+import { uniqueSimId } from "../live/simIds";
 import type { Fit } from "./stages";
 
 // The simulation a file becomes: traffic stages, two notes, and a description that says how the day was shortened.

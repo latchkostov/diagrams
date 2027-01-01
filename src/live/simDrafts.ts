@@ -4,7 +4,8 @@
 import { flowEdges } from "../model/relations";
 import { emitsMapping } from "../model/emitsMapping";
 import type { DiagramFile, Simulation, TrafficShape } from "../model/types";
-import { DEFAULT_SEED, DEFAULT_STORM_COUNT, DEFAULT_STORM_SPREAD_MS, uniqueSimId } from "./storm";
+import { DEFAULT_SEED, DEFAULT_STORM_COUNT, DEFAULT_STORM_SPREAD_MS } from "./storm";
+import { uniqueSimId } from "./simIds";
 
 /** Every message type the diagram mentions, for pickers: props, emits maps, edge filters, simulations. */
 export function knownMessageTypes(diagram: DiagramFile): string[] {

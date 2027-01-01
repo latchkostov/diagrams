@@ -11,7 +11,7 @@ import { buildSequence } from "../trace/sequence";
 import { formatOffset } from "../trace/journey";
 import { toMermaid } from "../trace/mermaid";
 import { SEQUENCE_THEMES, toSvg, type Measure } from "../trace/svg";
-import { LiveIcon } from "./icons";
+import { PanelIcon } from "./panelIcons";
 
 import { createSequenceExporter } from "./sequenceExport";
 import { currentObservationSource } from "../palette/observationSource";
@@ -127,7 +127,7 @@ export function SequenceDialog({
           {model.done ? "" : t("planning.sequence.travelling")}
         </>
       }
-      icon={<LiveIcon name="sequence" size={16} />}
+      icon={<PanelIcon name="sequence" size={16} />}
       onClose={onClose}
       testId="sequence-dialog"
       width={dialogWidth}

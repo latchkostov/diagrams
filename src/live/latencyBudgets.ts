@@ -1,7 +1,8 @@
 import type { DiagramFile, Expectation, Simulation } from "../model/types";
 import { sourceTraffic } from "../sim/capacityInputs";
 import { emptyInputs, freePlaySimulation, type LiveInputs } from "./playbackInputs";
-import { DEFAULT_SEED, uniqueSimId } from "./storm";
+import { DEFAULT_SEED } from "./storm";
+import { uniqueSimId } from "./simIds";
 
 // "p95 must stay under … ms" as a saved simulation's expectation: what the dialog (./LatencyBudgetDialog.tsx) finds,
 // suggests and writes. docs/SIMULATIONS.md, "Latency budgets".

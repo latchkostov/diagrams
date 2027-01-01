@@ -2,7 +2,7 @@ import type { Simulation } from "../model/types";
 import { stencilRole } from "../stencils/roles";
 import { analyzeCapacity } from "../sim/capacity";
 import { waitingPlan } from "../sim/waitingPlan";
-import { requestResponseMs } from "../sim/timing";
+import { requestResponseMs } from "../sim/responseTime";
 import type { EdgeSimProps, QueuePolicy } from "../sim/types";
 import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../sim/headless";
 import { simulationEdges } from "../sim/topology";

@@ -3,7 +3,8 @@ import type { InteractionController } from "../canvas/interaction";
 import type { EditorApi } from "../editor/types";
 import { t } from "../i18n";
 import type { DiagramFile, Simulation } from "../model/types";
-import { capacitySaveCandidate, capacitySaveError } from "./capacityPersistence";
+import { capacitySaveCandidate } from "./inputEdits";
+import { capacitySaveError } from "./capacityPersistence";
 import type { LiveSessionState } from "./session/useLiveSessionState";
 import { addSource } from "./trafficOffers";
 

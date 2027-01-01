@@ -17,7 +17,7 @@ import { notify } from "../../interop/ui/toast";
 import { isolate } from "../../live/bidi";
 import { TrafficOffers } from "../../live/TrafficOfferButtons";
 import { sendTraffic, trafficOffers, type TrafficOffer } from "../../live/trafficOffers";
-import { uniqueSimId } from "../../live/storm";
+import { uniqueSimId } from "../../live/simIds";
 import { paletteHost } from "../../palette/host";
 import { outageLevel, showOutageMarks } from "../outageMarks";
 import {

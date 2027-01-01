@@ -3,7 +3,7 @@ import { effectiveCacheTable } from "../sim/cache/cacheAnalysis";
 import type { CapacityAnalysis } from "../sim/capacity";
 import { analyzePlanningCapacity } from "../sim/capacityPlanning";
 import { RECOMMENDED_RETRY, recommendedQueue, recommendedRetry, retryIdempotency } from "../sim/resiliencePresets";
-import { requestResponseMs } from "../sim/timing";
+import { requestResponseMs } from "../sim/responseTime";
 import { activeCall, simulationEdges, type CompiledEdge } from "../sim/topology";
 import type { EdgeSimProps, QueuePolicy } from "../sim/types";
 import { resolveMultiplier } from "../sim/units";

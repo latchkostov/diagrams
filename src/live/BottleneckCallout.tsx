@@ -4,6 +4,7 @@ import { t, useLocale } from "../i18n";
 import type { CapacityFix, CapacityView } from "./capacityModel";
 import { changeWords } from "./capacityWords";
 import { LiveIcon } from "./icons";
+import { PanelIcon } from "./panelIcons";
 import { useFloatingPlacement } from "./useFloatingPlacement";
 
 interface CalloutProps {
@@ -86,7 +87,7 @@ export function BottleneckCallout({ view, onApply, floating, onOpenPanel, disabl
           disabled={!!disabledHint}
           title={disabledHint ?? t("capacityView.addConsumerHint")}
         >
-          <LiveIcon name="plus" size={13} /> <span data-testid="trouble-add-consumer">{t("trouble.addConsumer")}</span>
+          <PanelIcon name="plus" size={13} /> <span data-testid="trouble-add-consumer">{t("trouble.addConsumer")}</span>
         </button>
       ) : fix && onApply ? (
         <button

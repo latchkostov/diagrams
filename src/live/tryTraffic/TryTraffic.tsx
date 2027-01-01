@@ -9,7 +9,7 @@ import { stencilRole } from "../../stencils/roles";
 import { isolate } from "../bidi";
 import { LiveContext } from "../context";
 import { draftProblem } from "../draftProblem";
-import { uniqueSimId } from "../storm";
+import { uniqueSimId } from "../simIds";
 import { componentNames } from "./names";
 import { multiplierText } from "./plan";
 import { tryRunsOf, type Workload } from "./tryRuns";

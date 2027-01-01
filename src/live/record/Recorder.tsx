@@ -15,7 +15,7 @@ import { ensureLazySurfacesLoaded } from "../../lib/lazySurfaces";
 import { Dialog } from "../../interop/ui/Dialog";
 import { notify } from "../../interop/ui/toast";
 import type { LiveController, LiveState } from "../controller";
-import { LiveIcon } from "../icons";
+import { PanelIcon } from "../panelIcons";
 import { canFrameToElement, captureSupport, createRecording, frameTo, requestTabCapture, stopStream } from "./capture";
 import { useRecordingSession } from "./useRecordingSession";
 import { RECORDING_ATTR, setPresentation, setRecordingActive } from "./framing";
@@ -477,7 +477,7 @@ function SetupDialog({
     <Dialog
       title={t("recorder.title")}
       subtitle={t("recorder.subtitle")}
-      icon={<LiveIcon name="record" size={16} />}
+      icon={<PanelIcon name="record" size={16} />}
       onClose={onClose}
       testId="record-setup"
       width={460}
@@ -505,7 +505,7 @@ function SetupDialog({
             data-testid="record-start"
             data-autofocus={reason ? undefined : ""}
           >
-            <LiveIcon name="record" size={14} /> {asking ? t("recorder.waiting") : t("recorder.start")}
+            <PanelIcon name="record" size={14} /> {asking ? t("recorder.waiting") : t("recorder.start")}
           </button>
         </>
       }
@@ -590,7 +590,7 @@ function Indicator({ rec, onStop }: { rec: RecordState; onStop: () => void }) {
         data-testid="record-stop"
         title={t("recorder.stopHint")}
       >
-        <LiveIcon name="stop" size={12} /> {t("recorder.stop")}
+        <PanelIcon name="stop" size={12} /> {t("recorder.stop")}
       </button>
     </div>
   );
@@ -613,7 +613,7 @@ function ReviewDialog({
           {formatDuration(result.durationMs)} · {formatBytes(result.blob.size)} · {result.format}
         </span>
       }
-      icon={<LiveIcon name="record" size={16} />}
+      icon={<PanelIcon name="record" size={16} />}
       onClose={onDiscard}
       testId="record-review"
       width={640}
@@ -627,7 +627,7 @@ function ReviewDialog({
             {t("recorder.discard")}
           </button>
           <button className="btn btn-primary" onClick={onDownload} data-testid="record-download" data-autofocus>
-            <LiveIcon name="save" size={14} /> {t("recorder.download")}
+            <PanelIcon name="save" size={14} /> {t("recorder.download")}
           </button>
         </>
       }

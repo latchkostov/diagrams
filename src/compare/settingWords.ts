@@ -12,7 +12,7 @@ import { admissionFieldLabel } from "../planning/admissionFieldBindings";
 import { lookText } from "../planning/routeLook";
 import { popularityLabel } from "../planning/cacheWords";
 import { sanitizeSettings } from "../model/relations";
-import { matchText, routeName } from "../model/routingAppearance";
+import { matchText, routeName } from "../model/routeText";
 import type { RequestRoute, RouteMatch } from "../model/requestRouting";
 import { getStencil } from "../stencils/registry";
 import type { DiagramFile } from "../model/types";

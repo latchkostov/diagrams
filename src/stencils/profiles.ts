@@ -33,24 +33,11 @@ export type FamilyId =
   | "scheduler"
   | "telemetry"
   | "dependency";
-export type EvidenceClass = "default" | "quota" | "benchmark" | "assumption" | "unverified";
-export interface SettingSpec {
-  key: keyof NodeSimProps;
-  unit?: "msg/s" | "ms" | "slots/replica" | "replicas" | "%" | "connections" | "queries" | "Gbps" | "kB";
-  tier: "main" | "advanced";
-}
+/** What a preset's values come from is in ./presetEvidence.ts: only the inspector says it. */
 export interface Preset {
   id: string;
   revision: string;
   values: Partial<NodeSimProps>;
-  sources: {
-    key: keyof NodeSimProps;
-    evidence: EvidenceClass;
-    unit: SettingSpec["unit"];
-    note: string;
-    url?: string;
-    checked?: string;
-  }[];
 }
 export interface StencilProfile {
   family: FamilyId;
@@ -59,106 +46,55 @@ export interface StencilProfile {
 export interface FamilySpec {
   roles: SimRole[];
   defaults: Partial<NodeSimProps>;
-  settings: SettingSpec[];
-  overLimit: "wait" | "reject" | "unknown" | "none";
 }
 export interface ResolutionEvidence {
   family?: FamilyId;
   revision: "legacy" | "p1" | "p2" | "p3" | "p3-a1" | "p3-w1" | "p3-w2" | "p3-w3" | "p4" | "p4-w2" | "p4-w3" | "p4-w4";
   preset?: string;
   presetRevision?: string;
-  evidence: Preset["sources"];
   units: "real";
 }
 
 /** Explicit catalogue coverage, maintained rather than guessed from a vendor name or dispatch role. */
 export { PROFILES } from "./profileFamilies";
 
-const PROCESSOR_SETTINGS: SettingSpec[] = [
-  { key: "replicas", unit: "replicas", tier: "main" },
-  { key: "concurrency", unit: "slots/replica", tier: "main" },
-  { key: "latencyMs", unit: "ms", tier: "main" },
-  { key: "failureRate", unit: "%", tier: "main" },
-];
 /** P1 publishes existing lesson assumptions only. No unverified vendor numbers become defaults. */
 export const PROCESSOR_LESSON: Preset = {
   id: "processor-lesson",
   revision: "1",
   values: PROCESSOR_VALUES,
-  sources: PROCESSOR_SETTINGS.map(({ key, unit }) => ({
-    key,
-    unit,
-    evidence: "assumption",
-    note: "Editable lesson value; measure your workload.",
-  })),
 };
-const compute: FamilySpec = {
-  roles: ["processor"],
-  defaults: PROCESSOR_LESSON.values,
-  settings: PROCESSOR_SETTINGS,
-  overLimit: "wait",
-};
-const store: FamilySpec = {
-  roles: ["store"],
-  defaults: {},
-  settings: [
-    { key: "connections", unit: "connections", tier: "advanced" },
-    { key: "querySlots", unit: "queries", tier: "advanced" },
-  ],
-  overLimit: "unknown",
-};
-const routing: FamilySpec = { roles: ["gateway"], defaults: {}, settings: [], overLimit: "unknown" };
+const compute: FamilySpec = { roles: ["processor"], defaults: PROCESSOR_LESSON.values };
+const runs = (...roles: SimRole[]): FamilySpec => ({ roles, defaults: {} });
+const store = runs("store");
+const routing = runs("gateway");
+const source = runs("source");
 export const FAMILIES: Record<FamilyId, FamilySpec> = {
   service: compute,
-  serverless: {
-    ...compute,
-    overLimit: "reject",
-    settings: [
-      { key: "maxConcurrency", tier: "main" },
-      { key: "latencyMs", unit: "ms", tier: "main" },
-      { key: "failureRate", unit: "%", tier: "main" },
-      { key: "scaling", tier: "advanced" },
-    ],
-  },
+  serverless: compute,
   workflow: compute,
   "stream-processor": compute,
-  "model-api": {
-    ...compute,
-    overLimit: "reject",
-    settings: [
-      { key: "latencyMs", unit: "ms", tier: "main" },
-      { key: "failureRate", unit: "%", tier: "main" },
-      { key: "api", tier: "advanced" },
-    ],
-  },
-  log: { roles: ["topic", "stream"], defaults: {}, settings: [], overLimit: "wait" },
-  queue: { roles: ["queue"], defaults: {}, settings: [], overLimit: "wait" },
-  pubsub: { roles: ["topic"], defaults: {}, settings: [], overLimit: "wait" },
+  "model-api": compute,
+  log: runs("topic", "stream"),
+  queue: runs("queue"),
+  pubsub: runs("topic"),
   sql: store,
   nosql: store,
   cache: store,
   search: store,
   object: store,
   warehouse: store,
-  "api-gateway": { ...routing, overLimit: "reject" },
+  "api-gateway": routing,
   proxy: routing,
   edge: routing,
   dns: routing,
   mesh: routing,
-  device: {
-    ...routing,
-    settings: [
-      { key: "size", tier: "main" },
-      { key: "gbps", unit: "Gbps", tier: "main" },
-      { key: "messageKB", unit: "kB", tier: "main" },
-      { key: "replicas", unit: "replicas", tier: "main" },
-    ],
-  },
-  "external-api": { roles: ["sink"], defaults: {}, settings: [], overLimit: "reject" },
-  client: { roles: ["source"], defaults: {}, settings: [], overLimit: "none" },
-  scheduler: { roles: ["source"], defaults: {}, settings: [], overLimit: "none" },
-  telemetry: { roles: ["sink", "processor"], defaults: {}, settings: [], overLimit: "none" },
-  dependency: { roles: ["none", "processor", "source"], defaults: {}, settings: [], overLimit: "none" },
+  device: routing,
+  "external-api": runs("sink"),
+  client: source,
+  scheduler: source,
+  telemetry: runs("sink", "processor"),
+  dependency: runs("none", "processor", "source"),
 };
 export function profileOf(stencil: string | undefined): StencilProfile | undefined {
   stencil = stencil && baseStencilId(stencil);
@@ -182,62 +118,11 @@ export function resolvePreset(
       id === admissionPresetFor(stencil) ||
       (stencil === "stripe" && id === "stripe-sandbox"))
   ) {
-    const url =
-      id === "lambda-account"
-        ? "https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html"
-        : id.startsWith("stripe-")
-          ? "https://docs.stripe.com/rate-limits"
-          : id === "api-gateway-account"
-            ? "https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html"
-            : undefined;
-    return {
-      id,
-      revision,
-      values: ADMISSION_PRESETS[id],
-      sources: [
-        {
-          key: "api",
-          unit: undefined,
-          evidence: url ? "quota" : "assumption",
-          checked: ADMISSION_REVISION,
-          url,
-          note: url
-            ? "Account scope; tier, Region and account exceptions apply. Token-bucket burst is a modelling assumption unless documented."
-            : "Limits unknown; enter measured or contracted budgets.",
-        },
-        {
-          key: "latencyMs",
-          unit: "ms",
-          evidence: "assumption",
-          note: "Editable mean duration; measure your workload.",
-        },
-      ],
-    };
+    return { id, revision, values: ADMISSION_PRESETS[id] };
   }
   if (family === "device" && id === "device-size" && revision === "1") {
     const values = deviceValues(stencil, size);
-    if (values)
-      return {
-        id,
-        revision,
-        values,
-        sources: [
-          {
-            key: "gbps",
-            unit: "Gbps",
-            evidence: stencil?.startsWith("generic.") ? "assumption" : "benchmark",
-            note: "Existing approximate device size preset; workload conditions apply.",
-            url: "docs/research/network-infrastructure.md",
-          },
-          { key: "latencyMs", unit: "ms", evidence: "assumption", note: "Existing editable transit service time." },
-          {
-            key: "messageKB",
-            unit: "kB",
-            evidence: "assumption",
-            note: "Average payload used for the throughput conversion.",
-          },
-        ],
-      };
+    if (values) return { id, revision, values };
   }
   return family &&
     FAMILIES[family]?.roles.includes("processor") &&

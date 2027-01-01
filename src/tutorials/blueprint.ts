@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { stencilLabel } from "../i18n/stencils";
-import { matchText } from "../model/routingAppearance";
+import { matchText } from "../model/routeText";
 import type { RouteMatch } from "../model/requestRouting";
 import type { DiagramEdge, DiagramFile } from "../model/types";
 import { splitEdge } from "../model/edgeSplit";

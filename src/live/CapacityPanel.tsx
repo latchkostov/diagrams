@@ -53,6 +53,7 @@ import {
 import { BottleneckCallout } from "./lazyBottleneckCallout";
 import { formatRate, formatScale } from "./format";
 import { LiveIcon } from "./icons";
+import { PanelIcon } from "./panelIcons";
 import { partitionsNotes } from "./capacityWords";
 import { TrafficCheck, type Workload } from "./TrafficCheck";
 import { CacheDerivations } from "../planning/CacheDerivations";
@@ -466,7 +467,7 @@ export const CapacityPanel = memo(function CapacityPanel({
               title={disabledHint}
               data-testid="capacity-save"
             >
-              <LiveIcon name="save" size={13} />{" "}
+              <PanelIcon name="save" size={13} />{" "}
               {base ? t("capacityPanel.saveSimulation") : t("capacityPanel.saveDiagram")}
             </button>
           )}
@@ -504,7 +505,7 @@ function NoEntryPoints({
             disabled={!!disabledHint}
             title={disabledHint}
           >
-            <LiveIcon name="plus" size={12} /> {t("capacityPanel.trafficInto", { name: n.label || n.id })}
+            <PanelIcon name="plus" size={12} /> {t("capacityPanel.trafficInto", { name: n.label || n.id })}
           </button>
         ))}
     </div>
@@ -809,7 +810,7 @@ function Stepper({
         aria-label={fewer}
         data-testid={`${testId}-dec`}
       >
-        <LiveIcon name="minus" size={12} />
+        <PanelIcon name="minus" size={12} />
       </button>
       <NumericInput
         value={value}
@@ -828,7 +829,7 @@ function Stepper({
         aria-label={more}
         data-testid={`${testId}-inc`}
       >
-        <LiveIcon name="plus" size={12} />
+        <PanelIcon name="plus" size={12} />
       </button>
     </div>
   );

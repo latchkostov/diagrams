@@ -7,7 +7,8 @@ import { assignmentLabel } from "../stencils/brokerVocabulary";
 import { stencilRole } from "../stencils/roles";
 import { MAY_LAG, type NodeCapacity } from "../sim/capacity";
 import { analyzePlanningCapacity, sizingFix } from "../sim/capacityPlanning";
-import { brokerFeeds, compileTopology } from "../sim/topology";
+import { compileTopology } from "../sim/topology";
+import { brokerFeeds } from "../sim/brokerFeeds";
 import { formatRate } from "./format";
 import {
   rank,

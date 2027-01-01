@@ -8,7 +8,7 @@ import type { DiagramFile, Simulation } from "../model/types";
 import { isolate } from "./bidi";
 import type { LiveUi } from "./context";
 import { findBudget, ownTraffic, suggestBudget, withBudget, type BudgetField } from "./latencyBudgets";
-import { uniqueSimId } from "./storm";
+import { uniqueSimId } from "./simIds";
 import "./latencyBudgetDialog.css";
 
 export interface BudgetTarget {

@@ -2,7 +2,8 @@
 // trails, work rings around nodes, write sinks, waiting queues, landings and the captions. Called by
 // the particle renderer as its overlay, with the frame's transform (see `OverlayView`).
 
-import { pointOnSamples, type PathSamples } from "../pathSampler";
+import { type PathSamples } from "../pathSampler";
+import { pointOnSamples } from "../pathPoint";
 import type { OverlayView, Rect } from "../particleRenderer";
 import {
   LabelObstacles,

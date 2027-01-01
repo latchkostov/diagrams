@@ -9,7 +9,8 @@ import {
   type RouteTable,
   type TrafficMix,
 } from "./requestRouting";
-import { addressText, nextAppearance } from "./routingAppearance";
+import { addressText } from "./routingAppearance";
+import { nextAppearance } from "./routeText";
 import { coversPath, pathPattern } from "./routeCoverage";
 import { withRouting } from "./routingTopology";
 export { withRouting, outgoingFlows, firstTable, withRouteTable } from "./routingTopology";

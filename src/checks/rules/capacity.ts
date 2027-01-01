@@ -1,9 +1,9 @@
 import { scaleFix } from "../scaleFix";
 import { requestFindings } from "../requestFindings";
-import { englishAssignmentLabel } from "../../model/brokers";
+import { englishAssignmentLabel } from "../../model/assignmentLabel";
 import { threadCapacity } from "../threadCapacity";
 import { byUse } from "../../sim/capacityRank";
-import { brokerFeeds } from "../../sim/topology";
+import { brokerFeeds } from "../../sim/brokerFeeds";
 import { formatRate, isBroker } from "../context";
 import { hotTopics } from "../hotTopics";
 import { ownLoad } from "./ownLoad";

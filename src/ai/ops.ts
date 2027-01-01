@@ -30,7 +30,7 @@ import {
   type RequestRoute,
   type RouteTable,
 } from "../model/requestRouting";
-import { nextAppearance } from "../model/routingAppearance";
+import { nextAppearance } from "../model/routeText";
 import { stencilRole } from "../stencils/roles";
 import { cacheCapable } from "../model/caching";
 import { PATTERNS, type PatternShape } from "../patterns/catalog";

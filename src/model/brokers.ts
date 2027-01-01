@@ -15,11 +15,6 @@ export interface ConsumerAssignment {
   count: number;
   spec?: BrokerSpec;
 }
-/** Deterministic English for analysis and agent contracts; UI vocabulary is translated at presentation. */
-export const englishAssignmentLabel = (spec?: BrokerSpec) => {
-  const noun = spec?.assignment ?? "partitions";
-  return noun[0].toUpperCase() + noun.slice(1);
-};
 /** The largest usable fleet wins; ties use vocabulary order so edge order never changes the explanation. */
 export function recordAssignment(
   assignments: Map<string, ConsumerAssignment>,

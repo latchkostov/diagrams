@@ -16,6 +16,7 @@ import type { SummaryStore } from "../canvas/summary/live";
 import { useLive } from "./context";
 import { formatClock } from "./format";
 import { LiveIcon } from "./icons";
+import { PanelIcon } from "./panelIcons";
 import { RunStory } from "./lazyRunStory";
 import { NOTE_GAP, freeNoteOffset, placeNote, type Box } from "./notePlacement";
 
@@ -252,7 +253,7 @@ export function NoteCallout({
       >
         {!result && (
           <div className="lv-note-head">
-            <LiveIcon name="note" size={13} />
+            <PanelIcon name="note" size={13} />
             <span>{state.simulation?.title ?? t("liveView.note")}</span>
             <span className="lv-note-time" data-testid="live-note-time">
               {t("workbench.noteAt", { time: formatClock(note.atMs).replace("s", " s") })}

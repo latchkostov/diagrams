@@ -1,7 +1,8 @@
 // "Start a storm here…": build a ready-to-run simulation from a right-click on a node.
 
 import type { DiagramFile, DiagramNode, Simulation, TrafficProfile } from "../model/types";
-import { DEFAULT_SEED, DEFAULT_STORM_COUNT, DEFAULT_STORM_SPREAD_MS, suggestedMessageType, uniqueSimId } from "./storm";
+import { DEFAULT_SEED, DEFAULT_STORM_COUNT, DEFAULT_STORM_SPREAD_MS, suggestedMessageType } from "./storm";
+import { uniqueSimId } from "./simIds";
 
 export interface StormOptions {
   count?: number;

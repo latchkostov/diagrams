@@ -1,5 +1,5 @@
 import { revisionAtLeast } from "../model/revisions";
-import { englishAssignmentLabel } from "../model/brokers";
+import { englishAssignmentLabel } from "../model/assignmentLabel";
 import { resolveNodeProps } from "../sim/defaults";
 import type { DiagramOp } from "../ai";
 import type { NodeCapacity } from "../sim/capacity";
