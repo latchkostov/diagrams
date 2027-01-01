@@ -37,6 +37,13 @@ export function fitGroups(diagram: DiagramFile, requested?: ReadonlySet<string>)
  */
 export type PlaceMode = LayoutMode | "incremental";
 
+/** Where every component goes in a whole new layout. */
+export type Arrange = (nodes: DiagramFile["nodes"]) => ReadonlyMap<string, { x: number; y: number }>;
+
+/** Whether placing `fresh` lays out the whole diagram. */
+export const laysOutAll = (diagram: DiagramFile, fresh: ReadonlySet<string>, mode: PlaceMode) =>
+  mode === "full" || (mode === "auto" && fresh.size > 0 && fresh.size >= diagram.nodes.length / 2);
+
 /**
  * Gives the nodes in `newIds` positions and fits the boundaries they touch. A new node without a
  * boundary joins its only neighbour's, unless it's in `keepOutside`: an op that took it out, or a
@@ -50,9 +57,10 @@ export function placeNew(
   touchedGroups: readonly string[] = [],
   keepOutside: readonly string[] = [],
   units: readonly (readonly string[])[] = [],
+  arrange: Arrange = (nodes) => layeredLayout({ nodes, edges: diagram.edges, direction: diagram.direction }),
 ): DiagramFile {
   const fresh = new Set(newIds);
-  const full = mode === "full" || (mode === "auto" && fresh.size > 0 && fresh.size >= diagram.nodes.length / 2);
+  const full = laysOutAll(diagram, fresh, mode);
   if (!full && !fresh.size && !touchedGroups.length) return diagram;
   let nodes = diagram.nodes.map((n) => ({ ...n }));
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
@@ -94,7 +102,7 @@ export function placeNew(
     return result;
   };
   if (full) {
-    const positions = layeredLayout({ nodes, edges: diagram.edges, direction: diagram.direction });
+    const positions = arrange(nodes);
     nodes = nodes.map((n) => ({ ...n, ...positions.get(n.id) }));
   } else {
     const boxes: Box[] = [

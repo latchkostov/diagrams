@@ -22,6 +22,7 @@ import {
   type OpResult,
   type StencilResolution,
 } from "../index";
+import { placeWhole } from "../placeWhole";
 import { withCollapsing } from "../ops";
 import type { ParsedReply } from "./reply";
 import type { TurnStep } from "../turn";
@@ -193,7 +194,7 @@ export function fileToDiagram(
   // A file's boundary membership is deliberate: every placed node is kept outside the boundaries it
   // doesn't name, unlike an added node, which joins its only neighbour's boundary.
   if (unplaced.length && unplaced.length === diagram.nodes.length)
-    diagram = placeNew(diagram, unplaced, "full", [], unplaced);
+    diagram = placeWhole(diagram, unplaced, "full", [], unplaced);
   else if (unplaced.length) diagram = placeNew(diagram, unplaced, "incremental", unboxed, unplaced);
   else diagram = fitGroups(diagram, new Set(unboxed));
   try {

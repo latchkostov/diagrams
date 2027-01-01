@@ -76,8 +76,8 @@ against the real one.
 7. **More ways to roll out.** **Done:** roll back on slowness too, more steps for a canary, versions that never get ready,
    and a report for a deployment made by hand ([how it works](research/more-rollouts.md),
    [what is left](backlog/2026-12-25-deployments.md)).
-8. **Fewer crossings** when boundaries are collapsed, and in tidy layouts
-   ([follow-ups](backlog/2026-12-24-collapse-boundaries.md)).
+8. **Fewer crossings.** **Done:** when boundaries are collapsed, and in Auto-layout, Tidy up, imports and agents' diagrams
+   ([how it works](research/fewer-crossings.md), [what is left](backlog/2026-12-31-fewer-crossings.md)).
 
 ## First round of features · 2026-12-24
 

@@ -1,7 +1,7 @@
 {
   "autoLayout": {
-    "LR": { "looker": [40, 40], "app": [40, 160], "collector": [415.55, 100], "pubsub-topic": [789.55, 100], "dataflow": [1160.8899999999999, 40], "raw-archive": [1160.8899999999999, 160], "bigquery": [1541.8899999999999, 40], "dead-letters": [1541.8899999999999, 160], "dead-bucket": [1901.8899999999999, 100] },
-    "TB": { "app": [40, 40], "looker": [340, 40], "collector": [190, 200], "pubsub-topic": [190, 360], "dataflow": [40, 520], "raw-archive": [340, 520], "dead-letters": [40, 680], "bigquery": [340, 680], "dead-bucket": [190, 840] }
+    "LR": { "app": [40, 410], "collector": [456, 104], "pubsub-topic": [616, 264], "dataflow": [456, 424], "raw-archive": [776, 424], "bigquery": [766, 584], "looker": [776, 104], "dead-letters": [466, 584], "dead-bucket": [616, 744] },
+    "TB": { "app": [240, 40], "collector": [80, 264], "pubsub-topic": [240, 424], "dataflow": [80, 584], "raw-archive": [400, 584], "bigquery": [390, 744], "looker": [400, 264], "dead-letters": [90, 744], "dead-bucket": [240, 904] }
   },
   "tidy": { "app": [40, 240], "collector": [416, 180], "pubsub-topic": [790, 180], "dataflow": [1161, 120], "raw-archive": [1161, 240], "bigquery": [1542, 120], "looker": [40, 120], "dead-letters": [1542, 240], "dead-bucket": [1902, 180] },
   "arrange": {

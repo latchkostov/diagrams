@@ -1,15 +1,15 @@
 {
   "autoLayout": {
-    "viewport": "translate(42.325px, 254px) scale(1.25)",
+    "viewport": "translate(42.125px, 254px) scale(1.25)",
     "nodes": {
       "visitors": { "kind": "node", "box": "translate(40px, 100px) 220×72", "text": "Visitors 40 pages / s" },
-      "page": { "kind": "node", "box": "translate(406.68px, 100px) 220×72", "text": "Product page 40 threads" },
-      "catalog": { "kind": "node", "box": "translate(766.68px, 40px) 220×72", "text": "Catalogue Every page needs it" },
-      "reviews": { "kind": "node", "box": "translate(766.68px, 160px) 220×72", "text": "Reviews A page can go without it" }
+      "page": { "kind": "node", "box": "translate(407px, 100px) 220×72", "text": "Product page 40 threads" },
+      "catalog": { "kind": "node", "box": "translate(767px, 40px) 220×72", "text": "Catalogue Every page needs it" },
+      "reviews": { "kind": "node", "box": "translate(767px, 160px) 220×72", "text": "Reviews A page can go without it" }
     },
-    "edges": { "views": "M260,136 L406.7,136", "read-catalog": "M626.7,129 L686.7,129 Q696.7,129 696.7,119 L696.7,86 Q696.7,76 706.7,76 L766.7,76", "read-reviews": "M626.7,143 L686.7,143 Q696.7,143 696.7,153 L696.7,186 Q696.7,196 706.7,196 L766.7,196" },
+    "edges": { "views": "M260,136 L407,136", "read-catalog": "M627,129 L687,129 Q697,129 697,119 L697,86 Q697,76 707,76 L767,76", "read-reviews": "M627,143 L687,143 Q697,143 697,153 L697,186 Q697,196 707,196 L767,196" },
     "labels": {
-      "views": { "style": "transform: translate(-50%, -50%) translate(327.34px, 136px); --fe-w: 98.67999999999999px; --fe-h: 22px;", "text": "View a product" }
+      "views": { "style": "transform: translate(-50%, -50%) translate(327.5px, 136px); --fe-w: 98.67999999999999px; --fe-h: 22px;", "text": "View a product" }
     }
   },
   "tidy": {

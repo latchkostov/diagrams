@@ -70,7 +70,7 @@
     "nodes": [
       { "id": "gateway", "stencil": "nginx", "label": "gateway", "sublabel": "nginx:1.27-alpine", "x": 440, "y": 304, "group": "boundary-frontend" },
       { "id": "storefront", "stencil": "service.node", "label": "storefront", "sublabel": "storefront:4.2.0", "x": 800, "y": 304, "group": "boundary-frontend" },
-      { "id": "orders-api", "stencil": "service.java", "label": "orders-api", "sublabel": "orders-api:dev", "x": 1240, "y": 104, "group": "boundary-backend" },
+      { "id": "orders-api", "stencil": "service.java", "label": "orders-api", "sublabel": "orders-api:dev", "x": 1240, "y": 224, "group": "boundary-backend" },
       {
         "id": "payments-worker",
         "stencil": "generic.service",
@@ -81,12 +81,12 @@
         "group": "boundary-backend",
         "props": { "replicas": 3 }
       },
-      { "id": "shipping-worker", "stencil": "generic.service", "label": "shipping-worker", "sublabel": "shipping-worker:dev", "x": 1240, "y": 224, "group": "boundary-backend" },
+      { "id": "shipping-worker", "stencil": "generic.service", "label": "shipping-worker", "sublabel": "shipping-worker:dev", "x": 1240, "y": 344, "group": "boundary-backend" },
       { "id": "kafka", "stencil": "kafka.cluster", "label": "kafka", "sublabel": "kafka:3.9.0", "x": 1240, "y": 496, "group": "boundary-backend" },
       { "id": "schema-registry", "stencil": "kafka.schema-registry", "label": "schema-registry", "sublabel": "cp-schema-registry:7.7.1", "x": 1514, "y": 496, "group": "boundary-backend" },
       { "id": "postgres", "stencil": "postgres", "label": "postgres", "sublabel": "postgres:16", "x": 1600, "y": 344, "group": "boundary-backend" },
       { "id": "redis", "stencil": "redis.cache", "label": "redis", "sublabel": "redis:7-alpine", "x": 1600, "y": 104, "group": "boundary-backend" },
-      { "id": "legacy-adapter", "stencil": "generic.service", "label": "legacy-adapter", "sublabel": "legacy-adapter:1.4", "x": 1240, "y": 344, "group": "boundary-backend" },
+      { "id": "legacy-adapter", "stencil": "generic.service", "label": "legacy-adapter", "sublabel": "legacy-adapter:1.4", "x": 1240, "y": 104, "group": "boundary-backend" },
       { "id": "users", "stencil": "client.user", "label": "Users", "x": 40, "y": 290 },
       { "id": "compose-secrets", "stencil": "generic.secret-store", "label": "Compose secrets", "sublabel": "orders_db_password", "x": 1791, "y": 688 },
       { "id": "topic-orders.placed.v1", "stencil": "kafka.topic", "label": "orders.placed.v1", "x": 1600, "y": 224, "group": "boundary-backend" },

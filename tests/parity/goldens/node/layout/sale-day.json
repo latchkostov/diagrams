@@ -1,6 +1,6 @@
 {
   "autoLayout": {
-    "LR": { "shoppers": [40, 100], "checkout": [400, 100], "catalog": [760.7, 40], "queue": [760.7, 160], "worker": [1120.7, 40], "failed": [1120.7, 160] },
+    "LR": { "shoppers": [40, 100], "checkout": [400, 100], "catalog": [761, 40], "queue": [761, 160], "worker": [1121, 40], "failed": [1121, 160] },
     "TB": { "shoppers": [180, 40], "checkout": [180, 200], "queue": [40, 360], "catalog": [320, 360], "worker": [40, 520], "failed": [320, 520] }
   },
   "tidy": { "shoppers": [0, 60], "checkout": [300, 60], "queue": [660, 120], "worker": [1020, 0], "catalog": [660, 0], "failed": [1020, 120] },

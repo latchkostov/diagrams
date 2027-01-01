@@ -13,7 +13,7 @@ import { resolveRef, ReferenceError, RefIndex, type ElementKind } from "./refs";
 import { resolveKind } from "./stencils";
 import { reinferRelations, relationChangeText } from "../stencils/relations";
 import { connectionDefaults } from "../model/connectionDefaults";
-import { placeNew } from "./place";
+import { placeWhole } from "./placeWhole";
 import { checkBudget, checkSchema, validated } from "./validation";
 import { collapsedIds, expanded, readCollapsed } from "../model/collapsed";
 import { edit_diagramSchema } from "./schemas";
@@ -502,7 +502,7 @@ export function applyOps(diagram: DiagramFile, ops: readonly DiagramOp[], opts: 
       results.push(result);
     }
     i = ops.length - 1;
-    next = placeNew(
+    next = placeWhole(
       next,
       fresh.filter((id) => next.nodes.some((n) => n.id === id)),
       opts.layout,

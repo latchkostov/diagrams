@@ -1,6 +1,6 @@
 {
   "autoLayout": {
-    "LR": { "shoppers": [40, 100], "checkout": [403.73, 100], "stock": [763.73, 40], "orders-db": [763.73, 160] },
+    "LR": { "shoppers": [40, 100], "checkout": [404, 100], "stock": [764, 40], "orders-db": [764, 160] },
     "TB": { "shoppers": [180, 40], "checkout": [180, 200], "stock": [40, 360], "orders-db": [320, 360] }
   },
   "tidy": { "shoppers": [0, 60], "checkout": [364, 60], "stock": [724, 0], "orders-db": [724, 120] },
