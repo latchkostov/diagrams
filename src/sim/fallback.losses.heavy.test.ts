@@ -317,14 +317,7 @@ it("a shared fetch costs nothing when every reader was answered, and its readers
         back: fc.constantFrom(undefined, "plain" as const, "fallback" as const),
       }),
       (aside, covered, latencyMs, deadlineMs, scale, transitions, extras) => {
-        const { d, origin } = sharedReaders(
-          aside,
-          covered,
-          latencyMs,
-          // A reader waiting on another's fetch has no timeout of its own, so a fetch that waits for itself needs one.
-          aside && extras.back ? (deadlineMs ?? 150) : deadlineMs,
-          extras,
-        );
+        const { d, origin } = sharedReaders(aside, covered, latencyMs, deadlineMs, extras);
         const run = (diagram: DiagramFile) => {
           const e = engine(diagram, scale, 1000);
           const targets = [origin, "reader0", "cache", aside && extras.second ? "origin2" : origin];
@@ -429,7 +422,7 @@ it("readers with different fallbacks lose exactly what their own requests left u
           if (above) caller(`in${i}`).fallback = {};
           requests[i].forEach((id, k) => {
             Object.assign(caller(id), {
-              deadlineMs: aside && back ? (deadlineMs ?? 150) : deadlineMs,
+              deadlineMs,
               ...(covered[k] ? { fallback: {} } : {}),
               ...(aside ? { retry } : {}),
             });

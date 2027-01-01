@@ -19,7 +19,10 @@ cancels an in-flight fetch. Runs start warm; a purge at 0 ms starts cold. Purges
 
 For cache-aside, a service first calls its cache, then a sibling origin Request whose
 `caller.onMiss` names the unconditional cache connection. Only misses call the origin; success
-implicitly writes back. Caller thread holds include the miss share. All replicas share one cache;
+implicitly writes back. A reader joining another caller's fetch starts its own `onMiss` deadline at
+the miss. On expiry it leaves that wait and uses its own fallback or fails. Only the fetch owner
+uses origin connections, counts attempts, retries or feeds the breaker. Other readers can still
+receive the fill. Caller thread holds include the miss share. All replicas share one cache;
 there are no per-location caches, eviction, storage limits or stale-if-error guarantees.
 Statistical tail warm-up and soft purge are approximations; stores report rate and never queue.
 

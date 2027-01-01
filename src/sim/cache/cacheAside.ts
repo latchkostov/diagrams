@@ -90,8 +90,7 @@ export function finishAside(call: Call, edge: Edge, ok: boolean, now: number, ru
   if (fetch.pending !== undefined && --fetch.pending > 0) return [];
   const lease = fetch.key === undefined ? undefined : fetch.cache.leases?.get(fetch.key);
   if (fetch.waiting) {
-    if (lease) {
-      lease.waiters.delete(fetch);
+    if (lease?.waiters.delete(fetch)) {
       lease.waiting -= fetch.size;
     }
     return [];
@@ -99,5 +98,5 @@ export function finishAside(call: Call, edge: Edge, ok: boolean, now: number, ru
   runtime.settle(fetch.cache, fetch.lookup, now, fetch.size, ok && !fetch.failed);
   if (lease?.owner !== call) return [];
   fetch.cache.leases!.delete(fetch.key!);
-  return lease.waiters.values();
+  return lease.waiters.entries();
 }

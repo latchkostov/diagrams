@@ -1466,11 +1466,17 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         endCover(cover, false);
       });
     }
-    for (const waiter of waiters) {
+    for (const [reader, waiter] of waiters) {
       if (waiter.call.attempt.outcome) continue;
-      const origins = waiter.call.aside!.get(waiter.edge.id)!.edges ?? [waiter.edge];
+      const origins = reader.edges ?? [waiter.edge];
       let failure: OutcomeKind | undefined;
       for (const origin of origins) {
+        // An earlier deadline may already have taken this branch out of a multi-origin wait.
+        // A deadline due now beats the fill even if the owner's event came off the heap first.
+        const branch = waiter.call.branches.get(origin.id)!;
+        if (!waiter.call.aside!.has(origin.id) || (branch.deadlineEvent !== undefined && branch.expiresAt <= time))
+          continue;
+        cancelDeadline(waiter.call, origin);
         cacheRuntime.finishAside(waiter.call, origin, real, time, cacheRuntime);
         // The fetching caller's fallback answered only that caller: each reader answers from its own, or fails.
         const failed = ok
@@ -1534,7 +1540,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     for (const { edge: origin } of matching) {
       if (action === "skip") skipAside(call, origin);
       else if (action === "send") startCallBranch(call, origin, call.work.outputMessage!, call.node.activeMs);
-      else if (LUCK) leasedBranch(call, origin);
+      else {
+        scheduleDeadline(call, origin, call.work.message);
+        if (LUCK) leasedBranch(call, origin);
+      }
     }
   }
 
@@ -1837,7 +1846,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       outcome,
       code: 504,
       represented: message.represented,
-      callAttempt: message.callAttempt,
+      callAttempt: timing.attempt,
     });
   }
 
@@ -2194,13 +2203,17 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         cancelDeadline(call, edge!);
         if (event.backoffMs !== undefined)
           call.work.message.backoffMs = Math.max(call.work.message.backoffMs ?? 0, event.backoffMs);
-        if (event.timeout) edge!.calls.timedOut += dotsOf(event);
         // The join's cause is this branch's: its own deadline, or the reply's classification (a child's outcome).
         const cause: OutcomeKind = event.ok ? "success" : event.timeout ? "deadline" : (event.outcome?.kind ?? "error");
         if (!event.ok) {
-          edge!.calls.failed += dotsOf(event);
-          if (maybeRetry(call, edge!, event)) continue;
-          if (startFallback(call, edge!, cause, dotsOf(event))) {
+          // A shared reader can time out, but only the fetch owner made a call to count or retry.
+          const reader = call.aside?.get(edge!.id)?.waiting;
+          if (!reader) {
+            if (event.timeout) edge!.calls.timedOut += dotsOf(event);
+            edge!.calls.failed += dotsOf(event);
+            if (maybeRetry(call, edge!, event)) continue;
+          }
+          if (startFallback(call, edge!, cause, reader ? undefined : dotsOf(event))) {
             if (LUCK) opts.paths?.branch(call, edge!, "fallback", time);
             continue;
           }

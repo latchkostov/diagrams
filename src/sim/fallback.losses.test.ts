@@ -12,7 +12,7 @@ import type { EdgeSimProps, NodeSimProps, SimEngine } from "./types";
 import { realSnapshot } from "./units";
 
 type Caller = NonNullable<EdgeSimProps["caller"]>;
-const start = (d: DiagramFile, scale = 1) => {
+const start = (d: DiagramFile, scale = 1, rates?: Parameters<SimEngine["load"]>[1]) => {
   const e = createEngine({
     seed: 7,
     scale,
@@ -22,7 +22,7 @@ const start = (d: DiagramFile, scale = 1) => {
     verifyLedger: assertLedgerInvariants,
     verifyOutcomes: assertOutcomeInvariants,
   });
-  e.load(d);
+  e.load(d, rates);
   return e;
 };
 const read = (e: SimEngine) => realSnapshot(e.snapshot());
@@ -207,6 +207,83 @@ describe("a fetch several readers share is lost unless every reader was answered
     );
     return d;
   };
+  it.each([1, 10])("a shared reader times out independently without a second origin call, scale %i", (scale) => {
+    const d = twoReaders(
+      {},
+      {
+        deadlineMs: 50,
+        poolConnections: 1,
+        breaker: {},
+        retry: { maxAttempts: 2, strategy: "fixed", backoffMs: 10, retryOn: ["timeout"] },
+        fallback: { latencyMs: 30 },
+      },
+    );
+    props(d, "database").latencyMs = 300;
+    const e = start(d, scale, { cache: { "": { rate: 5000, fetchMs: 300 } } });
+    e.setFault({ kind: "purge", node: "cache", mode: "hard" });
+    e.inject("source", 3);
+    e.step(60);
+    const cp = e.checkpoint();
+    const finish = () => {
+      e.step(50);
+      expect(e.observeCacheItem("cache", "", 1)?.waiting).toBe(3 * scale - 1);
+      expect(read(e).edges.fetch2.calls).toMatchObject({ held: 3 * scale, inFlight: 0 });
+      e.step(50);
+      expect(read(e).nodes.other).toMatchObject({ processed: 3 * scale, degraded: 3 * scale });
+      expect(e.fallbackCalls("other")).toBe(3); // Sampled dots.
+      expect(e.threadUsage("other")!.waiting).toBe(0);
+      expect(read(e).nodes.service.processed).toBe(0);
+      e.step(500);
+      return read(e);
+    };
+    const s = finish();
+    expect(s.inSystem).toBe(0);
+    expect(s.nodes.cache.cache).toMatchObject({ fills: 1, fetches: 1 });
+    expect(s.edges.fetch2.calls).toMatchObject({ attempts: 0, failed: 0, retried: 0, fallback: 0, held: 0, late: 0 });
+    expect(s.nodes.source).toMatchObject({ processed: 3 * scale, degraded: 3 * scale });
+    expect(e.lostTotal()).toBe(0);
+    e.restore(cp);
+    expect(finish()).toEqual(s);
+  });
+
+  it("the fetch owner can retry after readers on the same connection have timed out", () => {
+    const d = cacheAsideFixture();
+    (props(d, "cache").cache as CacheTable).default!.coalesce = true;
+    Object.assign(callerOf(d, "fetch"), {
+      deadlineMs: 50,
+      retry: { maxAttempts: 2, strategy: "fixed", backoffMs: 100, retryOn: ["timeout"] },
+    });
+    const e = start(d);
+    e.inject("source", 3);
+    e.step(150);
+    expect(read(e).nodes.service.failed).toBe(2);
+    expect(e.observeCacheItem("cache", "", 1)?.waiting).toBe(0);
+    e.setNodeProps("database", { latencyMs: 10 });
+    e.step(500);
+    expect(read(e).inSystem).toBe(0);
+    expect(read(e).nodes.service).toMatchObject({ failed: 2, processed: 1 });
+    expect(call(e, "fetch")).toMatchObject({ requests: 1, retried: 1, timedOut: 1, late: 1, succeeded: 1 });
+    expect(read(e).nodes.cache.cache!.fills).toBe(1);
+  });
+
+  it("only the remaining origin of a shared reader takes the fill while its sibling falls back", () => {
+    const d = twoReaders({}, { deadlineMs: 50, fallback: { latencyMs: 200 } });
+    d.edges.push({
+      ...d.edges.at(-1)!,
+      id: "third",
+      props: { caller: { wait: "blocking", onMiss: "lookup2", deadlineMs: 200 } },
+    });
+    const e = start(d);
+    e.inject("source", 1);
+    e.step(200);
+    expect(read(e).nodes.other.processed).toBe(0);
+    expect(read(e).nodes.service.processed).toBe(1);
+    e.step(200);
+    expect(read(e).nodes.other).toMatchObject({ processed: 1, degraded: 1 });
+    expect(read(e).inSystem).toBe(0);
+    expect(e.lostTotal()).toBe(0);
+  });
+
   it("cache-aside, two services", () => {
     const run = (mine: Caller, theirs: Caller) => {
       const e = start(twoReaders(mine, theirs));
@@ -302,6 +379,20 @@ describe("a reader that is itself working for the shared fetch has no say in wha
     );
     return d;
   };
+  it("breaks a cache-aside cycle at the inner reader's deadline even when the owner waits forever", () => {
+    const d = aside({}, { deadlineMs: 50 });
+    delete callerOf(d, "fetch").deadlineMs;
+    const e = start(d);
+    e.inject("source", 1);
+    e.step(500);
+    const s = read(e);
+    expect(s.inSystem).toBe(0);
+    expect(s.nodes.database).toMatchObject({ failed: 1, processed: 0 });
+    expect(s.nodes.cache.cache).toMatchObject({ fills: 0, fetches: 1 });
+    expect(s.edges["db-fetch"].delivered).toBe(0);
+    expect(s.nodes.source.failed).toBe(1);
+  });
+
   for (const [name, build, origin] of [
     ["read-through", readThrough, "origin"],
     ["cache-aside", aside, "database"],
