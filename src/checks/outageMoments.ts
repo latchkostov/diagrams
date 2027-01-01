@@ -3,7 +3,8 @@ import type { Simulation } from "../model/types";
 import { createSimulationRun } from "../sim/simulation";
 import { createLuck } from "./commonLuck";
 import type { CheckContext } from "./context";
-import { SAMPLE_MS, seedOf, type Account } from "./outageDamage";
+import { SAMPLE_MS, type Account } from "./outageDamage";
+import { seedOf } from "./runSeed";
 import { OUTAGE_MS, outageSimulation, toTenth, type OutageMoments, type OutagePlan } from "./outagePlan";
 import { keepsWaiting, waitsMore, type Trouble } from "./outageTrouble";
 

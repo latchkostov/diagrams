@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -144,7 +145,9 @@ export const CapacityPanel = memo(function CapacityPanel({
       }),
     [],
   );
-  usePanelEscape(onClose, undefined, opener);
+  const stopTrying = useRef<() => boolean>(null);
+  const tryIt = useMemo(() => ({ own: !base, disabledHint, stop: stopTrying }), [base, disabledHint]);
+  usePanelEscape(onClose, () => !!stopTrying.current?.(), opener);
 
   const set = (next: LiveInputs) => {
     if (disabledHint) return;
@@ -348,7 +351,7 @@ export const CapacityPanel = memo(function CapacityPanel({
               </div>
             </section>
           </fieldset>
-          <TrafficCheck workload={workload} />
+          <TrafficCheck workload={workload} tryIt={tryIt} />
           <MonthlyUseSection
             diagram={workload[0]}
             simulation={workload[1]}

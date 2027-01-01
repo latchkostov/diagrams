@@ -339,3 +339,7 @@ diagram is and then with one setting changed at a time, each with two seeds. The
 traffic, so its totals are the row's own, and notes when things happen (`src/checks/outageMoments.ts`): who first has
 trouble, and where most work piles up and when. `src/report/drillSheet.ts` makes the page from it; see
 [the plan](research/drill-sheet.md).
+
+**Try it in the simulation** (Inputs & capacity, `src/live/tryTraffic/`) plays one simulation with more and more traffic, in
+a worker of its own. What to play next and what the runs say together is in `plan.ts`, one run and what counts as giving
+way in `play.ts` (piling up: `growth.ts`); how a run is judged, the reasons, the limits and what could mislead are in [the plan](research/how-much-can-it-take.md).

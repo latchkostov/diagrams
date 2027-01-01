@@ -1,0 +1,18 @@
+/* Inputs & capacity: what Try it in the simulation measured (src/live/tryTraffic/TryResult.tsx). */
+
+.cap-try {
+  margin-block-start: 8px;
+}
+
+.cap-try p {
+  margin-block: 4px 0;
+}
+
+.cap-try .cap-preset {
+  margin-block: 8px 2px;
+}
+
+.cap-try ul {
+  margin-block: 4px;
+  padding-inline-start: 18px;
+}

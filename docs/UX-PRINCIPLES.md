@@ -268,6 +268,11 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
   beside its current estimate (**Now**). **Clear comparison** leaves inputs alone.
   **Check traffic limits** tries the current setting and higher Traffic slider stops at the
   current replica counts. Show the first tested overload and identify unknown limits.
+  **Try it in the simulation** stands beside it and plays rising traffic in the background: the check **calculates**,
+  trying **measures**. Its answer names only settings that were played, both ends played twice; a range when luck decides;
+  and always what it can't tell. It **holds** or it **doesn't hold**, never "passes" or "breaks", and only after a whole
+  run; otherwise it says that it couldn't tell, and why. Cut short, it starts with "So far". One button changes its words, Esc
+  stops before it closes the panel, a changed input marks the result, and nothing goes in the file.
   **Project traffic growth** gives the whole months to reach or pass a higher tested setting
   under a fixed monthly growth assumption. A plan change clears the estimate.
   **Clear result** leaves the plan and the pinned comparison alone.
@@ -489,7 +494,7 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
   entry" glyph, never the red count).
 - Esc backs out one level: full screen (the browser takes that Esc itself), menu, the Embed dialog's preview (back to
   the dialog), dialog (a dialog opened from Share… replaces it, so Esc closes it, back to where Share… was opened),
-  selection, simulations playing (Run simulations, What breaks first), the Checks card, slow motion, trace, highlighted path,
+  selection, simulations playing (Run simulations, What breaks first, Try it in the simulation), the Checks card, slow motion, trace, highlighted path,
   presentation, then live view.
   In a text field on the canvas it saves and leaves the field (Editing text, above). Esc never selects, and clearing a
   selection leaves keyboard focus where it was (on the node), never on the page.

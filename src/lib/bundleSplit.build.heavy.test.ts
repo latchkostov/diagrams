@@ -593,6 +593,18 @@ describe("production bundle split", () => {
     expect(found(bundled(closure([...startup(b), card!], b)), parts)).toEqual([]);
     expect(holds(/[/\\]src[/\\]report[/\\]drillSheet\.ts$/)).toBeDefined();
   });
+  it("loads Try it in the simulation only when it's asked for, not with Inputs & capacity", () => {
+    const b = plain();
+    const panel = b.chunks.find((chunk) =>
+      Object.keys(chunk.modules).some((id) => /[/\\]src[/\\]live[/\\]CapacityPanel\.tsx$/.test(id)),
+    );
+    const parts = [
+      ["its result", /[/\\]src[/\\]live[/\\]tryTraffic[/\\]Try(?:Traffic|Result)\.tsx$/],
+      ["its words", /[/\\]src[/\\]live[/\\]tryTraffic[/\\](?:words|names)\.ts$/],
+      ["its runs", /[/\\]src[/\\]live[/\\]tryTraffic[/\\](?:plan|play|search|tryRuns)\.ts$/],
+    ] satisfies [string, RegExp][];
+    expect(found(bundled(closure([...startup(b), liveChunk(b)!, panel!], b)), parts)).toEqual([]);
+  });
   it("gives every worker that plays runs what plays caches, scaling and deployments", () => {
     const plays: string[] = [];
     // A worker is an asset of its own, whatever its name and however it's started.
@@ -614,7 +626,9 @@ describe("production bundle split", () => {
       }
     }
     // Simulation evidence, following calls, What breaks first?, and the checks.
-    expect(plays).toEqual(expect.arrayContaining(["evidenceWorker", "followCallsWorker", "outageWorker", "worker"]));
+    expect(plays).toEqual(
+      expect.arrayContaining(["evidenceWorker", "followCallsWorker", "outageWorker", "tryWorker", "worker"]),
+    );
   });
   it("loads the cache runtime separately from Live and keeps it below 6.25 KiB gzip", () => {
     const b = plain();
