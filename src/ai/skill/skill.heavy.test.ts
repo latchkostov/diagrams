@@ -903,7 +903,7 @@ describe("the downloadable skill", () => {
       ),
     ).toEqual([]);
     // Show capacity's advice sentence is for tests and scripts: no screen shows it.
-    expect(html).not.toContain("Spread the key");
+    expect(html).not.toContain("more partitions and instances hardly help");
     // Live > More > Record video… works in a file: its door and the recorder go together.
     for (const part of ["LiveMoreItems.tsx", "record/Recorder.tsx"])
       expect(
