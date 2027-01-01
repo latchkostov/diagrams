@@ -24,6 +24,12 @@ const waiting = new Map<string, Asked>();
 /** Those whose download failed, each with its Retry. */
 const offers = new Map<string, ReturnType<typeof retryOffer>>();
 
+/** What the edits added, until the run takes it. */
+const added = new Set<string>();
+
+/** Whether an edit made here, not the person by hand, added any of these since the run last asked. */
+export const addedHere = (nodes: DiagramFile["nodes"]) => nodes.filter(({ id }) => added.delete(id)).length > 0;
+
 /** An edit is on offer. A failure stays silent: asking for the edit says so, with Retry. */
 export const preloadEdits = () => void load().catch(() => {});
 
@@ -64,6 +70,7 @@ export const editsWaiting = () => waiting.size > 0;
 export function forgetEdits(): void {
   if (waiting.size) sayDropped();
   waiting.clear();
+  added.clear();
   for (const offer of offers.values()) offer.withdraw();
   offers.clear();
 }
@@ -111,6 +118,11 @@ export function editsFor(host: EditHost): AskEdit {
       else return true;
       return false;
     };
-    whenHere(id, { edit, holds });
+    const make: Asked["edit"] = (m, holds) => {
+      const before = new Set(host.getDiagram().nodes.map((n) => n.id));
+      edit(m, holds);
+      for (const n of host.getDiagram().nodes) if (!before.has(n.id)) added.add(n.id);
+    };
+    whenHere(id, { edit: make, holds });
   };
 }

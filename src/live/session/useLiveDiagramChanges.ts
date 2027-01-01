@@ -6,9 +6,10 @@ import { sendsAnything } from "../sending";
 import { writeLiveParams } from "../urlParams";
 import { useFollowing } from "../watchBridge";
 import type { SessionProps } from "../LiveSession";
+import { addedHere } from "./edits";
 import type { LiveSessionState } from "./useLiveSessionState";
 
-/** What was added made the run start again, and why it couldn't join. */
+/** What a person added made the run start again, and why it couldn't join. After a fix in Live, nobody asked. */
 const RESTARTED = {
   reader: () => t("liveSession.restartedReader"),
   saved: () => t("liveSession.restartedSaved"),
@@ -50,11 +51,12 @@ export function useLiveDiagramChanges({
     return sync.diagram(
       read,
       (update) => {
+        const fixed = addedHere(getDiagram().nodes);
         if (idle) return;
         if (update === "back") flash(t("liveSession.wentBack"));
         if (update !== "reloaded") return;
         const { joinRefusal: why } = controller;
-        flash(why ? RESTARTED[why]() : t("liveSession.restarted"));
+        flash(why && !fixed ? RESTARTED[why]() : t("liveSession.restarted"));
       },
       200,
     );

@@ -7,6 +7,7 @@ import type { EditorApi } from "../editor/types";
 import type { DiagramFile, Simulation } from "../model/types";
 import { t } from "../i18n";
 import { LiveController } from "./controller";
+import { editsFor, type EditHost } from "./session/edits";
 import { useLiveDiagramChanges } from "./session/useLiveDiagramChanges";
 import { LiveSync } from "./session/liveSync";
 import type { LiveSessionState } from "./session/useLiveSessionState";
@@ -148,6 +149,32 @@ describe("says that the simulation restarted when a run could have lost somethin
       (d) => ({ ...d, edges: [] }),
     );
     expect(said).toEqual([t("liveSession.restarted")]);
+  });
+
+  it("without a word about additions after a fix in Live, which nobody asked more of; once", async () => {
+    const queue = { id: "new", stencil: "aws.sqs", label: "Failed orders", x: 600, y: 0 };
+    let d = shop(50);
+    const host = {
+      controller: { getState: () => ({ simulation: null }) },
+      getDiagram: () => d,
+      view: () => null,
+      locked: () => false,
+    } as unknown as EditHost;
+    await new Promise<void>((made) =>
+      editsFor(host)({ id: "dlq:web", components: ["web"] }, () => {
+        d = { ...d, nodes: [...d.nodes, queue] };
+        made();
+      }),
+    );
+    const run = () =>
+      edited(
+        shop(50),
+        (c) => c.advance(1000),
+        () => ({ ...d }),
+      );
+    expect(run()).toEqual([t("liveSession.restarted")]);
+    // The same one, drawn by hand.
+    expect(run()).toEqual(restarted);
   });
 
   it("nothing when a consumer joins, and that the run went back when that is undone", () => {
