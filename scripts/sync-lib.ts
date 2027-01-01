@@ -57,7 +57,10 @@ function catalog(text: string) {
       throw new Error("English catalog merge supports string keys and string values only");
     const key = property.name.text;
     if (entries.has(key)) throw new Error(`Duplicate English key: ${key}`);
-    entries.set(key, { value: property.initializer.text, source: property.getFullText(file).trim() });
+    const text = property.getFullText(file);
+    // With its comments, and the blank line that sets a group apart.
+    const gap = /^\s*\n\s*\n/.test(text) ? "\n" : "";
+    entries.set(key, { value: property.initializer.text, source: gap + text.trim() });
   }
   return { entries, prefix: text.slice(0, object.getStart(file) + 1), suffix: text.slice(object.end - 1) };
 }
@@ -70,7 +73,15 @@ function union<T extends { value: string }>(
   branch: ReadonlyMap<string, T>,
 ): [string, T][] {
   const result: [string, T][] = [];
-  for (const key of new Set([...upstream.keys(), ...branch.keys(), ...base.keys()])) {
+  // Upstream's order, with each key only the branch has after the key it follows there: an addition stays in its area.
+  const order = [...upstream.keys()];
+  let previous: string | undefined;
+  for (const key of branch.keys()) {
+    if (!upstream.has(key)) order.splice(previous === undefined ? 0 : order.indexOf(previous) + 1, 0, key);
+    previous = key;
+  }
+  for (const key of base.keys()) if (!upstream.has(key) && !branch.has(key)) order.push(key);
+  for (const key of order) {
     const before = base.get(key);
     const left = upstream.get(key);
     const right = branch.get(key);

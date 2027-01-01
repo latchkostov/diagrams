@@ -120,6 +120,30 @@ describe("English three-way union", () => {
     expect(merged).toContain("export default en");
   });
 
+  it("keeps each branch's addition beside the key it followed, not at the end of the file", () => {
+    const merged = mergeEnglish(
+      en({ "a.one": "1", "b.one": "1", "c.one": "1" }),
+      en({ "a.one": "1", "a.up": "2", "b.one": "1", "c.one": "1" }),
+      en({ "a.first": "3", "a.one": "1", "a.down": "3", "b.one": "1", "b.down": "3", "c.one": "1" }),
+    );
+    expect([...merged.matchAll(/"(\w\.\w+)":/g)].map((m) => m[1])).toEqual([
+      "a.first",
+      "a.one",
+      "a.down",
+      "a.up",
+      "b.one",
+      "b.down",
+      "c.one",
+    ]);
+  });
+
+  it("changes only the merged lines: comments and the blank lines between groups stay", () => {
+    const text = (extra = "") =>
+      `const en = {\n  "a.one": "1",\n${extra}\n  // The second group.\n  "b.one": "1",\n} as const;\n`;
+    const indent = (merged: string) => merged.replace(/^(?=["/])/gm, "  ").replace(/\n\n(?=\} as const)/, "\n");
+    expect(indent(mergeEnglish(text(), text('  "a.up": "2",\n'), text()))).toBe(text('  "a.up": "2",\n'));
+  });
+
   it("never picks a winner for conflicting translations or deletion versus edit", () => {
     expect(() => mergeEnglish(en({ same: "Base" }), en({ same: "Master" }), en({ same: "Branch" }))).toThrow(/same/);
     expect(() => mergeEnglish(en({ same: "Base" }), en({}), en({ same: "Branch" }))).toThrow(/same/);

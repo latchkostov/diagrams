@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { format } from "prettier";
+import { format, resolveConfig } from "prettier";
 import {
   classifyConflict,
   mergeEnglish,
@@ -152,8 +152,9 @@ export function sync(root: string, run: Run, log: (text: string) => void, contin
           let merged: string;
           if (kind === "english")
             merged = await format(mergeEnglish(versions[0], versions[1], versions[2]), {
+              // The repository's own style, so only the merged lines change.
+              ...(await resolveConfig(path.join(root, file))),
               parser: "typescript",
-              printWidth: 110,
             });
           else if (kind === "messages") merged = mergeMessages(versions[0], versions[1], versions[2]);
           else merged = mergeProse(versions[0], versions[1], versions[2]);
