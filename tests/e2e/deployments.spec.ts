@@ -130,15 +130,20 @@ test("a report without what was done by hand says so under the result, and on a 
   const missing = page.getByTestId("live-drill-without-hand");
   await expect(missing).toBeVisible({ timeout: 30_000 });
   const [line, result, report] = await Promise.all(
-    [missing, page.getByTestId("live-run-result"), page.getByTestId("live-drill-report")].map((l) => l.boundingBox()),
+    [missing, page.getByTestId("live-run-result"), page.getByTestId("live-drill-report")].map(async (part) => {
+      const box = await part.boundingBox();
+      if (!box) throw new Error("not drawn");
+      return box;
+    }),
   );
-  expect(line!.y).toBeGreaterThanOrEqual(result!.y + result!.height);
-  expect(line!.y).toBeGreaterThanOrEqual(report!.y + report!.height);
-  expect(Math.abs(line!.x - report!.x)).toBeLessThan(1);
+  expect(line.y).toBeGreaterThanOrEqual(result.y + result.height);
+  expect(line.y).toBeGreaterThanOrEqual(report.y + report.height);
+  expect(Math.abs(line.x - report.x)).toBeLessThan(1);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByTestId("live-note-expand")).toBeVisible();
   await expect(missing).toBeHidden();
-  await page.getByTestId("live-note-expand").click();
+  // By key: the inspector of what was taken down lies over the bar.
+  await page.getByTestId("live-note-expand").press("Enter");
   await expect(missing).toBeVisible();
 });
 
