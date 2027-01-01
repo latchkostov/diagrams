@@ -130,27 +130,17 @@ function Picking({ investigation }: { investigation: Investigation }) {
   const domNode = useStore((s) => s.domNode);
   const { looking } = useSyncExternalStore(investigation.subscribe, investigation.getSnapshot);
   useEffect(() => {
-    // Above the canvas: a click on a dot never gets further than that.
+    // Above the canvas: a click on a dot never gets further than that. A drag that moved the view ends without one.
     const frame = domNode?.parentElement;
     if (!frame) return;
-    let down: { x: number; y: number } | null = null;
-    const press = (e: PointerEvent) => {
-      down = { x: e.clientX, y: e.clientY };
-    };
     const pick = (e: MouseEvent) => {
-      // The end of a drag moved the view.
-      if (e.button !== 0 || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
       if (!(e.target instanceof Element)) return;
       const at = e.target.closest<HTMLElement>("[data-call-edge], .react-flow__node-diagram[data-id]")?.dataset;
       const id = at?.callEdge ?? at?.id ?? (e.target.closest(".react-flow__pane") && lineAt(frame, e));
       if (id) investigation.look(id);
     };
-    frame.addEventListener("pointerdown", press, true);
     frame.addEventListener("click", pick, true);
-    return () => {
-      frame.removeEventListener("pointerdown", press, true);
-      frame.removeEventListener("click", pick, true);
-    };
+    return () => frame.removeEventListener("click", pick, true);
   }, [domNode, investigation]);
   const routes = useAllRoutes(useRoutingOptions());
   const node = useStore((s) => (looking ? s.nodeLookup.get(looking) : undefined));

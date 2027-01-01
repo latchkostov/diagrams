@@ -412,8 +412,8 @@ describe("production bundle split", () => {
   it("leaves what only a running canvas needs out of what opens without one, whoever else uses it", () => {
     // By module and not by chunk name: one more view that imports Live or the canvas moves their code into the shared
     // chunks without a new name anywhere, and everything that loads those downloads it (canvasChunks, vite.config.ts).
-    const running: [string, RegExp][] = [
-      ["Live's controller", /[/\\]src[/\\]live[/\\]controller\.ts$/],
+    const controller: [string, RegExp] = ["Live's controller", /[/\\]src[/\\]live[/\\]controller\.ts$/];
+    const drawing: [string, RegExp][] = [
       ["Live's frame loop", /[/\\]src[/\\]live[/\\]session[/\\](?:RendererLoop|useFrameLoop)\.tsx$/],
       ["Live's badges", /[/\\]src[/\\]live[/\\]NodeBadges\.tsx$/],
     ];
@@ -427,6 +427,9 @@ describe("production bundle split", () => {
       /[/\\]src[/\\]challenges[/\\](?:sealed|investigation|incidents[/\\](?!cards\.ts$)\w+)\.ts$/,
     ];
     for (const b of [plain(), rooms]) {
+      // A room follows a run that somebody shares, with or without a canvas. So with Edit together, Live's shared part
+      // has the controller. It never has what draws.
+      const running = b === rooms ? drawing : [controller, ...drawing];
       const loads = (file: string) => {
         const home = b.chunks.filter((chunk) => bundled([chunk]).some((id) => id.replaceAll("\\", "/").endsWith(file)));
         expect(home, file).toHaveLength(1);

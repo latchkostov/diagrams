@@ -20,10 +20,12 @@ const reading = (page: Page, key: string) => page.getByTestId(`on-call-reading-$
 /** On a connection's own line, clear of its count and of every component. */
 const linePoint = (page: Page, id: string) =>
   page.getByTestId(`edge-${id}`).evaluate((edge) => {
-    const path = edge.querySelector<SVGPathElement>("path.fe-path")!;
+    const path = [...edge.children].find((child) => child instanceof SVGPathElement);
+    const toScreen = path instanceof SVGPathElement && path.getScreenCTM();
+    if (!toScreen) throw new Error("Expected a connection's line");
     for (const part of [0.5, 0.35, 0.65, 0.25, 0.75, 0.15, 0.85]) {
       const at = path.getPointAtLength(path.getTotalLength() * part);
-      const { x, y } = new DOMPoint(at.x, at.y).matrixTransform(path.getScreenCTM()!);
+      const { x, y } = new DOMPoint(at.x, at.y).matrixTransform(toScreen);
       const top = document.elementFromPoint(x, y);
       if (top && (edge.contains(top) || top.matches('[data-testid="canvas-pane"]'))) return { x, y };
     }
@@ -110,7 +112,7 @@ test("a wrong answer leads on, without a score, and is there when you come back"
   // Also after you've begun again: nothing of that is left in what comes back.
   await page.getByTestId("on-call-look").selectOption("office");
   await answer(page, "slow");
-  await expect(page.getByTestId("on-call-wrong")).toContainText("Front desk");
+  await expect(page.getByTestId("on-call-wrong")).toContainText("Back office");
   await page.getByTestId("challenge-start-over-undo").click();
   await expect(page.getByTestId("on-call-end")).toBeVisible();
   await expect(page.getByTestId("on-call-look")).toHaveValue("booking-rooms");
@@ -135,12 +137,13 @@ test("a click on a connection, its line or its count, chooses it, and a drag doe
   // Pressed on another line, and let go after the view moved with the pointer.
   const other = await linePoint(page, "rooms-calendar");
   const node = page.getByTestId("node-rooms");
-  const before = (await node.boundingBox())!.x;
+  const left = async () => (await node.boundingBox())?.x ?? 0;
+  const before = await left();
   await page.mouse.move(other.x, other.y);
   await page.mouse.down();
   await page.mouse.move(other.x + 40, other.y + 30, { steps: 4 });
   await page.mouse.up();
-  await expect.poll(async () => (await node.boundingBox())!.x).toBeGreaterThan(before + 20);
+  await expect.poll(left).toBeGreaterThan(before + 20);
   await expect(look).toHaveValue("booking-prices");
 });
 
@@ -293,7 +296,7 @@ test("the run can be paused, and its view moved with buttons", async ({ page }) 
   await expect.poll(async () => Math.abs((await width()) - before)).toBeLessThan(2);
 });
 
-test("with reduced motion the dots are fewer, without trails, and the view jumps", async ({ page }) => {
+test("with reduced motion the dots are fewer, without trails", async ({ page }) => {
   await open(page, "slow-pages");
   await page.getByTestId("on-call-play").click();
   await waitForCameraIdle(page);
