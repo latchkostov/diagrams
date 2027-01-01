@@ -396,7 +396,8 @@ for (const then of ["stays", "goes to another control", "clicks the empty canvas
       const control = page.getByTestId("live-sim-picker");
       if (then === "goes to another control") await control.focus();
       if (then === "clicks the empty canvas")
-        await page.getByTestId("canvas-wrap").click({ position: await emptyCanvasPoint(page) });
+        // Well beside the callout: right below it, a click lands on it once its words take another line.
+        await page.getByTestId("canvas-wrap").click({ position: await emptyCanvasPoint(page, -450) });
       edits.release();
       await expect(apply).toHaveCount(0);
       if (then === "stays") await expect(callout).toBeFocused();
