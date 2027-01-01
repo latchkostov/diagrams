@@ -2,7 +2,8 @@
 
 **Health holds still.** A component whose threads are busy on and off, or whose retries hover around the limit, no longer
 switches between **Healthy** and **Needs attention**. With hardly any traffic, Live looks back twenty seconds instead of
-ten, so one failing request now and then doesn't come and go.
+ten, so one failing request now and then doesn't come and go. Busy threads count only while something waits for one:
+a full pool that keeps up is healthy.
 
 **Every place agrees.** Hover cards, the inspector, zoomed-out tiles and collapsed boundaries use the same verdict, so busy
 threads, retries and a failover also show on tiles and boundaries. A connection that carries messages to a component that is
@@ -24,10 +25,10 @@ export goldens are the same.
 
 ## Bundle sizes
 
-| Gzip download     |  Before |    After |   Limit |
-| ----------------- | ------: | -------: | ------: |
-| Agent skill (zip) | 828,674 |    @ZIP@ | 828,856 |
-| Live session      | 120,652 |   @LIVE@ | 126,300 |
-| Canvas first view | 361,191 | @CANVAS@ | 363,600 |
+| Gzip download     |  Before |   After |   Limit |
+| ----------------- | ------: | ------: | ------: |
+| Agent skill (zip) | 828,341 | 823,726 | 828,856 |
+| Live session      | 121,323 | 122,131 | 126,300 |
+| Canvas first view | 361,495 | 361,515 | 363,600 |
 
 The exported HTML viewer no longer carries the video recorder: nothing in an exported file could open it.
