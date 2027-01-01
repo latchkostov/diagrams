@@ -4,7 +4,9 @@ import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { SectionRows } from "./HoverReadout";
-import { nodeSummary, flowSummary, requestSummary } from "./hoverSummary";
+import { dockedNodeVitals, nodeSummary, flowSummary, requestSummary } from "./hoverSummary";
+import { HealthWindow } from "./healthWindow";
+import { LiveContext, type LiveUi } from "./context";
 import { DockedLive } from "./DockedLive";
 import type { NodeSimState } from "../sim/types";
 
@@ -124,5 +126,47 @@ it("collapses a fallback on its first click after the selected section disappear
     await act(() => root.unmount());
     container.remove();
     vi.unstubAllGlobals();
+  }
+});
+
+it("the inspector's collapsed Live line says when it speaks of the end of a run", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const ui = { controller: { getState: () => ({ run: { done: true } }) } } as unknown as LiveUi;
+  try {
+    await act(() =>
+      root.render(
+        <LiveContext.Provider value={ui}>
+          <DockedLive summary={flowSummary("flow", undefined)} healthy="Healthy" time={1000} value={0}>
+            {() => null}
+          </DockedLive>
+        </LiveContext.Provider>,
+      ),
+    );
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    expect(at("hover-verdict")?.textContent).toContain("When the run ended: Healthy");
+    await act(() => at("planning-live-details-toggle")!.click());
+    expect(at("inspector-summary-live")?.textContent).toBe("When the run ended: Healthy");
+  } finally {
+    await act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("the inspector and the card colour a queue nobody reads alike while it grows", () => {
+  const window = new HealthWindow();
+  const at = (time: number, role: "queue" | "topic") => {
+    const s = { ...node, role, noConsumer: true as const, threads: undefined, backlog: time / 100 };
+    window.observe({ time, nodes: { a: s }, edges: {} }, role);
+    return s;
+  };
+  for (const role of ["queue", "topic"] as const) {
+    for (let time = 0; time < 10_000; time += 1000) at(time, role);
+    const s = at(10_000, role);
+    const bad = [dockedNodeVitals(s)[1].bad, nodeSummary(s).vitals.find((v) => v.key === "backlog")!.bad];
+    expect(bad).toEqual(Array(2).fill(role === "queue"));
   }
 });

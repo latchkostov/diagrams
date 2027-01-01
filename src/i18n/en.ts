@@ -2692,6 +2692,8 @@ const en = {
   // It answers "too many requests", because of a limit someone set or because it's full.
   "canvas.troubleRefusing": "{name} is turning requests away",
   "canvas.troublePaused": "{name} is paused",
+  // Anything else that Live calls "Needs attention" at a component inside a collapsed boundary, such as busy threads.
+  "canvas.troubleAttention": "{name} needs attention",
   // It was down, and is up again; what it lost still shows elsewhere.
   "canvas.troubleRecovering": "{name} is recovering",
   // In Live, the last line of the hover text of one line drawn for several connections. {rate} counts messages per
@@ -3895,14 +3897,13 @@ const en = {
   "admission.rejectedMetric": "rejected",
   "threads.simulationOverride": "In this simulation · diagram: {value}",
   "threads.exhaustedTimeout": "{cause} {name} gave up after {seconds, number} s (504).",
-  "runResult.timeoutLesson":
-    "Payments failed in {seconds, number} s instead of {gatewaySeconds, number} s. {name} kept {free, number} threads free; {status} completed {count, number} order-status requests.",
-  "runResult.stalledLesson":
-    "{name} ran out of threads; {gateway} gave up after {seconds, number} s (504). Order status slowed too: {status} completed {count, number} requests.",
-  "runResult.poolLesson":
-    "{name}: {mode, select, held {threads held while waiting for the pool} other {threads freed while waiting for the pool}}. {status} completed {count, number} order-status requests.",
-  "runResult.busyLesson":
-    "{name}: {mode, select, free {freed threads while waiting} busy {scaled on busy threads} other {scaled on CPU}}; reached {peak, number} pods. {broker} ended with {count, number} waiting.",
+  // What a run measured, when it ends. {name}, {from}, {to}, {target}, {status} and {broker} are components.
+  "runResult.callsTimedOut":
+    "{timeouts, plural, one {# call} other {# calls}} from {from} to {to} timed out after {seconds, number} s. {name} ended with {free, number} of {slots, number} threads free; {status} completed {count, number} requests.",
+  "runResult.poolLimit":
+    "{name} makes up to {pool, number} calls to {target} at once; those that wait {mode, select, held {hold a thread} other {hold no thread}}. {status} completed {count, number} requests.",
+  "runResult.scaled":
+    "{name} {mode, select, free {held no thread while its calls waited} busy {scaled on busy threads} cpu {scaled on CPU} other {scaled by itself}} and reached {peak, plural, one {# replica} other {# replicas}}. {broker} ended with {count, number} waiting.",
   "threads.addedTimeoutSimulation": "Added a {ms, number} ms timeout to {from} → {to} in “{simulation}”",
   "threads.addedTimeoutDiagram": "Added a {ms, number} ms timeout to {from} → {to} in the diagram",
   "threads.lostCount": "{count, plural, one {# message lost} other {# messages lost}}",
@@ -3945,6 +3946,21 @@ const en = {
   "threads.waitHint": "Hold a thread until the reply arrives, or free it so other requests can use it.",
   "planning.more": "More",
   "threads.poolCeiling": "Connection pool limits calls to {rate} req/s.",
+  // The callout, beside a suggested fix: this same run was replayed with the change, and {after} is what it measured,
+  // {before} what the run without it did.
+  "trouble.provenCalls":
+    "Replaying this run with it: {after, plural, one {# request} other {# requests}} succeeded after the fault, not {before, number}.",
+  "trouble.provenFetches":
+    "Replaying this run with it: {after, plural, one {# fetch} other {# fetches}} for the item at once, not {before, number}.",
+  "trouble.provenPeak":
+    "Replaying this run with it: at most {after, plural, one {# message} other {# messages}} waited, not {before, number}.",
+  "trouble.provenWaiting":
+    "Replaying this run with it: {after, plural, one {# message} other {# messages}} waiting at the end, not {before, number}.",
+  "trouble.noneProven":
+    "No fix is proven: {count, plural, one {# change was} other {# changes were}} replayed, and none solved this.",
+  // What the suggested fix costs.
+  "trouble.givesUp":
+    "{fix, select, jitter {Failed calls wait longer before they retry.} budget {Some failed calls are not retried.} breaker {While the breaker is open, calls fail at once.} shedding {Requests beyond the queue limit are refused.} attempts {Calls that fail twice fail for good.} coalesce {Readers of the item wait for its one fetch.} timeout {Calls that take longer fail.} thread {The caller has to handle replies as they arrive.} min {More replicas run all the time, also when idle.} other {More replicas run while it is busy.}}",
   "trouble.restore": "Restore",
   "trouble.addConsumer": "Add a consumer",
   "trouble.addDlq": "Add dead-letter queue",
@@ -4560,16 +4576,17 @@ const en = {
   // "Open": the circuit breaker on this connection is open, so no calls go through. {seconds} until it tests one.
   "fallback.pillOpen": "● Open · fallback {percent} · {seconds} s",
   // {title} is one or two whole sentences about the calls. {from} is the caller's name.
-  "fallback.pillTitle":
-    "{title} {from} answered {count, plural, one {# call} other {# calls}} from a fallback in the last 10 seconds.",
+  // "Lately" is the last 10 seconds, or 20 when hardly anything happens.
+  "fallback.pillLately":
+    "{title} {from} answered {count, plural, one {# call} other {# calls}} from a fallback lately.",
   // How a request ended, and the label before a count: "Answered from a fallback: 12".
   "fallback.answered": "Answered from a fallback",
   // A request that was answered, but not with the full answer.
   "fallback.degraded": "Degraded",
   // {rate} is requests per second, like "4.1k/s". {count} requests.
   "fallback.verdict": "Handling {rate}; {count, number} so far with an answer from a fallback.",
-  "fallback.callsVerdict":
-    "{count, plural, one {# call} other {# calls}} answered from a fallback in the last 10 seconds; none left unanswered.",
+  "fallback.callsLately":
+    "{count, plural, one {# call} other {# calls}} answered from a fallback lately; none left unanswered.",
   "fallback.metric": "degraded (answered from a fallback)",
   // {reason} is fallback.reason: "Reviews: timed out".
   "fallback.trace": "answered from a fallback ({reason})",
@@ -4685,6 +4702,8 @@ const en = {
     "{count, plural, one {# call in flight, no thread held} other {# calls in flight, no thread held}}",
   "threads.pillHeld": "⌛ {count, number} held",
   "threads.pillFlight": "↗ {count, number} in flight",
+  // Calls to another component that failed, and nothing made up for it.
+  "threads.pillFailed": "✕ {count, number} failed",
   "threads.freeCeiling":
     "{rate} req/s = {slots, number} {noun} ÷ {seconds} s per request ({work, number} ms work + {reply, number} ms reply handling)",
   "threads.exhausted": "{name} runs out of threads",
@@ -4719,11 +4738,19 @@ const en = {
   "health.queueGrowing": "Queue is growing: work is arriving faster than it finishes.",
   "health.sinceRestart": "Since restart",
   "health.window":
-    "Current conditions: failures in the last {seconds} seconds of simulation time, sustained queue growth and current runtime state.",
+    "Current conditions: failures in the last {seconds} seconds of simulation time (20 when hardly anything happens), sustained queue growth and current runtime state.",
+  // The run is over: {verdict} is a whole sentence about its last seconds, such as "2 requests timed out."
+  "health.atEnd": "When the run ended: {verdict}",
   "health.callsSucceeding": "Closed · calls succeeding",
   "health.breakerAttention": "A downstream breaker is open or testing recovery.",
   "hover.timeoutVerdict": "{count, plural, one {# request timed out.} other {# requests timed out.}}",
   "hover.threadsVerdict": "All {count} threads are busy; new work waits.",
+  // The same, with nothing waiting in the queue.
+  "hover.threadsBusy": "All {count} threads are busy.",
+  // They were within the last three seconds, and are not now. There may have been fewer or more of them.
+  "hover.threadsLately": "All threads were busy a moment ago.",
+  // A queue or a lag that grew within the last three seconds, and doesn't now.
+  "hover.grewLately": "Work piled up until a moment ago.",
   "hover.retryVerdict": "Retries amplify the load to {ratio}× the original requests.",
   "hover.lagVerdict": "Lag is growing: consumers are falling behind.",
   "hover.lossVerdict": "{count, plural, one {# message lost.} other {# messages lost.}}",
@@ -4735,7 +4762,10 @@ const en = {
   "hover.unreadVerdict": "Nobody reads this yet: published messages are kept.",
   "hover.failoverVerdict": "Failing over: traffic waits for the standby.",
   "hover.pausedVerdict": "Paused: work resumes when this node is restored.",
-  "hover.healthyVerdict": "Handling {rate}; no failures or losses recorded.",
+  // {rate} is requests per second, like "4.1k/s". Earlier failures may still be listed below it.
+  "hover.healthyNow": "Handling {rate}; no failures or losses in the last 10 seconds.",
+  // A connection's card, when the component {name} it leads to is in trouble: "Payments: 3 messages lost."
+  "hover.receiver": "{name}: {problem}",
   "hover.throughput": "Throughput",
   "hover.p95": "p95",
   "hover.threads": "Threads",

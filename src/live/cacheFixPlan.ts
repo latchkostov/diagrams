@@ -32,8 +32,8 @@ export interface CacheFixEvidence {
   expiries: number;
   herd: boolean;
   fetchMs?: number;
-  /** Every herd seen by the time asked about that began once replies were measurable, and what it began with. */
-  herds?: { at: number; backlog: number; p95: number }[];
+  /** Every herd seen by the time asked about that began once replies were measurable, what it began with and its most fetches at once. */
+  herds?: { at: number; backlog: number; p95: number; fetches: number }[];
 }
 export function cacheRecovers(before: CacheFixEvidence, after: CacheFixEvidence): boolean {
   return (
@@ -62,6 +62,7 @@ export function confirmedCacheFix({
   time,
   budget,
   proven,
+  failed,
   baseline,
   step,
 }: {
@@ -73,6 +74,8 @@ export function confirmedCacheFix({
   time: number;
   budget?: { work: number; messages: { remaining: number } };
   proven?: (before: CacheFixEvidence, after: CacheFixEvidence) => void;
+  /** A change was replayed to the end and didn't recover. */
+  failed?: () => void;
   /** Checks may reuse the identical baseline while independently proving the other policy option. */
   baseline?: CacheFixEvidence;
   step?: "coalesce" | "stale";
@@ -127,6 +130,8 @@ export function confirmedCacheFix({
       fetchStarted = 0,
       lastBacklog = 0,
       lastP95 = 0;
+    /** The herd under way: its fetches count until they are all back. */
+    let current: NonNullable<CacheFixEvidence["herds"]>[number] | undefined;
     const sample = () => {
       const s = realSnapshot(run.engine.snapshot()),
         target = s.nodes[origin];
@@ -139,8 +144,10 @@ export function confirmedCacheFix({
       if (s.time <= time && flight >= herdThreshold(s.scale)) {
         own.herd = true;
         if (previousFlight < herdThreshold(s.scale) && lastP95 > 0)
-          own.herds!.push({ at: s.time, backlog: lastBacklog, p95: lastP95 });
+          own.herds!.push((current = { at: s.time, backlog: lastBacklog, p95: lastP95, fetches: 0 }));
       }
+      if (!flight) current = undefined;
+      else if (current) current.fetches = Math.max(current.fetches, flight);
       own.threads =
         target?.threads?.slots ?? (target?.replicas ?? 1) * Number(run.engine.effectiveProps(origin).concurrency ?? 4);
       for (const w of windows) {
@@ -173,11 +180,13 @@ export function confirmedCacheFix({
       const after = measure(next, before.herds);
       if (!after) return;
       for (let i = after.length - 1; i >= 0; i--) {
-        const from = { ...before, preBacklog: before.herds[i].backlog, preP95: before.herds[i].p95 };
+        const { backlog, p95, fetches } = before.herds[i];
+        const from = { ...before, preBacklog: backlog, preP95: p95, maxFetches: fetches };
         if (!cacheRecovers(from, after[i])) continue;
         proven?.(from, after[i]);
         return { kind: "cache", node, rule, item, edge, ...candidate };
       }
+      failed?.();
     }
   } catch {
     // Same work/message budgets as thread fixes; incomplete or refused playback offers Events.

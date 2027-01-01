@@ -901,6 +901,12 @@ describe("the downloadable skill", () => {
         ),
       ),
     ).toEqual([]);
+    // Live > More > Record video… works in a file: its door and the recorder go together.
+    for (const part of ["LiveMoreItems.tsx", "record/Recorder.tsx"])
+      expect(
+        modules.some((id) => id.endsWith(`/src/live/${part}`)),
+        part,
+      ).toBe(true);
     for (const adapter of ["readOnlyDocument.ts", "canvasControls.tsx"])
       expect(
         modules.some((id) => id.endsWith(`/src/export/viewer/${adapter}`)),

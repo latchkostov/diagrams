@@ -1,5 +1,6 @@
 import "../styles/readout.css";
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
+import { LiveContext } from "./context";
 import { HEALTH_WINDOW_MS } from "./healthWindow";
 import { t } from "../i18n";
 import type { HoverSummary } from "./hoverSummary";
@@ -22,12 +23,23 @@ export function HoverStatus({ summary }: { summary: HoverSummary }) {
     </span>
   );
 }
-export function HoverVerdict({ summary, healthy }: { summary: HoverSummary; healthy: string }) {
-  const problem = summary.problems[0];
+interface Verdict {
+  summary: HoverSummary;
+  healthy: string;
+}
+/** The verdict in words. Simulation time stands still once a run is over: then it is what its last seconds were. */
+export function VerdictText({ summary, healthy }: Verdict) {
+  const ended = useContext(LiveContext)?.controller.getState().run?.done;
+  const verdict = summary.problems[0]?.text ?? healthy;
+  return ended ? t("health.atEnd", { verdict }) : verdict;
+}
+export function HoverVerdict(props: Verdict) {
   return (
     <p className="hover-verdict" data-testid="hover-verdict">
-      <span aria-hidden>{mark(summary)}</span>
-      <span>{problem?.text ?? healthy}</span>
+      <span aria-hidden>{mark(props.summary)}</span>
+      <span>
+        <VerdictText {...props} />
+      </span>
     </p>
   );
 }

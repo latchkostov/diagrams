@@ -10,7 +10,6 @@ import {
   edgeReadoutKind,
   flowSummary,
   nodeSummary,
-  PROBLEM_PRIORITY,
   requestHealthy,
   requestSummary,
 } from "./hoverSummary";
@@ -41,21 +40,33 @@ function observe(s: NodeSimState, calls: NonNullable<EdgeSimState["calls"]>[] = 
     },
     0,
   );
-  window.observe(
-    {
-      time: 1000,
-      nodes: { api: s },
-      edges: Object.fromEntries(calls.map((c, i) => [i, { id: String(i), active: 0, delivered: 0, calls: c }])),
-    },
-    0,
-  );
+  // Threads that are busy at one look are no trouble yet.
+  for (const time of [1000, 2000, 3000])
+    window.observe(
+      {
+        time,
+        nodes: { api: s },
+        edges: Object.fromEntries(calls.map((c, i) => [i, { id: String(i), active: 0, delivered: 0, calls: c }])),
+      },
+      0,
+    );
+}
+/** The same component after a queue that grew for ten seconds. */
+function grown(patch: Partial<NodeSimState>) {
+  const window = new HealthWindow();
+  const s = node({ ...patch });
+  for (let t = 0; t < 10; t++)
+    window.observe({ time: 1000 * t, nodes: { api: node({ ...patch, failed: 0, backlog: 3 * t }) }, edges: {} }, 0);
+  window.observe({ time: 10_000, nodes: { api: s }, edges: {} }, 0);
+  return s;
 }
 describe("problem-first summaries", () => {
   it.each([
     { name: "idle at zero replicas", slots: 0, working: 0, waiting: 0, queued: 0, exhausted: false },
     { name: "waking with queued demand", slots: 0, working: 0, waiting: 0, queued: 5, exhausted: false },
     { name: "idle with capacity", slots: 4, working: 0, waiting: 0, queued: 0, exhausted: false },
-    { name: "working at capacity", slots: 4, working: 4, waiting: 0, queued: 0, exhausted: true },
+    { name: "working at capacity and keeping up", slots: 4, working: 4, waiting: 0, queued: 0, exhausted: false },
+    { name: "working at capacity while work waits", slots: 4, working: 4, waiting: 0, queued: 1, exhausted: true },
     { name: "waiting at capacity", slots: 4, working: 0, waiting: 4, queued: 2, exhausted: true },
     { name: "below capacity", slots: 4, working: 1, waiting: 2, queued: 0, exhausted: false },
   ])("uses current thread occupancy for $name", ({ slots, working, waiting, queued, exhausted }) => {
@@ -92,15 +103,6 @@ describe("problem-first summaries", () => {
     ];
     observe(s, calls);
     expect(nodeSummary(s, calls).problems.map((p) => p.key)).toEqual(["down", "timeout", "threads", "retry", "loss"]);
-    expect(PROBLEM_PRIORITY.slice(0, 7)).toEqual([
-      "down",
-      "timeout",
-      "threads",
-      "breaker",
-      "stampede",
-      "cold",
-      "retry",
-    ]);
   });
   it("reserves exactly four vitals and three summary sections as values change", () => {
     for (const role of ["source", "processor", "queue", "topic", "stream", "store", "sink", "gateway"] as const) {
@@ -122,14 +124,15 @@ describe("problem-first summaries", () => {
     });
   });
   it("does not call retained unread messages lag, or deny-rule refusals losses", () => {
-    const summary = nodeSummary(node({ role: "topic", noConsumer: true, backlog: 30, blocked: 4 }), [], true);
+    const summary = nodeSummary(grown({ role: "topic", noConsumer: true, backlog: 30, blocked: 4 }), []);
     expect(summary.vitals[1].label).toBe("Kept");
-    expect(summary.problems.map((p) => p.key)).toEqual(["unread"]);
+    // Kept for whoever reads it later: no tile, badge or collapsed boundary calls that a problem either.
+    expect(summary.problems).toEqual([]);
     expect(summary.vitals[3].value).toBe("0");
   });
   it("only calls lag growing when observed backlog grew", () => {
     expect(nodeSummary(node({ role: "topic", backlog: 30 }), []).problems).toEqual([]);
-    expect(nodeSummary(node({ role: "topic", backlog: 30 }), [], true).problems[0].key).toBe("lag");
+    expect(nodeSummary(grown({ role: "topic", backlog: 30 }), []).problems[0].key).toBe("lag");
   });
 });
 
@@ -249,19 +252,16 @@ it("historical shedding stays out of current verdicts and facts", () => {
 });
 
 it("keeps secondary problem explanations ahead of queue facts", () => {
-  const state = node({
-    threads: { working: 1, waiting: 0, slots: 1, queued: 2, waitingOn: [] },
+  const state = grown({
+    threads: { working: 1, waiting: 0, slots: 1, queued: 30, waitingOn: [] },
     failed: 3,
-    backlog: 2,
+    backlog: 30,
     rejected: 12,
     shed: 12,
     queueDepth: 2,
     queueLimit: 3,
   });
-  const window = new HealthWindow();
-  window.observe({ time: 0, nodes: { api: node({ rejected: 12, shed: 12 }) }, edges: {} }, 0);
-  window.observe({ time: 1000, nodes: { api: state }, edges: {} }, 0);
-  const summary = nodeSummary(state, [], true);
+  const summary = nodeSummary(state, []);
   expect(summary.problems[0].key).toBe("threads");
   expect(summary.facts.slice(0, 2).map((f) => f.key)).toEqual(["failed", "waiting"]);
   expect(summary.facts.map((f) => f.key)).not.toContain("shed");
@@ -285,7 +285,7 @@ it("docked vitals keep backlog distinct from active work and use the topic's kep
 
 it("a caller answering from a fallback says how many, first among its facts, without calling it a problem", () => {
   const s = node({ throughput: 40, processed: 990, degraded: 467 });
-  const summary = nodeSummary(s, [], false);
+  const summary = nodeSummary(s, []);
   expect(summary.problems).toEqual([]);
   expect(summary.facts[0]).toMatchObject({ key: "degraded", value: "467" });
 });
@@ -308,7 +308,7 @@ describe("a caller whose calls fail while a fallback answers", () => {
       health.observe({ time: i * 1000, nodes: { api: s }, edges }, 1);
     }
     return {
-      node: nodeSummary(s, [calls], false),
+      node: nodeSummary(s, [calls]),
       call: requestSummary(calls, open ? breaker : undefined, false, 0),
       calls,
     };

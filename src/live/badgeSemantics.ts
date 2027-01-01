@@ -108,7 +108,7 @@ export function refresh(
       health.dropped ? t("threads.lostCount", { count: health.dropped }) : "",
       s.blocked ? `${t("hover.blocked")}: ${formatCount(s.blocked)}` : "",
       health.rejected > health.shed ? t("hover.rejectedVerdict", { count: health.rejected - health.shed }) : "",
-      s.shed ? t("resilience.shedCount", { count: s.shed }) : "",
+      s.shed ? t("resilience.shedDetail", { count: s.shed }) : "",
       s.queueLimit !== undefined ? t("resilience.queueOf", { count: s.queueDepth ?? 0, limit: s.queueLimit }) : "",
       s.latency ? latencyLabel(s.latency) : "",
       cacheReadout(s)?.label ?? "",

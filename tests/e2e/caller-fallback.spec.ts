@@ -92,7 +92,7 @@ test("during an outage the call pill says how much the fallback answers", async 
   await expect(pill).not.toContainText("fallback");
   await seek(page, 0.5);
   await expect(pill).toContainText(/fallback .*\d+%/);
-  await expect(pill).toHaveAccessibleName(/from a fallback in the last 10 seconds/);
+  await expect(pill).toHaveAccessibleName(/from a fallback lately/);
   await expect(pill).not.toContainText("✕");
   await openLiveNodeDetails(page, "page", "threads");
   await expect(page.getByTestId("calls-fallback-read-reviews")).toContainText(/Answered from a fallback: \d+/);

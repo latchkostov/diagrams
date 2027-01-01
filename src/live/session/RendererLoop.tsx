@@ -4,7 +4,7 @@ import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
 import type { SummaryStore } from "../../canvas/summary/live";
 import { registerLiveMarks } from "../../canvas/camera/frameCapture";
 import type { LiveController } from "../controller";
-import { currentHealth } from "../healthWindow";
+import { nodeProblems } from "../problems";
 import { snapshotContinuity } from "../snapshotContinuity";
 import { Decorator, type DecorationInput, type DecorationStats } from "../decorations";
 import { createFrameClock } from "../frameClock";
@@ -120,7 +120,7 @@ export function RendererLoop({
         renderer.reset();
       }
       const run = controller.snapshot();
-      const snap = summary?.run(run, controller.getState().snapshot, currentHealth, snapshotContinuity) ?? run;
+      const snap = summary?.run(run, controller.getState().snapshot, nodeProblems, snapshotContinuity) ?? run;
       const speed = controller.getState().speed;
       // Slow motion: live is frozen underneath, and the replay is drawn over it.
       const slow = slowRef.current?.frame(dt, speed);

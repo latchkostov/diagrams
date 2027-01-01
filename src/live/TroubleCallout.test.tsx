@@ -1,8 +1,11 @@
+import { t } from "../i18n";
 import { renderToStaticMarkup } from "react-dom/server";
 // @vitest-environment happy-dom
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { inChallenge } from "../challenges/route";
+import type { TroubleAction } from "./observedTrouble";
 import { TroubleCallout } from "./TroubleCallout";
 import { BottleneckCallout } from "./BottleneckCallout";
 import type { CapacityView } from "./capacityModel";
@@ -261,4 +264,79 @@ it("a floating status strip uses no obstacle placement or inline translation", (
   );
   expect(html).toContain("is-status-strip");
   expect(html).not.toContain("style=");
+});
+
+describe("what a replay showed", () => {
+  const callout = (action: TroubleAction) =>
+    renderToStaticMarkup(
+      <TroubleCallout
+        trouble={{ key: "k", kind: "lag", node: "n", headline: "Slow", announce: "Slow", detail: "Why.", action }}
+        onAction={() => {}}
+        onDismiss={() => {}}
+      />,
+    );
+  const measured = { before: 1200, after: 1 };
+  const caller = { breaker: {} };
+  it.each<[TroubleAction, string, string]>([
+    [{ kind: "resilience", edge: "e", step: "breaker", caller }, "1 request succeeded after the fault", "fail at once"],
+    [
+      { kind: "cache", node: "n", rule: "r", step: "coalesce", cache: { rules: [] } },
+      "1 fetch for the item",
+      "wait for",
+    ],
+    [{ kind: "free-thread", edge: "e" }, "1 message waiting at the end", "handle replies"],
+    [{ kind: "add-timeout", edge: "e", deadlineMs: 600 }, "1 message waiting at the end", "take longer fail"],
+  ])("says what it measured and what the change costs, and ties both to the button: %j", (action, proof, cost) => {
+    const host = document.createElement("div");
+    host.innerHTML = callout({ ...action, measured });
+    const ids = host.querySelector('[data-testid="trouble-action"]')!.getAttribute("aria-describedby")!.split(" ");
+    const said = ids.map((id) => host.querySelector(`[id="${id}"]`)!.textContent);
+    expect(said[0]).toContain(proof);
+    expect(said[0]).toContain("not 1,200");
+    expect(said[1]).toContain(cost);
+  });
+  const described = (action: TroubleAction) => {
+    const host = document.createElement("div");
+    host.innerHTML = callout(action);
+    const ids = host.querySelector('[data-testid="trouble-action"]')!.getAttribute("aria-describedby")!.split(" ");
+    return ids.map((id) => host.querySelector(`[id="${id}"]`)!.textContent);
+  };
+  it("the button to serve stale copies is described by what that gives up", () => {
+    const stale: TroubleAction = { kind: "cache", node: "n", rule: "r", step: "stale", cache: { rules: [] } };
+    expect(described({ ...stale, measured })).toEqual([expect.stringContaining("1 fetch"), t("cache.staleTradeoff")]);
+  });
+  it.each([
+    ["max", "More replicas run while it is busy."],
+    ["min", "More replicas run all the time, also when idle."],
+  ] as const)("says what more replicas cost (%s), with or without a number", (kind, cost) => {
+    const action = { kind: "scale-threads", changes: [], plan: { kind, name: "A", to: 4 } } as unknown as TroubleAction;
+    expect(described(action)).toEqual([cost]);
+    expect(described({ ...action, measured: { before: 9, after: 2, peak: true } })).toEqual([
+      "Replaying this run with it: at most 2 messages waited, not 9.",
+      cost,
+    ]);
+  });
+  it("says so when changes were replayed and none solved it, and claims nothing when none was", () => {
+    const none = callout({ kind: "events", node: "n", tried: 2 });
+    expect(none).toContain("No fix is proven: 2 changes were replayed, and none solved this.");
+    expect(none).toContain('data-action="events"');
+    for (const action of [
+      { kind: "events", node: "n" },
+      { kind: "free-thread", edge: "e" },
+    ] as const)
+      expect(callout(action)).not.toContain("trouble-proof");
+  });
+  it("keeps the answer out of a challenge", () => {
+    window.history.replaceState(null, "", "?tutorial=challenge-x");
+    try {
+      if (!inChallenge()) throw new Error("not in a challenge");
+      for (const action of [
+        { kind: "free-thread", edge: "e", measured },
+        { kind: "events", node: "n", tried: 2 },
+      ] as const)
+        expect(callout(action)).not.toMatch(/trouble-(proof|gives-up)/);
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
 });

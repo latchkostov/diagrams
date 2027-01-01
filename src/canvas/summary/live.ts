@@ -1,5 +1,5 @@
 import type { Particle, RealSimSnapshot, SimSnapshot } from "../../sim/types";
-import type { currentHealth } from "../../live/healthWindow";
+import type { nodeProblems } from "../../live/problems";
 import type { DecorationInput } from "../../live/decorations";
 import type { SlowFrame } from "../../live/slowmo/script";
 import type { ChipState } from "../lowZoom";
@@ -22,7 +22,7 @@ export interface LiveSummary {
   run(
     snapshot: SimSnapshot,
     real: RealSimSnapshot,
-    health: typeof currentHealth,
+    problems: typeof nodeProblems,
     runs: WeakMap<SimSnapshot, object>,
   ): SimSnapshot;
   /** Components → what stands for them on screen, each once. */
@@ -71,7 +71,12 @@ export class SummaryRun {
     this.edges = edges;
   }
 
-  observe(real: RealSimSnapshot, health: typeof currentHealth, run: unknown, inside: () => ReturnType<typeof insides>) {
+  observe(
+    real: RealSimSnapshot,
+    problems: typeof nodeProblems,
+    run: unknown,
+    inside: () => ReturnType<typeof insides>,
+  ) {
     const inner = inside();
     if (this.#read.get(real) === inner) return;
     this.#read.set(real, inner);
@@ -85,7 +90,7 @@ export class SummaryRun {
       while (this.#samples.length > 2 && this.#samples[1].time <= real.time - RATE_WINDOW) this.#samples.shift();
     }
     const before = this.trouble;
-    this.trouble = this.#inside.read(real, inner, health, run);
+    this.trouble = this.#inside.read(real, inner, problems, run);
     news ||= before.size !== this.trouble.size;
     // A card whose trouble reads the same keeps it, and isn't drawn again.
     for (const [card, now] of this.trouble) {

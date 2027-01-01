@@ -44,7 +44,8 @@ import type { CapacityView, NodeHeat } from "./capacityModel";
 import { CapacityChip, CapacityRing, IdleChip } from "./CapacityLayer";
 import { latencyLabel, latencySampling } from "./latencyFormat";
 import { readoutDiagram } from "./readoutDiagram";
-import { currentHealth, retryPressure } from "./healthWindow";
+import { currentHealth } from "./healthWindow";
+import { retrying } from "./problems";
 import { callPolicy } from "../sim/callPolicy";
 import type { EdgeSimProps } from "../sim/types";
 
@@ -160,18 +161,23 @@ export function NodeBadges({
     if (!calls) continue;
     const queued = ui.controller.queuedCalls(e.id);
     const herd = e.kind === "sync" ? cacheHerd(state.snapshot.nodes[e.from] ?? {}, state.snapshot.scale) : undefined;
-    const { unanswered, unansweredTimeouts: timedOut } = currentHealth(calls);
+    const { answered, succeeded, unanswered, unansweredTimeouts: timedOut } = currentHealth(calls);
+    const pressed = retrying(calls);
     if (
       !(breaker && breaker.state !== "closed") &&
-      !(calls.held || calls.inFlight || timedOut || retryPressure(calls) || queued || calls.windowFallback)
+      !(calls.held || calls.inFlight || unanswered || timedOut || pressed || queued || answered)
     )
       continue;
     // Pills only read the pool; source wait semantics are already measured by held/inFlight.
     activeCalls.push({
       id: e.id,
       ...calls,
+      // What the cards count as lately, which is more than ten seconds when hardly anything happens.
+      windowFallback: answered,
+      windowSucceeded: succeeded,
       timedOut,
       unanswered,
+      pressed,
       breaker,
       herd:
         herd?.edge === e.id

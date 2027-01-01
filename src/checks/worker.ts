@@ -11,9 +11,8 @@ import "../sim/cache/cacheRuntime";
 import type { CheckResult, Finding } from "./types";
 import { executeChecks, executeRequestChecks } from "./execute";
 import { planScaling, type ScalingPlan } from "../sim/scalingPlanner";
-import { confirmedThreadFix, type ThreadFixRequest } from "../live/threadFixPlan";
-import { confirmedResilienceFix } from "../live/resilienceFixPlan";
-import { confirmedCacheFix } from "../live/cacheFixPlan";
+import type { ThreadFixRequest } from "../live/threadFixPlan";
+import { verifyFix } from "../live/verifyFix";
 import type { TroubleAction } from "../live/observedTrouble";
 
 interface CheckWork {
@@ -83,27 +82,7 @@ function execute(request: CheckWork) {
         .join(", ");
       scope.postMessage({ id, cacheExpected: demand && { demand, origin } });
     } else if (e.data.threadFix) {
-      const request = e.data.threadFix;
-      scope.postMessage({
-        id,
-        threadFix:
-          request.trouble.action.kind === "cache"
-            ? confirmedCacheFix({
-                context: request.context,
-                node: request.trouble.action.node,
-                rule: request.trouble.action.rule,
-                item: request.trouble.action.item,
-                edge: request.trouble.action.edge,
-                time: request.time,
-              })
-            : request.trouble.action.kind === "resilience"
-              ? confirmedResilienceFix({
-                  context: request.context,
-                  edge: request.trouble.action.edge,
-                  time: request.time,
-                })
-              : confirmedThreadFix(request),
-      });
+      scope.postMessage({ id, threadFix: verifyFix(e.data.threadFix) });
     } else if (plan) scope.postMessage({ id, plans: planScaling(diagram) });
     else if (e.data.requests) {
       const { requests, plans } = executeRequestChecks(diagram, e.data.target);

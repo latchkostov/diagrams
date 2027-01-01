@@ -39,7 +39,7 @@ export class TroubleTracker {
   private listeners = new Set<() => void>();
   private unsubscribe?: () => void;
   private revision = -1;
-  /** This run and revision's answers, by trouble and the action it would offer (no `fix`: none confirmed at `expiry`). */
+  /** This run and revision's answers, by trouble and the action it would offer (no `fix`, or Events: none confirmed at `expiry`). */
   private fixes = new Map<string, { fix?: TroubleAction; expiry?: number }>();
   private inFlight = false;
 
@@ -142,7 +142,8 @@ export class TroubleTracker {
             : undefined;
         const key = trouble.key + JSON.stringify(trouble.action);
         const known = this.fixes.get(key);
-        if (!known || (!known.fix && known.expiry !== expiry)) this.request(key, expiry, trouble, st);
+        if (!known || ((known.fix?.kind ?? "events") === "events" && known.expiry !== expiry))
+          this.request(key, expiry, trouble, st);
         return { ...trouble, action: known?.fix ?? { kind: "events" as const, node: trouble.node } };
       });
     if (now !== this.troubles) {

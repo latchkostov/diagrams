@@ -274,6 +274,9 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
 - A topic or stream with no consumer **keeps** what's published: "Nobody reads this yet · 297 kept", never "lag"
   (lag is per consumer group) or "No capacity". A queue's messages are **queued** and **waiting**. The callout says
   **Nobody reads Kafka Topic**, and its one action is **Add a consumer**.
+- **Healthy**, **Degraded** and **Needs attention** are one verdict, the same on every card, tile, boundary and in the
+  inspector, and it doesn't flip at a threshold. A fix is offered only when a replay proved it, with the measured result and
+  its cost beside the button; "No fix is proven" only after changes were really replayed. Challenges hide both.
 - The **Edit | Live** switch names the two modes. Its accessible actions and palette words stay **Go live** and **Back to editing**; the keyboard shortcut is **L**.
 - **Record video…** (live ⋯ menu and the live right-click, same icon in both): **Start recording**, a
   3-2-1 countdown, a pill with the time and **Stop** (or Esc), then **Your recording** with **Download**

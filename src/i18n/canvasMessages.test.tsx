@@ -52,6 +52,7 @@ const AWAITING = new Set([
   "canvas.troubleRefusing",
   "canvas.troublePaused",
   "canvas.troubleRecovering",
+  "canvas.troubleAttention",
   "canvas.lineRate",
   "canvas.cardDeleted",
   "canvas.cardsDeleted",

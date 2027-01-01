@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { snapshotContinuity } from "../../live/snapshotContinuity";
-import { currentHealth } from "../../live/healthWindow";
+import { nodeProblems } from "../../live/problems";
 import { LiveController } from "../../live/controller";
 import type { SlowFrame } from "../../live/slowmo/script";
 import type { DiagramFile } from "../../model/types";
@@ -28,7 +28,7 @@ const summarize = (d: DiagramFile, collapsed?: string[]) => {
   return { nodes, edges, summary, seen, live };
 };
 const draw = (live: ReturnType<typeof liveSummary>, snap: SimSnapshot) =>
-  live.run(snap, realSnapshot(snap), currentHealth, snapshotContinuity);
+  live.run(snap, realSnapshot(snap), nodeProblems, snapshotContinuity);
 
 /** A shop: orders come in, a part of its own takes the payments, and mail goes out twice. */
 const shop: DiagramFile = {
@@ -276,13 +276,13 @@ describe("what a run has shown", () => {
     const { seen } = shown;
     const heard = vi.fn();
     seen.subscribe(heard);
-    seen.observe(at(100, down), currentHealth, "run", () => cards);
+    seen.observe(at(100, down), nodeProblems, "run", () => cards);
     const first = seen.trouble.get("orders");
     expect(first?.text).toBe("Bank is down");
-    seen.observe(at(200, down), currentHealth, "run", () => cards);
+    seen.observe(at(200, down), nodeProblems, "run", () => cards);
     expect(seen.trouble.get("orders")).toBe(first);
     expect(heard).toHaveBeenCalledOnce();
-    seen.observe(at(300), currentHealth, "run", () => cards);
+    seen.observe(at(300), nodeProblems, "run", () => cards);
     expect(seen.trouble.get("orders")?.text).toBe("Bank is recovering");
     expect(heard).toHaveBeenCalledTimes(2);
   });
@@ -291,9 +291,9 @@ describe("what a run has shown", () => {
     const [mail, both] = [summarize(shop, ["mail"]), summarize(shop, ["orders", "mail"])].map(inside);
     const seen = new SummaryRun();
     const paused = at(100, down);
-    seen.observe(paused, currentHealth, "run", () => mail);
+    seen.observe(paused, nodeProblems, "run", () => mail);
     expect(seen.trouble.size).toBe(0);
-    seen.observe(paused, currentHealth, "run", () => both);
+    seen.observe(paused, nodeProblems, "run", () => both);
     expect(seen.trouble.get("orders")?.text).toBe("Bank is down");
   });
 
@@ -327,7 +327,7 @@ describe("a line's rate", () => {
     const at = (time: number, a: number, b: number) =>
       seen.observe(
         { units: "real", time, nodes: {}, edges: { "a-s": { delivered: a }, "b-l": { delivered: b } } } as never,
-        currentHealth,
+        nodeProblems,
         "run",
         inside,
       );
@@ -347,9 +347,7 @@ describe("a line's rate", () => {
 
   it("is what the connections carried, in a real run", () => {
     const { live } = summarize(shop, ["orders", "mail"]);
-    const c = run(shop, 12_000, (c) =>
-      live.run(c.snapshot(), c.getState().snapshot, currentHealth, snapshotContinuity),
-    );
+    const c = run(shop, 12_000, (c) => live.run(c.snapshot(), c.getState().snapshot, nodeProblems, snapshotContinuity));
     const real = c.getState().snapshot;
     const sinceStart = ((real.edges["a-s"].delivered + real.edges["b-l"].delivered) * 1000) / real.time;
     expect(live.rate(LINE)! / sinceStart).toBeGreaterThan(0.8);

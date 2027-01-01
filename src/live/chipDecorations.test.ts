@@ -178,3 +178,15 @@ it("rolls current failures and paused nodes up once per zone, clears on recovery
   decorator.clear();
   expect(root.querySelector("[data-live-trouble]")).toBeNull();
 });
+
+it("leaves a collapsed boundary's card alone: it is drawn, but the health window only knows components", async () => {
+  await loadChipInk();
+  const root = document.createElement("div");
+  root.innerHTML = '<div class="react-flow__node-diagram" data-id="group:services"></div>';
+  root.setAttribute("data-low-zoom", "mid");
+  const snapshot = new LiveController(retryStorm as DiagramFile).snapshot();
+  const card = { ...snapshot.nodes.payments, id: "group:services", role: "none" as const };
+  const drawn = { ...snapshot, nodes: { "group:services": card } };
+  new Decorator(root).apply({ snapshot: drawn, health: snapshot, spotlight: null });
+  expect(root.querySelector("[data-live-trouble]")).toBeNull();
+});

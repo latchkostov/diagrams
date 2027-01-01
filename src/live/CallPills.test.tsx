@@ -193,10 +193,33 @@ it("the pill says how much the fallback answers, while calls fail and while the 
     expect(plain()).toBe("↗ Fallback 100%");
     await render({ windowFallback: 5, windowSucceeded: 0, breaker });
     expect(host.querySelector('[data-testid="call-pill-call"]')?.getAttribute("aria-label")).toMatch(
-      /answered 5 calls from a fallback/,
+      /answered 5 calls from a fallback lately\./,
     );
   } finally {
     await act(() => root.unmount());
     vi.unstubAllGlobals();
   }
+});
+
+it("calls that fail without timing out look failed, and say so", () => {
+  const markup = renderToStaticMarkup(
+    <CallPills calls={[{ id: "call", held: 0, inFlight: 2, timedOut: 0, unanswered: 12 }]} />,
+  );
+  expect(markup).toContain("is-timeout");
+  expect(markup).toContain("12 processing attempts failed");
+});
+
+it("calls that failed say so, not that none are in flight", () => {
+  const text = (call: object) => {
+    const markup = renderToStaticMarkup(
+      <CallPills calls={[{ id: "call", held: 0, inFlight: 0, timedOut: 0, unanswered: 4, ...call }]} />,
+    );
+    return new DOMParser()
+      .parseFromString(markup, "text/html")
+      .querySelector("bdi")!
+      .textContent.replace(/[\u2066-\u2069]/g, "");
+  };
+  expect(text({})).toBe("4 failed");
+  expect(text({ windowFallback: 1, windowSucceeded: 1 })).toBe("4 failed · fallback 50%");
+  expect(text({ inFlight: 2 })).toBe("2 in flight");
 });

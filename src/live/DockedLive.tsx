@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Icon } from "../components/Icon";
 import { t } from "../i18n";
 import type { HoverSummary } from "./hoverSummary";
-import { HoverStatus, HoverVerdict, HoverVitals, SectionRows } from "./HoverReadout";
+import { HoverStatus, HoverVerdict, HoverVitals, SectionRows, VerdictText } from "./HoverReadout";
 import { availableVerdictSection, verdictSection } from "./verdictSection";
 import { SampleSparkline } from "./Sparkline";
 
@@ -90,7 +90,7 @@ export function DockedLive({
       )}
       {!expanded && (
         <p className="insp-summary" id={description} data-testid="inspector-summary-live">
-          {problem?.text ?? healthy}
+          <VerdictText summary={summary} healthy={healthy} />
         </p>
       )}
       {expanded && (

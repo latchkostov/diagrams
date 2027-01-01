@@ -106,10 +106,12 @@ it.each([payment])("teaches the two routes in each run-end line: $title", (input
       c.seek(sim.durationMs!);
       const result = runEndResult(c.getState(), d);
       expect(result).toContain("Orders DB completed");
-      if (sim.id === "no-timeouts") expect(result).toContain("API gateway gave up after 5 s (504)");
-      if (sim.id === "timeout-600") expect(result).toContain("Payments failed in 0.6 s instead of 5 s");
-      if (sim.id === "blocking-pool") expect(result).toContain("threads held while waiting for the pool");
-      if (sim.id === "pool-40") expect(result).toContain("threads freed while waiting for the pool");
+      if (sim.id === "no-timeouts")
+        expect(result).toMatch(/^[\d,]+ calls from API gateway to Checkout timed out after 5 s/);
+      if (sim.id === "timeout-600")
+        expect(result).toMatch(/^[\d,]+ calls from Checkout to Payment provider timed out after 0.6 s/);
+      if (sim.id === "blocking-pool") expect(result).toContain("those that wait hold a thread");
+      if (sim.id === "pool-40") expect(result).toContain("those that wait hold no thread");
     }
   } finally {
     c.dispose();

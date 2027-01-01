@@ -82,7 +82,7 @@ it("uses the caller stencil's default wait in a pool run result", () => {
   try {
     c.selectSimulation(simulation);
     c.seek(30000);
-    expect(runEndResult(c.getState(), diagram)).toContain("threads freed while waiting for the pool");
+    expect(runEndResult(c.getState(), diagram)).toContain("those that wait hold no thread");
   } finally {
     c.dispose();
   }
@@ -305,4 +305,47 @@ it("names where a cache fetches from, not what it only depends on", () => {
   const result = runEndResult(state, diagram);
   expect(result).toContain("Origin");
   expect(result).not.toContain("Vault");
+});
+
+it("says what a run measured in the diagram's own names, on a diagram that is not the lesson", () => {
+  const finish = (d: DiagramFile, id: string, edit: (d: DiagramFile, s: Simulation) => void = () => {}) => {
+    const diagram = structuredClone(d);
+    const names: Record<string, string> = {
+      checkout: "Tickets",
+      pay: "Seat map",
+      payments: "Seat map",
+      caller: "Renderer",
+    };
+    for (const [i, n] of diagram.nodes.entries()) n.label = names[n.id] ?? `Part ${i}`;
+    const simulation = diagram.simulations!.find((s) => s.id === id)!;
+    edit(diagram, simulation);
+    const c = new LiveController(diagram);
+    try {
+      c.selectSimulation(simulation);
+      c.seek(simulation.durationMs!);
+      const state = c.getState();
+      return { text: runEndResult(state, diagram)!, state };
+    } finally {
+      c.dispose();
+    }
+  };
+  for (const id of ["no-timeouts", "timeout-600", "pool-40", "blocking-pool"]) {
+    const { text } = finish(payment as DiagramFile, id);
+    expect(text).toContain("Tickets");
+    expect(text).not.toMatch(/payment|order|checkout|ran out/i);
+  }
+  const timeout = finish(payment as DiagramFile, "timeout-600");
+  const { timedOut } = timeout.state.snapshot.edges.pay.calls!;
+  expect(timeout.text).toContain(`${Math.round(timedOut).toLocaleString("en")} calls from Tickets to`);
+  const { slots, working, waiting } = timeout.state.snapshot.nodes.checkout.threads!;
+  expect(timeout.text).toContain(`${Math.round(slots - working - waiting)} of ${slots} threads free`);
+  expect(finish(busy as DiagramFile, "busy-threads").text).toMatch(/^Renderer scaled on busy threads and reached 10/);
+  // A scaler that reads memory is not one that reads the CPU.
+  const memory = finish(busy as DiagramFile, "blocking", (d) => {
+    const a = d.nodes.find((n) => n.id === "caller")!.props!.autoscaling as {
+      controller: { settings: { metrics: { source: unknown }[] } };
+    };
+    a.controller.settings.metrics[0].source = { kind: "resource", resource: "memory" };
+  });
+  expect(memory.text).toMatch(/^Renderer scaled by itself/);
 });

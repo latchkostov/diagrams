@@ -119,7 +119,11 @@ export interface ThreadFixRequest {
 
 /** Cheapest means retuning an existing scaler before adding timeout failures, then
  * changing call semantics. Ties keep planner order; every fix must win a same-seed rerun. */
-export function confirmedThreadFix(request: ThreadFixRequest): TroubleAction | undefined {
+export function confirmedThreadFix(
+  request: ThreadFixRequest,
+  /** What waited without the change and with it; `failed`: a change was replayed to the end and didn't help. */
+  { proven, failed }: { proven?: (before: number, after: number, peak?: boolean) => void; failed?: () => void } = {},
+): TroubleAction | undefined {
   const { trouble, context } = request;
   if (trouble.action.kind !== "add-timeout" && trouble.action.kind !== "free-thread") return;
   const edge = trouble.action.edge;
@@ -147,12 +151,18 @@ export function confirmedThreadFix(request: ThreadFixRequest): TroubleAction | u
     const plan = planScaling({ ...d, simulations: [sim] }, { ticks: 0, runs: 0 }, messages, context)[0];
     if (plan?.reason === "budget" || plan?.reason === "start") return;
     const scaling = plan?.suggestions.find((s) => s.node === trouble.node && s.fix && s.verified);
-    if (scaling?.fix)
+    if (scaling?.fix) {
+      // The planner judges more room by what still waits at the end, when something did, and a metric by the peak.
+      const { kind, verified } = scaling;
+      const end = kind !== "target" && kind !== "busyThreads" && verified!.endBacklog < scaling.endBacklog;
+      if (end) proven?.(scaling.endBacklog, verified!.endBacklog);
+      else proven?.(scaling.backlog, verified!.backlog, true);
       return {
         kind: "scale-threads",
         changes: scaling.fix,
         plan: planDescriptor(plan!, scaling, (id) => d.nodes.find((n) => n.id === id)?.label ?? id),
       };
+    }
     const before = measure(sim);
     // A timeout must first keep every normal reply (free play, the deadline applied), exactly as Checks require.
     if (
@@ -187,7 +197,11 @@ export function confirmedThreadFix(request: ThreadFixRequest): TroubleAction | u
         },
       };
       const after = measure(candidate);
-      if (after.queued < before.queued && after.waiting < before.waiting) return action;
+      if (after.queued < before.queued && after.waiting < before.waiting) {
+        proven?.(before.queued, after.queued);
+        return action;
+      }
+      failed?.();
     }
   } catch {
     // A refused or over-budget rerun is no evidence for a fix.

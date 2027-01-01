@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Fault } from "../../model/faults";
 import type { DiagramFile } from "../../model/types";
-import type { currentHealth } from "../../live/healthWindow";
+import type { nodeProblems, Problem, ProblemKey } from "../../live/problems";
 import type { NodeSimState } from "../../sim/types";
 import { toFlow } from "../convert";
 import { createProjection } from "./project";
@@ -26,8 +26,7 @@ const shop: DiagramFile = {
 const { nodes } = toFlow(shop);
 const inside = insides(nodes, createProjection()(nodes, [], new Set(["orders", "mail"]))!);
 
-type Now = Partial<NodeSimState> &
-  Partial<Record<"processed10" | "failed10" | "dropped10" | "rejected10", number>> & { growing?: true };
+type Now = Partial<NodeSimState> & { wrong?: ProblemKey[] };
 /** One look at the run: what's given is about these components, the rest are fine and do 10 messages a second. */
 const look = (
   seen: TroubleInside,
@@ -40,14 +39,8 @@ const look = (
   const nodes = Object.fromEntries(
     shop.nodes.map((n) => [n.id, { status: "up", role: "processor", throughput: 10, ...now[n.id] } as NodeSimState]),
   );
-  const health = ((n: Now) => ({
-    processed: n.processed10 ?? 100,
-    failed: n.failed10 ?? 0,
-    dropped: n.dropped10 ?? 0,
-    rejected: n.rejected10 ?? 0,
-    growing: !!n.growing,
-  })) as unknown as typeof currentHealth;
-  return seen.read({ time, nodes, faults }, cards, health, run);
+  const problems: typeof nodeProblems = (n: Now) => (n.wrong ?? []).map((key): Problem => ({ key, count: 1 }));
+  return seen.read({ time, nodes, faults }, cards, problems, run);
 };
 const said = (all: ReturnType<typeof look>, card = "orders") => {
   const trouble = all.get(card);
@@ -62,8 +55,8 @@ describe("trouble inside a card", () => {
 
   it("names the worst first, and counts the others", () => {
     const all = look(new TroubleInside(), 20_000, {
-      api: { growing: true },
-      bank: { dropped10: 3 },
+      api: { wrong: ["lag"] },
+      bank: { wrong: ["loss"] },
       books: down,
       sender: { status: "paused" },
     });
@@ -99,7 +92,7 @@ describe("trouble inside a card", () => {
   it("recovers until the counts have let go of the outage, then says what is still wrong", () => {
     const seen = new TroubleInside();
     look(seen, 5_000, { bank: down });
-    const after = { bank: { dropped10: 40 } };
+    const after: Record<string, Now> = { bank: { wrong: ["loss"] } };
     expect(look(seen, 5_100, after).get("orders")).toMatchObject({ bad: false, text: "Bank is recovering" });
     expect(said(look(seen, 16_900, after))).toBe("Bank is recovering");
     expect(said(look(seen, 17_100, after))).toBe("Bank is losing messages");
@@ -119,7 +112,7 @@ describe("trouble inside a card", () => {
     const open = insides(nodes, createProjection()(nodes, [], new Set(["mail"]))!);
     const pay: Fault = { kind: "boundary", boundary: "pay", down: true };
     look(seen, 5_000, { bank: down, books: down, api: down }, [pay], "run", open);
-    const after = { bank: { dropped10: 40 }, books: { dropped10: 2 } };
+    const after: Record<string, Now> = { bank: { wrong: ["loss"] }, books: { wrong: ["loss"] } };
     expect(look(seen, 6_000, after, [], "run", open).size).toBe(0);
     expect(look(seen, 7_000, after).get("orders")).toMatchObject({
       bad: false,
@@ -130,12 +123,12 @@ describe("trouble inside a card", () => {
   it("doesn't flicker: worse shows at once, better waits two seconds", () => {
     const seen = new TroubleInside();
     const words = [0, 100, 200, 300, 400, 500].map((ms, i) =>
-      said(look(seen, 20_000 + ms, i % 2 ? {} : { api: { growing: true } })),
+      said(look(seen, 20_000 + ms, i % 2 ? {} : { api: { wrong: ["lag"] } })),
     );
     expect(new Set(words)).toEqual(new Set(["API is falling behind"]));
-    expect(said(look(seen, 20_600, { api: { dropped10: 1 } }))).toBe("API is losing messages");
-    expect(said(look(seen, 20_700, { api: { growing: true } }))).toBe("API is losing messages");
-    expect(said(look(seen, 22_700, { api: { growing: true } }))).toBe("API is falling behind");
+    expect(said(look(seen, 20_600, { api: { wrong: ["loss"] } }))).toBe("API is losing messages");
+    expect(said(look(seen, 20_700, { api: { wrong: ["lag"] } }))).toBe("API is losing messages");
+    expect(said(look(seen, 22_700, { api: { wrong: ["lag"] } }))).toBe("API is falling behind");
   });
 
   it("what a person does shows at once", () => {
@@ -145,28 +138,39 @@ describe("trouble inside a card", () => {
     expect(said(look(seen, 1_000, { api: down }))).toBe("API is down");
     expect(said(look(seen, 1_000))).toBe("API is recovering");
     // Also over something worse that was just there.
-    expect(said(look(seen, 30_000, { api: { dropped10: 1 } }))).toBe("API is losing messages");
-    expect(said(look(seen, 30_000, { api: { dropped10: 1, status: "paused" } }))).toBe("API is paused");
+    expect(said(look(seen, 30_000, { api: { wrong: ["loss"] } }))).toBe("API is losing messages");
+    expect(said(look(seen, 30_000, { api: { wrong: ["loss"], status: "paused" } }))).toBe("API is paused");
   });
 
-  it("leaves out the failures that retries are there for, and says when they're too many", () => {
-    // Ten seconds at 10 a second: a tenth of the attempts is 12 of 112.
-    const at = (now: Now) => said(look(new TroubleInside(), 20_000, { api: now }));
-    expect(at({ failed10: 5 })).toBeUndefined();
-    expect(at({ failed10: 12 })).toBe("API is failing");
-    expect(at({ rejected10: 5 })).toBeUndefined();
-    expect(at({ rejected10: 12 })).toBe("API is turning requests away");
-    // What was done in the same ten seconds counts, not how fast it goes now: traffic that stops is no failure.
-    expect(at({ failed10: 5, throughput: 0 })).toBeUndefined();
-    expect(at({ failed10: 5, processed10: 20, throughput: 500 })).toBe("API is failing");
-    // One loss is one too many.
-    expect(at({ dropped10: 1 })).toBe("API is losing messages");
+  it("says each thing Live finds wrong, as red as the zoomed-out tile does", () => {
+    const at = (...wrong: ProblemKey[]) => {
+      const trouble = look(new TroubleInside(), 20_000, { api: { wrong } }).get("orders")!;
+      return [trouble.text, trouble.bad];
+    };
+    expect(at("loss")).toEqual(["API is losing messages", true]);
+    for (const key of ["failed", "timeout"] as const) expect(at(key)).toEqual(["API is failing", true]);
+    for (const key of ["rejected", "shed"] as const) expect(at(key)).toEqual(["API is turning requests away", true]);
+    for (const key of ["lag", "unread", "waiting"] as const) expect(at(key)).toEqual(["API is falling behind", false]);
+    for (const key of ["threads", "retry", "failover"] as const)
+      expect(at(key)).toEqual(["API needs attention", false]);
+    // The worst, whatever order they come in.
+    expect(at("threads", "waiting", "shed")).toEqual(["API is turning requests away", true]);
   });
 
-  it("isn't worried by a topic nobody reads", () => {
-    const at = (now: Now) => said(look(new TroubleInside(), 20_000, { api: now }));
-    expect(at({ growing: true, noConsumer: true, role: "topic" })).toBeUndefined();
-    expect(at({ growing: true, noConsumer: true, role: "queue" })).toBe("API is falling behind");
+  it("asks what's wrong only where nothing else says it already", () => {
+    const seen = new TroubleInside();
+    const nodes = (bank: object) =>
+      Object.fromEntries(shop.nodes.map((n) => [n.id, { status: "up", ...(n.id === "bank" ? bank : {}) }])) as never;
+    const asked: string[] = [];
+    const read = (time: number, bank: object) => {
+      asked.length = 0;
+      const ids = nodes(bank) as Record<string, NodeSimState>;
+      seen.read({ time, nodes: ids }, inside, (n) => (asked.push(Object.keys(ids).find((id) => ids[id] === n)!), []));
+      return asked;
+    };
+    expect(read(1_000, down)).toEqual(["api", "books", "sender"]);
+    expect(read(2_000, {})).toEqual(["api", "books", "sender"]);
+    expect(read(30_000, {})).toEqual(["api", "bank", "books", "sender"]);
   });
 
   it("forgets what it saw when the run jumps or starts over", () => {

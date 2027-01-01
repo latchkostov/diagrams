@@ -92,6 +92,7 @@ export function confirmedResilienceFix({
   time,
   baseline,
   proven,
+  failed,
   budget,
 }: {
   context: VerificationContext;
@@ -99,6 +100,8 @@ export function confirmedResilienceFix({
   time: number;
   baseline?: (evidence: RecoveryEvidence) => boolean;
   proven?: (before: RecoveryEvidence, after: RecoveryEvidence, step: ResilienceStep) => void;
+  /** A change was replayed to the end and didn't recover. */
+  failed?: () => void;
   budget?: { work: number; messages: { remaining: number } };
 }): ResilienceFix | undefined {
   const d = context.origin.diagram,
@@ -139,7 +142,8 @@ export function confirmedResilienceFix({
       threads = 0,
       wasFault = false,
       integral = 0;
-    const health = new HealthWindow();
+    // Recovery is judged by the last ten seconds alone: a verdict that settles would refuse a fix that works.
+    const health = new HealthWindow(false);
     advanceHeadless(run, horizon, () => {
       const snapshot = realSnapshot(run.engine.snapshot()),
         now = snapshot.time;
@@ -239,6 +243,7 @@ export function confirmedResilienceFix({
         proven?.(before, after, candidate.step);
         return { kind: "resilience", edge, ...candidate };
       }
+      failed?.();
     }
   } catch {
     // Refused, incomplete or over-budget reruns provide no evidence. Never fall back to an unverified edit.
