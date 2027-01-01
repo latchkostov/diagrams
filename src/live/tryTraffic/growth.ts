@@ -32,7 +32,7 @@ export function isSteady(
   return most(all, b, endMs) <= usual + FEW + slack(usual);
 }
 
-/** It grew from so much, and whether there was about as much of it as ever when the traffic ended. */
+/** It grew from so much, before the time that is judged too, and whether there was about as much of it as ever when the traffic ended. */
 interface Growth {
   first: number;
   on: boolean;
@@ -51,8 +51,14 @@ export function growth(all: readonly Amount[], fromMs: number, endMs: number): G
     const i = Math.min(PARTS - 1, Math.ceil((at - fromMs) / part) - 1);
     least[i] = Math.min(least[i], left);
   }
-  const first = least[0];
-  if (least.some((low, i) => i && low <= least[i - 1]) || end <= first + FEW) return undefined;
+  if (least.some((low, i) => i && low <= least[i - 1]) || end <= least[0] + FEW) return undefined;
+  // It may have begun long before: as far back as each part had less than the next.
+  let first = least[0];
+  for (let to = fromMs; to > 0; to -= part) {
+    const before = all.reduce((low, r) => (r.at > to - part && r.at <= to ? Math.min(low, r.left) : low), Infinity);
+    if (!(before < first)) break;
+    first = before;
+  }
   return { first, on: end >= most(all, 0, endMs) - FEW };
 }
 

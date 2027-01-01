@@ -1,54 +1,16 @@
 import { expect, it } from "vitest";
 import { validateDiagram } from "../../interop/native";
 import type { DiagramFile, Simulation } from "../../model/types";
-import { propertyRuns, propertyTimeout } from "../../test/fastCheck";
-import { plainly, type Claim, type PlainReading } from "../../test/plainTraffic";
+import { propertyRuns } from "../../test/fastCheck";
+import { judge, wrongOf } from "../../test/judgedTraffic";
+import { plainly, type Claim } from "../../test/plainTraffic";
 import { random } from "../../test/randomSystems";
 import { randomTraffic, TAILED, TWISTED } from "../../test/randomTraffic";
 import { answerOf, levelsFor, nextRun, verdictOf, type Level, type Reading, type TryPlan } from "./plan";
-import { planTry, playLevel, simulationAt } from "./play";
 import { aboutWords, tryWords } from "./words";
 
-// The judge of Try it in the simulation against a plain one (src/test/plainTraffic.ts), over random diagrams. It may say
-// that it can't tell, but never the opposite of what plainly happened, in any single run, and it may not say that it
-// can't tell too often. The diagrams are numbered, so a failure can be played again: the same ones every time, and more of
-// them in Nightly (FC_RUN_MULTIPLIER).
-
-interface Judged {
-  name: string;
-  says: ReturnType<typeof verdictOf>;
-  outage: boolean;
-  /** Undefined: it couldn't follow each message, because too much is sent at once. */
-  plain?: PlainReading;
-}
-
-/** One run of a random diagram; `scale`: real messages per dot. The plain judge always has one. */
-function judge(seed: number, busy: number, scale: number, run = 0): Judged[] {
-  const { diagram, simulation } = randomTraffic(seed, busy);
-  const plan = planTry(diagram, simulation, false);
-  if (!plan) return [];
-  const sim = { ...simulationAt(diagram, plan, plan.start, run), scale };
-  const steps = playLevel(diagram, plan, sim, () => false);
-  let step = steps.next();
-  while (!step.done) step = steps.next();
-  const outage = !plan.judged.length && !!simulation.timeline?.some((s) => s.action.do === "status");
-  const name = `randomTraffic(${seed}, ${busy}) at ${scale}, run ${run}`;
-  const says = verdictOf(plan, step.value!);
-  return [{ name, says, outage, plain: plainly(diagram, sim, says) }];
-}
-
-const wrongOf = (all: readonly Judged[]) =>
-  all.flatMap(({ name, says, plain }) => {
-    const why = says === "unclear" ? undefined : plain?.wrong[says satisfies Claim];
-    return why ? [`${name}: ${says}, but ${why}`] : [];
-  });
-const share = (all: readonly Judged[], is: (j: Judged) => unknown) => all.filter(is).length / all.length;
-const unclear = ({ says }: Judged) => says === "unclear";
-/** What the plain judge has no doubt about, and the other couldn't tell. */
-const overlooked = (j: Judged) => unclear(j) && j.plain?.sure;
-/** For the report: how often there's no answer. */
-const shares = (all: readonly Judged[]) =>
-  `${all.length} runs: couldn't tell ${(100 * share(all, unclear)).toFixed(1)}%, and in ${(100 * share(all, overlooked)).toFixed(1)}% the plain judge could`;
+// The judge of Try it in the simulation against a plain one (src/test/judgedTraffic.ts): every diagram that once got a
+// wrong answer, and a few others. Many more are in judge.property.heavy.test.ts.
 
 /** Each got a wrong answer once, from either judge; 20665 in its second run. */
 const FOUND = [
@@ -62,57 +24,28 @@ const FOUND_TAILED = [60050, 60057, 60087];
 const FOUND_BUSY = [54, 10225];
 /** And these with eight times the traffic, and several messages a dot. */
 const FOUND_COARSE = [24, 52, 83, 108, 111];
-/** At that traffic these get an answer, and the plain judge can follow them. */
-const FOLLOWED = [13, 17, 22, 27, 29, 45, 63, 70, 100, 103, 125];
+/** A few seconds here, and several times that with coverage. */
+const SLOW = { timeout: 60_000 };
 
-const numbers = (count: number, from = 1001) => Array.from({ length: propertyRuns(count) }, (_, i) => from + i);
-
-it("never says the opposite of a plain count", { timeout: propertyTimeout(60_000) }, async ({ annotate }) => {
+it("never says the opposite of a plain count", SLOW, () => {
   const all = [
-    ...[...FOUND, ...numbers(60)].flatMap((seed) => judge(seed, 1, 1)),
+    ...[...FOUND, 1001, 1003].flatMap((seed) => judge(seed, 1, 1)),
     ...judge(20665, 1, 1, 1),
-    ...[...FOUND_BUSY, ...numbers(12)].flatMap((seed) => judge(seed, 6, 1)),
+    ...FOUND_BUSY.flatMap((seed) => judge(seed, 6, 1)),
   ];
-  await annotate(shares(all));
   expect(wrongOf(all)).toEqual([]);
-  // It has to say something, too, and the plain one has to have followed it. An outage's own damage can't be told apart.
-  expect(share(all, (j) => j.plain)).toBeGreaterThan(0.85);
-  for (const says of ["holds", "fails"]) expect(share(all, (j) => j.says === says)).toBeGreaterThan(0.25);
-  const usual = all.filter((j) => !j.outage);
-  expect(share(usual, unclear), shares(usual)).toBeLessThan(0.2);
-  expect(share(all, overlooked), shares(all)).toBeLessThan(0.05);
 });
 
-it(
-  "nor where things fail by themselves, are planned for later, or are forgotten by an old revision",
-  {
-    timeout: propertyTimeout(60_000),
-  },
-  async ({ annotate }) => {
-    const found = FOUND_TWISTED.flatMap((seed) => judge(seed, 1, 1));
-    const all = numbers(30, TWISTED + 1000).flatMap((seed) => judge(seed, 1, 1));
-    await annotate(shares(all));
-    expect(wrongOf([...found, ...all])).toEqual([]);
-    // Here it often has to say that it can't tell, but not most of the time.
-    const usual = all.filter((j) => !j.outage);
-    expect(share(usual, unclear), shares(usual)).toBeLessThan(0.4);
-    expect(share(all, overlooked), shares(all)).toBeLessThan(0.1);
-  },
-);
-
-it("nor where some answers are late by chance", { timeout: propertyTimeout(60_000) }, async ({ annotate }) => {
-  const found = FOUND_TAILED.flatMap((seed) => judge(seed, 1, 1));
-  const all = numbers(10, TAILED + 1000).flatMap((seed) => judge(seed, 1, 1));
-  await annotate(shares(all));
-  expect(wrongOf([...found, ...all])).toEqual([]);
+it("nor where things fail by themselves, are planned for later, or are forgotten by an old revision", SLOW, () => {
+  expect(wrongOf([...FOUND_TWISTED, TWISTED + 1001].flatMap((seed) => judge(seed, 1, 1)))).toEqual([]);
 });
 
-it("nor where a dot is several messages", { timeout: propertyTimeout(60_000) }, async ({ annotate }) => {
-  const seeds = [...FOUND_COARSE, ...FOLLOWED];
-  const all = seeds.flatMap((seed) => [...judge(seed, 8, 6), ...judge(seed, 8, 2, 1)]);
-  await annotate(shares(all));
-  expect(wrongOf(all)).toEqual([]);
-  expect(all.filter((j) => j.plain && !unclear(j)).length).toBeGreaterThan(20);
+it("nor where some answers are late by chance", SLOW, () => {
+  expect(wrongOf([...FOUND_TAILED, TAILED + 1001].flatMap((seed) => judge(seed, 1, 1)))).toEqual([]);
+});
+
+it("nor where a dot is several messages", SLOW, () => {
+  expect(wrongOf(FOUND_COARSE.flatMap((seed) => [...judge(seed, 8, 6), ...judge(seed, 8, 2, 1)]))).toEqual([]);
 });
 
 it("has a plain judge that contradicts the wrong answers of two reviews", () => {

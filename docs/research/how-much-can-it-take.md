@@ -66,19 +66,23 @@ The first row that fits decides.
 
 - **Because of the traffic:** three things have to be true. It's at least three dots and 1% of what reached that component.
   Something was asked too much just then, there or at what it depends on: work waited for a slot, a connection or the
-  processor, a limit turned some away, or a breaker was open. (Just then: up to the longest deadline and a second before.) And
+  processor (for more than one 10 ms step: the engine shows whatever has just come as waiting, with free slots too), a limit turned some away, or a breaker was open. (Just then: up to the longest deadline and a second before.) And
   it's clearly more than at the lightest load. For that, a separate run sends up to 400 messages **one at a time**, in the
   proportions of the simulation and with its seed, and gives rate limits time to fill up again (a minute at most). Both shares
   have a range that the true one is in, 99 times in a hundred; the ranges mustn't overlap. Where the separate run gets to only a
-  few messages, its range is wide, and it can't be told. If it explains the loss, the answer names the component that fails by
-  itself. Where something has a failure rate, or refuses a message for what it is, only limits and late answers count.
+  few messages, its range is wide, and it can't be told. Ranges aren't needed when over 1% was turned away by a full queue or
+  another limit, and the separate run lost none of at least 20: alone, nothing meets a full queue. Where something has a failure rate, or refuses a message for what it is, only limits and late answers count.
+- **Fails by itself** is only said of what lost some one at a time, too. Any other loss that isn't proof is just not clear at
+  that traffic, and less is tried.
+- **Caches** are warm for the next message when they're sent one at a time, but may have expired when little traffic reaches
+  them. So with a cache, the 400 messages are also sent each to a fresh diagram with empty caches, and the worse of both counts.
 - **Nothing lost may be luck.** Where one at a time some are lost, a run that lost none only holds if it had enough messages to
   show it, by the same ranges. Of twenty messages none may be late although one in ten usually is.
 - **Piling up:** the time that is judged has four parts. The least that waited has to be higher in each than in the one
   before. Each group of consumers is judged by itself. Queues nobody reads, dead-letter queues and monitoring don't count.
 - **Expectations** are read by themselves at every step, each by its own number, by their place in the list. A share or a time
   that is 0 counts, when there was something to take it from.
-- **First to give way** is measured to the 10 ms step, and how much waited is read just as the traffic ends. Only what lost something in the end is
+- **First to give way** is measured to the 10 ms step. What piled up began when it first grew, also before the time that is judged. And how much waited is read just as the traffic ends. Only what lost something in the end is
   named, and what made it: an API that refused calls which all succeeded at the next try isn't. What is seen after the run was
   over is given as the time since the traffic ended. Of components at the same moment, one
   that called another only followed it. If more than one is left, all are named.
@@ -101,12 +105,31 @@ expectations by itself. Where a simulation takes something down or has failure r
 whose fault it was; where messages were lost without that, it sends about a hundred, far apart, to see whether as many are lost then. If nothing
 ever waited and nothing was turned away, it doesn't accept "doesn't hold" at all.
 
-`judge.property.test.ts` plays random small diagrams with random timelines (batches at the first and the last moment, work sent
+`judge.property.heavy.test.ts` plays random small diagrams with random timelines (batches at the first and the last moment, work sent
 straight to a service, shutdowns, quotas, queues, retries, topics with groups, expectations due at any time). A second kind has
 what got past both judges once: APIs that fail by themselves or take a few requests a minute, called, pushed to, or behind a
 broker, or several of these at once; batches planned after a quiet time or beyond the end; and planning revisions back to
 `p2`. A third kind has a call that some answers are too late for by chance, for a short or a long time. **Not one single run may say the opposite of the plain judge.** "Couldn't tell" is counted too: how often it's said, and how
-often although the plain judge has no doubt. Both have a limit, and the test report shows them.
+often although the plain judge has no doubt. Both have a limit, and the test report shows them. The slow tests play some 130
+runs (`FC_RUN_MULTIPLIER=20` plays twenty times as many); `judge.property.test.ts` has each that once went wrong, and a few
+more, for every change.
+
+`everyday.heavy.test.ts` has the systems people will mostly ask about, each at 50, 90, 103 and 150% of what it can take by
+plain arithmetic. All four answers have to be right, clear and well worded. It holds and doesn't hold at:
+
+| System                           | 50%          | 90%           | 103%               | 150%            |
+| -------------------------------- | ------------ | ------------- | ------------------ | --------------- |
+| A service with a short queue     | 2×, not 2.5× | 1×, not 1.25× | 0.75×, not 1×      | 0.6×, not 0.75× |
+| … with an endless queue          | 2×, not 2.5× | 1×, not 1.25× | 0.75×, not 1.25× ¹ | 0.6×, not 0.75× |
+| … that is called with a deadline | 2×, not 2.5× | 1×, not 1.25× | 0.75×, not 1×      | 0.6×, not 0.75× |
+| … whose times vary               | 1.5×, not 2× | 1×, not 1.25× | 0.75×, not 1×      | 0.6×, not 0.75× |
+| A service with a database        | 2×, not 2.5× | 1×, not 1.25× | 0.75×, not 1×      | 0.6×, not 0.75× |
+| A queue with a worker            | 2×, not 2.5× | 1×, not 1.25× | 0.75×, not 1.25× ¹ | 0.6×, not 0.75× |
+| An API with a quota              | 2×, not 2.5× | 1×, not 1.25× | 0.75×, not 1×      | 0.6×, not 0.75× |
+| A cache in front of a database   | 1.5×, not 2× | 1×, not 1.25× | 0.75×, not 1×      | 0.6×, not 0.75× |
+
+¹ At 1×, work had begun to pile up, but not enough to be sure: 3% too much for 20 s is worked off within a second. The answer
+says so, and that a longer run might tell.
 
 Against the judge as it was at its fourth review, the second kind finds a wrong verdict in 9 of 298 single runs. Against the one
 at the fifth, the third kind finds three in 150: one of each mistake that review was about. With the rules above, no single run

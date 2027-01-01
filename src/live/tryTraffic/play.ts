@@ -10,7 +10,7 @@ import { createSimulationRun, sentBy, trafficWindow } from "../../sim/simulation
 import { resolveMultiplier, resolveScale } from "../../sim/units";
 import { runSeed, seedOf } from "../../checks/runSeed";
 import { DEFAULT_SEED } from "../storm";
-import { playAlone, shareRange } from "./alone";
+import { playAlone, shareRange, type Alone } from "./alone";
 import { createBooks, failedCalls, type Counts, type Given } from "./books";
 import { createOutcomes } from "./outcomes";
 import { aboveSince, FEW, growth, isSteady, leftAt, steps, type Amount, type Changes } from "./growth";
@@ -166,10 +166,12 @@ function longestDeadline(diagram: DiagramFile): number {
 }
 
 /** What each component loses at the lightest load, for each simulation that was asked about. */
-const alone = new WeakMap<TryPlan, ReadonlyMap<string, Counts>>();
+const alone = new WeakMap<TryPlan, Alone>();
+/** So many that got somewhere one at a time, and none lost: then a limit turns some away because of the others. */
+const PLENTY = 20;
 
 const LOSSES: readonly Loss[] = ["refused", "lost", "dead"];
-const NOTHING: Counts = { arrived: 0, refused: 0, lost: 0, dead: 0, gone: 0, sure: 0, blamed: 0 };
+const NOTHING: Counts = { arrived: 0, refused: 0, lost: 0, dead: 0, gone: 0, sure: 0, blamed: 0, turned: 0 };
 
 /**
  * Plays one level, stopping now and then. Undefined: `outOfTime` said so first.
@@ -236,7 +238,10 @@ export function* playLevel(
   };
   const count = (given: Given, over: boolean) => {
     const counts = books.read(given, over);
-    for (const [id, c] of counts) c.blamed = Math.min(c.blamed, pressure.pressed(id));
+    for (const [id, c] of counts) {
+      c.blamed = Math.min(c.blamed, pressure.pressed(id));
+      c.turned = Math.min(c.blamed, c.turned);
+    }
     return counts;
   };
   /** Each step. */
@@ -306,24 +311,26 @@ export function* playLevel(
   };
   const enough = ({ count, share }: { count: number; share: number }) => count >= FEW && share > LOST_SHARE;
   let blamed = nodes.filter((n) => enough(judged(n.id, "blamed")));
-  /** One that loses as much when messages are sent one at a time. */
-  let itself = books.itself();
   let usual = alone.get(plan);
   if (!usual && !asked.length) {
     const kinds = profiles.map((p) => ({ ...p, count: sentBy(p.shape, Infinity) }));
     alone.set(plan, (usual = yield* playAlone(diagram, plan.base, kinds, quotasOf(diagram, simulation))));
   }
-  /** Of what gets there when messages are sent one at a time, the share that is lost: what it may really be. */
+  /** Of what gets there when messages are sent one at a time, the share that is lost: what it may really be, at worst. */
   const usually = (id: string, what: "blamed" | "gone") => {
-    const { [what]: lost, arrived } = usual?.get(id) ?? NOTHING;
-    return { lost, ...shareRange(lost, arrived) };
+    const each = (usual ?? []).map((counts) => {
+      const { [what]: lost, arrived } = counts.get(id) ?? NOTHING;
+      return { lost, arrived, ...shareRange(lost, arrived) };
+    });
+    return each.reduce((most, one) => (one.high > most.high ? one : most), each[0]);
   };
   if (blamed.length && usual) {
     const clear = blamed.filter(({ id }) => {
+      const { lost, arrived, high } = usually(id, "blamed");
+      if (enough(judged(id, "turned")) && !lost && arrived >= PLENTY) return true;
       const { count, share } = judged(id, "blamed");
-      return shareRange(count, count / share).low > usually(id, "blamed").high;
+      return shareRange(count, count / share).low > high;
     });
-    if (!clear.length) itself ??= blamed[0].id;
     blamed = clear;
   }
   // What was turned away and then tried again, and finished, was no loss: only what was lost in the end has causes.
@@ -414,8 +421,10 @@ export function* playLevel(
       if (outage) return { why: "outage" };
       const [node, { gone, arrived }] = most;
       const real = { count: Math.max(1, Math.round(gone * scale)), total: Math.round(arrived * scale) };
-      const culprit = itself ?? (usually(node, "gone").lost > 1e-6 ? node : undefined);
-      if (culprit) return { why: "anyway", node, ...real, itself: culprit };
+      // Only where some were lost one at a time too, something is said to fail by itself.
+      const own = books.itself();
+      if (usually(node, "gone").lost > 1e-6)
+        return { why: "anyway", node, ...real, itself: own && books.dependsOn(node).has(own) ? own : node };
       return {
         why: "lost",
         node,

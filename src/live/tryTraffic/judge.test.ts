@@ -456,10 +456,9 @@ it("counts work sent straight to a component among what reached it", () => {
       timeline: [{ atMs: 10, action: { do: "inject", node: "api", count } }],
     }).signs;
   expect(inject(300)).toEqual([]);
-  // Four of 301 may be chance. 33 of 330 isn't.
-  expect(inject(301)).toEqual([]);
-  expect(inject(330)).toMatchObject([{ node: "api", what: "refused", count: 33 }]);
-  expect(inject(330)[0].share).toBeCloseTo(33 / 330, 6);
+  // One at a time none is ever turned away, so it's the others' doing, however few they are.
+  expect(inject(301)).toMatchObject([{ node: "api", what: "refused", count: 4 }]);
+  expect(inject(301)[0].share).toBeCloseTo(4 / 301, 6);
 });
 
 const one = diagram([source("in"), worker("api", 1, 100)], [["in", "api"]], true);
@@ -948,8 +947,8 @@ it("still blames it where much more is lost than one at a time", () => {
   );
   const reading = playOnce(d, saved([["in", constant(60, 10_000)]], { durationMs: 10_000 }));
   expect(reading.signs).toMatchObject([
-    { node: "in", what: "lost" },
     { node: "api", what: "waiting" },
+    { node: "in", what: "lost" },
   ]);
   expect(reading.unsure).toBeUndefined();
 });
@@ -1147,4 +1146,54 @@ it("rounds no number to what it isn't", () => {
   expect(says({ atMs: 40 })).toContain("0.04 s into the run");
   expect(says({ atMs: 10_010, afterMs: 10 })).toContain("0.01 s after the traffic ended");
   expect(says({}, { scale: 2.2 })).toContain("up to 3 messages");
+});
+
+it("says that something fails by itself only when it does, and looks lower when it's just not clear", () => {
+  // Ten at a time in 100 ms, and room for ten more: 100/s and no more.
+  const d = (more: Props = {}) =>
+    diagram(
+      [source("in"), worker("api", 10, 100, { queue: { limit: 10 }, ...more })],
+      [["in", "api", { travelMs: 10 }]],
+      true,
+    );
+  const sim = saved([["in", constant(103, 10_000)]], { seed: 86291, durationMs: 10_000 });
+  const found = search(d(), sim);
+  expect(found).toMatchObject({ holds: 0.75, fails: 1 });
+  expect(found.level(1)[0]!.signs[0]).toMatchObject({ node: "api", what: "refused" });
+  for (const traffic of [1.01, 1.02, 1.03, 1.05]) {
+    const { unsure } = playOnce(d(), { ...sim, multipliers: { traffic: traffic / 1.03 } });
+    expect(unsure?.why).not.toBe("anyway");
+  }
+  // And when it fails one in twenty as well, that is said of it.
+  const failing = playOnce(d({ failureRate: 0.05 }), { ...sim, multipliers: { traffic: 0.5 } });
+  expect(failing.unsure).toMatchObject({ why: "anyway", node: "in", itself: "api" });
+});
+
+it("doesn't take a cache that is empty by the next request for too much traffic", () => {
+  // It remembers for a second. Without it an answer takes over 200 ms, and the deadline is 100.
+  const d = cacheAsideFixture();
+  d.edges[0].props = { ...d.edges[0].props, caller: { deadlineMs: 100 } };
+  const sim = saved([["source", constant(0.5, 60_000)]], { seed: 71039, durationMs: 60_000 });
+  const found = search(d, sim);
+  expect(found.fails).toBeUndefined();
+  expect(found.holds).toBeUndefined();
+  for (const traffic of [1, 10])
+    expect(found.level(traffic)[0]).toMatchObject({ signs: [], unsure: { why: "anyway" } });
+});
+
+it("says since when it piled up, also when that was long before the half that is judged", () => {
+  const d = diagram([source("in"), worker("api", 10, 100)], [["in", "api", { travelMs: 10 }]], true);
+  const [sign] = playOnce(d, saved([["in", constant(125, 30_000)]], { durationMs: 30_000 })).signs;
+  expect(sign).toMatchObject({ node: "api", what: "waiting" });
+  expect(sign.atMs).toBeLessThan(1000);
+  // It keeps up for 20 s here.
+  const later = saved(
+    [
+      ["in", constant(90, 20_000)],
+      ["in", constant(125, 10_000, 20_000)],
+    ],
+    { durationMs: 30_000 },
+  );
+  const [late] = playOnce(d, later).signs;
+  if (late) expect(late.atMs).toBeGreaterThan(19_000);
 });

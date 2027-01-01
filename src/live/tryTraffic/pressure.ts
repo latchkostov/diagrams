@@ -24,6 +24,8 @@ export function watchPressure(engine: SimEngine, { nodes, topology, calls, depen
     seen: zero(),
     pressed: zero(),
     broken: 0,
+    /** Whether work waited here a step ago: what has just come does for one step, with slots free too. */
+    waited: false,
     /** When there was last any here. */
     at: -Infinity,
   }));
@@ -38,18 +40,20 @@ export function watchPressure(engine: SimEngine, { nodes, topology, calls, depen
         const counts = zero();
         for (const field of FIELDS) counts[field] = measure(w.id, field);
         const broken = w.calls.length ? measure(w.id, "shortCircuited") : 0;
-        // Work waits for a slot or for a connection, a limit turned some away, or a breaker let none through.
-        if (
+        const waits =
           (w.broker
             ? w.groups.some((group) => engine.measure({ node: w.id, field: "lag", group })! > 1e-6)
-            : measure(w.id, "backlog") > 1e-6) ||
-          w.calls.some((id) => engine.queuedCalls(id) > 0) ||
+            : measure(w.id, "backlog") > 1e-6) || w.calls.some((id) => engine.queuedCalls(id) > 0);
+        // Work waits for a slot or for a connection, a limit turned some away, or a breaker let none through.
+        if (
+          (waits && w.waited) ||
           counts.rejected > w.seen.rejected ||
           broken > w.broken ||
           // Or several share the processor time of one replica.
           (w.shares && measure(w.id, "inFlight") > (engine.fleet(w.id)?.ready ?? Infinity))
         )
           w.at = at;
+        w.waited = waits;
         w.broken = broken;
         return counts;
       });

@@ -155,14 +155,20 @@ export function plainly(diagram: DiagramFile, simulation: Simulation, says?: str
     return groups.map((group) => ({ node: n.id, metric: { node: n.id, field: "lag", group } }));
   });
   const waiting = places.map((): number[] => []);
-  /** Whether anything ever waited, was turned away or wasn't even tried. */
-  let strained = false;
+  /**
+   * Whether anything ever waited, was turned away or wasn't even tried. Messages that share a processor slow each other
+   * down without any of that.
+   */
+  let strained = diagram.nodes.some((n) => !!(n.props?.resources as { cpuMsPerMessage?: number })?.cpuMsPerMessage);
+  /** What has just come is counted as waiting for a tick. */
+  const before10 = places.map(() => 0);
   const expectations = (simulation.expectations ?? []).filter((e) => !onlyCounts(e));
   const readings = expectations.map((): number[] => []);
   const wait = (note = true) =>
     places.forEach(({ metric }, i) => {
       const now = engine.measure(metric) ?? 0;
-      strained ||= now > 0;
+      strained ||= now > 0 && before10[i] > 0;
+      before10[i] = now;
       if (note) waiting[i].push(now);
     });
   /** Read more often while much is sent. */

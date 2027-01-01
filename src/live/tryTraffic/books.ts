@@ -1,6 +1,7 @@
 import { isMonitoring } from "../../model/outageEligibility";
 import { QUOTA_UNITS } from "../../model/admission";
 import type { DiagramFile, Simulation } from "../../model/types";
+import { cacheEnabled } from "../../model/caching";
 import { revisionAtLeast } from "../../model/revisions";
 import { resolveNodeProps } from "../../sim/defaults";
 import { brokerRole, compileTopology } from "../../sim/topology";
@@ -32,6 +33,8 @@ export interface Counts {
   sure: number;
   /** Of those, what isn't explained by something that fails by itself. */
   blamed: number;
+  /** And of those, the ones that a full queue or another limit turned away: no answer came too late. */
+  turned: number;
 }
 /** Messages got to a component that nobody else answers for. */
 export type Given = readonly { node: string; dots: number }[];
@@ -79,6 +82,7 @@ export function createBooks(diagram: DiagramFile, { setup }: Simulation, put: Re
         /** Its replicas have only so much processor time each, and messages take some of it. */
         shares:
           !!props.resources?.cpuMsPerMessage && !!(props.resources.cpuLimitMilli ?? props.resources.availableCpuMilli),
+        caches: cacheEnabled(diagram.planning, n.stencil, role, { ...n.props, ...setup?.props?.[n.id] }.cache),
         brief: role === "processor" && props.latencyMs > 0 && props.latencyMs < BRIEF_MS,
         into,
         gets: kinds > 1 ? "mixed" : given ? "given" : called ? "called" : "read",
@@ -114,14 +118,17 @@ export function createBooks(diagram: DiagramFile, { setup }: Simulation, put: Re
             ? n.dropped + rejected
             : Math.max(unfinished, missing > 1 + 1e-6 ? missing : 0);
       const sure = broker ? dead : gets === "given" ? unfinished : gets === "mixed" ? (n.shedLost ?? 0) : 0;
+      const overdue = late[id] ?? 0;
+      const blamed = !itself ? sure : broker ? 0 : Math.min(sure, refused + overdue);
       counts.set(id, {
         arrived,
         refused,
-        lost: broker ? 0 : itself ? (late[id] ?? 0) : n.dropped,
+        lost: broker ? 0 : itself ? overdue : n.dropped,
         dead: itself ? 0 : dead,
         gone,
         sure,
-        blamed: !itself ? sure : broker ? 0 : Math.min(sure, refused + (late[id] ?? 0)),
+        blamed,
+        turned: broker ? 0 : itself ? Math.min(blamed, refused) : Math.max(0, blamed - overdue),
       });
     }
     return counts;
@@ -151,6 +158,6 @@ export function createBooks(diagram: DiagramFile, { setup }: Simulation, put: Re
       }
     return found;
   };
-  return { topology, nodes, calls, callIds, read, underWay, behind, dependsOn, itself: () => itself };
+  return { engine, topology, nodes, calls, callIds, read, underWay, behind, dependsOn, itself: () => itself };
 }
 export type Books = ReturnType<typeof createBooks>;
