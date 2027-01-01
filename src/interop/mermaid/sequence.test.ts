@@ -3,7 +3,7 @@ import type { DiagramFile } from "../../model/types";
 import { entryNode, traceOnce } from "../../trace/headless";
 import { toMermaid } from "../../trace/mermaid";
 import { buildSequence } from "../../trace/sequence";
-import { importText } from "../formats";
+import { importFiles, importText } from "../formats";
 import { detectFormat } from "../importText";
 import { LIMITS, tooLargeMessage } from "../native";
 import { looksLikeMermaid, mermaidBlocks } from "../sniff";
@@ -27,6 +27,28 @@ describe("lines that are easy to read wrong", () => {
     expect(diagram.title).toBe(c.title ?? "-");
     if (c.unread) expect(warnings[0]).toContain(c.unread);
     else expect(warnings.join()).not.toContain("couldn't be read");
+  });
+});
+
+describe("a keyword, more words and an arrow", () => {
+  const words =
+    "participant actor create destroy activate deactivate autonumber note end title links link properties details " +
+    "accTitle accDescr box loop alt else opt par_over par and critical option break rect";
+  it.each(words.split(" "))("%s: the step is drawn or named", (word) => {
+    for (const arrow of ["->>", "-x", "--)"])
+      for (const [before, after] of [
+        ["", ""],
+        ["", "\nend"],
+        ["alt a\n", "\nend"],
+        ["par a\n", "\nend"],
+        ["critical a\n", "\nend"],
+      ]) {
+        const line = `${word} Service ${arrow} DB: save`;
+        const { diagram, warnings } = read(`A->>B: x\n${before}${line}${after}`);
+        const drawn = diagram.edges.some((e) => e.label === "save");
+        expect(drawn || warnings[0].includes(`“${line}”`), before + line + after).toBe(true);
+        expect([diagram.title, diagram.description].join()).not.toContain("save");
+      }
   });
 });
 
@@ -62,6 +84,19 @@ describe("participants", () => {
   it("keeps an alias given after the first use, and names a note's participants", () => {
     const { diagram } = read("A->>B: x\nparticipant B as Billing\nparticipant B\nNote over B,C: y");
     expect(labels(diagram)).toEqual(["A", "Billing", "C"]);
+  });
+
+  it("takes a type that comes after the first use, and keeps it", () => {
+    const stencils = (body: string) => read(`S->>Bob: x\n${body}`).diagram.nodes.map((n) => [n.label, n.stencil]);
+    const types = 'participant S@{ "type": "database" }\nactor Bob';
+    const expected = [
+      ["S", "generic.database"],
+      ["Bob", "client.user"],
+    ];
+    expect(stencils(types)).toEqual(expected);
+    expect(stencils(`${types}\nparticipant S\nparticipant Bob\nactor S`)).toEqual(expected);
+    expect(stencils(`${types}\nparticipant S as T`)[0]).toEqual(["T", "generic.database"]);
+    expect(stencils(`${types}\nparticipant S@{ "type": "queue" }`)[0]).toEqual(["S", "generic.queue"]);
   });
 
   it("gives names that every object has, or that share an id, ids of their own", () => {
@@ -272,6 +307,30 @@ describe("what people paste", () => {
     expect(await importText(quoted, "compose.yaml")).toMatchObject({ ok: true, format: "compose" });
   });
 
+  const README = "# Shop\n\n```yaml\nservices:\n  a: 1\n```\n\n```mermaid\nsequenceDiagram\nA->>B: hi\n```\n";
+
+  it("opens a page with a compose file in it beside other files too", async () => {
+    const notes = { name: "notes.txt", text: "hello" };
+    for (const files of [
+      [{ name: "README.md", text: README }, notes],
+      [notes, { name: "page", text: README }],
+    ])
+      expect(await importFiles(files)).toMatchObject({ ok: true, format: "mermaid" });
+    const compose = { name: "compose.yaml", text: "services:\n  web:\n    image: nginx\n  db:\n    image: postgres\n" };
+    const override = { name: "compose.override.yaml", text: "services:\n  web:\n    image: caddy\n" };
+    expect(await importFiles([compose, override, { name: "README.md", text: README }])).toMatchObject({
+      ok: true,
+      format: "compose",
+    });
+  });
+
+  it("says what's wrong with a broken compose file, whatever its text holds", async () => {
+    const broken = "services:\n  web: [nginx\nx-notes: |\n  ```mermaid\n  sequenceDiagram\n  A->>B: hi\n  ```\n";
+    const outcome = await importText(broken, "docker-compose.yml");
+    expect(outcome).toEqual(await importText(broken.replace("mermaid", "text"), "docker-compose.yml"));
+    expect(outcome.ok).toBe(false);
+  });
+
   it("finds the diagram after a sentence that starts with Graph, and inside a note", () => {
     const page = (before: string, after = "") =>
       `${before}\n\`\`\`mermaid\nsequenceDiagram\nA->>B: hi\n\`\`\`\n${after}`;
@@ -426,6 +485,39 @@ describe("hostile text", () => {
     const start = performance.now();
     expect(read(`X->>Y: ok\n${body}`).diagram.edges[0].label).toBe("ok");
     expect(performance.now() - start).toBeLessThan(5_000);
+  });
+
+  // Counted, not timed: how far each forward search goes, for 1 MB. A search that starts over for every line goes
+  // thousands of times as far as the text is long.
+  it.each([
+    ["data that never closes", "actor a@{\n", ""],
+    ["data that closes at the end of the file", "actor a@{\n", "}"],
+    ["data whose end is in quotes", 'actor a@{"}\n', ""],
+    ["steps on one line", "A->>B: x;", ""],
+    ["empty statements on one line", "; ", ""],
+    ["comments", "#\n% x\n", ""],
+    ["descriptions that never close", "accDescr {\n", ""],
+    ["directives that never close", "%%{\n", ""],
+  ])("looks at %s a few times at most", (_, line, end) => {
+    const text = `sequenceDiagram\nX->>Y: ok\n${line.repeat(1_000_000 / line.length)}${end}`;
+    const { indexOf, charAt } = String.prototype;
+    let steps = 0;
+    String.prototype.indexOf = function (search, from = 0) {
+      const found = indexOf.call(this, search, from);
+      steps += (found < 0 ? this.length : found) - from;
+      return found;
+    };
+    String.prototype.charAt = function (i) {
+      steps++;
+      return charAt.call(this, i);
+    };
+    try {
+      parseMermaid(text);
+    } finally {
+      Object.assign(String.prototype, { indexOf, charAt });
+    }
+    expect(steps).toBeGreaterThan(0);
+    expect(steps).toBeLessThan(10 * text.length);
   });
 
   it.each([

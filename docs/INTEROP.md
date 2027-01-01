@@ -519,7 +519,7 @@ reader for the same pipeline, in a lazy chunk of its own.
 
   A line means what it means in Mermaid: the last `title` counts, `participant A B as C` is one long name, and a label
   ends at a `#`. Where Mermaid would drop something that looks like a step or a name, the message names that line: a
-  `Title ->> Opt: x`, a `Loop ->> A: x` with an `end`, a line that starts with one `%`, and the text after a `#`
+  `Title ->> Opt: x` (also with more words before the arrow), a `Loop ->> A: x` with an `end`, a line that starts with one `%`, and the text after a `#`
   ("Issue #42"). Text that Mermaid refuses may still open: `front-xray -x order-api`, `Box ->> Loop` and `A->>+()B` are
   read as steps, and participant data may lack commas. Checked against Mermaid 11.17.2 and 13.0.0; the cases are in
   `src/interop/mermaid/fixtures/sequence-lines.json`. Two accidents of its parsers aren't copied: `(A)->>B` and
@@ -531,7 +531,9 @@ reader for the same pipeline, in a lazy chunk of its own.
   the layout makes room for all of it.
 
 - **Mermaid in Markdown.** A block fenced with ` ``` `, `~~~` or `:::` opens as the file would, from a paste or a `.md`
-  file, unless the text opens as something else (a draw.io or compose file with such a block in it). The first one that can be read opens, and a message says how many there are.
+  file, unless the text opens as something else (a draw.io or compose file with such a block in it). What fails
+  as YAML is tried as Mermaid only for a Markdown file, or with a fence that isn't indented. A type given after a
+  participant's first use counts, though Mermaid ignores it. The first one that can be read opens, and a message says how many there are.
 - **Untrusted text.** Labels are plain text without HTML tags or hidden control characters, ids are cleaned and never a name every object has, the
   importers' limits hold, and every scan is linear (tested with hostile input of up to 1.5 million characters).
 

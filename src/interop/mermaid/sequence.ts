@@ -33,6 +33,8 @@ const MAX_LABEL = 60;
 const MAX_ID = 64;
 /** Participant data (`A@{ "type": "database" }`) longer than this isn't read. */
 const MAX_DATA = 2000;
+/** After this many without an end, data over several lines isn't looked for: each costs MAX_DATA steps. */
+const MAX_OPEN = 100;
 /** Unreadable lines named in the message; the rest are counted. */
 const NAMED = 3;
 
@@ -138,13 +140,12 @@ function dataEnd(s: string, at: number): number {
   let opens = true;
   const end = Math.min(s.length, at + MAX_DATA);
   for (let i = at + 2; i < end; i++) {
-    const c = s[i];
+    const c = s.charAt(i);
     if (quote) {
       if (c === "\\" && quote === '"') i++;
       else if (c === quote) quote = "";
     } else if (c === "}") return i;
     else if (opens && (c === '"' || c === "'")) quote = c;
-    // No regular expression: a hostile file comes here for every line.
     if (c !== " " && c !== "\t" && c !== "\r") opens = c === ":" || c === "," || c === "\n";
   }
   return -1;
@@ -177,19 +178,23 @@ interface Statement {
 function* statements(src: string): Generator<Statement> {
   let at = 0;
   let line = 1;
+  // Every search forward is kept until it's passed. Looking again for each statement would take forever.
+  const nextLine = (from: number) => {
+    const n = src.indexOf("\n", from);
+    return n < 0 ? src.length : n;
+  };
+  let newline = nextLine(0);
   const moveTo = (to: number) => {
-    for (let n = src.indexOf("\n", at); n >= 0 && n < to; n = src.indexOf("\n", n + 1)) line++;
+    for (; newline < to; newline = nextLine(newline + 1)) line++;
     at = to;
   };
-  const endOfLine = (from: number) => {
-    const end = src.indexOf("\n", from);
-    return end < 0 ? src.length : end;
-  };
+  const endOfLine = (from: number) => (from <= newline ? newline : nextLine(from));
   const stop = new RegExp(`${ENTITY}|[\\n;#:]|@\\{|[ \\t]as[ \\t]`, "gi");
   const space = /[\s;]*/y;
   const entity = /#\w{1,32};/y;
-  // Once there's no `}`, no later description has an end either.
-  let closes = true;
+  // After the last `}`, no description or data has an end.
+  const lastBrace = src.lastIndexOf("}");
+  let open = 0;
   for (;;) {
     space.lastIndex = at;
     space.exec(src);
@@ -207,8 +212,7 @@ function* statements(src: string): Generator<Statement> {
     ACCESSIBLE.lastIndex = at;
     const accessible = ACCESSIBLE.exec(src);
     if (accessible) {
-      const close = accessible[1] === "{" && closes ? src.indexOf("}", at) : -1;
-      if (accessible[1] === "{" && close < 0) closes = false;
+      const close = accessible[1] === "{" && at < lastBrace ? src.indexOf("}", at) : -1;
       moveTo(close < 0 ? endOfLine(at) : close + 1);
       yield { text: src.slice(start, at).trim(), line: from };
       continue;
@@ -222,9 +226,12 @@ function* statements(src: string): Generator<Statement> {
     stop.lastIndex = at;
     for (let m = stop.exec(src); m; m = stop.exec(src)) {
       if (m[0] === "@{") {
-        const close = named || !declares ? -1 : dataEnd(src, m.index);
-        if (close > 0) stop.lastIndex = close + 1;
-        named ||= declares;
+        if (named || !declares) continue;
+        named = true;
+        if (m.index > lastBrace || open >= MAX_OPEN) continue;
+        const close = dataEnd(src, m.index);
+        if (close < 0) open++;
+        else stop.lastIndex = close + 1;
       } else if (m[0] === ":" || /^\sas/i.test(m[0])) named ||= declares === (m[0] !== ":");
       else if (m[0] === "#" && !named) hash = hash < 0 ? m.index : hash;
       else if (m[0].length === 1) {
@@ -241,9 +248,25 @@ function* statements(src: string): Generator<Statement> {
   }
 }
 
-// Every arrow in the documentation: `->` `->>` `-)` and their dotted forms with two dashes, both ways (`<<->>`), and the
-// half arrows with their head at the end (`-|\` `-|/` `-\\` `-//`) or at the start (`/|-` `\|-` `//-` `\\-`).
-const ARROW = /<<--?>>|--?>>|--?\|[\\/]|--?\\\\|--?\/\/|\/\|--?|\\\|--?|\/\/--?|\\\\--?|--?>|--?\)/;
+/** Every arrow in the documentation, but for `-x` and `--x`: see findCross. Two dashes draw a dotted line. */
+const ARROWS = [
+  // Both ways.
+  ["<<-->>", "<<->>"],
+  ["-->>", "->>", "-->", "->"],
+  // The sender doesn't wait.
+  ["--)", "-)"],
+  // Half a head, at the end.
+  ["--|\\", "-|\\", "--|/", "-|/", "--\\\\", "-\\\\", "--//", "-//"],
+  // Half a head, at the start: these point at the name before them.
+  ["/|--", "/|-", "\\|--", "\\|-", "//--", "//-", "\\\\--", "\\\\-"],
+].flat();
+// The longest first: `->>` isn't `->` and a name that starts with ">".
+const ARROW = new RegExp(
+  ARROWS.sort((a, b) => b.length - a.length)
+    .map((arrow) => arrow.replace(/[\\|/()]/g, "\\$&"))
+    .join("|"),
+);
+
 /**
  * `-x` and `--x` may be part of a name (`front-xray`), so the other arrows go first. Of several, it's the one with the
  * most space around it; when that says nothing, the line can't be read.
@@ -324,6 +347,12 @@ const KEYWORD =
 const CONTINUES: Record<string, string[]> = { else: ["alt"], and: ["par", "par_over"], option: ["critical"] };
 const isArrow = new RegExp(`^(?:\\(\\))?\\s*(?:${ARROW.source}|--?x)`, "i");
 
+/** Is there a step in what follows a keyword? Without spaces, `-x` is more likely a part of a name. */
+function holdsStep(rest: string): boolean {
+  const head = rest.slice(0, Math.max(0, rest.indexOf(":")));
+  return ARROW.test(head) || /(?:^|\s)--?x\s/i.test(head);
+}
+
 /** An id from a participant's name: no spaces or punctuation, and never a name every object has (`constructor`). */
 function idFor(name: string): string {
   const id = decode(name)
@@ -386,14 +415,13 @@ export function readSequence(src: string): SequenceRead {
     }
     name = name.trim();
     if (!isName(name) || ARROW.test(name)) return false;
-    const known = nodes.has(name);
     const n = participant(name);
     // `as` wins over the data's own alias, as in Mermaid. People quote a label, though Mermaid shows the quotes.
     const lines = plainLines((label?.trim() || data.alias || "").replace(/^"([^"]*)"$/, "$1"));
-    // Said again without a new label, it stays what it was.
-    if (known && !lines.length) return true;
     if (lines.length) n.lines = lines;
-    const type = data.type ?? (actor ? "actor" : "");
+    // `actor A` says less than a type said before, and a plain `participant A` says nothing.
+    const type = data.type ?? (actor && (label || !n.shape) ? "actor" : undefined);
+    if (!type) return true;
     n.shape = type === "database" ? "cylinder" : type === "queue" ? "asym" : undefined;
     n.fallback = type === "actor" ? "client.user" : undefined;
     return true;
@@ -477,12 +505,15 @@ export function readSequence(src: string): SequenceRead {
         return (also.links = true);
       }
       case "title":
-        // The last one counts, as in Mermaid.
-        title = plain(st.text.slice(word.length).replace(/^:/, "")) || title;
+        // Mermaid would take the whole step for the title. Else the last one counts, as it does there.
+        if (holdsStep(rest)) cantRead(st);
+        else title = plain(st.text.slice(word.length).replace(/^:/, "")) || title;
         return true;
       case "acctitle":
-        return true;
       case "accdescr":
+        // `accDescr Service ->> DB: save` is a step in Mermaid too.
+        if (!/^[:{]/.test(rest)) return false;
+        if (word === "acctitle") return true;
         description = plain(rest.replace(/^[:{]/, "").replace(/\}$/, "")) || description;
         return true;
       case "else":
@@ -525,10 +556,9 @@ export function readSequence(src: string): SequenceRead {
   for (const { st, word, name, starts } of all) {
     const continues = !!word && !!CONTINUES[word]?.includes(blocks.at(-1)?.kind ?? "");
     const block = starts || continues;
-    if (word === "title" && name) cantRead(st);
-    else if (word && (block ? !name || continues || areBlocks : !name) && keyword(word, st)) {
+    if (word && (block ? !name || continues || areBlocks : !name || word === "title") && keyword(word, st)) {
       // A step that Mermaid draws as the label of a block.
-      if (block && (name || readStep(st.text.slice(word.length))?.text !== undefined)) cantRead(st);
+      if (block && (name || holdsStep(st.text.slice(word.length)))) cantRead(st);
       if (st.after && /^(?:participant|actor|create|title)$/.test(word)) cutOff.push(st);
     } else {
       // `Actor Service -) Queue` declares a participant with that name in Mermaid, and a note isn't anyone's name.

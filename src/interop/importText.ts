@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { LIMITS, tooLargeMessage } from "./native";
 import { parseOpenedNative } from "./openNative";
-import { looksLikeDrawio, looksLikeMermaid, mermaidBlocks, sniffInfra } from "./sniff";
+import { isMermaidPage, looksLikeDrawio, looksLikeMermaid, mermaidBlocks, sniffInfra } from "./sniff";
 import { withCatalogs } from "../i18n/surfaces";
 import { loadOnce } from "../lib/lazyLoad";
 import { unexpected, type FormatId, type ImportFile, type ImportOutcome } from "./formats";
@@ -102,9 +102,9 @@ export async function importText(text: string, fileName = ""): Promise<ImportOut
       readerErrors = [reader.ImportError];
       try {
         const outcome = reader.importInfra(text, fileName, later, format);
-        if (outcome.ok || !mermaidBlocks(text).length) return outcome;
+        if (outcome.ok || !isMermaidPage(text, fileName)) return outcome;
       } catch (err) {
-        if (!(err instanceof reader.ImportError) || !mermaidBlocks(text).length) throw err;
+        if (!(err instanceof reader.ImportError) || !isMermaidPage(text, fileName)) throw err;
       }
       // Not YAML after all: a page of Markdown that shows some (a compose file, a manifest) beside its diagram.
       return await fromMermaid();

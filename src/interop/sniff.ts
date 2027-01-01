@@ -107,6 +107,10 @@ export function mermaidBlocks(text: string): { text: string; line: number }[] {
   return out;
 }
 
+/** A page of Markdown with a diagram, and not YAML that has one in its text: by its name, or a fence that isn't indented. */
+export const isMermaidPage = (text: string, fileName: string): boolean =>
+  (/\.(?:md|markdown)$/i.test(fileName) || /^\uFEFF?(?:```|~~~|:::)/m.test(text)) && mermaidBlocks(text).length > 0;
+
 /** Zipkin: a list of spans, each with an id beside its trace's. A log line has a traceId, but not both as hex. */
 const looksLikeZipkin = (text: string): boolean =>
   /^\s*\[/.test(text) && /"traceId"\s*:\s*"[0-9a-f]{1,32}"/i.test(text) && /"id"\s*:\s*"[0-9a-f]{1,16}"/i.test(text);

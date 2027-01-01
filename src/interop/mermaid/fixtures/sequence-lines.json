@@ -64,7 +64,31 @@
     "mermaid": "reads",
     "participants": ["A", "B"],
     "connections": ["A sync B: x"],
-    "title": "A->>B: overview"
+    "unread": "1 line couldn't be read: line 2 “title A->>B: overview”"
+  },
+  {
+    "name": "a title with an arrow after more words",
+    "text": "title: Saving\nTitle Service ->> DB: save\nA->>B: x",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x"],
+    "title": "Saving",
+    "unread": "1 line couldn't be read: line 3 “Title Service ->> DB: save”"
+  },
+  {
+    "name": "a title with -x in a name",
+    "text": "title front-xray: results\nA->>B: x",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x"],
+    "title": "front-xray: results"
+  },
+  {
+    "name": "accTitle and accDescr at the start of a name",
+    "text": "accTitle Service ->> DB: save\naccDescr Service ->> DB: save",
+    "mermaid": "reads",
+    "participants": ["accTitle Service", "DB", "accDescr Service"],
+    "connections": ["accTitle Service sync DB: save", "accDescr Service sync DB: save"]
   },
   {
     "name": "the last title counts",
