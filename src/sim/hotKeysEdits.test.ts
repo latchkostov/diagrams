@@ -199,29 +199,13 @@ describe("the sums, where playback says something else", () => {
   });
 });
 
-describe("the advice, followed", () => {
-  const advice = (d: DiagramFile) => analyzeCapacity(d).suggestion;
-  it("more instances, while they still help", () => {
-    const d = world({ partitions: 6, hotKeyShare: 0.4 }, [{ props: reader(3) }], 18);
-    expect(growth(d)).toBeGreaterThan(0.5);
-    expect(advice(d)).toBe("reader: raise replicas from 3 to 6.");
-    d.nodes[2].props!.replicas = 6;
-    expect(growth(d)).toBeLessThan(0.1);
-  });
-
-  it("no more partitions for a key that fills one alone", () => {
-    const d = world({ partitions: 1, hotKeyShare: 1 }, [{ props: reader(6) }], 20);
-    expect(advice(d)).not.toMatch(/Partitions →|raise/);
-    expect(advice(d)).toContain("Spread the key");
-  });
-
-  it("more partitions and instances, when both are needed and enough", () => {
-    const d = world({ partitions: 2, hotKeyShare: 0.2 }, [{ props: reader(2) }], 25);
-    const [, partitions, replicas] = /partitions from 2 to (\d+) .*replicas from 2 to (\d+)/.exec(advice(d))!;
-    Object.assign(d.nodes[1].props!, { partitions: +partitions });
-    Object.assign(d.nodes[2].props!, { replicas: +replicas });
-    expect(growth(d)).toBeLessThan(0.1);
-  });
+it("says that no count is enough only of a key that fills a reader alone", () => {
+  const at = (rate: number, props = reader(6)) => world({ partitions: 6, hotKeyShare: 0.4 }, [{ props }], rate);
+  const says = (d: DiagramFile) => analyzeCapacity(d).suggestion;
+  expect(says(at(25))).toContain("more partitions or replicas won't be enough");
+  expect(says(at(24.9))).toContain("can help");
+  expect(says(at(18, reader(3)))).toContain("can help");
+  expect(says(at(15))).toBe("Orders: 75% utilized");
 });
 
 describe("processor time that several hot partitions share", () => {
@@ -277,12 +261,12 @@ describe("processor time that several hot partitions share", () => {
     expect(nodes.reader.utilization).toBeLessThan(1);
     expect(growth(d)).toBeGreaterThan(0.3);
     expect(nodes.reader.mayLag).toBe("reader");
-    expect(suggestion).toMatch(/^reader: consumer groups share its threads/);
+    expect(suggestion).toContain("can help");
     expect(suggestion).not.toMatch(/\d/);
     expect(trafficOf(d, { id: "", title: "", traffic: [] }).unsure.sharedThreads).toContain("topic");
     // Nor when it's surely too much.
-    expect(analyzeCapacity(at(1)).suggestion).toBe(suggestion);
-    // Both of the ways out that it names.
+    expect(analyzeCapacity(at(1)).suggestion).not.toMatch(/\d/);
+    // Here both of these do help.
     expect(growth(at(enough))).toBeLessThan(0.1);
     d.nodes.push({ ...structuredClone(d.nodes[2]), id: "own" });
     d.edges.find((edge) => edge.id === "again")!.to = "own";
@@ -293,12 +277,6 @@ describe("processor time that several hot partitions share", () => {
     delete even.nodes[1].props!.hotKeyShare;
     expect(growth(even)).toBeLessThan(0.1);
     expect(analyzeCapacity(even).nodes.reader.mayLag).toBeUndefined();
-  });
-
-  it("never asks for hundreds where there are six", () => {
-    // Spread over any number of partitions, the key's 24.9/s take nearly all of one processor.
-    const d = world({ partitions: 6, hotKeyShare: 0.4 }, [{ props }], 62);
-    expect(analyzeCapacity(d).suggestion).toContain("Spread the key");
   });
 
   it("compares each group's own part with what its reader can take", () => {

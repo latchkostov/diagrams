@@ -7,6 +7,7 @@ import type { DiagramFile } from "../model/types";
 import { fuzzSeeds } from "../test/fuzzSeeds";
 import { run, start, world, type Props, type Reader } from "../test/hotKeyWorld";
 import { analyzeCapacity } from "./capacity";
+import { partitionShare } from "./hotKeys";
 import { mulberry32 } from "./rng";
 
 /** More messages a second that wait, in the 40 seconds after the first `warm`. */
@@ -122,129 +123,43 @@ describe("what the sums say about a hot key, played", () => {
     trafficOf(d, { id: "", title: "", traffic: [] }).unsure.sharedThreads.size > 0,
   ];
 
-  const SPLIT = "Give each group its own service.";
-  const SPREAD = "Spread the key, or make the reader faster.";
-  const WIDEN = "Add partitions, with a reader for each, or make the reader faster.";
   const show = (d: DiagramFile) => capacityView(d, freePlaySimulation(d, emptyInputs()));
-  /** What Show capacity and the report tell people to do. */
-  const remedy = (d: DiagramFile) => {
-    const { detail, fix } = show(d);
-    const found = [SPLIT, SPREAD, WIDEN].filter((words) => detail.includes(words));
-    expect(found.length).toBeLessThan(2);
-    // Never a count beside it.
-    if (found.length) expect(fix).toBeNull();
-    return found[0];
-  };
-  /** A service for each group. From there on the numbers are exact again. */
-  const split = (d: DiagramFile) => {
-    d.nodes.push({ ...structuredClone(d.nodes.find((node) => node.id === "r0")!), id: "own", label: "own" });
-    d.edges.find((edge) => edge.id === "second")!.to = "own";
-  };
-  /** Does what the advice says: false when it has none that is a change of counts. */
-  function follow(d: DiagramFile, advice: string): boolean {
-    let changed = false;
-    // For replicas that have no partition to read.
-    const idle = /^Orders: Partitions → (\d+)$/.exec(advice);
-    if (idle) {
-      expect(Number(idle[1])).toBeGreaterThan(Number(d.nodes[1].props!.partitions));
-      d.nodes[1].props!.partitions = Number(idle[1]);
-      return true;
-    }
-    for (const [, name, key, from, to] of advice.matchAll(
-      /(\w+)(?:: raise)? (replicas|partitions) from (\d+) to (\d+)/g,
-    )) {
-      const id = key === "partitions" ? "topic" : name;
-      const props = d.nodes.find((node) => node.id === id)!.props!;
-      expect(props[key]).toBe(Number(from));
-      props[key] = Number(to);
-      changed = true;
-    }
-    return changed;
-  }
-  it.each(seeds(40))("system %i: the advice clears what piles up, or nothing of the kind would", (seed) => {
+  const CLAIM = "More partitions or replicas won't be enough";
+  it.each(seeds(40))("system %i: what the screen says of a hot key is so", (seed) => {
     const { at, pick, shares } = system(seed);
     const limit = 10 / busiest(at(10));
     if (limit === Infinity) return;
-    const d = at(limit * pick([1.05, 1.2, 1.6, 3]));
-    const counts = () => d.nodes.flatMap(({ props }) => [props?.partitions ?? 0, props?.replicas ?? 0]).map(Number);
-    // Each time for the service that is the slowest now.
-    for (let i = 0; i < 16; i++) {
-      const { suggestion } = analyzeCapacity(d);
-      if (busiest(d) < 1 + 1e-9) {
-        // Playback may fall behind here, and they say so.
-        if (mayLag(d)[0]) {
-          expect(shares).toBe(true);
-          expect(mayLag(d)[1]).toBe(true);
-          return;
-        }
-        // As little as 2% is to spare, where a line of uneven arrivals takes minutes to reach its length.
-        expect(growth(d), "after the advice").toBeLessThan(limit * 0.03);
-        return;
+    const d = at(limit * pick([0.9, 1.05, 1.2, 1.6, 3]));
+    const { detail, fix, top } = show(d);
+    const claims = detail.includes(CLAIM);
+    expect(claims).toBe(!!top!.hotRead?.keyFull);
+    // Either it's sure that counts aren't enough, or it's sure of nothing.
+    if (detail.includes("can help")) expect(claims).toBe(false);
+    if (top!.mayLag) expect(shares).toBe(true);
+    if (claims || detail.includes("can help")) expect(fix).toBeNull();
+    const size = (d: DiagramFile, partitions: number, replicas: number) => {
+      const next = structuredClone(d);
+      next.nodes[1].props!.partitions = partitions;
+      for (const { props } of next.nodes) if (props?.replicas) props.replicas = replicas;
+      return next;
+    };
+    const partitions = Number(d.nodes[1].props!.partitions);
+    if (claims)
+      for (const count of [partitions, 200]) {
+        const many = size(d, count, 200);
+        const { gets, takes } = show(many).nodes.topic.hotRead!;
+        expect(growth(many), detail).toBeGreaterThan((gets - takes) * 0.9 - 0.1);
       }
-      expect(growth(d), suggestion).toBeGreaterThan(0);
-      const most = 10 * Math.max(10, ...counts());
-      const says = remedy(d);
-      if (analyzeCapacity(d).bottleneck!.mayLag) {
-        expect(shares).toBe(true);
-        expect(suggestion.replace("r0", "")).not.toMatch(/\d/);
-        // The words that are on the screen, whatever this says by itself.
-        expect(suggestion).toContain(says);
-        if (says === SPLIT) {
-          split(d);
-          // And then replicas are enough, as no partition is too much for its reader. With others in
-          // its group, the hot partition may go to a slower one next, and the advice goes on with that.
-          const plenty = structuredClone(d);
-          for (const node of plenty.nodes) if (node.props?.replicas) node.props.replicas = d.nodes[1].props!.partitions;
-          if (!d.nodes.some((node) => node.id === "r1")) expect(growth(plenty), suggestion).toBeLessThan(limit * 0.03);
-          continue;
-        }
-      }
-      if ((says === SPREAD || says === WIDEN) && !suggestion.includes("raise ")) {
-        // Nothing else is enough for the key's own partition: a service for each group, and a reader for each partition.
-        const plenty = structuredClone(d);
-        if (shares && !d.nodes.some((node) => node.id === "own")) split(plenty);
-        for (const node of plenty.nodes) if (node.props?.replicas) node.props.replicas = d.nodes[1].props!.partitions;
-        expect(growth(plenty), suggestion).toBeGreaterThan(0);
-        // As it says, though some other limit may be next.
-        const topic = d.nodes[1].props!;
-        if (says === SPREAD) topic.hotKeyShare = Number(topic.hotKeyShare) / 2;
-        else {
-          topic.partitions = Number(topic.partitions) * 2;
-          for (const { props } of d.nodes)
-            if (props?.replicas) props.replicas = Math.max(Number(props.replicas), Number(topic.partitions));
-        }
-        continue;
-      }
-      if (follow(d, suggestion)) {
-        expect(Math.max(...counts()), suggestion).toBeLessThanOrEqual(most);
-        if (suggestion.includes("raise partitions")) {
-          // The sums agree with the number, and not with one less.
-          const spare = () => {
-            const { hotKey, offered } = analyzeCapacity(d).nodes.topic;
-            return Math.min(...Object.values(hotKey!.readers)) / offered;
-          };
-          const now = spare();
-          const topic = d.nodes[1].props!;
-          topic.partitions = Number(topic.partitions) - 1;
-          // Below 1 another service is the slowest now, which the next advice is about.
-          if (now >= 1) expect(spare(), suggestion).toBeLessThan(Math.min(1.02, now));
-          topic.partitions = Number(topic.partitions) + 1;
-        }
-        continue;
-      }
-      // Ten times as many of everything is the most it looks at.
-      d.nodes[1].props!.partitions = most;
-      for (const node of d.nodes) if (node.props?.replicas) node.props.replicas = most;
-      // Several services have to grow at once: the general advice, and then it does help.
-      if (suggestion.endsWith("increase downstream consumer capacity."))
-        expect(growth(d), suggestion).toBeLessThan(limit * 0.03);
-      else {
-        expect(suggestion).toContain("Spread the key");
-        expect(growth(d), suggestion).toBeGreaterThan(0);
-      }
-      return;
-    }
-    expect.unreachable("the advice never ends");
+    // What it says of the reader, where each partition has a reader that does nothing else.
+    const alone = size(d, partitions, partitions);
+    alone.edges = alone.edges.filter((edge) => edge.id !== "second");
+    const read = show(alone).nodes.topic.hotRead;
+    if (!read) return;
+    const { gets, takes } = read;
+    const share = Number(d.nodes[1].props!.hotKeyShare);
+    const other = (gets * (1 - share)) / partitions / partitionShare(0, share, partitions);
+    const expected = Math.max(0, gets - takes) + (partitions - 1) * Math.max(0, other - takes);
+    expect(Math.abs(growth(alone) - expected), `${gets} of ${takes}`).toBeLessThan(0.5 + (gets + expected) * 0.05);
   });
 
   it.each(seeds(24))(

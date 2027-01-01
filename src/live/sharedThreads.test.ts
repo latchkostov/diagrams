@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { hpaLesson, resourceLesson } from "../model/autoscalingLessons";
-import { analyzeCapacity } from "../sim/capacity";
 import { trafficOf } from "../cost/traffic";
 import { costReport } from "../cost/usage";
 import { noteText } from "../cost/format";
@@ -39,7 +38,7 @@ describe("a service whose threads a hot key shares with another group", () => {
     const { headline, detail, fix, nodes } = view(45, 0.2);
     expect(headline).toBe("reader may not keep up");
     expect(nodes.reader.text).toMatch(/^~90% · .* of ~/);
-    expect(detail).toContain("Give each group its own service.");
+    expect(detail).toContain("a service for each group can help.");
     expect(fix).toBeNull();
     expect(notes(45, 0.2)).toContain("messages may pile up before it's full");
     expect(check(45, 0.2)).toMatchObject({ kind: "unavailable", caveats: [{ reason: "shared-threads" }] });
@@ -47,7 +46,7 @@ describe("a service whose threads a hot key shares with another group", () => {
   it("is over capacity when it surely is, still without a number", () => {
     const { headline, detail, fix } = view(72, 0.2);
     expect(headline).toMatch(/over capacity$/);
-    expect(detail).toContain("Consumer groups share its threads");
+    expect(detail).toContain("Consumer groups share the service's threads");
     expect(fix).toBeNull();
   });
   /** Two groups on one service of a Kafka topic. */
@@ -57,36 +56,51 @@ describe("a service whose threads a hot key shares with another group", () => {
     return d;
   };
   const show = (d: ReturnType<typeof two>) => capacityView(d, freePlaySimulation(d, emptyInputs()));
-  it("says to spread the key when the hot partition alone is too much for a reader", () => {
+  const CLAIM = "More partitions or replicas won't be enough: spread the key, or make the reader faster.";
+  it("says that no count is enough when the key alone fills a reader, and it isn't", () => {
     const d = two(6, 0.4, 25, { replicas: 6 });
     const { detail, fix } = show(d);
-    expect(detail).toContain("Spread the key, or make the reader faster.");
-    expect(detail).not.toMatch(/replicas|own service/);
+    expect(detail).toContain("its reader gets 13/s. A free reader can take 10/s.");
+    expect(detail).toContain(CLAIM);
     expect(fix).toBeNull();
-    expect(analyzeCapacity(d).suggestion).toContain("Spread the key, or make the reader faster.");
-    // A service for each group, with plenty of replicas, wouldn't do.
-    const split = two(6, 0.4, 25, { replicas: 24 });
-    split.nodes.push({ ...structuredClone(split.nodes[2]), id: "own" });
-    split.edges.at(-1)!.to = "own";
-    expect(lag(split, 120)).toBeGreaterThan(200);
-    // Either of what it says does, as far as the key goes.
-    d.nodes[1].props!.hotKeyShare = 0.1;
-    expect(show(d).detail).not.toContain("Spread the key");
-  });
-  it("asks for partitions when each has too much, as spreading a small key would do nothing", () => {
-    const d = two(6, 0.05, 90, { replicas: 8 });
-    expect(show(d).detail).toContain("Add partitions, with a reader for each, or make the reader faster.");
-    expect(analyzeCapacity(d).suggestion).toContain("Add partitions, with a reader for each");
-    // The key alone is too much here, and partitions wouldn't help.
-    d.nodes[1].props!.hotKeyShare = 0.2;
-    expect(show(d).detail).toContain("Spread the key");
-  });
-  it("says so of one group as well", () => {
-    const d = two(6, 0.4, 25, { replicas: 6 });
     d.edges.pop();
-    expect(show(d).detail).toContain("Spread the key, or make the reader faster.");
-    d.nodes[0].props!.ratePerSec = 19;
-    expect(show(d).detail).not.toContain("Spread the key");
+    d.nodes[0].props!.ratePerSec = 30;
+    expect(show(d).detail).toContain(CLAIM);
+    for (const count of [6, 24, 200]) {
+      d.nodes[1].props!.partitions = d.nodes[2].props!.replicas = count;
+      expect(lag(d, 120)).toBeGreaterThan(200);
+    }
+  });
+  it("says so of four partitions of which only one has too much, and of no less than a full key", () => {
+    const at = (rate: number) => {
+      const d = two(4, 0.2, rate, { replicas: 4 });
+      d.edges.pop();
+      return show(d).detail;
+    };
+    expect(at(50)).toContain(CLAIM);
+    expect(at(42)).toContain("its reader gets 17/s. A free reader can take 10/s.");
+    expect(at(42)).toContain("can help. Often it takes more than one");
+    expect(at(42)).not.toMatch(/each partition|won't be enough/i);
+  });
+  it("prefers nothing where a topic and a queue share threads", () => {
+    const d = world(
+      { partitions: 6, hotKeyShare: 0.4 },
+      [{ props: { latencyMs: 100, concurrency: 2, replicas: 4 } }],
+      36,
+    );
+    d.nodes.push(
+      { ...structuredClone(d.nodes[1]), id: "queue", stencil: "aws.sqs", label: "Jobs", props: {} },
+      { ...structuredClone(d.nodes[0]), id: "jobs", props: { ratePerSec: 6 } },
+    );
+    d.edges.push({ id: "in-2", from: "jobs", to: "queue" }, { id: "to-2", from: "queue", to: "reader" });
+    const { detail, fix } = show(d);
+    expect(detail).toContain("its reader gets 18/s. A free reader can take 20/s.");
+    expect(detail).toMatch(/more replicas, or a service for each group can help\. Often it takes more than one/);
+    expect(fix).toBeNull();
+    expect(lag(d, 300)).toBeGreaterThan(200);
+    // Here replicas are what does it, and a service for each group isn't enough.
+    d.nodes[2].props!.replicas = 6;
+    expect(lag(d, 300)).toBeLessThan(40);
   });
   it("measures an autoscaled service at the fleet that may be running", () => {
     const autoscaling = hpaLesson();

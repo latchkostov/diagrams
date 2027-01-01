@@ -261,7 +261,13 @@ describe("Show capacity with a hot key", () => {
       readers: { reader: expect.closeTo(80, 6) },
     });
     expect(connections["to-reader"]).toBeCloseTo(120, 6);
-    expect(suggestion).toContain("50% of the messages");
+    expect(nodes.topic.hotRead).toEqual({
+      topic: "topic",
+      gets: expect.closeTo(60, 6),
+      takes: expect.closeTo(40, 6),
+      keyFull: true,
+    });
+    expect(suggestion).toContain("more partitions or replicas won't be enough");
   });
 
   it("sends each service what its partitions get", () => {

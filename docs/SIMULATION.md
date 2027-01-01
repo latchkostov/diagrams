@@ -462,25 +462,23 @@ earlier revision, ignores it. Without it a group keeps the one line it always ha
   its order. A message's number and the topic's edits decide its partition alone, so all groups always agree.
 
 **Show capacity** (`src/sim/hotKeys.ts`, `hotLimit` in `src/sim/capacity.ts`): a topic takes no more than its busiest
-reader can follow, which is one reader's rate divided by its part of the messages. With 6 readers of 40/s and a 40% key
-that is 40 ÷ 50% = 80/s, not 240/s. Each service is sent what its partitions get. When that reader is full, the advice
-comes from the same sums with other counts: more instances if that is enough, more partitions as well if it takes both,
-and otherwise, or if it takes more than ten times as many, to spread the key. It's the smallest count that keeps up in
-every group that the service reads the topic for, and the sums are run again with it before it's given. With CPU settings, reader n of every topic and group that a service reads works on its
-replica n, so hot partitions of several meet on one: their work there is added up, with an even part of everything else
-the service does. When a service reads for
-several groups and one of them has a hot key, they share its threads, and the key's reader can find them taken before the
-service is full. The sums don't know how far: from 80% (`MAY_LAG`) Show capacity, Monthly use and the report say that it
-may not keep up, and nothing gives a number of replicas. An autoscaled service is measured here at the smallest fleet it may
-run on, its minimum, unless playback knows how many are ready: nobody can promise that it grows in time. One place decides
-what helps then (`remedy` on a node's capacity), and Show capacity, the report and the fix only word or obey it.
-`spread` (the key) and `partitions` (add some, with a reader for each) are when one partition alone is more than a
-reader with nothing else to do can take; then neither replicas nor a service for each group is enough, and it's said
-of one group too. It's the key when the partition would fit without it, or when the key alone is too much. `split` is
-a service for each group, from where on the sums are exact again. The same limit keeps the one-click fix and the
-scaling planner from offering instances or partitions that wouldn't help, and lets Monthly use say that a reader gets
-more than it can handle while the service
-as a whole has room.
+reader can follow, which is one reader's rate divided by its part of the messages. With 6 readers of 40/s and a 40%
+key that is 40 ÷ 50% = 80/s, not 240/s. Each service is sent what its partitions get. With CPU settings, reader n of
+every topic and group that a service reads works on its replica n, so hot partitions of several meet on one: their
+work there is added up, with an even part of everything else the service does. When a service reads for several groups
+and one of them has a hot key, they share its threads, and the key's reader can find them taken before the service is
+full. The sums don't know how far: from 80% (`MAY_LAG`) Show capacity, Monthly use and the report say that it may not
+keep up. An autoscaled service is measured here at the smallest fleet it may run on, its minimum, unless playback
+knows how many are ready: nobody can promise that it grows in time.
+
+What to do about it isn't decided, because the sums can't tell what is enough. Show capacity and the report say what
+they do know (`hotRead`): what the reader of the busiest partition gets from it, what a free reader can take, and
+whether groups share the threads. One thing is certain: a key that alone is as much as a free reader can take stays
+too much with any number of partitions and replicas, so it has to be spread, or the reader made faster. Otherwise they
+only name what can help, without an order or a number, and there's no one-click fix beside it. When several services
+read for the same group, it gives no such numbers, as the partition may go to any of them. The same limit keeps the
+one-click fix and the scaling planner from offering instances or partitions that wouldn't help, and lets Monthly use
+say that a reader gets more than it can handle while the service as a whole has room.
 
 Not modelled: several hot keys, a pause while a group rebalances, KEDA's option to count only partitions with lag, and
 what one partition can take in.

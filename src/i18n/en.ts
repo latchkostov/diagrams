@@ -8715,13 +8715,15 @@ const en = {
   "capacityView.busyDetail": "{text}. Still some headroom.",
   "capacityView.mayLag": "{name} may not keep up",
   // A service reads for several consumer groups. Lag: messages that wait to be read.
-  "capacityView.sharedThreads":
-    "Consumer groups share its threads, so one may fall behind before it's full. Give each group its own service.",
-  // Messages with the same key all go to one partition, which one reader reads.
-  "capacityView.spreadKey":
-    "One partition gets more than one reader can take. Spread the key, or make the reader faster.",
-  "capacityView.addPartitions":
-    "Each partition gets more than one reader can take. Add partitions, with a reader for each, or make the reader faster.",
+  "capacityView.sharedThreads": "Consumer groups share the service's threads, so one may fall behind before it's full.",
+  // Messages with the same key all go to one partition, which one reader reads. Rates like "18/s".
+  "capacityView.hotRead":
+    "From the busiest partition of {topic} its reader gets {gets}. A free reader can take {takes}.",
+  "capacityView.keyFull": "More partitions or replicas won't be enough: spread the key, or make the reader faster.",
+  "capacityView.hotKeyHelp":
+    "Spreading the key, a faster reader, or more partitions with readers for them can help. Often it takes more than one: try it in the simulation.",
+  "capacityView.hotKeyHelpShared":
+    "Spreading the key, a faster reader, more partitions with readers for them, more replicas, or a service for each group can help. Often it takes more than one: try it in the simulation.",
   "capacityView.healthy": "Healthy: every service has headroom",
   "capacityView.busiest": "Busiest: {name} at {text}",
   // Messages go round in a circle, so the numbers never settled.
