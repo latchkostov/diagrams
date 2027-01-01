@@ -4,7 +4,7 @@ import type { DiagramFile, Simulation } from "../../model/types";
 import { propertyRuns, propertyTimeout } from "../../test/fastCheck";
 import { plainly, type Claim, type PlainReading } from "../../test/plainTraffic";
 import { random } from "../../test/randomSystems";
-import { randomTraffic, TWISTED } from "../../test/randomTraffic";
+import { randomTraffic, TAILED, TWISTED } from "../../test/randomTraffic";
 import { answerOf, levelsFor, nextRun, verdictOf, type Level, type Reading, type TryPlan } from "./plan";
 import { planTry, playLevel, simulationAt } from "./play";
 import { aboutWords, tryWords } from "./words";
@@ -56,6 +56,8 @@ const FOUND = [
 ];
 /** Wrong as well, in diagrams with what got past both judges: see randomTraffic's twist(). */
 const FOUND_TWISTED = [50001, 50048, 50071, 50095, 50104, 50106, 50109, 50154, 50157, 50161, 50244, 50277, 50715];
+/** And in diagrams with a call that some answers are too late for: see its tail(). */
+const FOUND_TAILED: number[] = [];
 /** The same with six times the traffic. */
 const FOUND_BUSY = [54, 10225];
 /** And these with eight times the traffic, and several messages a dot. */
@@ -98,6 +100,13 @@ it(
   },
 );
 
+it("nor where some answers are late by chance", { timeout: propertyTimeout(60_000) }, async ({ annotate }) => {
+  const found = FOUND_TAILED.flatMap((seed) => judge(seed, 1, 1));
+  const all = numbers(10, TAILED + 1000).flatMap((seed) => judge(seed, 1, 1));
+  await annotate(shares(all));
+  expect(wrongOf([...found, ...all])).toEqual([]);
+});
+
 it("nor where a dot is several messages", { timeout: propertyTimeout(60_000) }, async ({ annotate }) => {
   const seeds = [...FOUND_COARSE, ...FOLLOWED];
   const all = seeds.flatMap((seed) => [...judge(seed, 8, 6), ...judge(seed, 8, 2, 1)]);
@@ -106,7 +115,7 @@ it("nor where a dot is several messages", { timeout: propertyTimeout(60_000) }, 
   expect(all.filter((j) => j.plain && !unclear(j)).length).toBeGreaterThan(20);
 });
 
-it("has a plain judge that contradicts the wrong answers of the fourth review", () => {
+it("has a plain judge that contradicts the wrong answers of two reviews", () => {
   const at = (id: string, stencil: string, props = {}) => ({ id, stencil, label: id, x: 0, y: 0, props });
   const api = (props: object) => at("api", "generic.external-api", { latencyMs: 50, api: props });
   const few = (burst: number) => ({
@@ -118,6 +127,13 @@ it("has a plain judge that contradicts the wrong answers of the fourth review", 
     to,
     kind,
     props,
+  });
+  // It answers in 50 to 150 ms, and one in ten is too late.
+  const varies = at("api", "service.go", { replicas: 1, jitter: 0.5, concurrency: 100, latencyMs: 100 });
+  const close = way("in", "api", "sync", { travelMs: 10, caller: { deadlineMs: 160 } });
+  const slowly = (ratePerSec: number) => ({
+    durationMs: 100_000,
+    traffic: [{ id: "t", node: "in", shape: { kind: "constant", ratePerSec, durationMs: 100_000 } }],
   });
   const late = way("in", "api", "sync", { caller: { deadlineMs: 300 } });
   const burst = (node: string, count: number, spreadMs = 0) => ({
@@ -154,6 +170,8 @@ it("has a plain judge that contradicts the wrong answers of the fourth review", 
       [late],
       { traffic: [rate] },
     ],
+    ["sometimes too late", "fails", "p4-w4", [varies], [close], slowly(2)],
+    ["sometimes too late, but not one of a few", "holds", "p4-w4", [varies], [close], slowly(0.1)],
   ];
   for (const [name, said, revision, nodes, edges, more] of cases) {
     const diagram = {
@@ -169,7 +187,7 @@ it("has a plain judge that contradicts the wrong answers of the fourth review", 
 });
 
 it("plays random diagrams that the app would open", () => {
-  for (const from of [1, TWISTED])
+  for (const from of [1, TWISTED, TAILED])
     for (let seed = from; seed < from + 100; seed++)
       expect(validateDiagram(randomTraffic(seed).diagram).ok, `${seed}`).toBe(true);
 });
@@ -187,7 +205,6 @@ it("says nothing in words that its runs don't say", () => {
     base: { id: "s", title: "S", traffic: [] },
     own: false,
     ...levelsFor(1),
-    peak: 1,
     judged: [0],
     exact: [],
     fromMs: 0,

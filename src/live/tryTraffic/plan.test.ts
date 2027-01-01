@@ -19,7 +19,6 @@ const plan = (current = 1, over: Partial<TryPlan> = {}): TryPlan => ({
   base,
   own: true,
   ...levelsFor(current),
-  peak: 100,
   judged: [],
   exact: [],
   fromMs: 15_000,

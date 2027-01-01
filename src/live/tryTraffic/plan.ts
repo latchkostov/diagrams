@@ -44,6 +44,8 @@ export type Unsure =
   | { why: "lost"; node: string; count: number; total: number; few?: true }
   /** Some were, and `itself` fails some at any traffic, or loses as many when they are sent one at a time. */
   | { why: "anyway"; node: string; count: number; total: number; itself: string }
+  /** Nothing was lost, but some of what gets there is at any traffic, and too little was played to show it. */
+  | { why: "lucky"; node: string }
   /** Nothing was lost, but some were answered with a fallback there. */
   | { why: "fallback"; node: string }
   /** More was under way at the end than in the middle, and it hadn't plainly piled up. */
@@ -102,6 +104,8 @@ export interface Reading {
   scale: number;
   /** 0: it wasn't played at all. */
   playedMs: number;
+  /** The most real messages it sent in any one second, batches too. */
+  busiest?: number;
 }
 
 /** What is played: the same for every level but its traffic. */
@@ -112,8 +116,6 @@ export interface TryPlan {
   /** Traffic multipliers, lowest first, and the one the panel has now. */
   levels: readonly number[];
   start: number;
-  /** All sources together at 1×, at their busiest, msg/s. 0: it only sends single batches. */
-  peak: number;
   /** What decides: these expectations, by their place, or without any, whether anything is lost or piles up. */
   judged: number[];
   /** Labels of expectations about exact amounts, which other traffic changes by itself. */
@@ -178,7 +180,10 @@ const needsMore = (plan: TryPlan, r: Reading) =>
   !r.unsure && plan.judged.length > 0 && r.missed.length > 0 && r.missed.every((m) => m.more);
 /** Whether less traffic would say no more: a source sent too little to be judged, or something fails at any traffic. */
 const tooLittle = ({ unsure, scale }: Reading) =>
-  unsure?.why === "none" || unsure?.why === "anyway" || (unsure?.why === "few" && scale === 1);
+  unsure?.why === "none" ||
+  unsure?.why === "anyway" ||
+  unsure?.why === "lucky" ||
+  (unsure?.why === "few" && scale === 1);
 /** Whether nothing at all says that it was too much. */
 const notTooMuch = (plan: TryPlan, r: Reading) => tooLittle(r) || needsMore(plan, r);
 

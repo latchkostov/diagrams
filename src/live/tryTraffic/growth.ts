@@ -32,9 +32,9 @@ export function isSteady(
   return most(all, b, endMs) <= usual + FEW + slack(usual);
 }
 
-/** Since when something grew, and whether there was about as much of it as ever when the traffic ended. */
+/** It grew from so much, and whether there was about as much of it as ever when the traffic ended. */
 interface Growth {
-  atMs: number;
+  first: number;
   on: boolean;
 }
 
@@ -53,6 +53,21 @@ export function growth(all: readonly Amount[], fromMs: number, endMs: number): G
   }
   const first = least[0];
   if (least.some((low, i) => i && low <= least[i - 1]) || end <= first + FEW) return undefined;
-  const atMs = all.reduce((at, r) => (r.at <= endMs && r.left <= first ? r.at : at), 0);
-  return { atMs, on: end >= most(all, 0, endMs) - FEW };
+  return { first, on: end >= most(all, 0, endMs) - FEW };
+}
+
+/** What waited somewhere, each time that changed. */
+export type Changes = { at: number; left: number }[];
+/** How much it was at a moment. */
+export const leftAt = (changes: Changes, ms: number) => changes.reduce((left, c) => (c.at <= ms ? c.left : left), 0);
+/** Since when it was more than that, up to a moment. */
+export function aboveSince(changes: Changes, level: number, endMs: number): number {
+  let since = 0;
+  let above = false;
+  for (const { at, left } of changes) {
+    if (at > endMs) break;
+    if (left > level && !above) since = at;
+    above = left > level;
+  }
+  return since;
 }

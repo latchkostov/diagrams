@@ -55,6 +55,7 @@ The first row that fits decides.
 | … all are met                                                                                           | Holds           |
 | **Without:** over 1% of a component's messages were lost because of the traffic, or work kept piling up | Doesn't hold ³  |
 | … any other loss: fewer than that, or about as many as when they are sent one at a time, or unknown     | Couldn't tell   |
+| … nothing was lost, but too few were sent to show what is lost at any traffic                           | Couldn't tell   |
 | … nothing was lost, but a caller answered with a fallback                                               | Couldn't tell   |
 | … work piled up for a while, or something was still waiting in the end                                  | Couldn't tell   |
 | … everything got done                                                                                   | Holds           |
@@ -63,16 +64,21 @@ The first row that fits decides.
 ² Unless each dot is one message and something did give way: that happened, however little another source sent.
 ³ Couldn't tell, when replicas were still being added at the end, or the simulation takes something down or changes it itself.
 
-- **Because of the traffic:** it takes three dots and 1% of what reached that component, and clearly more than at the lightest
-  load. For that, a separate run sends up to 20 messages of each kind **one at a time**, and gives rate limits time to fill up
-  again (a minute at most). The share that is lost even then has to be exceeded by 1% and as much again. It's only played when
-  something was lost, once for all levels. If it explains the loss, the answer names the component that fails by itself.
-  Where something has a failure rate, or refuses a message for what it is, only limits and late answers count.
+- **Because of the traffic:** three things have to be true. It's at least three dots and 1% of what reached that component.
+  Something was asked too much just then, there or at what it depends on: work waited for a slot, a connection or the
+  processor, a limit turned some away, or a breaker was open. (Just then: up to the longest deadline and a second before.) And
+  it's clearly more than at the lightest load. For that, a separate run sends up to 400 messages **one at a time**, in the
+  proportions of the simulation and with its seed, and gives rate limits time to fill up again (a minute at most). Both shares
+  have a range that the true one is in, 99 times in a hundred; the ranges mustn't overlap. Where the separate run gets to only a
+  few messages, its range is wide, and it can't be told. If it explains the loss, the answer names the component that fails by
+  itself. Where something has a failure rate, or refuses a message for what it is, only limits and late answers count.
+- **Nothing lost may be luck.** Where one at a time some are lost, a run that lost none only holds if it had enough messages to
+  show it, by the same ranges. Of twenty messages none may be late although one in ten usually is.
 - **Piling up:** the time that is judged has four parts. The least that waited has to be higher in each than in the one
   before. Each group of consumers is judged by itself. Queues nobody reads, dead-letter queues and monitoring don't count.
 - **Expectations** are read by themselves at every step, each by its own number, by their place in the list. A share or a time
   that is 0 counts, when there was something to take it from.
-- **First to give way** is measured to the 10 ms step, and for a backlog to the reading. Only what lost something in the end is
+- **First to give way** is measured to the 10 ms step, and how much waited is read just as the traffic ends. Only what lost something in the end is
   named, and what made it: an API that refused calls which all succeeded at the next try isn't. What is seen after the run was
   over is given as the time since the traffic ended. Of components at the same moment, one
   that called another only followed it. If more than one is left, all are named.
@@ -92,13 +98,14 @@ Four reviews found wrong answers, and each rule against one of them left room fo
 on for a minute after the last planned message. It follows each message's own journey and looks for the end it should have
 come to, behind a topic in each group of consumers, and takes no counter of losses from the engine. It chooses and judges the
 expectations by itself. Where a simulation takes something down or has failure rates, it plays once more without them, to see
-whose fault it was; where messages were lost without that, it sends six of each, far apart, to see whether as many are lost then.
+whose fault it was; where messages were lost without that, it sends about a hundred, far apart, to see whether as many are lost then. If nothing
+ever waited and nothing was turned away, it doesn't accept "doesn't hold" at all.
 
 `judge.property.test.ts` plays random small diagrams with random timelines (batches at the first and the last moment, work sent
 straight to a service, shutdowns, quotas, queues, retries, topics with groups, expectations due at any time). A second kind has
 what got past both judges once: APIs that fail by themselves or take a few requests a minute, called, pushed to, or behind a
 broker, or several of these at once; batches planned after a quiet time or beyond the end; and planning revisions back to
-`p2`. **Not one single run may say the opposite of the plain judge.** "Couldn't tell" is counted too: how often it's said, and how
+`p2`. A third kind has a call that some answers are too late for by chance, for a short or a long time. **Not one single run may say the opposite of the plain judge.** "Couldn't tell" is counted too: how often it's said, and how
 often although the plain judge has no doubt. Both have a limit, and the test report shows them.
 
 Against the judge as it was at its fourth review, the second kind finds a wrong verdict in 9 of 298 single runs. With the rules above, no single run was wrong over 3,000 small diagrams of the

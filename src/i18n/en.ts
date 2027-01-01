@@ -8924,6 +8924,8 @@ const en = {
     "At {traffic}, {name} lost {count, number} of {total, number} messages. That doesn't prove that there was too much traffic, but it isn't holding either.",
   "tryTraffic.unsure.anyway":
     "At {traffic}, {name} lost {count, number} of {total, number} messages. {itself} fails some messages by itself, with any traffic, so that may not be the traffic's doing.",
+  "tryTraffic.unsure.lucky":
+    "At {traffic}, nothing was lost, but {name} loses some messages at any traffic, and too few were sent to show it.",
   // A fallback is the answer that a caller gives when its own call failed.
   "tryTraffic.unsure.fallback":
     "At {traffic}, nothing was lost, but {name} answered some requests with a fallback. Add an expectation that says whether that's good enough.",
@@ -9001,10 +9003,9 @@ const en = {
   "tryTraffic.level.unclear": "{traffic}: couldn't tell",
   "tryTraffic.about.own": "Played with the diagram's own rates. All sources rise together.",
   "tryTraffic.about.saved": "Played “{simulation}” whole, with its stages. All sources rise together.",
-  // {rate} is a number of messages per second.
-  "tryTraffic.about.peak": "1× is {rate} messages/s at its busiest.",
-  "tryTraffic.about.peaks":
-    "At 1×, the sources' own peaks add up to {rate} messages/s. They needn't be at the same time.",
+  // {traffic} is the setting in use, like 1×.
+  "tryTraffic.about.busiest":
+    "{count, plural, one {At {traffic}, # message was sent in the busiest second.} other {At {traffic}, # messages were sent in the busiest second.}}",
   "tryTraffic.about.warm":
     "The first {seconds} s of each run, while traffic climbs and settles, don't count against it.",
   "tryTraffic.about.warmScaling":

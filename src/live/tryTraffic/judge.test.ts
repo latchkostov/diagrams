@@ -3,13 +3,15 @@ import { validateDiagram } from "../../interop/native";
 import type { DiagramFile, DiagramNode, Expectation, Simulation, TrafficShape } from "../../model/types";
 import { cacheAsideFixture } from "../../lab/cacheAsideFixture";
 import { formatMultiplier } from "../capacityModel";
+import { createSimulationRun } from "../../sim/simulation";
 import { LiveController } from "../controller";
 import { draftProblem } from "../draftProblem";
 import { emptyInputs, freePlaySimulation } from "../playbackInputs";
-import { answerOf, verdictOf, type Level, type Reading, type TryPlan } from "./plan";
+import { answerOf, verdictOf, type Level, type Reading, type Sign, type TryPlan } from "./plan";
 import { planTry, playLevel, simulationAt } from "./play";
+import { shareRange } from "./alone";
 import { searchTraffic, type TryOptions } from "./search";
-import { shown, tryWords } from "./words";
+import { aboutWords, shown, tryWords } from "./words";
 
 // What may pass for an answer: each case here once got a wrong one. Every diagram's right answer can be worked out by
 // hand; the sums are in the comments.
@@ -454,8 +456,10 @@ it("counts work sent straight to a component among what reached it", () => {
       timeline: [{ atMs: 10, action: { do: "inject", node: "api", count } }],
     }).signs;
   expect(inject(300)).toEqual([]);
-  expect(inject(301)).toMatchObject([{ node: "api", what: "refused", count: 4 }]);
-  expect(inject(301)[0].share).toBeCloseTo(4 / 301, 6);
+  // Four of 301 may be chance. 33 of 330 isn't.
+  expect(inject(301)).toEqual([]);
+  expect(inject(330)).toMatchObject([{ node: "api", what: "refused", count: 33 }]);
+  expect(inject(330)[0].share).toBeCloseTo(33 / 330, 6);
 });
 
 const one = diagram([source("in"), worker("api", 1, 100)], [["in", "api"]], true);
@@ -1018,4 +1022,129 @@ it("judges a batch at the end like one at the start", () => {
     expect(reading).toMatchObject({ signs: [], missed: [], playedMs: 10_000 });
     expect(reading.unsure).toBeUndefined();
   }
+});
+
+/** It answers in 50 to 150 ms, and the caller has 140 ms for that after the way there and back: one in ten is late. */
+const late = (slots = 100) =>
+  diagram(
+    [source("in"), worker("api", slots, 100, { jitter: 0.5 })],
+    [["in", "api", { travelMs: 10, caller: { deadlineMs: 160 } }]],
+    true,
+  );
+
+it("doesn't take ordinary variation for too much traffic, nor its absence in a few messages for holding", () => {
+  const sim = saved([["in", constant(2, 100_000)]], { seed: 8, durationMs: 100_000 });
+  const found = search(late(), sim);
+  expect(found).toMatchObject({ holds: undefined, fails: undefined });
+  const why = (traffic: number) => found.level(traffic).map((r) => r?.unsure);
+  for (const traffic of [1, 10]) expect(why(traffic)[0]).toMatchObject({ why: "anyway", node: "in", itself: "in" });
+  // Twenty messages: none may be late.
+  const few = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => playOnce(late(), { ...sim, seed, multipliers: { traffic: 0.1 } }));
+  for (const { signs, unsure } of few) {
+    expect(signs).toEqual([]);
+    expect(["anyway", "lucky"]).toContain(unsure?.why);
+  }
+  const lucky = few.find((r) => r.unsure?.why === "lucky")!;
+  expect(lucky.unsure).toEqual({ why: "lucky", node: "in" });
+  const plan = planTry(late(), sim, false)!;
+  const { lines } = tryWords(
+    { status: "done", plan, played: new Map([[plan.start, [lucky, undefined]]]) },
+    (id) => id,
+    () => false,
+    undefined,
+  );
+  expect(shown({ status: "done", plan, played: new Map([[plan.start, [lucky, undefined]]]) })).toBeDefined();
+  expect(lines.join(" ")).toMatch(/nothing was lost, but .*in.* loses some messages at any traffic/);
+});
+
+it("still sees that it's too much where some answers are late anyway", () => {
+  // One slot does ten a second.
+  const sim = saved([["in", constant(2, 100_000)]], { seed: 8, durationMs: 100_000, multipliers: { traffic: 10 } });
+  expect(playOnce(late(1), sim)).toMatchObject({
+    signs: expect.arrayContaining([expect.objectContaining({ node: "in" })]),
+  });
+  expect(playOnce(late(1), sim).unsure).toBeUndefined();
+});
+
+it.each([
+  [0, 400, 0, 0.0164],
+  [20, 400, 0.0284, 0.0864],
+  [400, 400, 0.983, 1],
+  [0, 20, 0, 0.25],
+])("knows how much %i of %i can say", (count, total, low, high) => {
+  const range = shareRange(count, total);
+  expect(range.low).toBeCloseTo(low, 2);
+  expect(range.high).toBeCloseTo(high, 2);
+});
+
+it("says how much waited just as the traffic ended, and since when to the step", () => {
+  // 20/s for 10 s, and 100 more 50 ms before the end; one at a time, 100 ms each.
+  const one = diagram([source("in"), worker("api", 1, 100)], [["in", "api", { travelMs: 10 }]], true);
+  const sim = saved([["in", constant(20, 10_000)]], {
+    seed: 86291,
+    durationMs: 10_000,
+    timeline: [{ atMs: 9950, action: { do: "inject", node: "in", count: 100 } }],
+  });
+  for (const traffic of [0.6, 1, 1.5]) {
+    const at = { ...sim, multipliers: { traffic } };
+    const run = createSimulationRun(one, at);
+    const waited: number[] = [0];
+    while (!run.state().done) {
+      run.step(10);
+      waited.push(run.engine.measure({ node: "api", field: "backlog" })!);
+    }
+    const [sign] = playOnce(one, at).signs;
+    expect(sign).toMatchObject({ node: "api", what: "waiting", count: waited[1000] });
+    if (traffic === 0.6) expect(sign.count).toBe(79);
+    // It never was less again.
+    const before = waited[sign.atMs / 10 - 1];
+    expect(waited[sign.atMs / 10]).toBeGreaterThan(before);
+    expect(Math.min(...waited.slice(sign.atMs / 10, 1001))).toBeGreaterThan(before);
+  }
+});
+
+it("counts everything that was sent in the busiest second, batches too", () => {
+  const sim = saved([["in", constant(2, 10_000)]], {
+    durationMs: 10_000,
+    timeline: [{ atMs: 5000, action: { do: "inject", node: "in", count: 100, spreadMs: 1000 } }],
+  });
+  const d = diagram([source("in"), worker("api", 50, 10)], [["in", "api"]], true);
+  // By the journeys of the messages themselves.
+  const run = createSimulationRun(d, sim);
+  run.engine.tracer.setHistory(1000);
+  run.restart();
+  while (!run.state().done) run.step(10);
+  const starts = run.engine.tracer.recent().map((m) => m.startedAt);
+  const most = Math.max(...starts.map((from) => starts.filter((at) => at >= from && at < from + 1000).length));
+  expect(most).toBeGreaterThan(100);
+  const reading = playOnce(d, sim);
+  expect(reading.busiest).toBe(most);
+  expect(playOnce(d, { ...sim, timeline: [] }).busiest).toBe(2);
+  const found = search(d, sim);
+  expect(aboutWords({ status: "done", ...found }, "S").join(" ")).toContain(
+    `${most} messages were sent in the busiest second`,
+  );
+});
+
+it("rounds no number to what it isn't", () => {
+  const sim = saved([["in", constant(2, 10_000)]], { durationMs: 10_000 });
+  const plan = planTry(late(), sim, false)!;
+  const says = (sign: Partial<Sign>, reading: Partial<Reading> = {}) => {
+    const signs: Sign[] = [{ node: "in", what: "lost", atMs: 5000, count: 5, share: 0.5, ...sign }];
+    const one: Reading = { signs, missed: [], scale: 1, playedMs: 10_000, ...reading };
+    const view = { status: "done" as const, plan, played: new Map([[plan.start, [one, one]]]) };
+    const { lines } = tryWords(
+      view,
+      (id) => id,
+      () => false,
+      undefined,
+    );
+    return [...lines, ...aboutWords(view, "S")].join(" ").replace(/[\u2066-\u2069]/g, "");
+  };
+  expect(says({ share: 0.012 })).toContain("1.2% of its work");
+  expect(says({ share: 0.9999 })).toContain("99.9% of its work");
+  expect(says({ share: 1 })).toContain("100% of its work");
+  expect(says({ atMs: 40 })).toContain("0.04 s into the run");
+  expect(says({ atMs: 10_010, afterMs: 10 })).toContain("0.01 s after the traffic ended");
+  expect(says({}, { scale: 2.2 })).toContain("up to 3 messages");
 });

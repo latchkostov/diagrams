@@ -17,7 +17,6 @@ const plan: TryPlan = {
   base: simulation,
   own: false,
   ...levelsFor(1),
-  peak: 10,
   judged: [],
   exact: [],
   fromMs: 0,

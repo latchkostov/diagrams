@@ -15,7 +15,6 @@ const plan: TryPlan = {
   base: { id: "s", title: "Sale", traffic: [] } as Simulation,
   own: true,
   ...levelsFor(1),
-  peak: 300,
   judged: [],
   exact: [],
   fromMs: 15_000,

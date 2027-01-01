@@ -76,6 +76,9 @@ export function createBooks(diagram: DiagramFile, { setup }: Simulation, put: Re
       {
         id: n.id,
         broker: brokerRole(role),
+        /** Its replicas have only so much processor time each, and messages take some of it. */
+        shares:
+          !!props.resources?.cpuMsPerMessage && !!(props.resources.cpuLimitMilli ?? props.resources.availableCpuMilli),
         brief: role === "processor" && props.latencyMs > 0 && props.latencyMs < BRIEF_MS,
         into,
         gets: kinds > 1 ? "mixed" : given ? "given" : called ? "called" : "read",
@@ -139,6 +142,15 @@ export function createBooks(diagram: DiagramFile, { setup }: Simulation, put: Re
           found.add(e.to);
     return found;
   };
-  return { topology, nodes, calls, callIds, read, underWay, behind, itself: () => itself };
+  /** All that a component calls or, for a broker, that reads from it, and what those call. */
+  const dependsOn = (id: string, found = new Set<string>()): Set<string> => {
+    for (const e of brokerRole(roles.get(id)!) ? topology.edges : calls)
+      if (e.from === id && !found.has(e.to)) {
+        found.add(e.to);
+        dependsOn(e.to, found);
+      }
+    return found;
+  };
+  return { topology, nodes, calls, callIds, read, underWay, behind, dependsOn, itself: () => itself };
 }
 export type Books = ReturnType<typeof createBooks>;

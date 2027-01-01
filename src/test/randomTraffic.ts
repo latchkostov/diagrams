@@ -22,6 +22,9 @@ export interface RandomTraffic {
 /** From this number on, diagrams also have what got past both judges once: see twist(). */
 export const TWISTED = 50_000;
 
+/** And from this one, diagrams have a call that some answers are too late for, whatever the traffic. */
+export const TAILED = 60_000;
+
 /** `busy`: so many times the traffic, and most limits with it. */
 export function randomTraffic(seed: number, busy = 1): RandomTraffic {
   const next = random(seed * 7919 + 1);
@@ -221,6 +224,7 @@ export function randomTraffic(seed: number, busy = 1): RandomTraffic {
       multipliers: { traffic: pick([0.5, 1, 1, 2, 4]) },
     },
   };
+  if (seed >= TAILED) return tail(made, random(seed * 104_729 + 7));
   return seed >= TWISTED ? twist(made, random(seed * 104_729 + 7)) : made;
 }
 
@@ -280,5 +284,21 @@ function twist({ diagram, simulation }: RandomTraffic, next: () => number): Rand
   // Sometimes that is all there is.
   if (simulation.timeline?.length && next() < 0.3) simulation.traffic = [];
   diagram.planning = { revision: pick(["p2", "p3-w1", "p4", "p4-w2", "p4-w3", "p4-w4"] as const) };
+  return { diagram, simulation };
+}
+
+/** A service whose time varies, called with a deadline that is somewhere in that, for a short or a long time. */
+function tail({ diagram, simulation }: RandomTraffic, next: () => number): RandomTraffic {
+  const pick = <T>(of: readonly T[]): T => of[Math.floor(next() * of.length)];
+  diagram.nodes.push(
+    node("slow", "service.go", { replicas: 1, jitter: 0.5, latencyMs: 100, concurrency: pick([2, 10, 100]) }),
+  );
+  const deadlineMs = pick([130, 150, 160, 165, 200]);
+  diagram.edges.push(edge(pick(["in0", "front"]), "slow", "sync", { travelMs: 10, caller: { deadlineMs } }));
+  if (next() < 0.5) {
+    const longer = pick([3, 8]);
+    for (const { shape } of simulation.traffic) if (shape.kind === "constant") shape.durationMs *= longer;
+    if (simulation.durationMs) simulation.durationMs *= longer;
+  }
   return { diagram, simulation };
 }

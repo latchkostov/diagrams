@@ -23,19 +23,27 @@ type Done = Extract<TryView, { status: "done" }>;
 /** What a component is called, with the collapsed boundary it's in. */
 export type NameOf = (id: string) => string;
 
-const seconds = (ms: number) => isolate(formatNumber(ms / 1000, { maximumFractionDigits: 1 }));
-const percent = (share: number) => isolate(formatNumber(share, { style: "percent" }));
+/** What is shorter than a tenth of one isn't rounded to it: the engine's steps are 10 ms. */
+const seconds = (ms: number) => isolate(formatNumber(ms / 1000, { maximumFractionDigits: ms < 100 ? 2 : 1 }));
+/** Never rounded up to all of it, and small ones with a decimal. */
+const percent = (share: number) =>
+  isolate(
+    formatNumber(share < 1 ? Math.min(share, 0.999) : 1, {
+      style: "percent",
+      maximumFractionDigits: share < 0.1 || share > 0.99 ? 1 : 0,
+    }),
+  );
 const levelOf = (view: Done, i: number) => isolate(multiplierText(view.plan.levels[i]));
 
 const firstAlone = (name: string, { atMs, afterMs }: Sign) =>
   afterMs !== undefined
-    ? t("tryTraffic.firstAfter", { name, seconds: seconds(Math.max(100, afterMs)) })
+    ? t("tryTraffic.firstAfter", { name, seconds: seconds(afterMs) })
     : atMs
       ? t("tryTraffic.first", { name, seconds: seconds(atMs) })
       : t("tryTraffic.firstAtOnce", { name });
 const firstTogether = (names: string, { atMs, afterMs }: Sign) =>
   afterMs !== undefined
-    ? t("tryTraffic.firstTogetherAfter", { names, seconds: seconds(Math.max(100, afterMs)) })
+    ? t("tryTraffic.firstTogetherAfter", { names, seconds: seconds(afterMs) })
     : t("tryTraffic.firstTogether", { names, seconds: seconds(atMs) });
 
 /** How one component gave way. */
@@ -96,6 +104,8 @@ function doubt(unsure: Unsure, traffic: string, name: NameOf): string {
         return t("tryTraffic.unsure.anyway", { ...what, itself: isolate(name(unsure.itself)) });
       return unsure.few ? t("tryTraffic.unsure.lostFew", what) : t("tryTraffic.unsure.lost", what);
     }
+    case "lucky":
+      return t("tryTraffic.unsure.lucky", { traffic, name: isolate(name(unsure.node)) });
     case "fallback":
       return t("tryTraffic.unsure.fallback", { traffic, name: isolate(name(unsure.node)) });
     case "rising":
@@ -268,16 +278,12 @@ export function aboutWords({ plan, played }: Done, title: string | null): string
   const { holds, fails, sure } = answerOf(plan, played);
   const readings = [...played.values()].flat().filter((r): r is Reading => !!r);
   const biggest = Math.max(...readings.map((r) => r.scale));
-  const rate = isolate(formatNumber(plan.peak, { maximumFractionDigits: plan.peak < 10 ? 1 : 0 }));
+  // The setting in use is always played. One that was too big sent nothing that counts.
+  const { busiest } = numbersOf(played.get(plan.start)) ?? {};
   return [
     title === null ? t("tryTraffic.about.own") : t("tryTraffic.about.saved", { simulation: isolate(title) }),
-    ...(plan.peak > 0
-      ? [
-          // A simulation's sources can each have their peak at another time.
-          plan.own || plan.base.traffic.length === 1
-            ? t("tryTraffic.about.peak", { rate })
-            : t("tryTraffic.about.peaks", { rate }),
-        ]
+    ...(busiest
+      ? [t("tryTraffic.about.busiest", { traffic: isolate(multiplierText(plan.levels[plan.start])), count: busiest })]
       : []),
     ...(plan.own
       ? [
@@ -294,7 +300,7 @@ export function aboutWords({ plan, played }: Done, title: string | null): string
       : []),
     ...(sure && (holds ?? fails) !== undefined ? [t("tryTraffic.about.luck")] : []),
     t("tryTraffic.about.between"),
-    ...(biggest > 1 ? [t("tryTraffic.about.dots", { count: Math.round(biggest) })] : []),
+    ...(biggest > 1 ? [t("tryTraffic.about.dots", { count: Math.ceil(biggest) })] : []),
     t("tryTraffic.about.fresh"),
   ];
 }
