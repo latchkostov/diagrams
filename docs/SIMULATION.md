@@ -729,6 +729,11 @@ was)`, and is still rising (the middle and latest samples). It names the group's
   up with it") with **Inputs…**; a queue nobody reads offers **Add a consumer**. Dead-letter queues are left out:
   they keep what they get on purpose.
 
+Stampedes, retry storms and busy threads offer a fix only once a same-seed replay of the run has proven it
+(`src/live/verifyFix.ts`), with what the run measured without the change and with it, and what the change costs. Changes are
+tried smallest first. When some were replayed to the end and none worked, the callout says "No fix is proven"; when none
+could be replayed (over budget, refused), it offers **Show events** and claims nothing. In a challenge all of this is hidden.
+
 The live view shows the worst one in the callout **on its own**, while editing in live view (never presenting,
 recording, embedded or in the Lab), each cause once per run (a run is the engine's generation and simulation),
 until it's dismissed or over. A cache stampede comes back with every expiry, so its confirmed fix is offered at each
@@ -737,6 +742,20 @@ herd until it's dismissed; the fix is judged from the start of a herd seen so fa
 with its own action (over capacity, nobody reads it). Over the 16 public examples it reports nothing in free play
 but the IoT hub (which the plan calls over capacity too), and in saved stories only what they're about (an outage, a
 throttle, a rebuild).
+
+### Healthy or Needs attention
+
+`nodeProblems` (`src/live/problems.ts`) is the one verdict on a component: cards, the inspector, zoomed-out tiles and
+collapsed boundaries all ask it. It reads the current state and `HealthWindow`: the last ten simulated seconds, or twenty when
+at most three messages finished in them. What has a threshold settles once a simulated second, so no verdict flips at one:
+
+- all threads busy while work waits or a call holds one: starts at half of the window's samples, ends under a fifth;
+- retries that add load: start at 1.2 attempts a request and ten retries, end under 1.1;
+- a growing queue: ends three seconds after the growth rule last held.
+
+Settled states are part of the samples, so seeking back restores them. A message connection names what fails where it leads
+(down, lost, failed or refused messages). A topic nobody reads is no problem. Once a run is over its clock stands still, and
+the verdict says it is about the end of the run.
 
 ## Bounds
 
