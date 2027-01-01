@@ -1,25 +1,28 @@
 // @vitest-environment happy-dom
-import { ReactFlowProvider, useStoreApi } from "@xyflow/react";
+import { ReactFlowProvider } from "@xyflow/react";
 import { readFileSync } from "node:fs";
-import { act, type SetStateAction } from "react";
+import { act, type ReactElement, type ReactNode, type SetStateAction } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CameraController } from "../../canvas/camera";
-import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
 import { t } from "../../i18n";
 import { retryFailed } from "../../lib/lazyLoad";
 import type { DiagramFile } from "../../model/types";
+import { stencilRole } from "../../stencils/roles";
 import { editorHarness } from "../../test/editorHarness";
 import type { CapacityFix } from "../capacityModel";
 import { LiveController } from "../controller";
+import { connectedSources } from "../sending";
 import type { TroubleAction } from "../observedTrouble";
 import type { SlowMotionView } from "../slowmo/useSlowMotion";
+import type { TrafficOffer } from "../trafficOffers";
 import { editsWaiting } from "./edits";
 import { LiveSync } from "./liveSync";
 import { useAskEdit } from "./useAskEdit";
 import { useCapacityEntry, useCapacityInputs } from "./useCapacityInputs";
 import { useLiveCommands } from "./useLiveCommands";
 import { useLiveFixes } from "./useLiveFixes";
+import { useTrafficHint } from "./useTrafficHint";
 import type { LiveSessionState } from "./useLiveSessionState";
 import type { TraceSpotlight } from "./useTraceSpotlight";
 
@@ -55,6 +58,14 @@ vi.mock("../../lib/lazyLoad", async (original) => {
 const kafka = JSON.parse(readFileSync("src/examples/kafka-order-pipeline.json", "utf8")) as DiagramFile;
 const NODE = "payments";
 const BROKER = kafka.nodes.find((n) => n.stencil === "kafka.topic")!.id;
+/** The same system with every rate at zero: Live offers to send traffic. */
+const quiet: DiagramFile = {
+  ...kafka,
+  nodes: kafka.nodes.map((n) =>
+    stencilRole(n.stencil) === "source" ? { ...n, props: { ...n.props, ratePerSec: 0 } } : n,
+  ),
+};
+const SOURCE = connectedSources(quiet)[0].id;
 const FIX = {
   label: "More of them",
   changes: [{ nodeId: NODE, key: "replicas", from: 1, to: 7 }],
@@ -72,8 +83,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function live() {
-  const h = editorHarness(kafka);
+function live(action?: string) {
+  const diagram = action === "sendTraffic" ? quiet : kafka;
+  const h = editorHarness(diagram);
   // Edits of the document (its simulations) are read back, as the canvas does.
   Object.assign(h.deps, {
     setMeta: (next: SetStateAction<typeof h.deps.meta>) => {
@@ -82,7 +94,7 @@ function live() {
     },
   });
   h.commit();
-  const controller = new LiveController(kafka, { replayDelayMs: 0 });
+  const controller = new LiveController(diagram, { replayDelayMs: 0 });
   controller.selectSimulation(kafka.simulations![0]);
   controller.setPlaying(false);
   controller.setInputs({ ...controller.getState().inputs, traffic: 2 });
@@ -115,11 +127,11 @@ function live() {
     addReader(): void;
     addDeadLetterQueue(): void;
     startStorm(): void;
+    sendTraffic(): void;
   };
   type Props = { presenting: boolean; capturing: boolean };
   let props: Props = { presenting: false, capturing: false };
   function Live({ presenting, capturing }: Props) {
-    const store = useStoreApi<FlowNode, DiagramFlowEdge>();
     const askEdit = useAskEdit({ session, spotlight, presenting, capturing });
     const setCapacityError = () => {};
     const commands = useLiveCommands({ session, editor: h.api, onSaveDiagram, spotlight, setCapacityError, askEdit });
@@ -138,7 +150,18 @@ function live() {
       askEdit,
     });
     const interaction = { dispatch: () => {} } as unknown as Parameters<typeof useCapacityEntry>[0]["interaction"];
-    const { addEntry } = useCapacityEntry({ editor: h.api, store, session, camera, interaction, askEdit });
+    const { addEntry } = useCapacityEntry({ editor: h.api, session, camera, interaction, askEdit });
+    const hint = useTrafficHint({
+      // As in Free play: the diagram's own rates.
+      session: {
+        controller: { currentDiagram: diagram } as LiveController,
+        state: { ...session.state, simulation: null, traffic: true },
+      },
+      editor: h.api,
+      presenting: false,
+      camera,
+      askEdit,
+    });
     applyFix = capacity.applyFix;
     asks = {
       applyFix: () => applyFix(FIX),
@@ -147,6 +170,7 @@ function live() {
       addReader: () => fixes.addReader(BROKER),
       addDeadLetterQueue: () => fixes.runTroubleAction({ kind: "add-dlq", node: BROKER } as TroubleAction, ""),
       startStorm: () => commands.startStorm(NODE),
+      sendTraffic: () => offered(hint)({ kind: "from", id: SOURCE, name: "" }),
     };
     return null;
   }
@@ -176,6 +200,12 @@ function live() {
   };
   return { h, controller, sync: session.sync, slowRef, render, leave, world, applyFix, ask: () => asks };
 }
+/** What a press on the hint's button calls. */
+function offered(hint: ReactNode): (offer: TrafficOffer) => void {
+  const [, part] = (hint as ReactElement<{ children: ReactElement<{ onSend(offer: TrafficOffer): void }>[] }>).props
+    .children;
+  return part.props.onSend;
+}
 type Live = ReturnType<typeof live>;
 type Action = keyof ReturnType<Live["ask"]>;
 
@@ -187,6 +217,7 @@ const ACTIONS: Record<Action, { node?: string; readsInputs?: true; runs: string[
   addReader: { node: BROKER, runs: ["addConsumer", "sayConsumerAdded"] },
   addDeadLetterQueue: { node: BROKER, runs: ["addDeadLetterQueue"] },
   startStorm: { node: NODE, runs: ["createStormSimulation"] },
+  sendTraffic: { node: SOURCE, runs: ["sendTraffic"] },
 };
 const changed = t("liveSession.askedChanged");
 /** How what was asked for ends, and what the person is told. */
@@ -257,7 +288,7 @@ it("has a row for every part of the downloaded code", async () => {
 
 describe("what still holds happens", () => {
   it.each(Object.keys(ACTIONS) as Action[])("%s, when its code arrives", async (action) => {
-    const l = live();
+    const l = live(action);
     const before = l.world();
     act(() => l.ask()[action]());
     expect(l.world()).toBe(before);
@@ -267,7 +298,7 @@ describe("what still holds happens", () => {
   });
 
   it.each(Object.keys(ACTIONS) as Action[])("%s, from Retry", async (action) => {
-    const l = live();
+    const l = live(action);
     const before = l.world();
     act(() => l.ask()[action]());
     await settle("fail");
@@ -293,7 +324,7 @@ it("applies two fixes of the same name to two components", async () => {
 
 describe("what no longer holds is dropped, and said", () => {
   it.each(CASES)("%s: %s while it downloads", async (action, end) => {
-    const l = live();
+    const l = live(action);
     act(() => l.ask()[action]());
     act(() => ENDS[end].end(l, action));
     const before = l.world();
@@ -304,7 +335,7 @@ describe("what no longer holds is dropped, and said", () => {
   });
 
   it.each(CASES)("%s: %s before Retry", async (action, end) => {
-    const l = live();
+    const l = live(action);
     act(() => l.ask()[action]());
     await settle("fail");
     act(() => ENDS[end].end(l, action));
@@ -321,7 +352,7 @@ describe("what no longer holds is dropped, and said", () => {
   });
 
   it.each(Object.keys(ACTIONS) as Action[])("%s: Live was left", async (action) => {
-    const l = live();
+    const l = live(action);
     act(() => l.ask()[action]());
     l.leave();
     const before = l.world();

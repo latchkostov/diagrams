@@ -15,6 +15,8 @@ import { t, useLocale } from "../../i18n";
 import { formatNumber } from "../../i18n/number";
 import { notify } from "../../interop/ui/toast";
 import { isolate } from "../../live/bidi";
+import { TrafficOffers } from "../../live/TrafficOfferButtons";
+import { sendTraffic, trafficOffers, type TrafficOffer } from "../../live/trafficOffers";
 import { uniqueSimId } from "../../live/storm";
 import { paletteHost } from "../../palette/host";
 import { outageLevel, showOutageMarks } from "../outageMarks";
@@ -96,6 +98,9 @@ export interface WhatBreaksViewProps {
   /** The boundary to name with it in the ranking, when that helps to tell or find it. */
   within?(id: string, kind: OutageKind): string | undefined;
   rank(id: string): number;
+  /** When nothing sends traffic: where it could come from (src/live/trafficOffers.ts). */
+  offers?: readonly TrafficOffer[];
+  onSend?(offer: TrafficOffer): void;
   /** Which ranking shows, and which of its rows is open. Without it, the view keeps that itself. */
   focus?: OutageFocus;
   onFocus?(focus: OutageFocus): void;
@@ -121,7 +126,13 @@ export function WhatBreaksView(p: WhatBreaksViewProps) {
   useLocale();
   const { view, stale } = p;
   const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
   const running = view.status === "running";
+  /** There was no traffic to lose, and this is the diagram's own: offer some. */
+  const offers =
+    view.status === "none" && view.why === "traffic" && !stale && p.used === null && p.traffic === null
+      ? (p.offers ?? [])
+      : [];
   const otherTraffic = () =>
     t("whatBreaks.otherTraffic", {
       traffic: isolate(p.simulations.find((s) => s.id === p.traffic)?.title ?? t("whatBreaks.ownRates")),
@@ -149,7 +160,9 @@ export function WhatBreaksView(p: WhatBreaksViewProps) {
           ? t("whatBreaks.runningMore", view.more)
           : t("whatBreaks.running", { done: view.done, total: view.total });
       case "none":
-        return stale ? "" : p.traffic !== p.used ? otherTraffic() : noOutages(view.why, p.used !== null);
+        if (stale) return "";
+        if (p.traffic !== p.used) return otherTraffic();
+        return offers.length ? t("whatBreaks.nothingSends") : noOutages(view.why, p.used !== null);
       case "done": {
         if (stale) return view.early === "edit" ? t("whatBreaks.edited") : t("whatBreaks.stale");
         if (p.traffic !== p.used) return otherTraffic();
@@ -175,6 +188,7 @@ export function WhatBreaksView(p: WhatBreaksViewProps) {
         </p>
         {/* One button that changes its words, so focus stays on it from the first run to Stop to Run again. */}
         <button
+          ref={button}
           type="button"
           className="link-btn checks-sims-action"
           data-testid={running ? "checks-breaks-stop" : "checks-breaks-run"}
@@ -184,6 +198,16 @@ export function WhatBreaksView(p: WhatBreaksViewProps) {
           {label}
         </button>
       </div>
+      {offers.length > 0 && (
+        <TrafficOffers
+          offers={offers}
+          onSend={(offer) => {
+            // The offer goes once it's taken; this button stays, and becomes Stop.
+            button.current?.focus();
+            p.onSend?.(offer);
+          }}
+        />
+      )}
       {(view.status === "done" || view.status === "none") && p.simulations.length > 0 && (
         <label className="checks-breaks-traffic" htmlFor={id}>
           {t("whatBreaks.traffic")}
@@ -498,6 +522,8 @@ export function WhatBreaks({
     return () => showOutageMarks(null);
   }, [marks]);
   const simulations = diagram.simulations ?? [];
+  const silent = view.status === "none" && view.why === "traffic";
+  const offers = useMemo(() => (silent ? trafficOffers(diagram) : []), [silent, diagram]);
   return (
     <WhatBreaksView
       view={view}
@@ -508,6 +534,14 @@ export function WhatBreaks({
       name={name}
       within={within}
       rank={rank}
+      offers={offers}
+      onSend={(offer) => {
+        const source = sendTraffic(editor, offer);
+        if (!source) return;
+        reveal([source]);
+        // What was asked for, now that there is traffic to lose.
+        run();
+      }}
       onTraffic={(id) => runs.pick(id)}
       focus={focus}
       onFocus={runs.focusOn}

@@ -90,6 +90,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ],
   ["custom injection frame", /[/\\]src[/\\]live[/\\]InjectFrame\.tsx$/],
   ["placing new cards", /[/\\]src[/\\]canvas[/\\]placement\.ts$/],
+  ["offers to add traffic", /[/\\]src[/\\]live[/\\]traffic(Hint|Offers|OfferButtons)\.tsx?$/i],
   ["cache policy menu authoring", /[/\\]src[/\\]editor[/\\]cachePolicy\.ts$/],
   [
     "the example registry and thumbnails",
@@ -521,6 +522,13 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     name: "live diagram edits, and waiting for their download",
     path: "/src/live/session/edits.ts",
     stub: (root) => `export * from ${JSON.stringify(normalizePath(resolve(root, "src/export/viewer/edits.ts")))};`,
+  },
+  {
+    // A file says that nothing sends traffic; it can't add any.
+    name: "the offer to send traffic",
+    path: "/src/live/session/useTrafficHint.tsx",
+    stub: (root) =>
+      `export { useTrafficHint } from ${JSON.stringify(normalizePath(resolve(root, "src/export/viewer/trafficHint.ts")))};`,
   },
   {
     name: "adding a consumer or a dead-letter queue",
@@ -1030,6 +1038,8 @@ async function buildTemplate(root: string, plugins: PluginOption[]): Promise<{ h
       "import.meta.env.VITE_E2E": JSON.stringify(""),
       // Test-only engine oracles fold out (vite.config.ts).
       __TEST_ORACLES__: "false",
+      // The lazy surfaces' chunk names, which only tests read (vite.config.ts).
+      __LAZY_SURFACE_METADATA__: "false",
       // Nor does it play What breaks first (src/sim/luck.ts).
       __MESSAGE_LUCK__: "false",
       __BUILD_SHA__: JSON.stringify(""),

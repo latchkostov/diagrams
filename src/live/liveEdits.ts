@@ -1,23 +1,18 @@
-import type { useStoreApi } from "@xyflow/react";
 import type { CameraController } from "../canvas/camera";
 import type { InteractionController } from "../canvas/interaction";
-import { placeNextTo } from "../canvas/placement";
-import type { DiagramFlowEdge, FlowNode } from "../canvas/types";
 import type { EditorApi } from "../editor/types";
 import { t } from "../i18n";
 import type { DiagramFile, Simulation } from "../model/types";
-import { stencilRole } from "../stencils/roles";
 import { capacitySaveCandidate, capacitySaveError } from "./capacityPersistence";
 import type { LiveSessionState } from "./session/useLiveSessionState";
+import { addSource } from "./trafficOffers";
 
 // What the live view's buttons change in the diagram, or start in it. It downloads when they're on offer (session/edits.ts).
 
 export { addConsumer, addDeadLetterQueue, sayConsumerAdded } from "./addConsumer";
 export { applyCapacityFix } from "./capacityFix";
 export { createStormSimulation } from "./stormSimulation";
-
-/** "Traffic into X": the first of these that starts traffic in the simulation (a source). */
-const ENTRY_STENCILS = ["client.user", "client.browser", "generic.webhook"];
+export { sendTraffic } from "./trafficOffers";
 
 /**
  * "Traffic into X" when nothing sends traffic yet: an upstream source one gap before the node, connected to it (one
@@ -26,13 +21,11 @@ const ENTRY_STENCILS = ["client.user", "client.browser", "generic.webhook"];
 export function addEntry(
   {
     editor,
-    store,
     flash,
     camera,
     interaction,
   }: {
     editor: EditorApi;
-    store: ReturnType<typeof useStoreApi<FlowNode, DiagramFlowEdge>>;
     flash: LiveSessionState["flash"];
     camera: CameraController;
     interaction: Pick<InteractionController, "dispatch">;
@@ -41,27 +34,9 @@ export function addEntry(
 ): void {
   editor.asOne(() => {
     const target = editor.getNode(targetId);
-    if (!target) return;
-    // The palette's collision-aware placement, upstream: never on top of a node already there.
-    const boxes = [...store.getState().nodeLookup.values()]
-      .filter((n) => n.type === "diagram" && !n.hidden)
-      .map((n) => ({
-        id: n.id,
-        x: n.internals.positionAbsolute.x,
-        y: n.internals.positionAbsolute.y,
-        width: n.measured.width ?? 220,
-        height: n.measured.height ?? 72,
-      }));
-    const from = boxes.find((b) => b.id === targetId) ?? { x: target.x, y: target.y, width: 220, height: 72 };
-    const direction = editor.getDiagram().direction === "TB" ? "TB" : "LR";
-    const at = placeNextTo(from, { width: from.width, height: from.height }, boxes, direction, "upstream");
-    // Same tick: the history debounce records the node, its label and its edge as one undo step.
-    const stencil = ENTRY_STENCILS.find((x) => stencilRole(x) === "source") ?? ENTRY_STENCILS[0];
-    const id = editor.addNode(stencil, at);
-    // Refused: the editor said why. Nothing to name, connect or point at.
+    const id = target && addSource(editor, targetId);
+    // Refused: the editor said why. Nothing to point at.
     if (!id) return;
-    editor.updateNode(id, { label: t("liveSession.incomingTraffic"), sublabel: undefined });
-    editor.connect(id, targetId);
     flash(t("liveSession.addedEntry", { name: target.label || target.id }));
     // Bring the new node into view beside the panel, once it's measured.
     camera.dispatch({ type: "live.added", panel: true });

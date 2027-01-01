@@ -206,7 +206,7 @@ export function ControlBar({ state, slim = false }: { state: LiveState; slim?: b
       {(!state.run || slowOn) && <ViewMenu />}
       <MoreMenu state={state} />
       {ui.notice && (
-        <div className="lv-notice" role="status" data-testid="live-notice">
+        <div className="lv-notice" role="status" data-testid="live-notice" data-toast-avoid>
           {ui.notice}
         </div>
       )}

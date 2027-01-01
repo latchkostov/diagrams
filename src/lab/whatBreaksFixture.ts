@@ -1,3 +1,4 @@
+import type { TrafficOffer } from "../live/trafficOffers";
 import type { OutageOutcome, OutagePlan } from "../checks/outagePlan";
 import type { OutageView } from "../checks/outageRuns";
 
@@ -121,4 +122,12 @@ export const whatBreaksViews: { id: string; view: OutageView; stale?: boolean }[
   },
   { id: "only", view: { status: "done", plan: whole, outcomes: wholeOutcomes.slice(8, 9), early: "only" } },
   { id: "no-traffic", view: { status: "none", why: "traffic" } },
+  { id: "offers", view: { status: "none", why: "traffic" } },
+];
+
+/** Where traffic could come from, when nothing sends any. */
+export const whatBreaksOffers: TrafficOffer[] = [
+  { kind: "into", id: "web", name: "Web app" },
+  { kind: "into", id: "api-eu", name: "Orders API", within: "Europe" },
+  { kind: "into", id: "api-us", name: "Orders API", within: "America" },
 ];

@@ -24,7 +24,6 @@ function panel(broken: boolean) {
   function Panel() {
     entry = useCapacityEntry({
       editor: h.api,
-      store: { getState: () => ({ nodeLookup: new Map() }) },
       session: { flash },
       camera,
       interaction,

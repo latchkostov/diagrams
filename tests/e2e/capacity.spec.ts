@@ -403,9 +403,8 @@ test.describe("inputs & capacity", () => {
     await page.getByTestId("lab-json-apply").click();
     await page.getByTestId("lab-open-editor").click();
     await page.getByTestId("live-toggle").click();
-    await expect(page.getByTestId("live-notice")).toHaveText(
-      "Nothing is sending traffic yet. Right-click a node (or press Shift+F10) and choose Inject to send a request, or add a traffic source.",
-    );
+    await expect(page.getByTestId("live-notice")).toContainText("Nothing is sending traffic yet.");
+    await expect(page.getByTestId("send-traffic-api")).toBeVisible();
     await page.getByTestId("live-capacity").click();
 
     // Not a dead end: it names where traffic could enter.

@@ -46,6 +46,12 @@ export async function openSurface(page: Page, id: LazySurfaceId) {
       : id === "live.scaling"
         ? autoscalingFixture()
         : lazySurfacesFixture();
+  // Nobody sends, and Free play is all there is.
+  if (id === "live.traffic-hint") {
+    d.nodes = d.nodes.filter((n) => n.id !== "source");
+    d.edges = d.edges.filter((e) => e.from !== "source");
+    d.simulations = [];
+  }
   await page.addInitScript(
     ({ diagrams, prefix }) => {
       for (const [slug, diagram] of diagrams) localStorage.setItem(prefix + slug, JSON.stringify(diagram));
@@ -267,6 +273,7 @@ export async function openSurface(page: Page, id: LazySurfaceId) {
       await page.getByTestId("live-play").click();
       return;
     case "live.threads":
+    case "live.traffic-hint":
       return;
     case "live.capacity-analysis":
     case "live.capacity":

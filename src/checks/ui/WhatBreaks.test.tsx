@@ -202,6 +202,27 @@ it("says so when nothing breaks, and when there's nothing to try", async () => {
   expect(text("status")).toContain("Add a source that sends to a component");
 });
 
+it("offers to send traffic when nothing does, and keeps the focus on the button that stays", async () => {
+  const offers = [
+    { kind: "into", id: "web", name: "Web app" },
+    { kind: "into", id: "jobs", name: "Jobs", within: "Night" },
+  ] as const;
+  const onSend = vi.fn(() => expect(document.activeElement).toBe(at("run")));
+  const press = (id: string) =>
+    act(() => container.querySelector<HTMLElement>(`[data-testid="send-traffic-${id}"]`)!.click());
+  await show({ status: "none", why: "traffic" }, { offers, onSend });
+  expect(text("status")).toBe("No messages to lose yet: nothing is sending traffic.");
+  expect(text("")).toContain("Send traffic into Web app");
+  expect(text("")).toContain("Send traffic into Jobs, in Night");
+  await press("jobs");
+  expect(onSend).toHaveBeenCalledExactlyOnceWith(offers[1]);
+  // No offer: what to do in words. Nor for a simulation's traffic, which the offer wouldn't change.
+  await show({ status: "none", why: "traffic" });
+  expect(text("status")).toContain("Add a source");
+  await show({ status: "none", why: "traffic" }, { offers, used: "s", traffic: "s" });
+  expect(container.querySelector('[data-testid="traffic-offers"]')).toBeNull();
+});
+
 it("picks other traffic, and says the result isn't for it", async () => {
   const simulations = [
     { id: "s1", title: "Rush" },

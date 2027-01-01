@@ -4343,6 +4343,28 @@ const en = {
   "latencyBudget.simulation": "Latency budget",
   // The expectation's name, saved in the diagram, such as "Orders stays within its p95 budget".
   "latencyBudget.label": "{node} stays within its {metric} budget",
+
+  // Nothing sends messages into the diagram, so nothing moves. The first is a status in Live; the buttons below, and the
+  // sentences after it, follow it. {name} is a component's own name, {boundary} the box around it on the canvas.
+  "trafficOffer.none": "Nothing is sending traffic yet.",
+  "trafficOffer.into": "Send traffic into {name}",
+  "trafficOffer.intoWithin": "Send traffic into {name}, in {boundary}",
+  // The component is a sender (people, an app) whose rate is zero.
+  "trafficOffer.from": "Send traffic from {name}",
+  "trafficOffer.fromWithin": "Send traffic from {name}, in {boundary}",
+  // A button's tooltip.
+  "trafficOffer.hint": "At an example rate. Undo takes it back.",
+  // After "Nothing is sending traffic yet.", before the buttons.
+  "trafficOffer.orSimulation": "Pick a simulation, or send example traffic:",
+  // After "Nothing is sending traffic yet.", on a diagram with only notes, or with nothing a message could go to.
+  "trafficOffer.addFirst": "Add a component that takes messages first.",
+  // The second line on the new sender's card, saved in the diagram: its rate is made up.
+  "trafficOffer.example": "Example rate",
+  // {rate} is a made-up number of messages.
+  "trafficOffer.addedInto":
+    "Added example traffic into {name}: {rate, plural, one {# message} other {# messages}} a second. Change the rate in its properties.",
+  "trafficOffer.sendsFrom":
+    "{name} sends example traffic: {rate, plural, one {# message} other {# messages}} a second. Change the rate in its properties.",
   "liveMenu.faultHint":
     "Right-click any node to inject messages, add a fault or trace one. Click a moving message to trace it.",
   "fault.menu": "Fault",
@@ -5054,6 +5076,8 @@ const en = {
   "whatBreaks.otherTraffic": "This result isn't for “{traffic}”. Run again with this traffic.",
   "whatBreaks.noTraffic":
     "No messages to lose yet. Add a source that sends to a component, or a simulation with traffic, then try again.",
+  // Before buttons such as "Send traffic into Web app".
+  "whatBreaks.nothingSends": "No messages to lose yet: nothing is sending traffic.",
   "whatBreaks.noTrafficHere": "This traffic sends nothing to a component in its first 45 seconds. Pick other traffic.",
   "whatBreaks.tooBig": "This traffic is too big to play here.",
   "whatBreaks.failed": "Couldn't play the outages.",

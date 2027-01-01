@@ -1,6 +1,6 @@
 import "../styles/checks.css";
 import { WhatBreaksView } from "../checks/ui/WhatBreaks";
-import { whatBreaksNames, whatBreaksOutcomes, whatBreaksViews } from "./whatBreaksFixture";
+import { whatBreaksNames, whatBreaksOffers, whatBreaksOutcomes, whatBreaksViews } from "./whatBreaksFixture";
 
 const nothing = () => {};
 
@@ -12,6 +12,7 @@ export function WhatBreaksLab() {
           <WhatBreaksView
             view={view}
             stale={stale}
+            offers={id === "offers" ? whatBreaksOffers : undefined}
             simulations={[]}
             traffic={null}
             used={null}
