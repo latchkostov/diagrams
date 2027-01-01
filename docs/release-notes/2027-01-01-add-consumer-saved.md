@@ -14,6 +14,12 @@ Your saved simulation stays as it is. Play it again, and the consumer is there f
 **What still restarts the run:** every new component in a shared run, one that isn't the first reader, one that
 the simulation itself names, an autoscaled one that it has settings for, and one you add after the run has ended.
 
+**Going back on the timeline is exact in two more cases**, also without an addition:
+
+- If you switched Continuous traffic on or off during the run, going back no longer plays the earlier part with the switch as
+  it is now. The switch keeps your setting from the point where you land. This holds in a shared run, too.
+- After a change in Inputs & capacity, going back to a moment after that change no longer applies it to the whole run.
+
 The lesson "Backlog and lag" now says what happens: the run goes on, and the jobs that piled up are worked through.
 
 How it works: [A component joins a run](../SIMULATION.md#a-component-joins-a-run).

@@ -12,6 +12,9 @@ import { LiveController } from "./controller";
 import { replayLive } from "./deploy/replay";
 import autoscaling from "../examples/autoscaling-basics.json";
 import { emptyInputs } from "./playbackInputs";
+import * as record from "./slowmo/record";
+import * as script from "./slowmo/script";
+import { SlowMotion } from "./slowmo/session";
 import { judge, plain } from "../test/storyJudge";
 import { tellStory } from "./storyFacts";
 import { storyRequest } from "./storyRequest";
@@ -422,6 +425,126 @@ describe("a saved simulation that a consumer joined", () => {
     expect(c.injectAtSources(10)).toEqual(["src"]);
     play(c, 8000);
     expect(c.injectAtSources(10)).toEqual(["src", "bus"]);
+  });
+
+  /** A burst of 50, and a source that sends 10 a second while traffic is on. */
+  const switched = () => {
+    const d = edited(shop, "src", { ratePerSec: 10 });
+    const script = {
+      ...sim,
+      traffic: [{ id: "b", node: "bus", shape: { kind: "burst", count: 50, atMs: 1000, spreadMs: 0 } }],
+    } as Simulation;
+    return { d, next: whole({ diagram: d, added }), script };
+  };
+
+  it("has Continuous traffic from when it was switched on, whatever the switch says by now", () => {
+    const { d, next, script } = switched();
+    for (const joins of [true, false]) {
+      const c = live(joins ? d : next, script);
+      play(c, 2000);
+      if (joins) expect(c.updateDiagram(next)).toBe("joined");
+      play(c, 3000);
+      c.setTraffic(true);
+      const told = new Map<number, string>();
+      play(c, 8000, told);
+      const { processed } = c.realSnapshot().nodes.worker;
+      for (const keep of [true, false]) {
+        if (!keep) c["checkpoints"] = [];
+        for (const moment of [4000, 3500]) {
+          c.seek(moment);
+          expect(seen(c), `${joins} ${keep} ${moment}`).toBe(told.get(moment));
+          c.seek(8000);
+          expect(c.realSnapshot().nodes.worker.processed).toBe(processed);
+          expect(seen(c)).toBe(told.get(8000));
+        }
+      }
+      // Back before the switch, it stays as the person has it, from that moment on.
+      c.seek(2500);
+      const { controls } = c.verificationContext();
+      expect(c.getState().traffic).toBe(true);
+      expect(controls.filter(({ op }) => op.kind === "traffic")).toEqual([
+        { time: 2500, op: { kind: "traffic", on: true } },
+      ]);
+      play(c, 8000);
+      const at = seen(c);
+      c.seek(1000);
+      c.seek(0);
+      c.setTraffic(false);
+      play(c, 2000);
+      play(c, 2500);
+      c.setTraffic(true);
+      play(c, 8000);
+      expect(seen(c)).toBe(at);
+    }
+  });
+
+  it("is undone while Slow motion records past it, and while that waits for a message", () => {
+    const idle = { ...shop, nodes: [...shop.nodes, node("quiet", "client.user")] };
+    idle.edges = [...shop.edges, line("quiet", "api", "sync")];
+    const next = whole({ diagram: idle, added });
+    for (const undo of [true, false]) {
+      const c = live(idle, sim);
+      play(c, 7000);
+      expect(c.updateDiagram(next)).toBe("joined");
+      play(c, 8000);
+      c.seek(6000);
+      const before = seen(c);
+      const slices: (() => void)[] = [];
+      const slow = new SlowMotion(c, {
+        build: () => ({}) as never,
+        code: { ...script, ...record },
+        schedule: (work) => {
+          slices.push(work);
+          return () => slices.splice(slices.indexOf(work), 1);
+        },
+      });
+      slow.start({ kind: "next", node: "quiet" });
+      while (c["engine"].metrics().time < 7500 && slices.length) slices.shift()!();
+      expect(c["engine"].metrics().time).toBeGreaterThan(7000);
+      if (undo) expect(c.updateDiagram(idle)).toBe("none");
+      else expect(c.updateDiagram(edited(next, "db", { latencyMs: 9 }))).toBe("patched");
+      expect(c.isHeld).toBe(false);
+      expect(now(c)).toBe(6000);
+      if (undo) expect(seen(c)).toBe(before);
+      expect(c.effectiveProps("db")).toEqual(undo ? {} : { latencyMs: 9 });
+      expect(c.joinOf("worker")).toEqual(undo ? undefined : { atMs: 7000, waits: true });
+      play(c, 9000);
+      const other = live(undo ? idle : edited(idle, "db", { latencyMs: 9 }), sim);
+      play(other, 7000);
+      if (!undo) other.updateDiagram(edited(next, "db", { latencyMs: 9 }));
+      play(other, 9000);
+      expect(seen(c)).toBe(seen(other));
+    }
+  });
+
+  it("joins when only something else of the script has the name of its connection", () => {
+    const named = {
+      ...sim,
+      title: "worker",
+      traffic: [{ ...sim.traffic[0], id: "bus-worker", label: "worker" }],
+      expectations: [
+        {
+          id: "bus-worker",
+          label: "worker",
+          metric: { node: "bus", field: "backlog" },
+          op: "<",
+          value: 9,
+          when: "end",
+        },
+      ],
+    } as unknown as Simulation;
+    const c = live(shop, named);
+    play(c, 5000);
+    expect(c.updateDiagram(all)).toBe("joined");
+    const measured = {
+      ...named,
+      expectations: [{ ...named.expectations![0], metric: { node: "worker", field: "backlog" } }],
+    };
+    const d = live(shop, { ...measured, expectations: [] } as Simulation);
+    play(d, 5000);
+    expect(d.updateDiagram(all)).toBe("joined");
+    replayed(d, () => d.setBase(measured as Simulation));
+    expect(d.hasJoins).toBe(false);
   });
 
   it("has the settings the simulation gives it from the moment it joins", () => {

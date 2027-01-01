@@ -8,6 +8,10 @@
   nothing would look broken, too.
 - **The next run has it from the start.** We say nothing about that: it is what the diagram shows, and what Play always did.
 
+- **Continuous traffic stays as it was set** when the timeline goes back: a switch that flips by itself would be a surprise. The
+  part before is played with the switch as it was then.
+- **Undo during slow motion** ends slow motion, as every other change does.
+
 ### UX review
 
 Tried at 1440×900 with a topic that nobody reads.

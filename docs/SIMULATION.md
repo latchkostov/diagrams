@@ -951,7 +951,7 @@ connections. It may call or send to what is there. `additionOf` (`src/sim/additi
 - **The run has a diagram that grows** (`SimulationRun.extend`): its drill report and the rates its caches expect include what
   joined. A fault's report names it only for what was lost after it joined.
 - **Undo** takes the run to just before the addition. If the timeline is before it already, the addition is only
-  forgotten.
+  forgotten. Slow motion ends first, as with every other change: what it has recorded ahead was never played.
 - **The saved simulation doesn't change.** The next run has the component from 0:00, as the diagram has.
 - It restarts when its run has ended, when another addition still waits, and when the script (traffic, timeline,
   expectations, what it sets for connections) names the component, because then it has to be there from the start. So does
@@ -964,7 +964,9 @@ shared run. Live says why when it is a shared run, or a component that isn't a f
 `src/sim/additions.test.ts` compares a reader that joins with the same reader in the diagram from the start, down until
 that moment: every 10 ms, over random designs. `src/live/savedAdditions.test.ts` does it for saved simulations with load
 steps, faults, deployments, autoscaling, notes, messages injected by hand, settings from the simulation and settings that
-change while the timeline is before the addition, and goes back and forth in them.
+change while the timeline is before the addition, and goes back and forth in them. `src/live/savedReplays.test.ts` does
+things by hand around that moment (traffic, faults, settings, messages, slow motion) and goes back and forth, and compares with
+a run that did them once; also without an addition.
 
 ## Runner checkpoints and live scrubbing
 
@@ -978,6 +980,26 @@ steps and actions produces the same state as uninterrupted playback.
 Live scrubbing keeps the origin plus at most 23 recent checkpoints, spaced five seconds apart.
 It restores the nearest retained checkpoint at or before the requested time and advances the
 remaining interval, skipping pausing notes on the way. Older positions can use the retained origin.
+
+**A replay may use nothing of today.** What a run read at a moment comes from one of these, whether it starts at a checkpoint,
+at an addition or at the beginning (`src/live/controller.ts`):
+
+| What a replay reads                                        | Where it comes from                                    |
+| ---------------------------------------------------------- | ------------------------------------------------------ |
+| Continuous traffic on or off, which settings by hand hold  | The log up to that moment (`#stateAt`)                 |
+| Faults, statuses, settings, messages and Continue by hand  | The log: each is done again on its tick                |
+| What joined the run, and the nodes "all sources" means     | The additions that have joined by then                 |
+| Queues, caches, script, load multipliers, injection credit | The checkpoint, or the run played again from its start |
+| Health samples and the list of controls                    | The checkpoint, cut off there                          |
+| The diagram's settings, Inputs and the saved simulation    | Today's, on purpose: see below                         |
+| Speed and the message that is followed                     | Today's: they don't change the numbers                 |
+
+A change of a setting, Inputs or the saved simulation drops the older checkpoints, and a new one is taken then (Inputs: with the next step). Going
+back to after the change keeps what was before it. Going back to **before** it plays the run from its start with the new values.
+
+**Continuous traffic stays as the person has it** after going back. The way there is played with the switch as it was then.
+If it says something else by now, it's set again at the point where the timeline lands, as a change of its own in the log.
+
 Plan and diagram changes invalidate incompatible samples. Automatic replay after changing rates or
 sampling runs in cancellable slices of at most 200 ticks / roughly six milliseconds, yielding to
 browser frames between slices. Restart and leaving live view cancel pending and active replay.

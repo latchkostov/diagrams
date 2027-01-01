@@ -191,15 +191,34 @@ function sameScript(a: Simulation, b: Simulation): boolean {
   return strip(a) === strip(b);
 }
 
-/** Whether the simulation's script asks for any of these. Settings don't: they are theirs whenever they join. */
-function names(sim: Simulation, { nodes, edges }: Addition): boolean {
-  const script = JSON.stringify({ ...sim, setup: { ...sim.setup, props: undefined } });
+/**
+ * Whether the simulation's script asks for any of these. Settings don't: they are theirs whenever they join. Nor do the
+ * ids and titles of the script's own parts.
+ */
+function names({ setup, traffic, timeline, expectations }: Simulation, { nodes, edges }: Addition): boolean {
+  const script = JSON.stringify([
+    setup?.edges,
+    setup?.status,
+    timeline,
+    traffic.map(({ node }) => node),
+    expectations?.map(({ metric }) => metric),
+  ]);
   return [...nodes, ...edges].some(({ id }) => script.includes(JSON.stringify(id)));
 }
 
 /** Every op kind is handled: a new one fails to compile until it is. */
 function unreachable(op: never): void {
   void op;
+}
+
+/** What a live op by hand changes of a component, on top of what was changed before. */
+function tweak(tweaks: Map<string, NodeTweak>, op: LiveOp): Map<string, NodeTweak> {
+  if (op.kind !== "status" && op.kind !== "props") return tweaks;
+  const before = tweaks.get(op.node) ?? { props: {} };
+  return tweaks.set(op.node, {
+    ...before,
+    ...(op.kind === "status" ? { status: op.status } : { props: { ...before.props, ...op.patch } }),
+  });
 }
 
 /** What joined a run, and when. */
@@ -253,7 +272,6 @@ export class LiveController {
     cp: SimulationRunCheckpoint;
     seq: number;
     trail: number;
-    traffic: boolean;
     health: ReturnType<HealthWindow["checkpoint"]>;
     bytes: number;
   }[] = [];
@@ -282,6 +300,10 @@ export class LiveController {
   #release?: () => void;
   #speed = 1;
   #traffic = false;
+  /** The switch when this run began. What is done by hand from there is in the log (#stateAt). */
+  #initialTraffic = false;
+  /** Slow motion has the engine ahead of the run: what it reads isn't the run's until that is over. */
+  #ahead = false;
   /** What the current engine was built from, detached (see `verificationContext`). */
   #runOrigin!: VerificationOrigin;
   #initialInputs!: LiveInputs;
@@ -532,6 +554,7 @@ export class LiveController {
    * tick the replay is heading for (the replay keeps its slices: nothing runs it to the end at once).
    */
   #apply(op: LiveOp): void {
+    this.#settle();
     if (this.#needsRestart) return;
     // Behind a replay, or behind earlier ops still waiting (a refused Continue): in order, after them.
     if (this.#replayTarget !== null || this.#queued.length) {
@@ -585,8 +608,38 @@ export class LiveController {
     for (const listener of this.#opListeners) listener(entry, origin, replayFrom);
   }
 
-  /** A new run: its log starts empty. */
+  /**
+   * What was set by hand as of the logged op `seq`, by the log alone: what a seek, a rebuild, an undo and a checkpoint start
+   * from. What those fields say now may be from later.
+   */
+  #stateAt(seq = Infinity): { traffic: boolean; tweaks: Map<string, NodeTweak> } {
+    let traffic = this.#initialTraffic;
+    const tweaks = new Map<string, NodeTweak>();
+    for (const entry of this.#log) {
+      if (entry.seq > seq) break;
+      const { kind } = entry.op;
+      if (kind !== "traffic" && kind !== "status" && kind !== "props") continue;
+      const op = this.#replayOp(entry);
+      if (op?.kind === "traffic") traffic = op.on;
+      else if (op) tweak(tweaks, op);
+    }
+    return { traffic, tweaks };
+  }
+
+  /** The engine is as it was after the logged op `seq`. */
+  #standAt(seq: number): void {
+    this.#applied = seq;
+    ({ traffic: this.#traffic, tweaks: this.#tweaks } = this.#stateAt(seq));
+  }
+
+  /** Ends slow motion's look ahead, before something reads or changes the run. */
+  #settle(): void {
+    if (this.#ahead) this.#release?.();
+  }
+
+  /** A new run: its log starts empty. The switch stays as the person has it. */
   #newRun(): void {
+    this.#traffic = this.#initialTraffic = this.#stateAt().traffic;
     this.#invalidateVerification();
     this.#run++;
     this.#seq = 0;
@@ -665,7 +718,7 @@ export class LiveController {
         // Kept even with no note waiting (it changes nothing there, live or replayed): its place in the order counts.
         return this.#mutate(op);
       case "traffic":
-        this.#traffic = op.on && !this.engine.trafficLimit();
+        this.#traffic = op.on;
         return this.#mutate(op);
       case "inject":
       case "sendOne":
@@ -686,20 +739,11 @@ export class LiveController {
       case "injectSources":
         for (const id of this.#sourceIds()) this.#mutate({ kind: "inject", node: id, count: op.count });
         return;
-      case "status": {
+      case "status":
+      case "props":
         this.#mutate(op);
-        const t = this.#tweaks.get(op.node) ?? { props: {} };
-        this.#tweaks = new Map(this.#tweaks);
-        this.#tweaks.set(op.node, { ...t, status: op.status });
+        this.#tweaks = tweak(new Map(this.#tweaks), op);
         return;
-      }
-      case "props": {
-        this.#mutate(op);
-        const t = this.#tweaks.get(op.node) ?? { props: {} };
-        this.#tweaks = new Map(this.#tweaks);
-        this.#tweaks.set(op.node, { ...t, props: { ...t.props, ...op.patch } });
-        return;
-      }
       default:
         return;
     }
@@ -1030,6 +1074,7 @@ export class LiveController {
     const owner = runner ?? engine;
     const cp = owner.checkpoint();
     const trail = this.#trail.length;
+    this.#ahead = true;
     const time = () => (runner ? runner.state().time : engine.metrics().time);
     let budgetError: unknown;
     runner?.setTraceActions(false);
@@ -1072,6 +1117,7 @@ export class LiveController {
       },
       partitionLag: (nodeId, message) => this.#readPartitionLag(nodeId, resolveScale(engine.snapshot().scale), message),
       restore: () => {
+        this.#ahead = false;
         owner.restore(cp);
         if (this.#trail.length > trail) {
           this.#trail.length = trail;
@@ -1188,7 +1234,7 @@ export class LiveController {
   }
 
   setTraffic(on: boolean): void {
-    this.#apply({ kind: "traffic", on });
+    this.#apply({ kind: "traffic", on: on && !this.engine.trafficLimit() });
   }
 
   /** Advance a fixed slice of sim time, playing or not. */
@@ -1256,13 +1302,9 @@ export class LiveController {
     const rebuild = this.#replayTimer !== undefined;
     const fromTick = this.busy ? this.#opTick : undefined;
     const restored = this.#replaySeek?.restored;
-    const redirecting = this.#replayTarget !== null;
     this.#cancelReplay(fromTick === undefined ? "cancel" : "redirect");
     let replayFrom: ReplayStart | undefined;
     if (rebuild || undo || target < this.snapshot().time - 1) {
-      // During a sliced replay #traffic follows the old switches. A host rewinding again
-      // carries the choice at the start of this rebuild, independent of which slice ran last.
-      if (redirecting && this.#origin !== "remote") this.#traffic = this.#runOrigin.initialTraffic;
       const rootId = this.engine.tracer.followed(),
         pending = this.engine.tracer.pending();
       const intent: TraceIntent =
@@ -1280,14 +1322,8 @@ export class LiveController {
         this.#checkpointAt = found.cp.time;
         this.#trail = this.#trail.slice(0, found.trail);
         this.#applySpeed();
-        // Only the driver carries today's switch back. A follower replays the driver's exact
-        // changes from the switch at its own checkpoint, which may be on a different tick.
-        // Undo takes back what was done since, the switch too.
-        if (undo || this.#origin === "remote") this.#traffic = found.traffic;
-        this.#mutate({ kind: "traffic", on: this.#traffic });
-        this.#applied = found.seq;
+        this.#standAt(found.seq);
       } else {
-        if (!rebuild && this.#origin === "remote") this.#traffic = this.#runOrigin.initialTraffic;
         const result = this.#build(true);
         if (result === "ok" && !this.runner) this.#newRun();
         if (result === "refused" || !this.runner) {
@@ -1337,10 +1373,16 @@ export class LiveController {
   #recordSeek(target: number, origin: OpOrigin, replayFrom?: ReplayStart): void {
     // What came after the target is a branch no longer taken.
     const reached = this.tick;
+    const { traffic } = this.#stateAt();
     if (this.#log.some((e) => e.tick > reached)) this.#log = this.#log.filter((e) => e.tick <= reached);
     this.#behindNote();
     this.#invalidateVerification();
     this.#record({ kind: "seek", targetMs: target }, origin, replayFrom);
+    // Continuous traffic stays as the person has it, from here on: who follows gets that as a change of its own.
+    if (origin === "remote" || traffic === this.#stateAt().traffic) return;
+    const op = { kind: "traffic" as const, on: traffic };
+    this.#execute(op);
+    this.#record(op, origin);
   }
 
   /** Switch between free play (null) and a saved simulation. Rebuilds, keeps play / pause, clears inputs. */
@@ -1370,6 +1412,7 @@ export class LiveController {
    * stay on top. Prop and multiplier changes patch the running run; anything else replays it.
    */
   setBase(sim: Simulation): void {
+    this.#settle();
     assertRuntimes(this.#diagram, [sim]);
     this.#supersede(
       LiveController.#changedKeys(this.#sim?.setup?.props, effectiveSimulation(sim, this.#inputs).setup?.props),
@@ -1396,6 +1439,7 @@ export class LiveController {
    * after the last change (or immediately with `replayDelayMs: 0`).
    */
   setInputs(inputs: LiveInputs): void {
+    this.#settle();
     const simulation = this.#base ? effectiveSimulation(this.#base, inputs) : undefined;
     const props = simulation?.setup?.props ?? freePlayProps(this.#diagram, inputs);
     assertRuntimes(this.#diagram, [{ setup: { props } }]);
@@ -1431,6 +1475,7 @@ export class LiveController {
 
   /** Saved: `saved` becomes the base and the inputs are folded into it (no restart when equal). */
   commitInputs(saved: Simulation | null, diagram?: DiagramFile): void {
+    this.#settle();
     assertRuntimes(diagram ?? this.#diagram, saved ? [saved] : []);
     if (!saved && diagram && !this.#needsRestart) {
       // Fold saved base props and normalize the multiplier in ONE allocation pass.
@@ -1539,6 +1584,8 @@ export class LiveController {
 
   #patchRun(prev: Simulation, next: Simulation): void {
     this.checkpoints = [];
+    // One again with the next step: a way back to after this change must not change what was before it.
+    this.#checkpointAt = -Infinity;
     this.#mutate({
       kind: "configuration",
       patches: this.#patchProps(prev.setup?.props ?? {}, next.setup?.props ?? {}),
@@ -1763,6 +1810,7 @@ export class LiveController {
     const key = structuralKey(next);
     this.joinRefusal = undefined;
     const changed = key !== this.#structKey;
+    if (changed || next.nodes.some((n) => this.#nodeProps.get(n.id) !== propsKey(n.props))) this.#settle();
     const undone = changed && this.#goBack(next, key);
     if (undone) return undone;
     // The name of what joined is only words: its messages keep the type they had.
@@ -1831,6 +1879,8 @@ export class LiveController {
     if (!JOINS || !added) return false;
     this.joinRefusal = this.#opListeners.size ? "shared" : added.reads ? undefined : "reader";
     if (this.joinRefusal || !added.joins || this.busy) return false;
+    this.#release?.();
+    if (this.#held) return false;
     const run = this.runner;
     // A run that is over starts again. One whose script names it has to have it from the start.
     if (run && (run.state().done || this.#waiting().length || names(this.#sim!, added.joins))) return false;
@@ -1839,8 +1889,6 @@ export class LiveController {
     if (added.joins.nodes.some(({ id, props }) => set?.[id] && props?.autoscaling)) return false;
     // Added again by Redo, with what the Inputs say of it: a new run starts with that.
     if (added.joins.nodes.some(({ id }) => id in this.#inputs.props || id in this.#inputs.rates)) return false;
-    this.#release?.();
-    if (this.#held) return false;
     const op = { kind: "extend" as const, ...added.joins };
     // Free play as it is now, and the way back to it: with too much on its way, Undo starts a new run.
     const full = this.engine.metrics().inSystem * MESSAGE_BYTES > CHECKPOINT_BYTES;
@@ -1880,8 +1928,6 @@ export class LiveController {
     const credits = this.#injector.checkpoint();
     const trail = this.#trail.length;
     const seq = this.#seq;
-    const traffic = this.#traffic;
-    const tweaks = this.#tweaks;
     const free = this.#freeApplied;
     return {
       bytes: cp.bytes,
@@ -1894,9 +1940,8 @@ export class LiveController {
         this.#continuity = {};
         this.#trail.length = trail;
         this.#log = this.#log.filter((e) => e.seq <= seq);
-        this.#seq = this.#applied = seq;
-        this.#traffic = traffic;
-        this.#tweaks = tweaks;
+        this.#seq = seq;
+        this.#standAt(seq);
         this.#freeApplied = free;
         this.#resourceError = undefined;
       },
@@ -1911,14 +1956,14 @@ export class LiveController {
     if (!JOINS || !this.#joins.length || this.#needsRestart || this.busy) return;
     const at = this.#joins.map((join) => join.key).lastIndexOf(this.#runKey(next));
     if (at < 0) return;
+    this.#release?.();
+    if (this.#held) return;
     const { time, back, passed } = this.#joins[at];
     const extended = this.#trail.flatMap((e, i) => (isExtend(e) ? [i] : []))[at];
     // Still to come after a seek back: then nothing has to go back.
     const waits = !!this.runner && extended === undefined;
     const before = this.checkpoints.filter((p) => p.trail <= extended && p.cp.time <= time);
     if (!waits && !(this.runner ? before.length : back)) return;
-    this.#release?.();
-    if (this.#held) return;
     this.#joins.length = at;
     this.#diagram = next;
     this.#structKey = key;
@@ -2069,7 +2114,6 @@ export class LiveController {
       cp,
       seq: this.#applied,
       trail: this.#trail.length,
-      traffic: this.#traffic,
       health,
       // Health samples contain eleven numbers a node and seven an edge.
       // Count their fixed shapes without cloning the observational history just to size it.
@@ -2145,6 +2189,10 @@ export class LiveController {
       };
     }
     this.#applySpeed();
+    this.#ahead = false;
+    // A fresh engine reflects no logged op: whoever replays the log moves this on. Free play starts a new one.
+    this.#standAt(again && this.#sim ? 0 : Infinity);
+    this.#applied = 0;
     this.engine.setTraffic(this.#traffic);
     // A new engine: a new origin, detached from anything that can change later, and an empty trail.
     this.#initialInputs = deepFreeze(structuredClone(this.#inputs));
@@ -2159,8 +2207,6 @@ export class LiveController {
       this.#diagram.planning,
     );
     this.checkpoints = [];
-    // A fresh engine reflects no logged op: whoever replays the log moves this on.
-    this.#applied = 0;
     this.#generation++;
     this.#needsRestart = false;
     this.#dirty = true;

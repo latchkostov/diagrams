@@ -791,7 +791,8 @@ describe("Hosts and requests: the handoff coordinator", () => {
     const bridge = (await import("../../live/watchBridge")).watchBridge;
     hostC.setPlaying(false);
     hostC.setSpeed(2);
-    hostC.setTraffic(true);
+    // A rewind across an edit sends the run again.
+    hostC.setInputs({ props: {}, rates: {}, capacity: 2 });
 
     // Exhaust the slice on the final advance, just before playback settings are restored.
     let cost = 0;
