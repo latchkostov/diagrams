@@ -39,12 +39,8 @@ const scales = (diagram: DiagramFile, sim: Simulation) =>
 
 /** What to play, and how it's judged. Undefined: nothing sends any traffic. */
 export function planTry(diagram: DiagramFile, simulation: Simulation, own: boolean): TryPlan | undefined {
-  const nodes = new Set(diagram.nodes.map((n) => n.id));
-  const sends = simulation.traffic.some((p) => nodes.has(p.node) && peakRate(p.shape) > 0);
-  const injects = simulation.timeline?.some((s) => s.action.do === "inject" && s.action.count > 0);
-  if (!sends && !injects) return undefined;
   const expectations = simulation.expectations ?? [];
-  return {
+  const plan: TryPlan = {
     base: simulation,
     own,
     ...levelsFor(resolveMultiplier(simulation.multipliers?.traffic)),
@@ -53,6 +49,7 @@ export function planTry(diagram: DiagramFile, simulation: Simulation, own: boole
     // A saved simulation counts from its first message, as its expectations do.
     fromMs: !own ? 0 : scales(diagram, simulation) ? TRY_LIMITS.scalingWarmMs : TRY_LIMITS.warmMs,
   };
+  return sending(diagram, simulationAt(diagram, plan, plan.start)).length ? plan : undefined;
 }
 
 /** What a simulation sends by a moment: its profiles, and what its timeline sends as if they were that too. */
@@ -171,6 +168,7 @@ const alone = new WeakMap<TryPlan, Alone>();
 const PLENTY = 20;
 
 const LOSSES: readonly Loss[] = ["refused", "lost", "dead"];
+const NONE: Alone = [{ counts: new Map(), by: new Map() }];
 const NOTHING: Counts = { arrived: 0, refused: 0, lost: 0, dead: 0, gone: 0, sure: 0, blamed: 0, turned: 0 };
 
 /**
@@ -312,17 +310,17 @@ export function* playLevel(
   const enough = ({ count, share }: { count: number; share: number }) => count >= FEW && share > LOST_SHARE;
   let blamed = nodes.filter((n) => enough(judged(n.id, "blamed")));
   let usual = alone.get(plan);
-  if (!usual && !asked.length) {
+  if (!usual && !asked.length && profiles.length) {
     const kinds = profiles.map((p) => ({ ...p, count: sentBy(p.shape, Infinity) }));
     alone.set(plan, (usual = yield* playAlone(diagram, plan.base, kinds, quotasOf(diagram, simulation))));
   }
   /** Of what gets there when messages are sent one at a time, the share that is lost: what it may really be, at worst. */
   const usually = (id: string, what: "blamed" | "gone") => {
-    const each = (usual ?? []).map((counts) => {
+    const each = (usual ?? NONE).map(({ counts, by }) => {
       const { [what]: lost, arrived } = counts.get(id) ?? NOTHING;
-      return { lost, arrived, ...shareRange(lost, arrived) };
+      return { lost, arrived, by: by.get(id), ...shareRange(lost, arrived) };
     });
-    return each.reduce((most, one) => (one.high > most.high ? one : most), each[0]);
+    return each.reduce((most, one) => (one.high > most.high ? one : most));
   };
   if (blamed.length && usual) {
     const clear = blamed.filter(({ id }) => {
@@ -422,9 +420,11 @@ export function* playLevel(
       const [node, { gone, arrived }] = most;
       const real = { count: Math.max(1, Math.round(gone * scale)), total: Math.round(arrived * scale) };
       // Only where some were lost one at a time too, something is said to fail by itself.
-      const own = books.itself();
-      if (usually(node, "gone").lost > 1e-6)
-        return { why: "anyway", node, ...real, itself: own && books.dependsOn(node).has(own) ? own : node };
+      const { lost, by } = usually(node, "gone");
+      if (lost > 1e-6) {
+        const [first] = [...(by ?? [])].sort(([, a], [, b]) => b - a);
+        return { why: "anyway", node, ...real, ...(first && { itself: first[0] }) };
+      }
       return {
         why: "lost",
         node,

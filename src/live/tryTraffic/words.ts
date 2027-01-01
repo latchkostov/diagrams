@@ -100,9 +100,11 @@ function doubt(unsure: Unsure, traffic: string, name: NameOf): string {
     case "anyway": {
       const { node, count, total } = unsure;
       const what = { traffic, name: isolate(name(node)), count, total };
-      if (unsure.why === "anyway")
+      if (unsure.why === "anyway" && unsure.itself)
         return t("tryTraffic.unsure.anyway", { ...what, itself: isolate(name(unsure.itself)) });
-      return unsure.few ? t("tryTraffic.unsure.lostFew", what) : t("tryTraffic.unsure.lost", what);
+      return unsure.why === "lost" && unsure.few
+        ? t("tryTraffic.unsure.lostFew", what)
+        : t("tryTraffic.unsure.lost", what);
     }
     case "lucky":
       return t("tryTraffic.unsure.lucky", { traffic, name: isolate(name(unsure.node)) });

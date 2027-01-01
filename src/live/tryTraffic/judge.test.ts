@@ -189,14 +189,16 @@ it("takes only a pass for a pass: not an expectation about a component that's go
 });
 
 it("judges a run of no length where it starts", () => {
-  const sim = (e: Expectation) => saved([["in", constant(10, 10_000)]], { durationMs: 0, expectations: [e] });
-  expect(playOnce(small, sim(expects("processed", "<", 0)))).toMatchObject({
-    missed: [{ atMs: 0 }],
-    unsure: { why: "none" },
-  });
+  const sim = (...expectations: Expectation[]) =>
+    saved([["in", constant(10, 10_000)]], { durationMs: 0, expectations });
+  const play = (...all: Expectation[]) =>
+    playSimulation(small, planTry(small, { ...sim(...all), durationMs: 10_000 }, false)!, sim(...all));
+  expect(play(expects("processed", "<", 0))).toMatchObject({ missed: [{ atMs: 0 }], unsure: { why: "none" } });
   // Nothing was sent: that says nothing about traffic, met or not.
-  expect(playOnce(small, sim(expects("processed", "<", 1))).unsure).toEqual({ why: "none" });
-  expect(search(small, sim(expects("rejected", "==", 0))).holds).toBeUndefined();
+  expect(play(expects("processed", "<", 1)).unsure).toEqual({ why: "none" });
+  expect(play().unsure).toEqual({ why: "none" });
+  // So it isn't even tried.
+  expect(search(small, sim(expects("rejected", "==", 0))).end).toBe("traffic");
 });
 
 it("can't judge a response time before a request has finished", () => {
@@ -1196,4 +1198,115 @@ it("says since when it piled up, also when that was long before the half that is
   );
   const [late] = playOnce(d, later).signs;
   if (late) expect(late.atMs).toBeGreaterThan(19_000);
+});
+
+it("says that nothing is sent when all of it is due after the end", () => {
+  const d = diagram([source("in"), worker("api", 10, 100)], [["in", "api"]], true);
+  const end = { durationMs: 10_000 };
+  const nothing: [string, Simulation][] = [
+    ["a batch", saved([["in", { kind: "burst", count: 10, atMs: 11_000 }]], end)],
+    ["a batch from the timeline", { ...saved([]), ...inject("in", 10, 11_000), ...end }],
+    ["a batch for nobody", { ...saved([]), ...inject("gone", 10), ...end }],
+    ["steady traffic", saved([["in", constant(10, 5000, 11_000)]], end)],
+    ["no traffic a second", saved([["in", constant(0, 10_000)]], end)],
+    ["no source", saved([], end)],
+  ];
+  for (const [what, sim] of nothing) {
+    const found = search(d, sim);
+    expect([found.end, found.order], what).toEqual(["traffic", []]);
+  }
+  // One that sends and one that doesn't.
+  const both = saved(
+    [
+      ["in", constant(5, 10_000)],
+      ["in", constant(0, 10_000)],
+      ["in", { kind: "burst", count: 10, atMs: 11_000 }],
+    ],
+    end,
+  );
+  expect(search(d, both)).toMatchObject({ end: "complete", holds: 10 });
+  // Half a message: none at the lowest settings, and one from 2x on.
+  const little = search(d, saved([["in", constant(0.05, 10_000)]], end));
+  expect(little.end).toBe("complete");
+  expect(little.level(1)[0]!.unsure).toEqual({ why: "none" });
+  expect(little.level(10)[0]!.unsure).toBeUndefined();
+});
+
+it("names only the step that lost some one at a time, and none where that isn't sure", () => {
+  const two = (fast: Props, slow: Props = {}) => {
+    const d = diagram(
+      [source("in"), worker("api", 50, 10), worker("fast", 100, 20, fast), worker("slow", 100, 500)],
+      [
+        ["in", "api", { travelMs: 10 }],
+        ["api", "fast", { travelMs: 10 }],
+        ["api", "slow", { travelMs: 10, caller: { deadlineMs: 150, ...slow } }],
+      ],
+      true,
+    );
+    return from(d, "p4-w4");
+  };
+  const sim = saved([["in", constant(2, 10_000)]], { seed: 86291, durationMs: 10_000 });
+  // The API waits only 150 ms for an answer that takes 500. What could fail one in 10,000 never did.
+  expect(playOnce(two({ failureRate: 0.0001 }), sim).unsure).toMatchObject({
+    why: "anyway",
+    node: "in",
+    itself: "api",
+  });
+  // Nor does one that fails now and then lose the most.
+  expect(playOnce(two({ failureRate: 0.05 }), sim).unsure).toMatchObject({ itself: "api" });
+  // Where the slow one isn't late, it does.
+  expect(playOnce(two({ failureRate: 0.3 }, { deadlineMs: 2000 }), sim).unsure).toMatchObject({ itself: "fast" });
+
+  // Two groups fail all they read. Which of them had the queue give up a message isn't known.
+  const groups = from(
+    diagram(
+      [
+        source("in"),
+        node("bus", "azure.service-bus.topic"),
+        ...["a", "b"].map((id) => worker(id, 9, 10, { failureRate: 1 })),
+      ],
+      [
+        ["in", "bus"],
+        ["bus", "a", { group: "a" }],
+        ["bus", "b", { group: "b" }],
+      ],
+    ),
+    "p4-w4",
+  );
+  const { unsure } = playOnce(groups, sim);
+  expect(unsure).toMatchObject({ why: "anyway", node: "bus" });
+  expect(unsure).not.toHaveProperty("itself");
+  const found = search(groups, sim);
+  const { lines } = tryWords(
+    { status: "done", ...found },
+    (id) => id,
+    () => false,
+    undefined,
+  );
+  expect(lines.join(" ")).toMatch(/lost/);
+  expect(lines.join(" ")).not.toMatch(/by itself/);
+});
+
+it("takes only what a limit turned away for proof, not what a breaker then cancelled", () => {
+  const breaker = { failurePercent: 5, windowMs: 1000, minimumCalls: 2, openMs: 500, halfOpenCalls: 1 };
+  const d = diagram(
+    [source("in"), worker("api", 10, 100, { queue: { limit: 5 } })],
+    [["in", "api", { caller: { deadlineMs: 5000, breaker } }]],
+    true,
+  );
+  // 20/s, and once so many more in the middle of it.
+  const sim = (count: number) => ({
+    ...saved([["in", constant(20, 30_000)]], { durationMs: 30_000 }),
+    ...inject("in", count, 10_000),
+  });
+  // Two of 614 are turned away, and the breaker cancels twelve: over 1%, but that isn't a full queue's doing.
+  const few = playOnce(from(d, "p4-w4"), sim(14));
+  expect(few).toMatchObject({ signs: [], unsure: { why: "lost", node: "in", count: 14, total: 614 } });
+  // Eight turned away are proof, whatever the breaker does.
+  const many = playOnce(from(d, "p4-w4"), sim(20));
+  expect(many.signs).toMatchObject([
+    { node: "api", what: "refused", count: 8 },
+    { node: "in", what: "lost", count: 20 },
+  ]);
+  expect(many.unsure).toBeUndefined();
 });

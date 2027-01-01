@@ -111,6 +111,9 @@ export function plainly(diagram: DiagramFile, simulation: Simulation, says?: str
 
   /** Journeys are kept for the last thousand messages, so those that have ended are counted as it goes. */
   const counted = new Set<number>();
+  const shared = new Set(
+    diagram.nodes.filter((n) => (n.props?.resources as { cpuMsPerMessage?: number })?.cpuMsPerMessage).map((n) => n.id),
+  );
   let whole = true;
   let open = 0;
   const count = (all: boolean) => {
@@ -127,7 +130,7 @@ export function plainly(diagram: DiagramFile, simulation: Simulation, says?: str
       for (const s of finished) note(times.processed, s.node!, s.t);
       for (const s of trace.steps) {
         if (s.kind === "reject") note(times.rejected, s.node!, s.t);
-        strained ||= s.kind === "reject" || !!s.reason?.startsWith("breaker");
+        strained ||= s.kind === "reject" || !!s.reason?.startsWith("breaker") || shared.has(s.node!);
         // Who sent it, or was given it straight, finishes it itself. A call is the caller's affair, tried again or not.
         const pushed = s.kind === "arrive" && diagram.edges.find((e) => e.id === s.edge);
         if (s.kind !== "emit" && !(pushed && (pushed.kind !== "sync" || !waits) && !groupsOf.has(pushed.from)))
@@ -157,9 +160,9 @@ export function plainly(diagram: DiagramFile, simulation: Simulation, says?: str
   const waiting = places.map((): number[] => []);
   /**
    * Whether anything ever waited, was turned away or wasn't even tried. Messages that share a processor slow each other
-   * down without any of that.
+   * down without any of that: then it's enough that some got there.
    */
-  let strained = diagram.nodes.some((n) => !!(n.props?.resources as { cpuMsPerMessage?: number })?.cpuMsPerMessage);
+  let strained = false;
   /** What has just come is counted as waiting for a tick. */
   const before10 = places.map(() => 0);
   const expectations = (simulation.expectations ?? []).filter((e) => !onlyCounts(e));

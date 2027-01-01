@@ -30,3 +30,33 @@ it("takes messages that share a processor for too much, though nothing waits for
   expect(much.wrong.holds).toBeDefined();
   expect(plainly(diagram, simulation(1), "fails")!.wrong.fails).toBe("nothing was too much");
 });
+
+it("isn't misled by a processor that no message gets to", () => {
+  const at = (id: string, stencil: string, props = {}) => ({ id, stencil, label: id, x: 0, y: 0, props });
+  const resources = { ...resourceLesson(), cpuMsPerMessage: 100 };
+  // It answers in 50 to 150 ms, and some of that is too late. Nothing waits.
+  const diagram = (...more: DiagramFile["nodes"]): DiagramFile => ({
+    format: "diagrams/v2",
+    title: "Unused",
+    planning: { revision: "p4-w4" },
+    nodes: [
+      at("in", "client.browser"),
+      at("api", "service.go", { replicas: 1, jitter: 0.5, concurrency: 100, latencyMs: 100 }),
+      ...more,
+    ],
+    edges: [{ id: "call", from: "in", to: "api", kind: "sync", props: { travelMs: 10, caller: { deadlineMs: 160 } } }],
+  });
+  const simulation: Simulation = {
+    id: "s",
+    title: "S",
+    seed: 203,
+    durationMs: 100_000,
+    traffic: [{ id: "t", node: "in", shape: { kind: "constant", ratePerSec: 2, durationMs: 100_000 } }],
+  };
+  const unused = at("unused", "service.go", { replicas: 1, resources });
+  for (const d of [diagram(), diagram(unused)]) {
+    const { lost, wrong } = plainly(d, simulation, "fails")!;
+    expect(lost!.in.count).toBeGreaterThan(2);
+    expect(wrong.fails).toBe("nothing waited, and nothing was turned away");
+  }
+});

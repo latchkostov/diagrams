@@ -42,8 +42,8 @@ export type Unsure =
   | { why: "close"; label: string }
   /** Some were lost there, but it isn't plain that it was too much traffic. `few`: because it's only so few. */
   | { why: "lost"; node: string; count: number; total: number; few?: true }
-  /** Some were, and `itself` fails some at any traffic, or loses as many when they are sent one at a time. */
-  | { why: "anyway"; node: string; count: number; total: number; itself: string }
+  /** Some were, and some are when they are sent one at a time too. `itself`: the step that lost most of those, if that's sure. */
+  | { why: "anyway"; node: string; count: number; total: number; itself?: string }
   /** Nothing was lost, but some of what gets there is at any traffic, and too little was played to show it. */
   | { why: "lucky"; node: string }
   /** Nothing was lost, but some were answered with a fallback there. */

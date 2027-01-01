@@ -71,9 +71,10 @@ The first row that fits decides.
   proportions of the simulation and with its seed, and gives rate limits time to fill up again (a minute at most). Both shares
   have a range that the true one is in, 99 times in a hundred; the ranges mustn't overlap. Where the separate run gets to only a
   few messages, its range is wide, and it can't be told. Ranges aren't needed when over 1% was turned away by a full queue or
-  another limit, and the separate run lost none of at least 20: alone, nothing meets a full queue. Where something has a failure rate, or refuses a message for what it is, only limits and late answers count.
-- **Fails by itself** is only said of what lost some one at a time, too. Any other loss that isn't proof is just not clear at
-  that traffic, and less is tried.
+  another limit, and the separate run lost none of at least 20: alone, nothing meets a full queue. What an open breaker cancelled isn't counted there. Where something has a failure rate, or refuses a message for what it is, only limits and late answers count.
+- **Fails by itself** is only said of what lost some one at a time, too, and it names the step that lost most of those: the one
+  that failed or refused them, or gave up waiting. A failure rate alone is no reason to be named. Where the step isn't sure, none
+  is. Any other loss that isn't proof is just not clear at that traffic, and less is tried.
 - **Caches** are warm for the next message when they're sent one at a time, but may have expired when little traffic reaches
   them. So with a cache, the 400 messages are also sent each to a fresh diagram with empty caches, and the worse of both counts.
 - **Nothing lost may be luck.** Where one at a time some are lost, a run that lost none only holds if it had enough messages to

@@ -5,7 +5,7 @@ import { cacheEnabled } from "../../model/caching";
 import { revisionAtLeast } from "../../model/revisions";
 import { resolveNodeProps } from "../../sim/defaults";
 import { brokerRole, compileTopology } from "../../sim/topology";
-import type { EdgeSimState, SimEngine } from "../../sim/types";
+import type { EdgeSimState, SimEngine, SimSnapshot } from "../../sim/types";
 import { stencilRole } from "../../stencils/roles";
 
 // What became of the messages in one run, for Try it in the simulation. Who answers for a message decides what is known:
@@ -33,7 +33,7 @@ export interface Counts {
   sure: number;
   /** Of those, what isn't explained by something that fails by itself. */
   blamed: number;
-  /** And of those, the ones that a full queue or another limit turned away: no answer came too late. */
+  /** And of those, the ones that a full queue or another limit surely turned away: no answer came too late, no breaker was open. */
   turned: number;
 }
 /** Messages got to a component that nobody else answers for. */
@@ -95,12 +95,29 @@ export function createBooks(diagram: DiagramFile, { setup }: Simulation, put: Re
     const { nodes: state, edges } = engine.snapshot();
     const late = engine.timeoutLosses(callIds);
     const counts = new Map<string, Counts>();
+    const refusedAt = (id: string) =>
+      Object.entries(state[id]?.rejectionReasons ?? {}).reduce((sum, [why, n]) => sum + (overLimit(why) ? n : 0), 0);
+    /** Of so many lost there, those that can only be a limit's doing, there or at what it calls. */
+    const turnedAway = (id: string, lost: number) => {
+      if (!(lost > 0)) return 0;
+      const reached = new Set([id, ...dependsOn(id)]);
+      const cancelled = calls.reduce(
+        (sum, e) => sum + (reached.has(e.from) ? (edges[e.id]?.calls?.shortCircuited ?? 0) : 0),
+        0,
+      );
+      return Math.max(
+        0,
+        Math.min(
+          lost - cancelled,
+          [...reached].reduce((sum, to) => sum + refusedAt(to), 0),
+        ),
+      );
+    };
     for (const { id, broker, into, gets } of nodes) {
       const n = state[id];
       if (!n) continue;
       const rejected = n.rejected ?? 0;
-      let refused = 0;
-      for (const [reason, count] of Object.entries(n.rejectionReasons ?? {})) if (overLimit(reason)) refused += count;
+      const refused = refusedAt(id);
       // Refused for what it is: that's no limit.
       if (rejected - refused > 1e-6) itself ??= id;
       const arrived =
@@ -128,7 +145,7 @@ export function createBooks(diagram: DiagramFile, { setup }: Simulation, put: Re
         gone,
         sure,
         blamed,
-        turned: broker ? 0 : itself ? Math.min(blamed, refused) : Math.max(0, blamed - overdue),
+        turned: broker ? 0 : itself ? Math.min(blamed, refused) : turnedAway(id, blamed - overdue),
       });
     }
     return counts;
@@ -158,6 +175,55 @@ export function createBooks(diagram: DiagramFile, { setup }: Simulation, put: Re
       }
     return found;
   };
-  return { engine, topology, nodes, calls, callIds, read, underWay, behind, dependsOn, itself: () => itself };
+  /**
+   * Which steps surely made one message get lost, going by what changed while it was the only one: what a step failed or
+   * turned away itself, or gave up waiting for. None where it may have been another.
+   */
+  const culprits = (lost: string, was: SimSnapshot, now: SimSnapshot) => {
+    const found = new Set<string>();
+    const seen = new Set<string>();
+    const call = (edge: string) => {
+      const of = ({ edges }: SimSnapshot) => {
+        const e = edges[edge];
+        return [
+          failedCalls(e) - (e?.calls?.fallback ?? 0),
+          e?.calls?.timedOut ?? 0,
+          e?.calls?.failed ?? 0,
+          e?.calls?.shortCircuited ?? 0,
+        ];
+      };
+      const before = of(was);
+      const [vain, late, failed, cancelled] = of(now).map((n, i) => n - before[i]);
+      // Every attempt may have ended in its own way.
+      return { vain, late: vain - (failed - late), answered: vain - late - cancelled };
+    };
+    const failures = (id: string) => {
+      const of = (n?: SimSnapshot["nodes"][string]) => (n ? (n.rejected ?? 0) + Math.max(n.dropped, n.failed) : 0);
+      return of(now.nodes[id]) - of(was.nodes[id]);
+    };
+    const visit = (id: string) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      if (brokerRole(roles.get(id)!)) {
+        const readers = new Set(
+          topology.edges.filter((e) => e.from === id && !e.dlq && failures(e.to) > 1e-6).map((e) => e.to),
+        );
+        if (!readers.size) found.add(id);
+        else if (readers.size === 1) visit([...readers][0]);
+        return;
+      }
+      let own = failures(id);
+      for (const e of waits ? calls.filter((c) => c.from === id) : []) {
+        const { vain, late, answered } = call(e.id);
+        own -= vain;
+        if (late > 1e-6) found.add(id);
+        if (answered > 1e-6) visit(e.to);
+      }
+      if (own > 1e-6) found.add(id);
+    };
+    visit(lost);
+    return found;
+  };
+  return { engine, topology, nodes, calls, callIds, read, underWay, behind, dependsOn, culprits };
 }
 export type Books = ReturnType<typeof createBooks>;
