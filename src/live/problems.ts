@@ -4,27 +4,23 @@ import { currentHealth, retryPressure, threadsFull } from "./healthWindow";
 
 type Calls = NonNullable<EdgeSimState["calls"]>;
 
-/** Deliberate product priority. Counters describe recorded outcomes, never invented runtime state. */
-export const PROBLEM_PRIORITY = [
-  "down",
-  "timeout",
-  "threads",
-  "breaker",
-  "stampede",
-  "cold",
-  "retry",
-  "lag",
-  "loss",
-  "failed",
-  "memory",
-  "rejected",
-  "shed",
-  "unread",
-  "failover",
-  "paused",
-  "waiting",
-] as const;
-export type ProblemKey = (typeof PROBLEM_PRIORITY)[number];
+export type ProblemKey =
+  | "down"
+  | "timeout"
+  | "threads"
+  | "breaker"
+  | "cold"
+  | "retry"
+  | "lag"
+  | "loss"
+  | "failed"
+  | "memory"
+  | "rejected"
+  | "shed"
+  | "unread"
+  | "failover"
+  | "paused"
+  | "waiting";
 /** What goes wrong with the work itself, as opposed to what makes it wait. */
 export const FAILING: ReadonlySet<ProblemKey> = new Set(["down", "timeout", "loss", "failed", "rejected", "shed"]);
 
@@ -45,7 +41,8 @@ export function nodeProblems(
   const recent = currentHealth(s);
   const broker = ["queue", "topic", "stream"].includes(s.role);
   const breakers = calls.filter((c) => currentHealth(c).breaker);
-  const found: Partial<Record<ProblemKey, number | boolean>> = {
+  // In the order they are told: a deliberate product priority. Counters describe recorded outcomes, never invented state.
+  const found: Record<ProblemKey, number | boolean | undefined> = {
     down: s.status === "down",
     // Only what no fallback answered: a caller that kept answering has nothing to attend to.
     timeout: calls.reduce((n, c) => n + currentHealth(c).unansweredTimeouts, 0),
@@ -53,8 +50,7 @@ export function nodeProblems(
     breaker: !breakers.every(allAnswered),
     cold: cacheReadout(s)?.warming,
     retry: Math.max(0, ...calls.filter(retrying).map((c) => c.windowAttempts! / c.windowRequests!)),
-    // What nobody reads is kept, not behind: a topic or stream is fine like that, a queue only until it fills up.
-    [s.noConsumer ? "unread" : broker ? "lag" : "waiting"]: growing && (!s.noConsumer || s.role === "queue"),
+    lag: growing && broker && !s.noConsumer,
     // Dead-lettered messages were moved, not lost: the dead-letter queue keeps them for reading or redrive.
     loss: recent.dropped,
     failed: recent.failed,
@@ -62,10 +58,15 @@ export function nodeProblems(
     // Queue shedding increments rejected too; report each refusal once, in the same health window.
     rejected: recent.rejected - recent.shed,
     shed: recent.shed,
+    // What nobody reads is kept, not behind: a topic or stream is fine like that, a queue only until it fills up.
+    unread: growing && s.noConsumer && s.role === "queue",
     failover: s.failingOver,
     paused: s.status === "paused",
+    waiting: growing && !broker,
   };
-  return PROBLEM_PRIORITY.flatMap((key) => (Number(found[key] ?? 0) > 0 ? [{ key, count: Number(found[key]) }] : []));
+  return Object.entries(found).flatMap(([key, n]) =>
+    Number(n ?? 0) > 0 ? [{ key: key as ProblemKey, count: Number(n) }] : [],
+  );
 }
 
 /** What a collapsed boundary reads of each component inside it. */

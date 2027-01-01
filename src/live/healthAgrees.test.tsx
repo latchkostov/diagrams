@@ -64,13 +64,13 @@ const flips = (looks: ReturnType<typeof play>, from = 0) =>
 
 describe("a verdict settles", () => {
   it("threads that are all busy every other second need attention throughout, not every other second", () => {
-    const looks = play(40, (second) => ({ api: { threads: threads(second < 30 && second % 2 === 0) } }));
+    const looks = play(40, (second) => ({ api: { backlog: 3, threads: threads(second < 30 && second % 2 === 0) } }));
     expect(looks[20].keys).toEqual(["threads"]);
     expect(looks[40].keys).toEqual([]);
     expect(flips(looks)).toBe(2);
   });
   it("threads that are all busy for a moment now and then are at work, not in trouble", () => {
-    const looks = play(40, (second) => ({ api: { threads: threads(second % 5 === 4) } }));
+    const looks = play(40, (second) => ({ api: { backlog: 3, threads: threads(second % 5 === 4) } }));
     expect(flips(looks, 10)).toBe(0);
     expect(looks[39].keys).toEqual([]);
   });
@@ -113,7 +113,8 @@ describe("every place agrees", () => {
 
   it.each<[string, Partial<NodeSimState>, Partial<Calls>, boolean]>([
     ["nothing wrong", {}, {}, false],
-    ["busy threads", { threads: threads(true) }, {}, true],
+    ["busy threads", { threads: threads(true), backlog: 3 }, {}, true],
+    ["busy threads that keep up", { threads: threads(true) }, {}, false],
     ["a few failed attempts", { failed: 2 }, {}, true],
     ["a caller whose requests time out", {}, { timedOut: 5, failed: 5 }, true],
     ["retries that add load", {}, { windowRequests: 100, windowAttempts: 300, windowRetried: 200 }, true],

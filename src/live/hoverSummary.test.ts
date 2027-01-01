@@ -13,7 +13,6 @@ import {
   requestHealthy,
   requestSummary,
 } from "./hoverSummary";
-import { PROBLEM_PRIORITY } from "./problems";
 
 const node = (patch: Partial<NodeSimState> = {}): NodeSimState => ({
   id: "api",
@@ -55,7 +54,8 @@ describe("problem-first summaries", () => {
     { name: "idle at zero replicas", slots: 0, working: 0, waiting: 0, queued: 0, exhausted: false },
     { name: "waking with queued demand", slots: 0, working: 0, waiting: 0, queued: 5, exhausted: false },
     { name: "idle with capacity", slots: 4, working: 0, waiting: 0, queued: 0, exhausted: false },
-    { name: "working at capacity", slots: 4, working: 4, waiting: 0, queued: 0, exhausted: true },
+    { name: "working at capacity and keeping up", slots: 4, working: 4, waiting: 0, queued: 0, exhausted: false },
+    { name: "working at capacity while work waits", slots: 4, working: 4, waiting: 0, queued: 1, exhausted: true },
     { name: "waiting at capacity", slots: 4, working: 0, waiting: 4, queued: 2, exhausted: true },
     { name: "below capacity", slots: 4, working: 1, waiting: 2, queued: 0, exhausted: false },
   ])("uses current thread occupancy for $name", ({ slots, working, waiting, queued, exhausted }) => {
@@ -92,15 +92,6 @@ describe("problem-first summaries", () => {
     ];
     observe(s, calls);
     expect(nodeSummary(s, calls).problems.map((p) => p.key)).toEqual(["down", "timeout", "threads", "retry", "loss"]);
-    expect(PROBLEM_PRIORITY.slice(0, 7)).toEqual([
-      "down",
-      "timeout",
-      "threads",
-      "breaker",
-      "stampede",
-      "cold",
-      "retry",
-    ]);
   });
   it("reserves exactly four vitals and three summary sections as values change", () => {
     for (const role of ["source", "processor", "queue", "topic", "stream", "store", "sink", "gateway"] as const) {

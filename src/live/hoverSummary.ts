@@ -57,7 +57,6 @@ const PROBLEMS: Record<ProblemKey, [text: (count: number, s: NodeSimState) => st
   timeout: [(count) => t("hover.timeoutVerdict", { count }), true],
   threads: [(_, s) => t("hover.threadsVerdict", { count: formatCount(s.threads!.slots) }), true],
   breaker: [() => t("health.breakerAttention")],
-  stampede: [() => t("cache.stampedeChip")],
   cold: [(_, s) => cacheReadout(s)!.text],
   retry: [(count) => t("hover.retryVerdict", { ratio: count.toFixed(1) }), true],
   lag: [() => t("hover.lagVerdict")],

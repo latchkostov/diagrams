@@ -3897,11 +3897,9 @@ const en = {
   "admission.rejectedMetric": "rejected",
   "threads.simulationOverride": "In this simulation · diagram: {value}",
   "threads.exhaustedTimeout": "{cause} {name} gave up after {seconds, number} s (504).",
-  // What a run measured, when it ends. {name}, {target}, {status}, {gateway} and {broker} are component names.
+  // What a run measured, when it ends. {name}, {from}, {to}, {target}, {status} and {broker} are components.
   "runResult.callsTimedOut":
-    "{timeouts, plural, one {# call} other {# calls}} from {name} to {target} timed out after {seconds, number} s. {name} ended with {free, number} of {slots, number} threads free; {status} completed {count, number} requests.",
-  "runResult.gatewayTimedOut":
-    "{gateway} gave up on {timeouts, plural, one {# request} other {# requests}} to {name} after {seconds, number} s. {name} ended with {free, number} of {slots, number} threads free; {status} completed {count, number} requests.",
+    "{timeouts, plural, one {# call} other {# calls}} from {from} to {to} timed out after {seconds, number} s. {name} ended with {free, number} of {slots, number} threads free; {status} completed {count, number} requests.",
   "runResult.poolLimit":
     "{name} makes up to {pool, number} calls to {target} at once; those that wait {mode, select, held {hold a thread} other {hold no thread}}. {status} completed {count, number} requests.",
   "runResult.scaled":

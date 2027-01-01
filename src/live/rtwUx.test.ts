@@ -107,7 +107,7 @@ it.each([payment])("teaches the two routes in each run-end line: $title", (input
       const result = runEndResult(c.getState(), d);
       expect(result).toContain("Orders DB completed");
       if (sim.id === "no-timeouts")
-        expect(result).toMatch(/^API gateway gave up on [\d,]+ requests to Checkout after 5 s/);
+        expect(result).toMatch(/^[\d,]+ calls from API gateway to Checkout timed out after 5 s/);
       if (sim.id === "timeout-600")
         expect(result).toMatch(/^[\d,]+ calls from Checkout to Payment provider timed out after 0.6 s/);
       if (sim.id === "blocking-pool") expect(result).toContain("those that wait hold a thread");

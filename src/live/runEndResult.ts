@@ -47,6 +47,8 @@ export function runEndResult(state: LiveState, diagram: DiagramFile): string | u
   if (!state.run?.done) return;
   const configured = simulationEdges(diagram, state.running ?? undefined);
   const effective = { ...configured, edges: flowEdges(configured.edges) };
+  const nodes = new Map(effective.nodes.map((n) => [n.id, n]));
+  const label = (id: string) => nodes.get(id)?.label || t("fault.unnamedTarget");
   const most = Math.max(
     0,
     ...diagram.nodes.map(({ id }) => {
@@ -60,7 +62,7 @@ export function runEndResult(state: LiveState, diagram: DiagramFile): string | u
     const purge = state.snapshot.nodes[node.id]?.cacheDetails?.purge;
     const edge = effective.edges.find((e) => e.id === purge?.edge);
     if (!purge || !edge || !(purge.peakFetchRate > 0)) continue;
-    const origin = effective.nodes.find((n) => n.id === edge.to)?.label ?? edge.to;
+    const origin = label(edge.to);
     const target = state.snapshot.nodes[edge.to];
     if (
       purge.hard &&
@@ -106,14 +108,14 @@ export function runEndResult(state: LiveState, diagram: DiagramFile): string | u
     const ratio = calls?.windowRequests ? calls.windowAttempts! / calls.windowRequests : 1;
     if (target && ratio >= 2 && target.backlog > 0)
       return t("resilience.runStuck", {
-        name: effective.nodes.find((n) => n.id === resilience.to)?.label ?? resilience.to,
+        name: label(resilience.to),
         ratio: ratio.toFixed(1),
       });
   }
   const budgetRecovery = budgetRecoveryEvidence(state, effective);
   if (budgetRecovery) {
     return t("resilience.runBudgetRecovered", {
-      name: effective.nodes.find((n) => n.id === budgetRecovery.boundary.to)?.label ?? budgetRecovery.boundary.to,
+      name: label(budgetRecovery.boundary.to),
       rate: isolate(`${formatNumber(budgetRecovery.successfulRequestsPerSecond, { maximumFractionDigits: 1 })}/s`),
     });
   }
@@ -135,11 +137,10 @@ export function runEndResult(state: LiveState, diagram: DiagramFile): string | u
       (calls?.windowSucceeded ?? 0) >= 0.9 * (calls?.windowRequests ?? Infinity)
     )
       return t("resilience.runRecovered", {
-        name: effective.nodes.find((n) => n.id === recovered.to)?.label ?? recovered.to,
+        name: label(recovered.to),
         count: calls!.shortCircuited!,
       });
   }
-  const nodes = new Map(effective.nodes.map((n) => [n.id, n]));
   const statusEdge = effective.edges.find((e) =>
     (e.props?.requestFilter as EdgeSimProps["requestFilter"])?.methods?.includes("GET"),
   );
@@ -154,7 +155,6 @@ export function runEndResult(state: LiveState, diagram: DiagramFile): string | u
     call && effective.edges.find((e) => e.to === call.from && (e.props?.caller as EdgeSimProps["caller"])?.deadlineMs);
   const gatewayDeadline = (gatewayEdge?.props?.caller as EdgeSimProps["caller"])?.deadlineMs;
   // These say what the run measured, in the diagram's own names: any diagram of this shape gets them.
-  const label = (id: string) => nodes.get(id)?.label || t("fault.unnamedTarget");
   const other = statusNode && status && { status: label(statusNode.id), count: Math.round(status.processed) };
   const pool = callPolicy("", policy).pool;
   if (call && other && pool)
@@ -165,25 +165,17 @@ export function runEndResult(state: LiveState, diagram: DiagramFile): string | u
       pool,
       mode: callPolicy(nodes.get(call.from)?.stencil ?? "", policy).blocking ? "held" : "free",
     });
-  const timedOut = (edge: { id: string }) => Math.round(state.snapshot.edges[edge.id]?.calls?.timedOut ?? 0);
-  if (call && other && caller?.threads && gatewayEdge && gatewayDeadline) {
+  const slow = (edge: typeof call, deadlineMs: number | null | undefined) => {
+    const timeouts = Math.round(state.snapshot.edges[edge?.id ?? ""]?.calls?.timedOut ?? 0);
+    if (!edge || !other || !call || !caller?.threads || !gatewayDeadline || !deadlineMs || !timeouts) return;
     const { slots, working, waiting } = caller.threads;
-    const ended = { ...other, name: label(call.from), slots, free: Math.max(0, Math.round(slots - working - waiting)) };
-    if (policy?.deadlineMs && timedOut(call))
-      return t("runResult.callsTimedOut", {
-        ...ended,
-        target: label(call.to),
-        seconds: policy.deadlineMs / 1000,
-        timeouts: timedOut(call),
-      });
-    if (timedOut(gatewayEdge))
-      return t("runResult.gatewayTimedOut", {
-        ...ended,
-        gateway: label(gatewayEdge.from),
-        seconds: gatewayDeadline / 1000,
-        timeouts: timedOut(gatewayEdge),
-      });
-  }
+    return t("runResult.callsTimedOut", {
+      ...{ ...other, from: label(edge.from), to: label(edge.to), seconds: deadlineMs / 1000, timeouts },
+      ...{ name: label(call.from), slots, free: Math.max(0, Math.round(slots - working - waiting)) },
+    });
+  };
+  const late = slow(call, policy?.deadlineMs) ?? slow(gatewayEdge, gatewayDeadline);
+  if (late) return late;
   const scaled = effective.nodes.find(
     (n) =>
       state.snapshot.nodes[n.id]?.threads &&
@@ -227,7 +219,7 @@ export function runEndResult(state: LiveState, diagram: DiagramFile): string | u
       return t("cache.runLesson", {
         node: node.label,
         hit: Math.round(100 * c.hitRatio),
-        origin: effective.nodes.find((n) => n.id === origin.to)?.label ?? origin.to,
+        origin: label(origin.to),
         fetch: formatNumber(c.fetches / seconds, { maximumFractionDigits: 0 }),
         rate: formatNumber(c.requests / seconds, { maximumFractionDigits: 0 }),
       });

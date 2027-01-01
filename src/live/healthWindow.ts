@@ -91,9 +91,9 @@ const callCounts = (c: EdgeSimState["calls"], pressed?: boolean) => [
   c?.unansweredTimeouts ?? 0,
   Number(!!pressed),
 ];
-/** Every thread busy at this moment; what the verdict says needs it for most of the window. */
-export const threadsFull = ({ threads: t }: Pick<NodeSimState, "threads">) =>
-  !!t && t.working + t.waiting > 0 && t.working + t.waiting >= t.slots;
+/** Every thread is busy now, and work waits for one or a call holds one: a full pool that keeps up is only at work. */
+export const threadsFull = ({ threads: t, backlog }: Pick<NodeSimState, "threads" | "backlog">) =>
+  !!t && t.working + t.waiting >= Math.max(1, t.slots) && t.waiting + backlog > 0;
 
 /** One bounded history per Live controller, shared by cards, badges, Properties and trouble announcements.
  * Rebuilds start a new interval; checkpoints preserve observations while seeking. Unknown history never invents an incident.
