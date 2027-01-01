@@ -276,21 +276,31 @@ Requests that wait for a reply have no such fallback.
 
 ## The story of a run
 
-When a saved simulation has ended, the run-end callout lists what happened in it, in order of time. Each line goes to its
-moment. `src/live/storyFacts.ts` plays the finished run again in the worker that follows calls, from the same seed and with what
-was done by hand, and reads it on every 10 ms step of the engine. So how it was watched can't change the story. If the replay
-doesn't end with the same counts (`src/live/storyMark.ts`), or the run is too large, one line says that it couldn't be worked out.
+When a saved simulation has ended, the run-end callout lists what happened in it, in order of time.
+`src/live/storyFacts.ts` plays the finished run again in the worker that follows calls, from the same seed and with what was
+done by hand, and reads it after every 10 ms step of the engine. So how it was watched can't change the story. The replay has to
+have the run's diagram, settings and actions, and end with the same counts (`src/live/storyMark.ts`). If it doesn't, or the run is
+too large, one line says that the story couldn't be worked out.
 
-| Line                              | Told when                                                                                                                                                                                                                                                                                         |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A fault                           | The engine carried out a fault or a change of status, and something changed by it. Several changes of one thing in one moment are one line, or none if they cancel out. What is paused from the start isn't told.                                                                                 |
-| All threads are waiting           | Every thread of a component waits for a call it made. For 2 s from then on, a thread that comes free has a request waiting for it, and at least 80% of the threads' time is spent waiting, not working.                                                                                           |
-| Work starts piling up             | In six 2 s slices in a row, the lowest level of a queue is clearly above that of the slice before: by a fifth of what Live calls growth in ten seconds, and at least two messages. The time is the last moment near the old level. Dead-letter queues are left out.                               |
-| Retries at least double the calls | In the last ten seconds, from one component to another, at least as many calls left that were second or later tries as first tries. It takes at least ten real retries, or three animated ones. The ten seconds before count too, so that late retries after the traffic has stopped aren't told. |
+**`src/live/storyRules.ts` defines each line, and is the only place that does.** In short:
 
-Threads, queues and retries are told once per component (retries once per pair), the first time. A queue that starts to grow
-in the last ten seconds or so of a run isn't told, because it isn't known yet whether it keeps growing. At most six lines show, and the rest
-are counted. The lines give an order and never a cause. Free play, challenges and exported files have no story.
+- **A fault:** how things are after a step against how they were before it. What cancels out within a step, or is hidden by
+  something else, isn't told.
+- **All threads are waiting** for calls, for at least two seconds, while work is held up.
+- **Work starts piling up:** a queue whose lowest level rises for ten seconds.
+- **Retries at least double the calls** from one component to another, over ten seconds.
+
+Threads, queues and retries are told once, at the first step at which the rule holds. A queue that starts to grow in the last ten
+seconds or so isn't told, because it isn't known yet whether it keeps growing. At most six lines show, and the rest are counted. The
+lines give an order and never a cause. Free play, challenges, recordings and exported files have no story.
+
+**Jumping.** A line goes to its very step, and End leads back to the same end (`src/live/storyJump.ts`). Going back in a run drops what
+was done by hand later, here as on the timeline, and plays the diagram as it is now. So a line is words only when something was done by
+hand after it, when the diagram or the inputs were changed during the run, or when the run took longer than the timeline is long.
+
+**A second judge.** `src/test/storyJudge.ts` writes the engine's state down after every step and decides every line again with plain
+loops. `storyAgrees.test.ts` compares the two on made-up systems, and `storyAgrees.heavy.test.ts` on many more and on every example,
+with each jump.
 
 ## Played headless: Run simulations
 
