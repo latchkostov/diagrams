@@ -4299,6 +4299,34 @@ const en = {
   "latency.budgetOver": "{node} {metric} {measured} ms, budget {budget} ms · over budget",
   "latency.budgetHop": "Most of it is added at {hop}: about {added} of {mean} ms on average.",
 
+  // At the end of a simulation: what happened in it, one line per moment, in order of time. Each line starts with its
+  // time and is a button that goes to that moment. They say what came after what, never that one thing caused another.
+  "runStory.title": "What happened, in order",
+  "runStory.more": "and {count, plural, one {# later moment} other {# later moments}}",
+  "runStory.failed": "What happened in this run, step by step, couldn't be worked out.",
+  "runStory.down": "{name} goes down",
+  "runStory.up": "{name} is up again",
+  "runStory.paused": "{name} is paused",
+  "runStory.downAtStart": "{name} is down from the start",
+  // {name} is a boundary: a box around components, such as "Zone A". One of them can still be down for its own reasons.
+  "runStory.boundaryUp": "The outage of {name} ends",
+  "runStory.slow": "{name} slows down: its work takes {factor} times as long",
+  "runStory.slowAgain": "{name} now takes {factor} times as long as normal",
+  "runStory.slowEnds": "{name} is back to its normal speed",
+  "runStory.fail": "{name} starts failing {percent}% of its work",
+  "runStory.failAgain": "{name} now fails {percent}% of its work",
+  "runStory.failEnds": "The extra failures at {name} end",
+  // {from} and {to} are components.
+  "runStory.cut": "The connection from {from} to {to} is cut",
+  "runStory.reconnected": "The connection from {from} to {to} is back",
+  "runStory.purge": "The cache of {name} is purged",
+  "runStory.release": "A new version of {name} starts going out",
+  "runStory.threads": "All threads of {name} are waiting for calls they made",
+  // More and more messages or requests wait at {name}, which can be a queue, a topic or a service.
+  "runStory.queue": "Work starts piling up at {name}",
+  // Of the calls from {from} to {to}, at least as many are second or later tries as first tries.
+  "runStory.retries": "Retries at least double the calls from {from} to {to}",
+
   // Under a latency budget at the end of a run: real calls of that run are followed to see where their time went.
   "latencyBudget.following": "Following the calls near {metric}…",
   // Instead of the breakdown, when the run was too long to be played again in the background.
