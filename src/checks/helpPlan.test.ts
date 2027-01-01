@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import type { DiagramFile } from "../model/types";
 import { edge, node } from "../test/outages";
 import { helpCallers, helpDifference, pairsOf, runsDiffer, type HelpPair } from "./helpPlan";
-import type { OutageMeasure } from "./outagePlan";
+import type { OutageMeasure, Recovery } from "./outagePlan";
 
 const o = (share: number | null, over: Partial<OutageMeasure> = {}): OutageMeasure => ({
   share,
@@ -45,7 +45,7 @@ it("a run without a percentage is no measurement of the share, whichever one it 
 });
 
 it("compares getting back to normal, with never as later than any time", () => {
-  const back = (...runs: [number | null, number | null][]) =>
+  const back = (...runs: [Recovery, Recovery][]) =>
     helpDifference(runs.map(([a, b]) => pair(o(50, { recoveredMs: a }), o(50, { recoveredMs: b })))).recovery;
   expect(back([0, 5000], [0, 5500])).toBe(1);
   expect(back([0, 500], [0, 5500])).toBe(0);
@@ -53,6 +53,10 @@ it("compares getting back to normal, with never as later than any time", () => {
   expect(back([3000, null], [1000, null])).toBe(1);
   expect(back([null, null], [null, null])).toBe(0);
   expect(back([null, null], [null, 3000])).toBe(0);
+  // A run that can't tell says nothing, whatever the other one does.
+  expect(back(["unknown", 0], [9000, 0])).toBeNull();
+  expect(back([9000, 0], [9000, "unknown"])).toBeNull();
+  expect(back(["unknown", "unknown"], ["unknown", "unknown"])).toBeNull();
 });
 
 const saved = (...met: [id: string, met: boolean][]) => ({

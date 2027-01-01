@@ -581,6 +581,18 @@ describe("production bundle split", () => {
     ] satisfies [string, RegExp][];
     expect(found(bundled(closure([...startup(b), card!], b)), parts)).toEqual([]);
   });
+  it("loads the drill sheet only when it's asked for, not with the Checks card that has its button", () => {
+    const b = plain();
+    const holds = (path: RegExp) =>
+      b.chunks.find((chunk) => Object.entries(chunk.modules).some(([id, m]) => path.test(id) && m.renderedLength > 0));
+    const card = holds(/[/\\]src[/\\]checks[/\\]ui[/\\]ChecksCard\.tsx$/);
+    const parts = [
+      ["its page and dialog", /[/\\]src[/\\]report[/\\](?!lazy\w+\.tsx$)/],
+      ["its run", /[/\\]src[/\\]checks[/\\]outageReplay\.ts$/],
+    ] satisfies [string, RegExp][];
+    expect(found(bundled(closure([...startup(b), card!], b)), parts)).toEqual([]);
+    expect(holds(/[/\\]src[/\\]report[/\\]drillSheet\.ts$/)).toBeDefined();
+  });
   it("gives every worker that plays runs what plays caches, scaling and deployments", () => {
     const plays: string[] = [];
     // A worker is an asset of its own, whatever its name and however it's started.

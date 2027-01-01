@@ -478,6 +478,9 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
     **What would help?**, in a component's open row, plays that outage again with one setting changed at a time. Results
     are measurements, never advice: always in the same order, harmful ones too, each with what it gives up, and stand-ins
     from a fallback counted apart. A difference is claimed only when a second run shows it. **Try it** is one Undo step.
+    **Drill sheet…**, in every open row, makes one page to practise that outage with. What was measured always says "in the
+    simulation". What the app can't know (who, where, how, whom to call) is an empty line, never a guess. It is off for a
+    result from before an edit, and a sheet that goes out of date while it's open says so itself.
 - **Network devices** (routers, switches, firewalls, ADCs) are drawn as device glyphs, the vendor being the stencil's
   name and colour. A device's **Size** is a preset (branch, campus, data centre) named for the model it comes from,
   its boxes are **Units**, and **High availability** says how they work (Standalone, Active-standby pair, Active-active

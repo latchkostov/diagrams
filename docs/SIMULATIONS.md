@@ -334,3 +334,8 @@ Agents get the same ranking from `rank_outages` (`src/checks/outageReport.ts`).
 diagram is and then with one setting changed at a time, each with two seeds. The changes are chosen in
 `src/checks/helpChanges.ts` and what counts as a difference is in `src/checks/helpPlan.ts`; the reasons are in
 [the plan](research/what-would-help.md).
+
+**Drill sheet…** (`src/checks/outageReplay.ts`, in the same worker) plays one outage once more with the ranking's seed and
+traffic, so its totals are the row's own, and notes when things happen (`src/checks/outageMoments.ts`): who first has
+trouble, and where most work piles up and when. `src/report/drillSheet.ts` makes the page from it; see
+[the plan](research/drill-sheet.md).

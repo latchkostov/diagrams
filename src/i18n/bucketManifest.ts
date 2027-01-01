@@ -35,6 +35,8 @@ export const catalogBuckets = {
   checks: ["resilienceChecks", "waitChecks", "messageLoop", "findings", "checksCard", "whatBreaks"],
   // What would help?, under an outage in What breaks first?.
   whatHelps: ["whatHelps"],
+  // Drill sheet…, under the same outage: its dialog, and the sheet itself.
+  drillSheet: ["drillSheet"],
   // Live's own chrome: the control bar, badges, menus, cards and announcements.
   liveView: ["liveView", "capacityView"],
   // Live's panels and dialogs, each its own download: simulations, capacity, a traced message, recording.

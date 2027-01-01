@@ -95,8 +95,9 @@ test.describe("lab", () => {
     }) => {
       // One page load per preset; this part takes every PRESET_PARTS-th preset of the sidebar's list.
       test.setTimeout(120_000);
-      // The review report's frame allows no scripts, which the trace recorder logs as an error: its own spec opens it.
-      const ids = (await labPresetIds(page)).filter((id) => id !== "review-report");
+      // These two show a page in a frame that allows no scripts, which the trace recorder logs as an error: their own
+      // specs open them.
+      const ids = (await labPresetIds(page)).filter((id) => id !== "review-report" && id !== "drill-sheet");
       expect(ids.length).toBeGreaterThan(20);
       for (const id of ids.filter((_, i) => i % PRESET_PARTS === part)) {
         await test.step(id, async () => {

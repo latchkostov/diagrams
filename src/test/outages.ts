@@ -1,8 +1,15 @@
 import { arrivalsOf } from "../checks/arrivals";
 import { buildContext } from "../checks/context";
-import { damage, SAMPLE_MS, watch, type Account } from "../checks/outageDamage";
-import { outageSimulation, type OutageOutcome, type OutagePlan } from "../checks/outagePlan";
+import { damage, watch, type Account } from "../checks/outageDamage";
+import {
+  outageSimulation,
+  targetsOf,
+  type OutageOutcome,
+  type OutagePlan,
+  type OutageTarget,
+} from "../checks/outagePlan";
 import { sweepOutages, type SweepOptions } from "../checks/outageSweep";
+import { STEP } from "../sim/timing";
 import type { DiagramEdge, DiagramFile, DiagramNode, TrafficShape } from "../model/types";
 
 // Small diagrams for the tests of What breaks first, and what their outages did.
@@ -76,6 +83,13 @@ export function planOf(d: DiagramFile, simulation?: string): OutagePlan {
   throw new Error("Nothing to play");
 }
 
+/** Everything the sweep would take down or cut, without doing it. */
+export function outageTargets(d: DiagramFile, simulation?: string): OutageTarget[] {
+  for (const step of sweepOutages(d, { wallMs: Infinity, simulation }))
+    if (step.kind === "plan") return targetsOf(step.plan);
+  return [];
+}
+
 /** Some of an account's messages, by number, as if they were all there were. */
 const only = (account: Account, messages: readonly number[]): Account => {
   const some = <T>(all: readonly T[]) => messages.map((i) => all[i]);
@@ -112,8 +126,8 @@ export function accounts(d: DiagramFile, simulation?: string) {
       plan.startMs,
     );
     for (let at = 0; at < plan.simulation.durationMs!;) {
-      run.step(SAMPLE_MS);
-      read((at += SAMPLE_MS));
+      run.step(STEP);
+      read((at += STEP));
     }
     return account();
   };

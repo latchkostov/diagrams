@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import badRelease from "../examples/bad-release.json";
+import cqrs from "../examples/cqrs-event-sourcing.json";
 import longPolling from "../examples/long-polling-cost.json";
 import optionalReviews from "../examples/optional-reviews.json";
 import outbox from "../examples/outbox-saga-checkout.json";
@@ -14,6 +15,7 @@ import { formatRate } from "../live/format";
 import { formatUtilization } from "../live/capacityModel";
 import { rankedNodes } from "../live/capacityView";
 import type { DiagramFile, DiagramNode, Simulation } from "../model/types";
+import { cutOff } from "../test/drillCases";
 import { ALL, outagesOf, shop, source } from "../test/reportSource";
 import type { OptionalSection } from "./document";
 import { toHtml } from "./html";
@@ -246,6 +248,36 @@ describe("for somebody who has only the document", () => {
     const quiet = shop();
     quiet.nodes[0].props = { ratePerSec: 0 };
     expect(summary(quiet)).toBe("");
+    // Capacity and monthly use go by the rates, not by what a timeline starts at a moment of its own.
+    expect(summary(example(cqrs), { traffic: "rebuild" })).toBe(
+      "140/s from Banking app · simulation “Rebuild a read model”",
+    );
+    expect(summary(cutOff, { traffic: "s" })).toBe("");
+    // One after the other: never more than this, and not always this much.
+    const sale = structuredClone(many) as DiagramFile;
+    const shape = (ratePerSec: number, fromMs: number) =>
+      ({ kind: "constant", ratePerSec, fromMs, durationMs: 50_000 }) as const;
+    sale.simulations = [
+      {
+        ...{ id: "s", title: "S", durationMs: 120_000 },
+        traffic: [
+          { id: "a", node: web.id, shape: shape(10, 0) },
+          { id: "b", node: "w1", shape: shape(990, 70_000) },
+        ],
+      },
+    ];
+    expect(summary(sale, { traffic: "s" })).toBe("up to 1k/s from Shoppers and Client 1 · simulation “S”");
+  });
+
+  it("says what the outages were played with, beside their numbers", () => {
+    const played = (d: DiagramFile, traffic: string) => {
+      const s = source(d, { ...only("outages"), traffic, outages: { ok: outagesOf(d, traffic) } });
+      return /Traffic assumed: (.*)/.exec(plainText(section(s, "What breaks first")))?.[1];
+    };
+    expect(played(cutOff, "s")).toBe("55 messages from web, in 60 s");
+    expect(played(example(cqrs), "rebuild")).toBe(
+      "2,000 messages from Statement projection and 1,400 messages from Banking app (0/s to 140/s), in 27.5 s",
+    );
   });
 
   it("links the summary to the sections, in the page only", () => {

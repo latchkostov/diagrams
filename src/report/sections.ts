@@ -36,16 +36,13 @@ import type { CapacityView } from "../live/capacityModel";
 import { rankedNodes } from "../live/capacityView";
 import { deployStory } from "../live/deploy/words";
 import { drillWindowWords } from "../live/drillWords";
-import { formatRate } from "../live/format";
 import { FIELDS, shapeSummary, WHENS } from "../live/simulationWords";
 import { findings, outcome, type Result, type Workload } from "../live/trafficCheckWords";
 import { isolate } from "../live/bidi";
 import { isDependency, relationOf, type DependencyRelation } from "../model/relations";
 import type { DiagramFile, DiagramNode, Expectation, Simulation } from "../model/types";
-import { peakRate } from "../sim/scale";
-import { resolveMultiplier } from "../sim/units";
 import { getStencil } from "../stencils/registry";
-import { cleanReport, cleanText, theirs } from "./clean";
+import { cleanReport, theirs } from "./clean";
 import { textBlocks } from "./diagramText";
 import type {
   Block,
@@ -57,6 +54,24 @@ import type {
   ReportSection,
   SectionId,
 } from "./document";
+import {
+  assumedTraffic,
+  playedTraffic,
+  heading,
+  joined,
+  joinedSentences,
+  labelled,
+  lead,
+  listOf,
+  madeWith,
+  nameList,
+  naming,
+  nodeName,
+  note,
+  p,
+  rate,
+  words,
+} from "./parts";
 import { richText } from "./rich";
 import { assumedSetting, edgeSettings, nodeSettings } from "./settings";
 import { time } from "./time";
@@ -105,12 +120,6 @@ export interface ReportSource {
   mermaid?: string;
 }
 
-const p = (...text: Inline[]): Block => ({ kind: "p", text });
-const lead = (...text: Inline[]): Block => ({ kind: "p", tone: "lead", text });
-const note = (...text: Inline[]): Block => ({ kind: "p", tone: "note", text });
-const heading = (...text: Inline[]): Block => ({ kind: "heading", text });
-const listOf = (items: ListItem[]): Block[] => (items.length ? [{ kind: "list", items }] : []);
-const joined = (parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" · ");
 /** Sentences the panels word without a full stop, in one cell. */
 const sentences = (parts: string[]): Inline[] =>
   parts.flatMap((part, i) => (i ? [{ br: true } as const, part] : [part]));
@@ -121,31 +130,8 @@ const andMore = (count: number): Block[] => (count > 0 ? [note(t("report.more", 
 /** A fix's button may open a picker, which its "…" says; here it's only a suggestion. */
 const suggested = (label: string) => t("report.wouldFix", { change: label.replace(/\s*(…|\.{3})$/, "") });
 
-/** "Orders API: more arrives than it can handle." */
-function labelled(label: Inline, ...value: Inline[]): Inline[] {
-  const [before, rest] = t("report.labelled", { label: "\u0001", value: "\u0002" }).split("\u0001");
-  const [between, after] = rest.split("\u0002");
-  return [before, label, between, ...value, after].filter((part) => part !== "");
-}
-
 /** Rates ("400/s") and multiples ("2×") in a panel's sentence, kept whole in a right-to-left one. */
 const wholeRates = (text: string) => text.replace(/\d[\d.]*(?:[kM]?\/s|×)/g, isolate);
-const rate = (perSecond: number) => isolate(formatRate(perSecond));
-
-/** Someone's words on one line; "" when there's nothing to read. */
-const words = (text: string | undefined) =>
-  cleanText(text ?? "")
-    .trim()
-    .replace(/\s+/g, " ");
-const nodeName = (n: { id: string; label: string }) => words(n.label) || n.id;
-
-/** Names by id, for anything a connection, a fault or a finding can point at. */
-function naming(d: DiagramFile) {
-  const names = new Map(d.nodes.map((n) => [n.id, nodeName(n)]));
-  for (const a of d.annotations ?? []) names.set(a.id, cleanText(a.text).trim().split("\n")[0] || a.id);
-  return (id: string) => names.get(id) ?? id;
-}
-
 /** The collapsed boundary a component is in: the outermost, which is the one that's drawn. */
 function cards(d: DiagramFile) {
   const groups = new Map((d.groups ?? []).map((g) => [g.id, g]));
@@ -181,13 +167,6 @@ function pictureNote(d: DiagramFile): string | undefined {
       3,
     ),
   });
-}
-
-/** "Orders, Payments and 3 more". */
-function nameList(names: string[], max: number = CAPS.names): string {
-  const shown = names.slice(0, max).map(theirs);
-  if (names.length > max) shown.push(t("whatBreaks.callersRest", { count: names.length - max }));
-  return formatList(shown);
 }
 
 const trafficName = (s: ReportSource) => s.diagram.simulations?.find((x) => x.id === s.traffic)?.title;
@@ -591,6 +570,8 @@ function outages(s: ReportSource): Block[] {
     ids.length ? [p(label, " ", nameList(ids.map(name)))] : [];
   return [
     note(outageAssumption(plan, trafficName(s) ?? null)),
+    // Not what capacity assumes: only what was sent in the time played.
+    note(...labelled(t("report.trafficAssumed"), playedTraffic(s.diagram, plan))),
     lead(
       worst.length
         ? t("whatBreaks.done", { count: outcomes.length })
@@ -880,8 +861,6 @@ function cost(s: ReportSource): Block[] {
   ];
 }
 
-const joinedSentences = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
-
 // ------------------------------------------------------------ what it rests on
 
 function limits(s: ReportSource, assumed: number): Block[] {
@@ -900,43 +879,11 @@ function limits(s: ReportSource, assumed: number): Block[] {
   ];
   return [
     ...listOf(lines.flatMap((text) => (text ? [{ text: [text] }] : []))),
-    madeWith(s, revision && t("report.model", { revision: isolate(revision) })),
+    madeWith(s.build, revision && t("report.model", { revision: isolate(revision) })),
   ];
 }
 
-const madeWith = (s: ReportSource, model?: string) =>
-  note(joinedSentences(s.build ? t("report.madeWithBuild", { build: isolate(s.build) }) : t("report.madeWith"), model));
-
 // ------------------------------------------------------------ the whole document
-
-/** "5/s from Mobile checkout": what the summary's numbers were worked out with. */
-function assumedTraffic(s: ReportSource): string | undefined {
-  const [d, simulation] = s.workload;
-  const name = naming(d);
-  const times = resolveMultiplier(simulation.multipliers?.traffic);
-  const peaks = new Map<string, number>();
-  for (const { node, shape } of simulation.traffic) peaks.set(node, (peaks.get(node) ?? 0) + peakRate(shape) * times);
-  const from = [...peaks].filter(([, peak]) => peak > 0);
-  if (!from.length) return undefined;
-  const steady = simulation.traffic.every(({ shape }) => shape.kind === "constant");
-  const values = {
-    rate: rate(from.reduce((sum, [, peak]) => sum + peak, 0)),
-    names: nameList(from.map(([node]) => name(node))),
-    count: from.length,
-  };
-  const few = from.length <= 3;
-  const title = trafficName(s);
-  return joined([
-    steady
-      ? few
-        ? t("report.trafficFrom", values)
-        : t("report.trafficFromMany", values)
-      : few
-        ? t("report.trafficUpTo", values)
-        : t("report.trafficUpToMany", values),
-    title !== undefined && t("report.trafficIn", { simulation: theirs(title) }),
-  ]);
-}
 
 function glance(s: ReportSource): Block[] {
   const d = s.diagram;
@@ -948,7 +895,8 @@ function glance(s: ReportSource): Block[] {
   if (onlyNotes(d)) return [];
   if (has("components")) add("components", t("report.components"), size);
   else items.push({ text: [size] });
-  const traffic = has("capacity") || has("outages") || has("cost") ? assumedTraffic(s) : undefined;
+  const traffic =
+    has("capacity") || has("cost") ? assumedTraffic(s.workload[0], s.workload[1], trafficName(s)) : undefined;
   if (traffic) items.push({ text: labelled({ bold: [t("report.trafficAssumed")] }, traffic) });
   if (has("capacity")) add("capacity", t("report.capacity"), s.capacity().headline);
   if (has("simulations") && s.evidence && "ok" in s.evidence) {
@@ -1057,7 +1005,7 @@ export function buildReport(s: ReportSource): ReportDocument {
         : []),
       ...(numbers ? [p(t("report.disclaimer"))] : []),
       ...glance(s),
-      ...(numbers ? [] : [madeWith(s)]),
+      ...(numbers ? [] : [madeWith(s.build)]),
     ],
     sections,
     ...(s.picture && "ok" in s.picture ? { picture: s.picture.ok } : {}),

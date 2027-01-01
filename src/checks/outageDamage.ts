@@ -1,10 +1,11 @@
-import type { Simulation } from "../model/types";
+import type { DiagramEdge, Simulation } from "../model/types";
 import type { CompiledEdge } from "../sim/topology";
 import { createSimulationRun } from "../sim/simulation";
-import type { SimulationRun } from "../sim/types";
+import { STEP } from "../sim/timing";
+import type { EdgeSimProps, SimulationRun } from "../sim/types";
 import type { Arrivals } from "./arrivals";
 import { createLuck, type Sent } from "./commonLuck";
-import type { CheckContext } from "./context";
+import { isBroker, type CheckContext } from "./context";
 import { OUTAGE_MS, type OutagePlan } from "./outagePlan";
 
 // What one outage did, message by message, for What breaks first. Both runs send the same messages with the same luck
@@ -13,13 +14,11 @@ import { OUTAGE_MS, type OutagePlan } from "./outagePlan";
 
 /** A run is read this often, simulated: the drill report's own interval. */
 export const SAMPLE_MS = 500;
-/** While a run goes on, a message less than a second later than normal is on time. */
-const ON_TIME_MS = 1000;
-/** Fewer of the messages than this still held up at the end, and none of them late, is back to normal. */
-const FEW = 0.01;
 /** Anything less is rounding: a message can arrive, or be lost, in parts that never add up to quite one. */
 export const SOME = 1e-6;
 
+/** What a component counts when something goes wrong there, but for what it loses: whoever sent that may have to know. */
+const WRONG = ["rejected", "deadLettered", "timedOut", "shortCircuited"] as const;
 const FIELDS = ["deadLettered", "rejected", "dropped", "timedOut", "shortCircuited", "processed", "degraded"] as const;
 type Field = (typeof FIELDS)[number];
 
@@ -29,6 +28,23 @@ interface Event {
   node: string;
   /** The share of the job a fallback answered: what didn't get to the stores on its way was answered all the same. */
   degraded?: number;
+}
+
+export interface Moment {
+  at: number;
+  dots: number;
+}
+
+/** Something lost: the connection it came along, and whether that was because something was down, or cut, just then. */
+interface Loss {
+  origin?: number;
+  /** When it failed, and when nobody had answered for it: only then it's lost. */
+  at: number;
+  told: number;
+  node: string;
+  dots: number;
+  via?: string;
+  out: boolean;
 }
 
 type Lists = readonly (readonly Event[] | undefined)[];
@@ -51,10 +67,17 @@ export interface Account {
   /** By message number, as `lost`, `done` and `still`. */
   arrived: Lists;
   lost: Lists;
-  /** When none of its copies was on its way any more, to the next reading. Missing: some still were at the end. */
+  /** By component: how often something went wrong there and when, but for what was lost. */
+  harm: ReadonlyMap<string, readonly Readonly<Moment>[]>;
+  losses: readonly Loss[];
+  /** By component: how many wait there, after each step of the simulation. The first is the start. */
+  waiting: ReadonlyMap<string, Readonly<Float64Array>>;
+  /** When none of its copies was on its way any more. Missing: some still were at the end. */
   done: readonly (number | undefined)[];
   /** Where those that still were are, or get to next. */
   still: readonly (ReadonlySet<string> | undefined)[];
+  /** By component: when it first handled a message, by message number. */
+  handled: ReadonlyMap<string, readonly (number | undefined)[]>;
   /** By component, in a run asked for them. */
   visits: ReadonlyMap<string, Readonly<Visits>>;
   /** By connection, likewise: from when a message leaves along it until it's handled. */
@@ -68,7 +91,7 @@ export interface Account {
 /** The seed a simulation is played with here: its own, or the engine's for one that has none. */
 export const seedOf = ({ seed }: Pick<Simulation, "seed">) => seed ?? 1;
 
-/** A run that keeps an account of its messages. Call `read` every SAMPLE_MS, and `account` at the end. */
+/** A run that keeps an account of its messages. Call `read` after every STEP, so no peak is missed, and `account` at the end. */
 export function watch(
   ctx: CheckContext,
   ends: Arrivals,
@@ -82,6 +105,14 @@ export function watch(
   const arrived: Event[][] = [];
   const lost: Event[][] = [];
   const lostAt = new Map<string, number>();
+  const losses: Loss[] = [];
+  /** Counted before there is a run: one that starts with more than a limit takes turns some away as it's made. */
+  let steps = 0;
+  const harm = new Map(ctx.diagram.nodes.map(({ id }): [string, Moment[]] => [id, []]));
+  const waiting = new Map(
+    ctx.diagram.nodes.map(({ id }) => [id, new Float64Array(Math.ceil(simulation.durationMs! / STEP) + 1)]),
+  );
+  const handled = new Map(ctx.diagram.nodes.map(({ id }): [string, (number | undefined)[]] => [id, []]));
   const done: number[] = [];
   const visits = new Map<string, Visits>();
   const ways = new Map<string, Visits>();
@@ -128,6 +159,7 @@ export function watch(
       const times = arrivals(h);
       const { origin, node, at } = h;
       if (origin === undefined) return;
+      handled.get(node)![origin] ??= at;
       const { degraded } = h;
       if (times || (degraded && !h.answers))
         (arrived[origin] ??= []).push({ at, dots: h.dots * times, node, ...(degraded && { degraded }) });
@@ -139,45 +171,81 @@ export function watch(
         if (way?.first[origin]) way.met[origin] ||= e.sync && h.answers && isDown(at) ? THERE : 2;
       }
     },
-    onLoss({ origin, at = 0, node, dots }) {
+    onLoss({ origin, at = 0, node, dots, connection, intentional }) {
+      const out = intentional === "down";
+      losses.push({ origin, at, told: (steps + 1) * STEP, node, dots, via: connection, out });
       if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node });
       lostAt.set(node, (lostAt.get(node) ?? 0) + dots);
     },
   });
   run.setTraceActions(false);
+  const count = (node: string, field: Field | "backlog") => run.engine.measure({ node, field }) ?? 0;
+  // This is asked at every step, so only of components where it can happen.
+  const has = (policy: "breaker" | "fallback") => (e: DiagramEdge) =>
+    [e.props?.caller, simulation.setup?.edges?.[e.id]?.caller].some((c) => (c as EdgeSimProps["caller"])?.[policy]);
+  const asked = ctx.diagram.nodes.map(({ id }) => {
+    const calls = ctx.diagram.edges.filter((e) => e.from === id && (e.kind ?? "sync") === "sync");
+    const can = {
+      rejected: true,
+      deadLettered: isBroker(ctx, id),
+      timedOut: calls.length > 0,
+      shortCircuited: calls.some(has("breaker")),
+    };
+    return {
+      id,
+      wrong: WRONG.filter((field) => can[field]).map((field) => ({ node: id, field })),
+      standsIn: calls.some(has("fallback")),
+      backlog: { node: id, field: "backlog" as const },
+      before: 0,
+      harm: harm.get(id)!,
+      waits: waiting.get(id)!,
+    };
+  });
   let seen = 0;
   /** The messages some of which is still on its way. */
-  let open: number[] = [];
+  const open: { origin: number; family: Sent["family"] }[] = [];
   return {
     run,
     read(at) {
+      steps++;
       // Those that are there when it would go down. One that failed there before, and comes back later, isn't.
       if (at === startMs)
         run.engine.whereabouts!((origin, node) => {
           const of = visits.get(node);
           if (origin !== undefined && of?.first[origin]) of.met[origin] ||= THERE;
         });
-      for (; seen < luck.messages.length; seen++) open.push(seen);
-      open = open.filter((origin) => {
-        const { family } = luck.messages[origin];
-        if (family.alive > family.parked) return true;
-        done[origin] = at;
-        return false;
-      });
+      for (; seen < luck.messages.length; seen++) open.push({ origin: seen, family: luck.messages[seen].family });
+      let left = 0;
+      for (const one of open) {
+        if (one.family.alive > one.family.parked) open[left++] = one;
+        else done[one.origin] = at;
+      }
+      open.length = left;
+      const { engine } = run;
+      for (const of of asked) {
+        let all = of.standsIn ? engine.fallbackCalls(of.id) : 0;
+        for (const field of of.wrong) all += engine.measure(field)!;
+        if (all > of.before + SOME) of.harm.push({ at, dots: all - of.before });
+        of.before = all;
+        of.waits[steps] = engine.measure(of.backlog)!;
+      }
     },
     account() {
       const still: Set<string>[] = [];
       run.engine.whereabouts!((origin, node) => {
         if (origin !== undefined) (still[origin] ??= new Set()).add(node);
       });
-      const count = (node: string, field: Field) => run.engine.measure({ node, field }) ?? 0;
       return {
         messages: luck.messages.map(({ kind, bornAt, choices }) => ({ kind, bornAt, choices })),
         arrived,
         // Reported once it's known that no caller answered for it, which can be later than it was dropped.
         lost: lost.map((events) => events.sort((a, b) => a.at - b.at)),
+        harm,
+        losses,
+        waiting,
         done,
         still,
+        handled,
         visits,
         ways,
         answering,
@@ -212,15 +280,6 @@ function answered(events: readonly Event[] = [], other: readonly Event[] = []): 
   });
 }
 
-/** The last `dots` of a message's losses, by the reading that first shows them. */
-function* lastOf(events: readonly Event[], dots: number): Generator<[reading: number, dots: number]> {
-  for (let i = events.length - 1, left = dots; i >= 0 && left > 0; i--) {
-    const some = Math.min(left, events[i].dots);
-    yield [Math.ceil(events[i].at / SAMPLE_MS), some];
-    left -= some;
-  }
-}
-
 /** One message in one run: where it arrived, when none of it was on its way any more, and if some still was, where. */
 interface Trip {
   arrived: readonly Event[];
@@ -230,13 +289,10 @@ interface Trip {
 }
 
 /** Whether what is at one component can still get to another. */
-type Leads = (from: string, to: string) => boolean;
+export type Leads = (from: string, to: string) => boolean;
 
-/** How one run was behind another with the same message. */
+/** What is held up at the end of one run, and isn't in another with the same message. */
 interface Behind {
-  /** From when to when it was late. */
-  from: number;
-  to: number;
   /** How much hasn't arrived at the end but still can. */
   short: number;
   /** Where that would arrive. Undefined: at the end nothing was held up. */
@@ -244,34 +300,25 @@ interface Behind {
 }
 
 /**
- * How `b` was behind `a`, the same message: late is something of it still on its way more than a second after `a` had
- * that done, held up at the end is whatever still is. A copy that never comes was lost, or turned away, unless one
- * still on its way can get there.
+ * How `b` is behind `a` at the end, the same message: held up is whatever is still on its way. A copy that never comes was
+ * lost, or turned away, unless one still on its way can get there.
  */
 function behind(a: Trip, b: Trip, leads: Leads): Behind {
-  const span: Behind = { from: Infinity, to: 0, short: 0 };
-  const late = (due: number, at: number) => {
-    if (at <= due + ON_TIME_MS) return;
-    span.from = Math.min(span.from, due + ON_TIME_MS);
-    span.to = Math.max(span.to, at);
-  };
-  late(a.done, b.done);
+  const span: Behind = { short: 0 };
   if (a.done < b.done && b.still) span.held = "";
   // Arrival by arrival at the same place, in order, part by part.
   const left = b.arrived.map((e) => ({ ...e }));
   const where = new Set<string>();
-  for (const { at, node, dots } of a.arrived) {
+  for (const { node, dots } of a.arrived) {
     let due = dots;
     for (const e of left) {
       if (due <= SOME) break;
       if (e.node !== node || e.dots <= SOME) continue;
-      late(at, e.at);
       const part = Math.min(due, e.dots);
       due -= part;
       e.dots -= part;
     }
     if (due > SOME && b.still && [...b.still].some((id) => leads(id, node))) {
-      late(at, Infinity);
       span.short += due;
       where.add(node);
     }
@@ -315,10 +362,6 @@ interface Kind {
   spared: number;
   /** Held up at the end, less those that normally are, by where they would arrive: how much of it, and messages. */
   held: Map<string, { short: number; messages: number }>;
-  /** By reading: how many more are late than one reading before, and how many more were lost, or were spared. */
-  lateAt: Map<number, number>;
-  lostAt: Map<number, number>;
-  sparedAt: Map<number, number>;
 }
 
 /** Some messages of a kind: how many, by how many readings after they were sent that was clear, and what they deliver. */
@@ -396,7 +439,6 @@ export function damage(
   const backMs = startMs + OUTAGE_MS;
   const endMs = plan.simulation.durationMs!;
   const last = endMs / SAMPLE_MS;
-  const slack = ON_TIME_MS / SAMPLE_MS;
   const kinds = new Map<string, Kind>();
   const kindOf = normal.messages.map(({ kind, choices }, origin) => {
     // A run in which it got further knows more of its choices.
@@ -422,9 +464,6 @@ export function damage(
         gone: 0,
         spared: 0,
         held: new Map(),
-        lateAt: new Map(),
-        lostAt: new Map(),
-        sparedAt: new Map(),
       };
       kinds.set(name, known);
     }
@@ -485,12 +524,6 @@ export function damage(
       kind.delivered += all;
     }
 
-    const isLate = ({ from, to }: Behind, count: number) => {
-      const first = Math.ceil(from / SAMPLE_MS);
-      if (first > last || first * SAMPLE_MS >= to) return;
-      add(kind.lateAt, first, count);
-      if (to <= endMs) add(kind.lateAt, Math.ceil(to / SAMPLE_MS), -count);
-    };
     /** How much of what one run is short of here is only held up. */
     const hold = ({ held, short }: Behind, most: number, count: number) => {
       if (held === undefined) return 0;
@@ -501,38 +534,22 @@ export function damage(
       there.short += count * some;
       return some;
     };
-    isLate(nowBehind, 1);
     const later = hold(nowBehind, all - got, 1);
     let sooner = 0;
-    if (got >= all - SOME) {
-      isLate(usuallyBehind, -1);
-      sooner = hold(usuallyBehind, got - all, -1);
-    }
+    if (got >= all - SOME) sooner = hold(usuallyBehind, got - all, -1);
 
     const lostBefore = normal.lost[origin] ?? [];
-    const lostNow = now.lost[origin] ?? [];
     if (all > got + SOME) {
       kind.gone += all - got - later;
       kind.short += all - got;
       // Only a message that normally doesn't get through (all the way) can take the place of one that now doesn't.
     } else if (got > all + SOME && (!all || lostBefore.length)) kind.spared += got - all - sooner;
-
-    const extra = sum(lostNow) - sum(lostBefore);
-    if (Math.abs(extra) <= SOME) continue;
-    for (const [reading, dots] of lastOf(extra > 0 ? lostNow : lostBefore, Math.abs(extra)))
-      add(extra > 0 ? kind.lostAt : kind.sparedAt, Math.min(last, reading), dots);
   }
 
   let usual = 0;
   let missing = 0;
   let waiting = 0;
-  let sent = 0;
-  /** The last reading at which something was still late, or had just been lost. */
-  let behindAt = 0;
-  /** Whether something is late at the end, or was lost in the last second. */
-  let stillBehind = false;
   for (const kind of kinds.values()) {
-    const { held, lateAt, lostAt, sparedAt } = kind;
     const each = kind.done ? kind.delivered / kind.done : kind.arrived / kind.all;
     // One in three of a kind gets to one of three equal targets.
     const part = partOf(kind, each);
@@ -543,11 +560,10 @@ export function damage(
     usual += weight;
     const gone = Math.max(0, kind.gone - kind.spared);
     let heldUp = 0;
-    for (const { short, messages } of held.values()) {
+    for (const { short, messages } of kind.held.values()) {
       heldUp += Math.max(0, short);
       waiting += Math.max(0, messages);
     }
-    sent += kind.sent;
     const short = gone + Math.max(0, heldUp - Math.max(0, kind.spared - kind.gone));
     if (short > SOME && weight) {
       const own = met && (part * kind.metShort) / met;
@@ -558,26 +574,11 @@ export function damage(
         Math.max(0, kind.short - kind.metShort - kind.sentShort) / weight;
       missing += weight * Math.min(1, (own + others) * (short / kind.short));
     }
-    let more = 0;
-    for (let i = 0; i <= last; i++) {
-      more += lateAt.get(i) ?? 0;
-      // Each one spared makes up for one lost at about the same moment.
-      let left = lostAt.get(i) ?? 0;
-      for (let j = i - slack; j <= i + slack && left > 0; j++) {
-        const part = Math.min(left, sparedAt.get(j) ?? 0);
-        if (part) add(sparedAt, j, -part);
-        left -= part;
-      }
-      if (more > 0 || left > SOME) behindAt = Math.max(behindAt, i);
-      stillBehind ||= (more > 0 && i === last) || (left > SOME && i > last - slack);
-    }
   }
-  const behindMs = behindAt * SAMPLE_MS;
   return {
     /** Null: nothing arrives anywhere. */
     missing: usual ? (100 * missing) / usual : null,
     /** Messages still held up at the end, less those that normally are. */
     waiting,
-    recoveredMs: (waiting && waiting >= FEW * sent) || stillBehind ? null : Math.max(0, behindMs - backMs),
   };
 }

@@ -3,8 +3,8 @@ import { formatDuration } from "../i18n/format";
 import { formatList } from "../i18n/list";
 import { formatNumber } from "../i18n/number";
 import { isolate } from "../live/bidi";
-import { SMALL_SHARE, wholeShare, type OutageMeasure } from "./outagePlan";
-import { NAMES, percent } from "./outageWords";
+import { wholeShare, type OutageMeasure } from "./outagePlan";
+import { NAMES, shareShort } from "./outageWords";
 import { helpDone, type HelpView } from "./helpRuns";
 import {
   helpDifference,
@@ -69,18 +69,18 @@ function gives({ kind, limitOnly, repeats }: HelpChange): string {
   }
 }
 
-const share = ({ share }: OutageMeasure) =>
-  share === null
-    ? t("whatBreaks.shareNone")
-    : share === 0 || share >= SMALL_SHARE
-      ? percent(wholeShare(share))
-      : t("whatBreaks.shareSmall", { percent: percent(SMALL_SHARE) });
-const back = ({ recoveredMs }: OutageMeasure, watchedMs: number) =>
-  recoveredMs === null
-    ? t("whatHelps.backNot", { time: time(watchedMs) })
-    : recoveredMs === 0
-      ? t("whatHelps.backAtOnce")
-      : t("whatHelps.backAfter", { time: time(recoveredMs) });
+const share = ({ share }: OutageMeasure) => shareShort(share && wholeShare(share));
+/** As the first run has it, unless one of them can't tell. */
+const back = (runs: readonly OutageMeasure[], watchedMs: number) => {
+  const { recoveredMs } = runs.find((run) => run.recoveredMs === "unknown") ?? runs[0];
+  return recoveredMs === "unknown"
+    ? t("whatHelps.backUnknown")
+    : recoveredMs === null
+      ? t("whatHelps.backNot", { time: time(watchedMs) })
+      : recoveredMs === 0
+        ? t("whatHelps.backAtOnce")
+        : t("whatHelps.backAfter", { time: time(recoveredMs) });
+};
 /** "Web, Admin (POST /orders) and 4 more": the calls at these connections, by who makes them. */
 function callers(edges: readonly string[], known: HelpTried["callers"]): string {
   const names = edges.slice(0, NAMES).map((id) => {
@@ -121,6 +121,12 @@ export function helpLine(view: HelpTried, asked: HelpChange): HelpLine | undefin
   const d = helpDifference(pairs);
   const [{ before, after }, second] = pairs;
   const words = { before: share(before), after: share(after) };
+  const [was, is] = (["before", "after"] as const).map((of) =>
+    back(
+      pairs.map((pair) => pair[of]),
+      view.watchedMs,
+    ),
+  );
   const same = d.share === null ? t("whatHelps.noShare") : t("whatHelps.noDifference");
   return {
     result: d.share ? change(words.before, words.after) : same,
@@ -129,13 +135,9 @@ export function helpLine(view: HelpTried, asked: HelpChange): HelpLine | undefin
       ...(d.standIns
         ? [{ key: "stand-ins", text: t("whatHelps.standIns", { count: d.standIns, before: before.standIns }) }]
         : []),
-      ...(d.recovery
-        ? [
-            {
-              key: "back",
-              text: t("whatHelps.back", { before: back(before, view.watchedMs), after: back(after, view.watchedMs) }),
-            },
-          ]
+      // Where a run can't tell it says so, unless none can: that isn't a difference.
+      ...(d.recovery || (d.recovery === null && was !== is)
+        ? [{ key: "back", text: t("whatHelps.back", { before: was, after: is }) }]
         : []),
       ...d.met.map(({ label }, i) => ({ key: `met-${i}`, text: t("whatHelps.met", { label: isolate(label) }) })),
       ...d.broken.map(({ label }, i) => ({

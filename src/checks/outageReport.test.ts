@@ -64,6 +64,19 @@ describe("the ranking for agents", () => {
     expect(report.noHarm).toEqual(expect.arrayContaining(["saga", "stock", "reviews"]));
   });
 
+  it("says which of three things it knows of the recovery, and calls none harmless that it can't tell of", () => {
+    const whole = viewOf("whole");
+    const saga = (recoveredMs: OutageOutcome["recoveredMs"]) => {
+      const outcomes = [{ ...whole.outcomes.find((o) => o.node === "saga")!, waiting: 4, recoveredMs }];
+      const report = outageReport(shop, { ...whole, outcomes }, null);
+      const row = report.components?.find((c) => c.id === "saga");
+      return [row?.recoveredSec, row?.heldUp, !!report.noHarm?.includes("saga")];
+    };
+    expect(saga(5000)).toEqual([undefined, undefined, true]);
+    expect(saga(null)).toEqual([null, 4, false]);
+    expect(saga("unknown")).toEqual(["unknown", 4, false]);
+  });
+
   it("says it isn't complete in the card's words, and names what wasn't tried", () => {
     for (const early of ["stop", "time", "tooBig"] as const)
       for (const id of ["stopped", "more-stopped"]) {

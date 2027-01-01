@@ -5,6 +5,7 @@ import { formatNumber } from "../i18n/number";
 import { isolate } from "../live/bidi";
 import type { DiagramFile } from "../model/types";
 import {
+  NEARLY_ALL,
   OUTAGE_MS,
   outagesTried,
   shownShare,
@@ -83,40 +84,57 @@ export function outageNames(diagram: DiagramFile) {
 export const outageHead = (name: string, boundary?: string) =>
   boundary === undefined ? name : t("whatBreaks.inBoundary", { name: isolate(name), boundary: isolate(boundary) });
 
+/** A share in a column of percentages. Nearly all and nearly nothing are never said to be all or nothing. */
+export const shareShort = (missing: number | null) =>
+  missing === null
+    ? t("whatBreaks.shareNone")
+    : missing === NEARLY_ALL
+      ? t("whatBreaks.shareLarge", { percent: percent(Math.floor(NEARLY_ALL)) })
+      : missing === 0 || missing >= SMALL_SHARE
+        ? percent(missing)
+        : t("whatBreaks.shareSmall", { percent: percent(SMALL_SHARE) });
+
 /** The percentage as a sentence, or why there isn't one. */
 export const outageShare = (o: OutageOutcome) =>
   o.missing === null
     ? t("whatBreaks.noShare")
-    : o.missing === 0 || shownShare(o)
-      ? t("whatBreaks.missing", { percent: percent(o.missing) })
-      : t("whatBreaks.missingSmall", { percent: percent(SMALL_SHARE) });
+    : o.missing === NEARLY_ALL
+      ? t("whatBreaks.missingLarge", { percent: percent(Math.floor(NEARLY_ALL)) })
+      : o.missing === 0 || shownShare(o)
+        ? t("whatBreaks.missing", { percent: percent(o.missing) })
+        : t("whatBreaks.missingSmall", { percent: percent(SMALL_SHARE) });
 
 /** The same in a column of percentages. */
-export const outageShareShort = (o: OutageOutcome) =>
-  o.missing === null
-    ? t("whatBreaks.shareNone")
-    : o.missing === 0 || shownShare(o)
-      ? percent(o.missing)
-      : t("whatBreaks.shareSmall", { percent: percent(SMALL_SHARE) });
+export const outageShareShort = (o: OutageOutcome) => shareShort(o.missing);
+
+/** The names of several components, for a list. */
+export function someNames(ids: readonly string[], name: (id: string) => string): string[] {
+  // The same part in each of several zones has the same name: said once, with how many there are.
+  const times = new Map<string, number>();
+  for (const id of ids) times.set(name(id), (times.get(name(id)) ?? 0) + 1);
+  const names = [...times].slice(0, NAMES);
+  const rest = ids.length - names.reduce((sum, [, count]) => sum + count, 0);
+  return [
+    ...names.map(([name, count]) =>
+      count > 1 ? t("whatBreaks.severalNamed", { name: isolate(name), count }) : isolate(name),
+    ),
+    ...(rest ? [t("whatBreaks.callersRest", { count: rest })] : []),
+  ];
+}
+
+/** Those that answered from a fallback, each with how many requests. */
+export const fallbackNames = (o: OutageOutcome, name: (id: string) => string, most = NAMES) =>
+  o.fallback
+    .slice(0, most)
+    .map((f) => t("whatBreaks.fallbackCaller", { name: isolate(name(f.node)), count: f.requests }))
+    .join("; ");
 
 /** The outcome's sentences, most important first. */
 export function outageWords(o: OutageOutcome, name: (id: string) => string): { key: string; text: string }[] {
-  const some = (ids: readonly string[]) => {
-    // The same part in each of several zones has the same name: said once, with how many there are.
-    const times = new Map<string, number>();
-    for (const id of ids) times.set(name(id), (times.get(name(id)) ?? 0) + 1);
-    const names = [...times].slice(0, NAMES);
-    const rest = ids.length - names.reduce((sum, [, count]) => sum + count, 0);
-    return [
-      ...names.map(([name, count]) =>
-        count > 1 ? t("whatBreaks.severalNamed", { name: isolate(name), count }) : isolate(name),
-      ),
-      ...(rest ? [t("whatBreaks.callersRest", { count: rest })] : []),
-    ];
-  };
+  const some = (ids: readonly string[]) => someNames(ids, name);
   const callers = some(o.callers);
   // So few that it's back to normal: they are only on their way.
-  const waiting = o.recoveredMs === null ? o.waiting : 0;
+  const waiting = typeof o.recoveredMs === "number" ? 0 : o.waiting;
   return [
     ...(o.missing !== 0 || o.lost || waiting || o.deadLettered || o.refused
       ? [{ key: "missing", text: outageShare(o) }]
@@ -130,17 +148,7 @@ export function outageWords(o: OutageOutcome, name: (id: string) => string): { k
       text: callers.length ? t("whatBreaks.callers", { names: formatList(callers) }) : t("whatBreaks.noCallers"),
     },
     ...(o.fallback.length
-      ? [
-          {
-            key: "fallback",
-            text: t("whatBreaks.fallback", {
-              names: o.fallback
-                .slice(0, NAMES)
-                .map((f) => t("whatBreaks.fallbackCaller", { name: isolate(name(f.node)), count: f.requests }))
-                .join("; "),
-            }),
-          },
-        ]
+      ? [{ key: "fallback", text: t("whatBreaks.fallback", { names: fallbackNames(o, name) }) }]
       : []),
     ...(o.boundary?.keeps.length
       ? [{ key: "keeps", text: t("whatBreaks.keeps", { names: formatList(some(o.boundary.keeps)) }) }]
@@ -153,6 +161,7 @@ export function outageWords(o: OutageOutcome, name: (id: string) => string): { k
 }
 
 export function outageRecovery(o: OutageOutcome, plan: Pick<OutagePlan, "simulation" | "startMs">): string {
+  if (o.recoveredMs === "unknown") return t("whatBreaks.recoveryUnknown");
   if (o.recoveredMs === null)
     return t("whatBreaks.notRecovered", {
       seconds: seconds(watchedMs(plan)),

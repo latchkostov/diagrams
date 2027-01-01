@@ -62,8 +62,9 @@ describe("the order", () => {
         outcome("a", { ...same, recoveredMs: 0 }),
         outcome("b", { ...same, recoveredMs: 3000 }),
         outcome("c", { ...same, recoveredMs: null }),
+        outcome("d", { ...same, recoveredMs: "unknown" }),
       ),
-    ).toEqual(["c", "b", "a"]);
+    ).toEqual(["c", "d", "b", "a"]);
     expect(order(outcome("b", same), outcome("c", same), outcome("a", same))).toEqual(["a", "b", "c"]);
     const never = { ...same, recoveredMs: null };
     expect(order(outcome("b", never), outcome("a", never))).toEqual(["a", "b"]);
@@ -80,6 +81,8 @@ describe("the order", () => {
     expect(harmful(outcome("a"))).toBe(false);
     expect(harmful(outcome("a", { recoveredMs: 14_500 }))).toBe(false);
     expect(harmful(outcome("a", { recoveredMs: null }))).toBe(true);
+    // The others are said to have caught up by the end.
+    expect(harmful(outcome("a", { recoveredMs: "unknown" }))).toBe(true);
   });
 });
 
@@ -426,13 +429,15 @@ describe("each component against its own normal run", () => {
     expect(reader.recoveredMs).toBeNull();
   });
 
-  it("counts what one component loses, whatever another then has less of to lose", () => {
+  it("counts what all of them lose over what they normally do, and not what only moved", () => {
     const d = file(
       [client("web", 20), service("a"), service("flaky", { failureRate: 0.5 })],
       [edge("web", "a"), edge("a", "flaky", "async")],
     );
-    // 200 at the component that's down; the 100 that normally fail after it don't come off.
-    expect(sweep(d).by("a").lost).toBeGreaterThanOrEqual(200);
+    // 200 at the component that's down, less the 100 or so that normally fail after it.
+    const { lost } = sweep(d).by("a");
+    expect(lost).toBeGreaterThan(75);
+    expect(lost).toBeLessThan(125);
   });
 
   it("doesn't name a caller for the trouble it always has", () => {
@@ -593,7 +598,7 @@ describe("the same luck in both runs", () => {
 
       // Ridden out: not a message short, lost or waiting, whatever else fails.
       const reporter = play("reporter");
-      expect(harm("reporter", reporter)).toEqual({ missing: 0, waiting: 0, recoveredMs: expect.any(Number) });
+      expect(harm("reporter", reporter)).toEqual({ missing: 0, waiting: 0 });
       expect(lost(reporter)).toEqual(lost(normal));
 
       for (const [down, untouched] of [
@@ -712,7 +717,9 @@ describe("an outage a fallback answers for", () => {
     expect(without.by("reviews").lost).toBeGreaterThan(300);
     // 40 a second for 10 s, and a few more while the breaker is still open.
     const { fallback, ...reviews } = answered.by("reviews");
-    expect(reviews).toMatchObject({ missing: 0, lost: 0, waiting: 0, recoveredMs: 0, callers: ["page"] });
+    expect(reviews).toMatchObject({ missing: 0, lost: 0, waiting: 0, callers: ["page"] });
+    // Until the breaker closes, the page still does without.
+    expect(reviews.recoveredMs).toBeGreaterThan(0);
     expect(harmful(answered.by("reviews"))).toBe(false);
     expect(fallback).toEqual([{ node: "page", requests: expect.any(Number) }]);
     expect(fallback[0].requests).toBeGreaterThanOrEqual(400);

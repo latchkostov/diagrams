@@ -1,4 +1,4 @@
-/* The review report's own page (src/report/html.ts): it travels inside the saved file, so it uses none of the app's
+/* The page of a review report or a drill sheet (src/report/html.ts): it travels inside the saved file, so it uses none of the app's
    tokens and nothing from outside. Light only: it's read as a document and printed. */
 :root {
   color-scheme: light;
@@ -162,6 +162,62 @@ td:last-child {
   }
 }
 
+/* A line to write on, which takes the rest of its row. */
+.blank {
+  display: inline-block;
+  min-width: 7em;
+  border-bottom: 1px solid var(--quiet);
+}
+li:has(> .blank:last-child) > .blank {
+  flex: 1;
+}
+ul > li:has(> .blank:last-child) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  padding-top: 7px;
+}
+ul:not(.tasks) > li:has(> .blank:last-child)::before {
+  content: "•";
+  margin-inline-start: -14px;
+}
+.tasks {
+  padding: 0;
+  list-style: none;
+}
+/* A box drawn with its border: printers leave backgrounds out. */
+.tasks > li::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--ink);
+}
+/* A sheet's tables end with a column to write in. */
+.sheet table {
+  table-layout: fixed;
+}
+.sheet :is(th, td) {
+  border: 1px solid var(--rule);
+  padding: 6px 8px;
+  /* The columns have a width of their own, so a long name has to break: the cell beside it is for writing. */
+  overflow-wrap: anywhere;
+}
+.sheet .section-expected th:first-child {
+  width: 8em;
+}
+.sheet .section-watch th:first-child {
+  width: 30%;
+}
+.sheet .section-watch th:last-child {
+  width: 24%;
+}
+.sheet .section-happened .blank {
+  margin-top: 1.2em;
+}
+
 @media (max-width: 600px) {
   main {
     padding: 20px 16px 32px;
@@ -172,11 +228,18 @@ td:last-child {
   h2 {
     margin-top: 32px;
   }
+  /* A line under its label, where the row is full, still leaves room to write. */
+  ul > li > .blank {
+    height: 1.5em;
+  }
 }
 
 /* No paper size is named, so the printer's own (A4 or Letter) is used. */
 @page {
   margin: 16mm 15mm;
+}
+@page sheet {
+  margin: 8mm 12mm;
 }
 @page wide {
   size: landscape;
@@ -264,5 +327,67 @@ td:last-child {
     width: 100%;
     max-height: 150mm;
     object-fit: contain;
+  }
+  /* A drill sheet is meant to be one page: smaller, and without rules between its parts. */
+  .sheet {
+    page: sheet;
+    font-size: 8.5pt;
+    line-height: 1.25;
+  }
+  .sheet :is(p, ul, ol, .table) {
+    margin-bottom: 2pt;
+  }
+  .sheet li {
+    margin: 0.5pt 0;
+  }
+  .sheet > :is(header, section) > :last-child {
+    margin-bottom: 0;
+  }
+  .sheet h1 {
+    margin-bottom: 1pt;
+    font-size: 14pt;
+  }
+  .sheet h2 {
+    margin: 4pt 0 1.5pt;
+    padding-top: 1.5pt;
+    border-top-width: 1px;
+    font-size: 10.5pt;
+  }
+  .sheet table {
+    font-size: 8.5pt;
+    line-height: 1.25;
+  }
+  .sheet :is(th, td) {
+    padding: 2pt 5pt;
+    border-color: var(--quiet);
+  }
+  .sheet ul > li:has(> .blank:last-child) {
+    padding-top: 4pt;
+  }
+  /* A time is short: it stays on its step's own line. */
+  .sheet .section-steps .blank {
+    min-width: 6.5em;
+  }
+  /* The short lines before a drill are two to a row, and the steps are beside what stops them. */
+  .sheet .tasks,
+  .sheet .section-happened ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 14pt;
+  }
+  .sheet .tasks > li:nth-child(n + 5),
+  .sheet .section-happened li:last-child {
+    grid-column: 1 / -1;
+  }
+  .sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 14pt;
+  }
+  .sheet > :not(.section-steps, .section-stop) {
+    grid-column: 1 / -1;
+  }
+  .sheet .section-basis {
+    font-size: 7.5pt;
   }
 }

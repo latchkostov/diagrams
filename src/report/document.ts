@@ -1,5 +1,5 @@
-// The review report as data. src/report/sections.ts builds it once from what the panels know, and the two writers
-// (./markdown.ts, ./html.ts) turn it into text. Strings here are plain: a name with "<script>" in it is only a name,
+// A document as data: the review report (./sections.ts) or a drill sheet (./drillSheet.ts). It's built once from what the
+// panels know, and the two writers (./markdown.ts, ./html.ts) turn it into text. Strings here are plain: a name with "<script>" in it is only a name,
 // and each writer escapes everything for its own format.
 
 export type Inline =
@@ -13,11 +13,15 @@ export type Inline =
   | { link: string; text: Inline[] }
   /** To a section of the report itself, where the format can. */
   | { jump: SectionId; text: Inline[] }
+  /** A line to fill in by hand; what a screen reader says for it. */
+  | { blank: string }
   | { br: true };
 
 export interface List {
   items: ListItem[];
   ordered?: boolean;
+  /** Each has a box to tick. */
+  tasks?: boolean;
   /** The first number of an ordered list, when it isn't 1. */
   start?: number;
 }
@@ -61,8 +65,11 @@ export type SectionId = (typeof SECTIONS)[number];
 /** What can be left out. The assumptions always come along: without them the numbers could pass for measurements. */
 export type OptionalSection = Exclude<SectionId, "limits">;
 
+/** The parts of a drill sheet. */
+export type DrillSectionId = "before" | "steps" | "expected" | "watch" | "stop" | "happened" | "basis";
+
 export interface ReportSection {
-  id: SectionId;
+  id: SectionId | DrillSectionId;
   title: string;
   blocks: Block[];
 }
@@ -79,6 +86,8 @@ export interface ReportPicture {
 export interface ReportDocument {
   locale: string;
   rtl: boolean;
+  /** Made to be filled in on paper, on as few pages as it takes: printed smaller, without rules between the parts. */
+  sheet?: boolean;
   title: string;
   /** Under the title: what this is, when it was made, the diagram's description, and the results at a glance. */
   intro: Block[];
@@ -88,8 +97,8 @@ export interface ReportDocument {
   pictureNote?: string;
   mermaid?: string;
   /** In place of a picture that couldn't be taken, or a Mermaid block that would be too large to draw. */
-  noPicture: string;
-  noMermaid: string;
+  noPicture?: string;
+  noMermaid?: string;
 }
 
 /** Right-to-left letters: Hebrew, Arabic, Syriac, Thaana, N'Ko and their presentation forms. */

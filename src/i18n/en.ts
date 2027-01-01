@@ -1371,7 +1371,20 @@ const en = {
   // The same for traffic that changes: {rate} is its peak.
   "report.trafficUpTo": "up to {rate} from {names}",
   "report.trafficUpToMany": "{count, plural, one {up to {rate} from # source} other {up to {rate} from # sources}}",
-  // After one of the four above: "up to 80/s from Shoppers · simulation “The sale opens”".
+  // What the outages were played with. {sent} is a list of the messages below, each from one source.
+  "report.trafficPlayed": "{sent}, in {seconds} s",
+  "report.trafficSent": "{count, plural, one {# message} other {# messages}} from {name}",
+  // {rate} comes with its unit ("10/s"), or is the message after this one.
+  "report.trafficSentAt": "{count, plural, one {# message} other {# messages}} from {name} ({rate})",
+  // The same, when a simulation starts some of them at a moment of its own, on top of the rate.
+  "report.trafficSentAtAndMore":
+    "{count, plural, one {# message} other {# messages}} from {name} ({rate}, and some at set moments)",
+  // The lowest and the highest rate in that time: "0/s to 80/s".
+  "report.trafficRange": "{low} to {high}",
+  // After those of a few sources: what all the others sent together.
+  "report.trafficSentMore":
+    "{count, plural, one {# message} other {# messages}} from {sources, plural, one {# other source} other {# other sources}}",
+  // After one of those above: "up to 80/s from Shoppers · simulation “The sale opens”".
   "report.trafficIn": "simulation “{simulation}”",
   // Under the picture. {names} are boundaries, each drawn as one card instead of what's in it.
   "report.collapsed":
@@ -5199,6 +5212,9 @@ const en = {
   "whatBreaks.missing": "{percent} of the traffic didn't arrive",
   "whatBreaks.missingSmall": "Under {percent} of the traffic didn't arrive",
   "whatBreaks.shareSmall": "under {percent}",
+  // Nearly all of it, and not all: the same two for {percent} = 99%.
+  "whatBreaks.missingLarge": "Over {percent} of the traffic didn't arrive",
+  "whatBreaks.shareLarge": "over {percent}",
   // In the place of a percentage of the traffic, when there is none: "no part". Not about sharing.
   "whatBreaks.shareNone": "no percentage",
   "whatBreaks.noShare": "No percentage: in this diagram, its messages aren't on the way to where traffic ends",
@@ -5218,6 +5234,8 @@ const en = {
   "whatBreaks.recoveredAtOnce": "Back to normal as soon as it came back",
   "whatBreaks.recovered": "Back to normal {seconds} s after it came back",
   "whatBreaks.notRecovered": "Not back to normal {seconds} s after it came back",
+  // Trouble comes and goes, or there was some just before the simulation ended.
+  "whatBreaks.recoveryUnknown": "The simulation can't tell when it's back to normal",
   "whatBreaks.failedExpectation": "Expectation no longer met: {label}",
   "whatBreaks.play": "Play this outage",
   "whatBreaks.playHint": "Opens Live and plays it. Nothing is added to the diagram.",
@@ -5226,6 +5244,9 @@ const en = {
   // In the open row of a component: tries changes to its settings in the same outage.
   "whatBreaks.help": "What would help?",
   "whatBreaks.helpHint": "Replay this outage with one setting changed at a time and see what each does",
+  // In the open row of any outage: opens a page to run it as a drill (an exercise, a "game day").
+  "whatBreaks.drillSheet": "Drill sheet…",
+  "whatBreaks.drillSheetHint": "One page to run this outage as a drill: what to expect, what to watch and when to stop",
   // A component in the ranking, with the boundary it's in: "PSP router, in Payments". Shown when the boundary is
   // collapsed, or when another component has the same name.
   "whatBreaks.inBoundary": "{name}, in {boundary}",
@@ -5322,11 +5343,12 @@ const en = {
   // Answers from a fallback while it was down. {before}: how many there were without the change.
   "whatHelps.standIns":
     "{count, plural, one {# answer was a stand-in} other {# answers were stand-ins}}{before, plural, =0 {} other { (# before)}}",
-  // {before}, {after}: one of the three below. In a right-to-left language the arrow points left.
+  // {before}, {after}: one of the four below. In a right-to-left language the arrow points left.
   "whatHelps.back": "Back to normal: {before} → {after}",
   "whatHelps.backAtOnce": "at once",
   "whatHelps.backAfter": "after {time}",
   "whatHelps.backNot": "not within {time}",
+  "whatHelps.backUnknown": "not clear",
   "whatHelps.met": "Expectation met with this change: {label}",
   // {first}, {second}: "33% → 20%".
   "whatHelps.runs": "The two runs: {first}, and {second}",
@@ -5360,6 +5382,151 @@ const en = {
     "This is about a component that is down. Timeouts, more replicas and queue limits are for one that is slow or has too much to do, so they seldom show a difference here.",
   "whatHelps.aboutAlone":
     "Each change is tried alone, with one value: on the component, or on every call to it that doesn't have the setting yet. Two together, or another value, can do something else.",
+  // Drill sheet: a page to run one outage as an exercise. Its dialog:
+  "drillSheet.title": "Drill sheet",
+  "drillSheet.subtitle": "One outage to practise: what the simulation expects, and lines for what only you know",
+  "drillSheet.playing": "Playing this outage once more, to see when things happen…",
+  "drillSheet.ready": "The sheet is ready.",
+  "drillSheet.outOfTime": "This outage took too long to play.",
+  "drillSheet.changed":
+    "The diagram has changed since this outage was played, and the sheet says so. For a new one, run What breaks first? again.",
+  "drillSheet.preview": "Preview of the drill sheet",
+  "drillSheet.copied": "Drill sheet copied as Markdown",
+  "drillSheet.privacyNote": "The sheet is made on this device. Anyone you give it to can read everything in it.",
+  "drillSheet.byHand":
+    "Who, where, when and how are empty lines, as the diagram doesn't say. Fill them in on paper or in the Markdown.",
+  // The sheet. {name}: a component, a boundary, or a connection ("Orders API → Payments").
+  "drillSheet.downTitle": "Drill sheet: {name} down",
+  "drillSheet.cutTitle": "Drill sheet: {name} cut",
+  "drillSheet.private": "This diagram is private. Share this sheet only with people who may see it.",
+  "drillSheet.disclaimer":
+    "Everything measured here comes from a simulation of the diagram. The real system can behave differently.",
+  "drillSheet.stale":
+    "The diagram was changed after this outage was simulated, so these numbers may no longer match it.",
+  // {seconds}: how long the outage lasts. {before} and {after}: seconds of the run before and after it.
+  "drillSheet.simulated":
+    "Simulated on {date}: {seconds} s of outage, {before} s into the run, and {after} s more to recover.",
+  // What a screen reader says for an empty line to write on.
+  "drillSheet.blank": "empty line to fill in",
+  // Headings.
+  "drillSheet.target": "What is taken down",
+  "drillSheet.before": "Before you start",
+  "drillSheet.steps": "Step by step",
+  "drillSheet.expected": "What should happen, according to the simulation",
+  "drillSheet.watch": "What to watch",
+  "drillSheet.stop": "When to stop",
+  "drillSheet.happened": "What really happened",
+  "drillSheet.targetComponent": "“{name}”: all of it, at once.",
+  "drillSheet.targetBoundary": "Everything in “{name}”, at once: {names}.",
+  // When something in the boundary keeps going: {names} is everything that goes down, then everything that doesn't.
+  "drillSheet.targetPart": "Not all of “{name}”, only this, at once: {names}.",
+  "drillSheet.keeps": "Leave this running: {names}.",
+  "drillSheet.targetConnection": "Only the connection {name}. Both ends keep running, and neither is told.",
+  // Before you start: each is followed by an empty line.
+  "drillSheet.where": "Where this drill runs (which environment)",
+  "drillSheet.when": "Date and time",
+  "drillSheet.who": "Who runs it",
+  "drillSheet.stopper": "Who decides to stop",
+  "drillSheet.tell": "Who has to know first, and how to reach them",
+  "drillSheet.how": "How it is taken down there",
+  "drillSheet.back": "How it is brought back, and how long that takes",
+  // Step by step.
+  "drillSheet.stepPlace": "Check that you are in the place written above.",
+  "drillSheet.stepNormal": "Write down what is normal now, under “{section}”.",
+  "drillSheet.stepDown": "Take down “{name}” there, the way written above.",
+  // {title}: "What is taken down", which names it.
+  "drillSheet.stepDownPart":
+    "Take down only what is named at the top under “{title}”, all at once, the way written above. Leave the rest of “{name}” running.",
+  "drillSheet.stepCut": "Cut {name} there, the way written above.",
+  "drillSheet.stepCompare": "Compare with the simulation, and write down what you see.",
+  "drillSheet.stepBack": "Bring it back when you have seen enough, or at once if something under “{section}” happens.",
+  "drillSheet.stepEnd": "Wait until everything is back to normal, and tell the same people.",
+  // Followed by an empty line: the time a step was done.
+  "drillSheet.doneAt": "Done at",
+  // Followed by an empty line, after "by the time you agree on here".
+  "drillSheet.agreedTime": "Agreed time",
+  // A column of times like "0.5 s", counted from the start of the outage.
+  "drillSheet.fromStart": "From the start",
+  // Columns. inDrill is over empty cells to write in.
+  "drillSheet.inSimulation": "In the simulation",
+  "drillSheet.inDrill": "In the drill",
+  "drillSheet.longer":
+    "Times are from the start of the outage. It lasted {seconds} s in the simulation. In a longer one, more can be lost and more can pile up.",
+  "drillSheet.atDown": "“{name}” goes down",
+  // {names}: what in the boundary keeps going.
+  "drillSheet.atDownPart": "“{name}” goes down, except {names}",
+  "drillSheet.atCut": "The connection {name} is cut",
+  // {names}: components that lose messages, time out or answer from a fallback from that moment on.
+  "drillSheet.atNoticed": "First trouble at {names}",
+  // The last of these rows, when there are too many: {names} have trouble from that moment on or later.
+  "drillSheet.atNoticedLater": "From here on, trouble also at {names}",
+  "drillSheet.atMost":
+    "{count, plural, one {Most waiting at {name}: # message} other {Most waiting at {name}: # messages}}",
+  "drillSheet.atBack": "It comes back",
+  "drillSheet.atBackNormal": "It comes back, and everything is back to normal at once",
+  "drillSheet.atNormal": "Everything is back to normal",
+  "drillSheet.atEnd": "The simulation ends. Not back to normal in the time simulated",
+  "drillSheet.atEndUnknown": "The simulation ends. It can't tell when everything is back to normal",
+  // What to watch: the first column, then what the simulation had.
+  // {share}: a percentage, or words such as "under 1%".
+  "drillSheet.shareOfNormal": "{share} of what normally arrives",
+  "drillSheet.lost": "Messages lost",
+  // {count}: messages over the {usual} that are lost, set aside or turned away in the same run with nothing down.
+  "drillSheet.moreThanUsual": "{count} more than the usual {usual}",
+  "drillSheet.noMoreThanUsual": "no more than the usual {usual}",
+  "drillSheet.deadLettered": "Messages set aside in a dead-letter queue",
+  "drillSheet.refused": "Messages turned away by a limit",
+  "drillSheet.onTheWay": "Messages still on their way at the end",
+  "drillSheet.noticed": "Who has trouble",
+  "drillSheet.nobody": "Nobody else",
+  // In a list of names: {count} of the {total} components that are called {name}.
+  "drillSheet.someNamed": "{count, number} of the {total, number} called “{name}”",
+  "drillSheet.fallback": "Who answers from a fallback",
+  "drillSheet.waiting": "Messages waiting at {name}",
+  // {most}, {usual}: numbers of messages.
+  "drillSheet.waitingUpTo": "up to {most}, normally up to {usual}",
+  "drillSheet.waitingUpToNone": "up to {most}, normally none",
+  "drillSheet.waitingLeft": "still more than usual at the end",
+  "drillSheet.answers": "95 of 100 answers to {name} take at most",
+  "drillSheet.answersTook": "{before} ms before, {during} ms in the outage",
+  "drillSheet.answersFaster": "Faster isn't better here: an error comes back sooner than an answer.",
+  "drillSheet.expectation": "Expectation: {label}",
+  "drillSheet.notMet": "no longer met",
+  "drillSheet.losesAnyway": "This traffic loses messages even with nothing down. The numbers here are on top of that.",
+  "drillSheet.scaled":
+    "{count, plural, one {The counts are exact: each message was played.} other {The counts are rough: the simulation played one message for every #.}}",
+  // When to stop: the sentence before each list, then its lines.
+  "drillSheet.stopNow": "Bring it back at once if it gets worse than in the simulation:",
+  "drillSheet.stopShare": "More than {percent} of the traffic that normally arrives doesn't.",
+  "drillSheet.stopAnyShare": "Less arrives than normally. In the simulation, all that normally arrives did in the end.",
+  "drillSheet.stopAnyLost": "More messages are lost than normally. In the simulation no more were.",
+  "drillSheet.stopOthers": "Anything other than {names} has more trouble than normally.",
+  // {list}: the row of that table which names them all.
+  "drillSheet.stopOthersListed":
+    "Something that isn't named beside “{list}”, under “{section}”, has more trouble than normally.",
+  "drillSheet.stopAnybody": "Anything else has more trouble than normally. In the simulation nothing did.",
+  "drillSheet.ownLimit": "Our own limit",
+  "drillSheet.afterwards": "Once it is back, get help if:",
+  "drillSheet.slowRecovery": "Recovery takes much longer than the simulation's {seconds} s.",
+  "drillSheet.slowRecoveryAtOnce": "It isn't back to normal soon. In the simulation it was at once.",
+  "drillSheet.unknownRecovery":
+    "It isn't back to normal by the time you agree on here. The simulation can't tell how long that takes.",
+  "drillSheet.noRecovery":
+    "It isn't back to normal by the time you agree on here. The simulation wasn't either, {seconds} s after the outage.",
+  "drillSheet.keepsGrowing": "What waits at {name} keeps growing.",
+  "drillSheet.whomToCall": "Whom to call",
+  "drillSheet.notSafe": "These compare with the simulation. Only you can say what is safe for the real system.",
+  // What really happened: each is followed by empty lines.
+  "drillSheet.asExpected": "As expected",
+  "drillSheet.different": "Different from the simulation",
+  "drillSheet.toChange": "What to change, and who does it",
+  // Explains two rows of What to watch.
+  "drillSheet.aboutWords":
+    "Arrived means stored, answered, or handled at the last stop. Trouble means losing, giving up on or turning away more than usual, or using a fallback. What goes wrong at something that is down is the trouble of whoever sent it.",
+  "drillSheet.aboutDown":
+    "The simulated outage is sudden and complete, and it ends at once. A real failure can be slow or partial.",
+  "drillSheet.aboutCut":
+    "The simulated cut is sudden and complete, in both directions, and it ends at once. A real one can be slow or partial.",
   "resilienceChecks.why":
     "Retries add load when a dependency is struggling. Bound repeated work and keep it safe to repeat.",
   "resilienceChecks.shortCircuitedMetric": "Calls failed fast by the breaker",

@@ -6,6 +6,7 @@ import type { DiagramFile, Simulation, TrafficShape } from "../model/types";
 import { sourceTraffic } from "../sim/capacityInputs";
 import { WorkBudgetError } from "../sim/engine";
 import { estimateTotalMs, trafficRateAt, trafficWindow } from "../sim/simulation";
+import { STEP } from "../sim/timing";
 import type { CompiledEdge } from "../sim/topology";
 import type { SimulationRun } from "../sim/types";
 import { familyOf } from "../stencils/profileFamilies";
@@ -15,6 +16,9 @@ import { buildContext, isBroker, type CheckContext } from "./context";
 import { startWork } from "./evidence";
 import { EVIDENCE_LIMITS } from "./evidenceLimits";
 import { damage, SAMPLE_MS, SOME, watch, type Account } from "./outageDamage";
+import { noticedBy, queuesOf, slowestAnswers } from "./outageMoments";
+import { trafficSent } from "./outageTraffic";
+import { troubleOf } from "./outageTrouble";
 import {
   AFTER_MS,
   MOST,
@@ -22,10 +26,12 @@ import {
   outageSimulation,
   SWEEP_LIMITS,
   targetKey,
+  toTenth,
   targetsOf,
   type BoundaryMembers,
   wholeShare,
   type OutageMeasure,
+  type OutageMoments,
   type OutageOutcome,
   type OutagePlan,
   type OutageTarget,
@@ -57,6 +63,8 @@ export interface SweepOptions {
   done?: readonly string[];
   /** Components alone, without boundaries and connections. */
   componentsOnly?: boolean;
+  /** With `only`: when things happened in its outage, too. */
+  moments?: boolean;
   /** This sweep's share of the components, when several workers split them: every `of`-th from `part`. */
   part?: number;
   of?: number;
@@ -64,7 +72,8 @@ export interface SweepOptions {
 
 /** Some of a run was played: a moment to stop at. */
 type Slice = { kind: "slice" };
-export type SweepStep = { kind: "plan"; plan: OutagePlan } | { kind: "outcome"; outcome: OutageOutcome } | Slice;
+export type SweepStep =
+  { kind: "plan"; plan: OutagePlan } | { kind: "outcome"; outcome: OutageOutcome; moments?: OutageMoments } | Slice;
 
 /** How a sweep ended: every component tried, out of time, nothing to play, or too much for the engine (early or late). */
 export type SweepEnd = "complete" | "time" | "traffic" | "tooBig";
@@ -111,7 +120,7 @@ export function outageStart(sim: Simulation): number | undefined {
   return best.at;
 }
 
-type Traffic = Omit<OutagePlan, "candidates" | "idle" | "rare" | "boundaries" | "connections" | "beyond">;
+type Traffic = Omit<OutagePlan, "sent" | "candidates" | "idle" | "rare" | "boundaries" | "connections" | "beyond">;
 
 /** The traffic to play, with nothing down. A saved simulation's own outages, notes and traces are left out. */
 export function baseline(diagram: DiagramFile, id: string | undefined): Traffic | undefined {
@@ -165,7 +174,7 @@ function reachedBy(ctx: CheckContext, { traffic, timeline = [] }: Simulation): R
   return reached;
 }
 
-/** Plays a run to its end, reading by reading. False: the clock ran out first. */
+/** Plays a run to its end, step by step. False: the clock ran out first. */
 function* playThrough(
   { run, read }: ReturnType<typeof watch>,
   endMs: number,
@@ -174,9 +183,11 @@ function* playThrough(
 ): Generator<Slice, boolean, void> {
   for (let at = 0; at < endMs;) {
     if (outOfTime()) return false;
-    run.step(SAMPLE_MS);
-    read((at += SAMPLE_MS));
-    look?.(at);
+    for (const until = at + SAMPLE_MS; at < until;) {
+      run.step(STEP);
+      read((at += STEP));
+      look?.(at);
+    }
     yield { kind: "slice" };
   }
   return true;
@@ -195,6 +206,7 @@ function growing(run: SimulationRun, endMs: number) {
   const count = (node: string, field: "backlog" | "processed") => run.engine.measure({ node, field }) ?? 0;
   return {
     look(at: number, nodes: Iterable<string>) {
+      if (at % SAMPLE_MS) return;
       const i = 2 - Math.floor((endMs - at) / part);
       if (i < 0) return;
       for (const node of nodes) {
@@ -313,23 +325,27 @@ export function* playOutage(
   normal: Normal,
   outage: Down,
   outOfTime: () => boolean,
-): Generator<Slice, { outcome: OutageOutcome; measure: OutageMeasure } | undefined, void> {
+): Generator<
+  Slice,
+  { outcome: OutageOutcome; measure: OutageMeasure; moments: Omit<OutageMoments, "answers"> } | undefined,
+  void
+> {
   const endMs = plan.simulation.durationMs!;
   const { node, boundary, connection } = outage;
   const watched = watch(ctx, ends, outageSimulation(plan, outage));
-  if (!(yield* playThrough(watched, endMs, outOfTime))) return undefined;
   const { run } = watched;
+  if (!(yield* playThrough(watched, endMs, outOfTime))) return undefined;
   const account = watched.account();
   const usually = normal.account;
   const down = boundary?.down ?? (connection ? [] : [node]);
-  const { missing, waiting, recoveredMs } = damage(
+  const { missing, waiting } = damage(
     usually,
     account,
     plan,
     connection ? { id: node, ...connection } : down,
     ends.leads,
   );
-  /** What each component counts over its own normal run: what one place gains never hides what another lost. */
+  /** What a component counts over its own normal run. */
   type Field = Parameters<typeof more>[1];
   const more = (
     id: string,
@@ -338,16 +354,19 @@ export function* playOutage(
   const isDown = new Set(down);
   // What monitoring in a boundary misses is a copy, as when nothing reads it.
   const counted = ctx.diagram.nodes.filter(({ id, stencil }) => !(isDown.has(id) && isMonitoring(stencil)));
-  const extra = (field: Field) => counted.reduce((sum, { id }) => sum + Math.max(0, more(id, field)), 0);
+  /** What all of them count over the normal run: what only moved from one to another is no more than before. */
+  const extra = (field: Field) => counted.reduce((sum, { id }) => sum + more(id, field), 0);
   const scale = run.state().scale ?? 1;
   const real = (dots: number) => (dots > SOME ? Math.max(1, Math.round(dots * scale)) : 0);
-  const worse = (id: string, ...fields: Field[]) => fields.reduce((sum, field) => sum + more(id, field), 0) > SOME;
-  // As the drill report: what the component drops is every caller's loss; a caller's own troubles name it alone.
-  const into = connection
-    ? [{ from: connection.from, to: connection.to }]
-    : down.flatMap((id) => ctx.incoming(id).filter((e) => !e.dlq && normal.used.has(e.id) && !isDown.has(e.from)));
-  const callers = new Set(into.map((e) => e.from));
-  const dropping = new Set(into.flatMap((e) => (worse(e.to, "dropped") ? [e.from] : [])));
+  const callers = new Set(
+    connection
+      ? [connection.from]
+      : down.flatMap((id) =>
+          ctx.incoming(id).flatMap((e) => (!e.dlq && normal.used.has(e.id) && !isDown.has(e.from) ? [e.from] : [])),
+        ),
+  );
+  const trouble = troubleOf(ctx, plan.startMs, usually, account, outage, ends.leads);
+  const recoveredMs = typeof trouble.recoveredMs === "number" ? toTenth(trouble.recoveredMs) : trouble.recoveredMs;
   // Whether anything that goes by here still has a place to arrive: for a call, also in the caller that waits for it.
   const by = connection
     ? [ctx.edges.get(node)!.kind === "sync" && usually.answering.has(connection.to) ? connection.from : connection.to]
@@ -362,12 +381,10 @@ export function* playOutage(
     deadLettered: real(extra("deadLettered")),
     refused: real(extra("rejected")),
     waiting: real(waiting),
-    callers: [...callers].filter(
-      (id) => dropping.has(id) || worse(id, "dropped", "timedOut", "shortCircuited", "fallback"),
-    ),
+    callers: [...callers].filter((id) => trouble.since.has(id)),
     recoveredMs,
     fallback: ctx.diagram.nodes.flatMap(({ id }) =>
-      worse(id, "fallback") ? [{ node: id, requests: real(more(id, "degraded")) }] : [],
+      more(id, "fallback") > SOME ? [{ node: id, requests: real(more(id, "degraded")) }] : [],
     ),
     failed: expectations.filter((e) => e.status === "fail" && normal.passed.has(e.id)).map((e) => e.label),
   };
@@ -379,7 +396,16 @@ export function* playOutage(
       status === "pass" || status === "fail" ? [{ id, label, met: status === "pass" }] : [],
     ),
   };
-  return { outcome, measure };
+  const usual = (field: Field) => real(counted.reduce((sum, { id }) => sum + usually.totals.get(id)![field], 0));
+  const open = ({ messages, done }: Account) => messages.filter((_, i) => done[i] === undefined).length;
+  const moments = {
+    ...noticedBy(trouble, plan.startMs, outcome.callers),
+    usual: { lost: usual("lost"), deadLettered: usual("deadLettered"), refused: usual("rejected") },
+    queues: queuesOf(ctx, plan.startMs, usually, account, real),
+    open: { more: real(open(account) - open(usually)), usual: real(open(usually)) },
+    scale,
+  };
+  return { outcome, measure, moments };
 }
 
 /**
@@ -432,6 +458,10 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
     );
     const plan: OutagePlan = {
       ...traffic,
+      sent: trafficSent(
+        normal.account.messages.map(({ kind }) => kind),
+        traffic.simulation,
+      ),
       candidates,
       idle: quiet.filter((id) => !reached.has(id)),
       rare: quiet.filter((id) => reached.has(id)),
@@ -459,7 +489,14 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
       if (i % of !== part) continue;
       const played = yield* playOutage(ctx, ends, plan, normal, outage, outOfTime);
       if (!played) return "time";
-      yield { kind: "outcome", outcome: played.outcome };
+      const { outcome, moments } = played;
+      if (!only || !opts.moments) {
+        yield { kind: "outcome", outcome };
+        continue;
+      }
+      const answers = yield* slowestAnswers(ctx, plan, outage, outOfTime);
+      if (outOfTime()) return "time";
+      yield { kind: "outcome", outcome, moments: { ...moments, ...(answers && { answers }) } };
     }
     return "complete";
   } catch (error) {

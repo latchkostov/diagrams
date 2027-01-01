@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { safeLink, type Block, type Inline, type List, type ReportDocument, type ReportPicture } from "./document";
 import styles from "./report-page.css?raw";
 
-// The report as one HTML file: no scripts, nothing loaded from anywhere, the styles and the picture inside. It is
+// A document as one HTML file: no scripts, nothing loaded from anywhere, the styles and the picture inside. It is
 // always light, as paper is, and has page rules for printing on A4 and Letter.
 
 const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -23,14 +23,15 @@ function inlines(parts: readonly Inline[]): string {
         const text = inlines(part.text);
         return href ? `<a href="${escapeHtml(href)}" rel="noopener noreferrer">${text}</a>` : text;
       }
+      if ("blank" in part) return `<span class="blank" role="img" aria-label="${escapeHtml(part.blank)}"></span>`;
       return "<br>";
     })
     .join("");
 }
 
-const list = ({ items, ordered, start }: List): string => {
+const list = ({ items, ordered, start, tasks }: List): string => {
   const tag = ordered ? "ol" : "ul";
-  return `<${tag}${ordered && start !== undefined ? ` start="${start}"` : ""}>${items
+  return `<${tag}${tasks ? ' class="tasks" role="list"' : ""}${ordered && start !== undefined ? ` start="${start}"` : ""}>${items
     .map((item) => `<li>${inlines(item.text)}${(item.under ?? []).map(list).join("")}</li>`)
     .join("")}</${tag}>`;
 };
@@ -57,7 +58,7 @@ export function placeOnPaper(p: ReportPicture): keyof typeof ROOM {
 
 function picture(doc: ReportDocument): string {
   const p = doc.picture;
-  if (!p) return `<p class="note">${escapeHtml(doc.noPicture)}</p>`;
+  if (!p) return `<p class="note">${escapeHtml(doc.noPicture ?? "")}</p>`;
   return `<figure class="picture"><img src="${escapeHtml(p.url)}" alt="${escapeHtml(doc.title)}" width="${Math.round(p.width)}" height="${Math.round(p.height)}"></figure>${doc.pictureNote ? `<p class="note">${escapeHtml(doc.pictureNote)}</p>` : ""}`;
 }
 
@@ -69,7 +70,7 @@ const textOf = (parts: readonly Inline[]): string =>
       if (typeof part === "string") return part;
       if ("name" in part) return part.name;
       if ("code" in part) return part.code;
-      if ("br" in part) return " ";
+      if ("br" in part || "blank" in part) return " ";
       if ("bold" in part) return textOf(part.bold);
       if ("italic" in part) return textOf(part.italic);
       return textOf("struck" in part ? part.struck : part.text);
@@ -141,7 +142,7 @@ export function toHtml(doc: ReportDocument): string {
 <style>${styles}</style>
 </head>
 <body>
-<main${own ? ` class="picture-last ${place}"` : ""}>
+<main${own ? ` class="picture-last ${place}"` : doc.sheet ? ' class="sheet"' : ""}>
 <header>
 <h1 dir="auto">${title}</h1>
 ${blocks(doc.intro, doc)}
