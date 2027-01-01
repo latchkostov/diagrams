@@ -1,3 +1,4 @@
+import { inflateRawSync } from "node:zlib";
 import type { Plugin } from "vite";
 import { buildStaticScript } from "./static-pages";
 
@@ -38,22 +39,66 @@ export const COUNT_PAGE = `<!doctype html>
 </html>
 `;
 
-type Output = { type: "chunk"; code: string } | { type: "asset"; source: string | Uint8Array };
+interface Chunk {
+  type: "chunk";
+  code: string;
+  modules: Record<string, { renderedLength: number }>;
+}
+type Output = Chunk | { type: "asset"; source: string | Uint8Array };
+
+const isCountModule = (id: string) => /[/\\]src[/\\](?:visits[/\\]|static[/\\]visitCount\.ts)/.test(id);
+
+const VERCEL = "_vercel/insights";
+/** The line's own class: its styles are a file of their own, whose module no chunk lists. */
+const STYLES = "visit-notice";
+const MARKS = [VERCEL, PAGE, SCRIPT, "diagrams.visits", STYLES];
+
+/** What a file says, whatever its name: a zip (the agent skill's) is opened. One that can't be read is a leak. */
+function contents(source: string | Uint8Array): Buffer[] | null {
+  const file = Buffer.from(source as Uint8Array);
+  if (file.length < 4 || file.readUInt32LE(0) !== 0x04034b50) return [file];
+  const entries: Buffer[] = [];
+  for (let at = 0; file.readUInt32LE(at) === 0x04034b50;) {
+    const [flags, method, size] = [file.readUInt16LE(at + 6), file.readUInt16LE(at + 8), file.readUInt32LE(at + 18)];
+    const body = at + 30 + file.readUInt16LE(at + 26) + file.readUInt16LE(at + 28);
+    // Bit 3: sizes come after the data. scripts/skill-zip.ts never writes that.
+    if (flags & 8 || (method !== 0 && method !== 8)) return null;
+    const data = file.subarray(body, body + size);
+    entries.push(method === 8 ? inflateRawSync(data) : data);
+    at = body + size;
+  }
+  return entries;
+}
 
 /**
- * Files that hold what they mustn't. Vercel's script is named in the counting page's own script and nowhere else (the
- * Interactive HTML template included); a build without visitor counts mentions neither the counting page nor the
- * stored choice.
+ * Files that hold what they mustn't. A build without visitor counts has none of their modules, as noPrivateExamples
+ * checks for private diagrams, and no file of any kind that mentions them. With counts, the app's own chunks and styles
+ * may have them, but never name Vercel's script: only the counting page's does. Everything else the site hands out (the
+ * Interactive HTML template, the agent skill and its zip) is still held to the first rule.
  */
 export function visitorCountLeaks(bundle: Record<string, Output>, on: boolean): string[] {
   return Object.entries(bundle).flatMap(([name, file]) => {
-    if (on && name === SCRIPT) return [];
-    const source = file.type === "chunk" ? file.code : file.source;
-    const text =
-      typeof source === "string" ? source : /\.(?:js|html)$/.test(name) ? Buffer.from(source).toString() : "";
-    const named = !on && (name === PAGE || name === SCRIPT || text.includes(PAGE) || text.includes("diagrams.visits"));
-    return named || text.includes("_vercel/insights") ? [name] : [];
+    if (on && (name === PAGE || name === SCRIPT)) return [];
+    if (file.type === "chunk") {
+      const has = Object.entries(file.modules).some(([id, m]) => isCountModule(id) && m.renderedLength > 0);
+      const marks = on ? [VERCEL] : MARKS;
+      return (has && !on) || marks.some((mark) => file.code.includes(mark)) ? [name] : [];
+    }
+    const marks = on && name.endsWith(".css") ? MARKS.filter((mark) => mark !== STYLES) : MARKS;
+    const texts = contents(file.source);
+    return marks.includes(name) || !texts || marks.some((mark) => texts.some((t) => t.includes(mark))) ? [name] : [];
   });
+}
+
+/** Fails any build of an exported viewer that has visitor counts in it, whatever the app around it may have. */
+export function noVisitorCounts(): Plugin {
+  return {
+    name: "no-visitor-counts",
+    generateBundle(_options, bundle) {
+      const leaks = visitorCountLeaks(bundle, false);
+      if (leaks.length) this.error(`Visitor counts in an exported viewer: ${leaks.join(", ")}`);
+    },
+  };
 }
 
 /** Defines `__VISITOR_COUNTS__`, writes the counting page where it's on, and fails a build that breaks the rule above. */

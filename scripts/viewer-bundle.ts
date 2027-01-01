@@ -6,6 +6,7 @@ import react from "@vitejs/plugin-react";
 import { FONTS, LATIN, viewerSwaps } from "./interactive-viewer";
 import { deploymentDefines } from "./deployment-env";
 import { i18n } from "./i18n-plugin";
+import { noVisitorCounts } from "./visitor-counts";
 import { catalog } from "../src/stencils/catalog";
 import type { ViewerAttribution } from "../src/export/viewer/options";
 
@@ -30,6 +31,7 @@ export async function buildViewerBundle(
       envPrefix: "LIVE_DIAGRAMS_VIEWER_NEVER_",
       plugins: [
         ...(options.plugins ?? []),
+        noVisitorCounts(),
         {
           name: "viewer-bundle-assets",
           enforce: "pre",

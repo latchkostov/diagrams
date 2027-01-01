@@ -18,7 +18,7 @@ import { viewerBundleFixture } from "./scripts/viewer-bundle";
 import { lazySurfaceHmr } from "./scripts/lazy-surface-hmr";
 import { panZoomTransitions } from "./scripts/pan-zoom-transitions";
 import { reactFlowBuild } from "./scripts/react-flow-build";
-import { visitorCounts } from "./scripts/visitor-counts";
+import { noVisitorCounts, visitorCounts } from "./scripts/visitor-counts";
 import { preloadLists } from "./scripts/preload-lists";
 import { catalog } from "./src/stencils/catalog";
 
@@ -223,7 +223,7 @@ const messageLuckInWorkers = (): Plugin => {
 const canvas = canvasChunks();
 const preload = preloadLists();
 // The Interactive HTML export's template: its own single-file build, emitted beside the app.
-const viewer = interactiveViewer(() => [noPrivateExamples()]);
+const viewer = interactiveViewer(() => [noPrivateExamples(), noVisitorCounts()]);
 
 export default defineConfig({
   // Relative base so the build can be served from any sub-path (e.g. latchkostov.com/tools/diagrams/).

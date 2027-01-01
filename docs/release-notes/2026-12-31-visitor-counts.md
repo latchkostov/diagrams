@@ -3,11 +3,12 @@
 To learn how many people use Live Diagrams and from which countries, the site can count visits with Vercel Web Analytics,
 without cookies. It stays off until the site's owner switches it on.
 
-- **You're told first.** A new visitor sees one line, once: what is counted, a link to the privacy page, and **Turn off**.
-  Nothing is counted before that line has closed.
+- **You're told first.** A new visitor sees one line: what is counted, a link to the privacy page, and **Turn off**. It stays
+  until you close it. The visit is counted when you do, or once the line has been on your screen for 20 seconds.
 - **Nothing from a diagram is sent.** Each count is the same message: the app was opened. It never holds a title, link, room, file
   name or search text, nor the site you came from.
-- **Turn it off** any time in **File → Privacy → Count my visits**. With Do Not Track or Global Privacy Control it's off already.
+- **Turn it off** any time in **File → Privacy → Count my visits**. With Do Not Track or Global Privacy Control, or when the
+  browser keeps no settings for the site, it's off already.
 - **Never counted:** visits with a private diagram open, embeds, the Confluence app, Interactive HTML files and self-hosted
   copies, whose builds don't contain it.
 

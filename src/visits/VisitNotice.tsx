@@ -6,119 +6,170 @@ import { notify } from "../interop/ui/toast";
 import { modalLayers } from "../lib/modalLayers";
 import { t, useLocale } from "../i18n";
 import { visitChoice } from "./choice";
-import { countVisit, mayCount } from "./count";
+import { countVisit, stopCounting } from "./count";
 import "./visitNotice.css";
 
-/** How long the line stays on screen by itself. */
-const SHOWN_MS = 12_000;
+/** How long the line must have been readable, in all, before the visit counts. */
+const SHOWN_MS = 20_000;
 const TICK_MS = 250;
+/** Once the visit is counted, only the line's place is left to look after. */
+const SLOW_TICK_MS = 1_000;
+
+// These outlive the line, which steps aside while presenting and beside a Private diagram.
+let shownMs = 0;
+let closed = false;
 
 /**
- * Tells a visitor once that visits are counted, and counts this one only after that: when the line closes, by itself or
- * with ×. Turn off counts nothing, now or later. Somebody who leaves before then isn't counted and sees it next time.
+ * Tells a visitor once that visits are counted. The line stays until they close it or turn counting off; this visit is
+ * counted when it closes, or once it has been readable for SHOWN_MS in all. Somebody who leaves before then isn't
+ * counted and sees it next time.
  */
-export function VisitNotice({ slug }: { slug: string }) {
-  const [telling, setTelling] = useState(
-    () => mayCount(slug) && visitChoice.get() === null && visitChoice.canRemember(),
-  );
-  const open = useRef(slug);
-  useEffect(() => {
-    open.current = slug;
-  }, [slug]);
-  // Told on an earlier visit, or just now. countVisit asks everything again at this moment.
-  useEffect(() => {
-    if (!telling) countVisit(open.current);
-  }, [telling]);
-  if (!telling) return null;
+export function VisitNotice() {
+  const [open, setOpen] = useState(!closed);
+  useLayoutEffect(() => stopCounting, []);
+  if (!open) return null;
+  const close = () => {
+    closed = true;
+    setOpen(false);
+  };
+  // countVisit asks the stored choice again: another tab may have turned it off, or the browser not kept it.
+  const count = () => {
+    visitChoice.tell();
+    countVisit();
+  };
   return (
     <Line
-      onTold={() => {
-        // Another tab may have turned it off meanwhile; and a choice the browser won't keep counts nothing.
-        if (visitChoice.get() !== "off") visitChoice.set("told");
-        setTelling(false);
+      onRead={count}
+      onClose={() => {
+        count();
+        close();
       }}
-      onOff={() => {
-        visitChoice.set("off");
-        setTelling(false);
-        notify(t("visits.isOff"));
-      }}
+      onTurnedOff={close}
     />
   );
 }
 
-function Line({ onTold, onOff }: { onTold: () => void; onOff: () => void }) {
+interface LineProps {
+  /** It has been readable for long enough. */
+  onRead: () => void;
+  onClose: () => void;
+  /** Here, in File ▸ Privacy or in another tab. */
+  onTurnedOff: () => void;
+}
+
+function Line({ onRead, onClose, onTurnedOff }: LineProps) {
   useLocale();
   const el = useRef<HTMLDivElement>(null);
-  const told = useRef(onTold);
+  const region = useRef<HTMLDivElement>(null);
+  // The empty live region comes first and the words later, or a screen reader says nothing. A dialog makes the page
+  // behind it inert, and words put there are never said: they wait until it closes.
+  const [said, setSaid] = useState(false);
+  const on = useRef({ onRead, onTurnedOff });
   useEffect(() => {
-    told.current = onTold;
+    on.current = { onRead, onTurnedOff };
   });
   useLayoutEffect(() => {
-    let shown = 0;
-    const tick = () => {
-      const line = el.current;
-      if (!line) return;
-      // Only time somebody could read it counts, and it doesn't go from under a pointer or the keyboard.
-      const held = line.matches(":hover") || line.contains(document.activeElement);
-      if (document.visibilityState === "visible" && !modalLayers.top && !held) shown += TICK_MS;
-      if (shown >= SHOWN_MS) return told.current();
-      if (!held) place(line);
-    };
     if (el.current) place(el.current);
-    const id = setInterval(tick, TICK_MS);
-    return () => clearInterval(id);
+  }, [said]);
+  useEffect(() => {
+    const tick = () => {
+      if (visitChoice.get() === "off") return on.current.onTurnedOff();
+      const line = el.current;
+      if (!line) {
+        if (!modalLayers.top && !region.current?.closest("[inert]")) setSaid(true);
+      } else {
+        if (shownMs < SHOWN_MS && isReadable(line)) {
+          shownMs += TICK_MS;
+          if (shownMs >= SHOWN_MS) on.current.onRead();
+        }
+        // It doesn't move from under a pointer.
+        if (!line.matches(":hover")) place(line);
+      }
+      timer = setTimeout(tick, shownMs < SHOWN_MS ? TICK_MS : SLOW_TICK_MS);
+    };
+    let timer = setTimeout(tick, TICK_MS);
+    return () => clearTimeout(timer);
   }, []);
   return createPortal(
-    // The canvas's gestures and shortcuts leave it alone; toasts stack above it.
-    <div
-      ref={el}
-      className="visit-notice"
-      role="status"
-      data-testid="visit-notice"
-      data-toast-avoid
-      data-editor-overlay
-    >
-      <span>{t("visits.notice")}</span>
-      <a
-        className="link-btn"
-        href="privacy.html#visitor-counts"
-        target="_blank"
-        rel="noopener"
-        data-testid="visit-notice-privacy"
-      >
-        {t("start.privacy")}
-      </a>
-      <button className="link-btn" onClick={onOff} data-testid="visit-notice-off">
-        {t("visits.off")}
-      </button>
-      <button
-        className="visit-notice-close"
-        onClick={onTold}
-        aria-label={t("common.close")}
-        title={t("common.close")}
-        data-testid="visit-notice-close"
-      >
-        <Glyph name="close" size={12} />
-      </button>
+    <div ref={region} className="visit-notice-region" role="status" data-testid="visit-notice-region">
+      {said && (
+        // The canvas's gestures and shortcuts leave it alone; toasts stack above it.
+        <div ref={el} className="visit-notice" data-testid="visit-notice" data-toast-avoid data-editor-overlay>
+          <span>{t("visits.notice")}</span>
+          <a
+            className="link-btn"
+            href="privacy.html#visitor-counts"
+            target="_blank"
+            rel="noopener"
+            data-testid="visit-notice-privacy"
+          >
+            {t("start.privacy")}
+          </a>
+          <button
+            className="link-btn"
+            onClick={() => {
+              visitChoice.turnOff(true);
+              onTurnedOff();
+              notify(t("visits.isOff"));
+            }}
+            data-testid="visit-notice-off"
+          >
+            {t("visits.off")}
+          </button>
+          <button
+            className="visit-notice-close"
+            onClick={onClose}
+            aria-label={t("common.close")}
+            title={t("common.close")}
+            data-testid="visit-notice-close"
+          >
+            <Glyph name="close" size={12} />
+          </button>
+        </div>
+      )}
     </div>,
     document.querySelector("[data-toast-host]") ?? document.body,
   );
 }
 
+/**
+ * Whether the line can be read and pressed right now: every line of its words and each of its controls is on the screen
+ * with nothing over it. Asked of the page itself, so a panel, sheet or drawer nobody thought of here counts too.
+ */
+function isReadable(line: HTMLElement): boolean {
+  if (document.visibilityState !== "visible" || line.closest("[inert]")) return false;
+  const words = document.createRange();
+  words.selectNodeContents(line.querySelector("span") ?? line);
+  const points = [...words.getClientRects()].flatMap((r) =>
+    [r.left + 2, (r.left + r.right) / 2, r.right - 2].map((x) => [x, (r.top + r.bottom) / 2]),
+  );
+  for (const control of line.querySelectorAll("a, button")) {
+    const r = control.getBoundingClientRect();
+    points.push([(r.left + r.right) / 2, (r.top + r.bottom) / 2]);
+  }
+  return points.every(([x, y]) => line.contains(document.elementFromPoint(x, y)));
+}
+
 /** What it stands above, and never covers: the canvas's bottom bars, as a toast does, and its zoom controls too. */
 const BARS = "[data-toast-avoid], .workbench-view-controls";
 
-/** Centred on the canvas, above its bottom bars and, on a phone, the tool rail below it. */
+/** The gap to the canvas's side, and the widest the line gets: a small box rather than a strip across the diagram. */
+const SIDE = 16;
+const WIDEST = 400;
+
+/** In the canvas's far corner, above its bottom bars and, on a phone, the tool rail below it. */
 function place(line: HTMLElement) {
-  const host = line.parentElement!.getBoundingClientRect();
+  const host = (line.closest("[data-toast-host]") ?? document.body).getBoundingClientRect();
   const area = document.querySelector("[data-toast-area]")?.getBoundingClientRect() ?? host;
-  const width = Math.min(area.width, host.width);
-  line.style.left = `${Math.round(area.left + area.width / 2)}px`;
-  line.style.maxWidth = `${Math.round(width - 32)}px`;
+  const [from, to] = [Math.max(area.left, host.left) + SIDE, Math.min(area.right, host.right) - SIDE];
+  line.style.maxWidth = `${Math.round(Math.min(WIDEST, to - from))}px`;
+  const { width } = line.getBoundingClientRect();
+  const left = Math.round(getComputedStyle(line).direction === "rtl" ? from : to - width);
+  line.style.left = `${left}px`;
   const bars = [...document.querySelectorAll(BARS)]
     .filter((bar) => bar !== line)
     .map((bar) => bar.getBoundingClientRect())
     .filter((r) => r.width > 0 && r.height > 0);
-  const bottom = toastBottom(line.getBoundingClientRect(), bars, window.innerHeight);
+  const bottom = toastBottom({ left, right: left + width }, bars, window.innerHeight);
   line.style.bottom = `${Math.max(bottom, Math.round(window.innerHeight - host.bottom) + 10)}px`;
 }

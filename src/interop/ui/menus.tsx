@@ -387,17 +387,19 @@ function privacyMenu(api: Api): MenuEntry[] {
 /** The off switch for visitor counts, where there are any (livediagrams.dev). On again counts from the next visit. */
 function visitCounts(): MenuEntry[] {
   const signal = asksNotToTrack();
-  const on = !signal && visitChoice.get() !== "off";
+  // A choice the browser won't keep can't be offered, and without one nothing is counted.
+  const kept = visitChoice.canRemember();
+  const on = !signal && kept && visitChoice.get() !== "off";
   return [
     {
       type: "item",
       testId: "privacy-visits",
       title: t("privacy.visits"),
-      desc: signal ? t("privacy.visitsSignal") : t("privacy.visitsDesc"),
+      desc: signal ? t("privacy.visitsSignal") : kept ? t("privacy.visitsDesc") : t("privacy.visitsStorage"),
       checked: on,
       checkbox: true,
-      disabled: signal,
-      onSelect: () => void visitChoice.set(on ? "off" : "told"),
+      disabled: signal || !kept,
+      onSelect: () => (on ? visitChoice.turnOff() : visitChoice.turnOn()),
     },
   ];
 }

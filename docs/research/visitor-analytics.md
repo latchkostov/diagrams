@@ -9,7 +9,7 @@ Nothing is counted until the owner has approved this, switched it on in Vercel a
 
 ## What is sent
 
-One request per load of the app, after the line has been shown and closed. Captured from a production build of this branch
+One request per load of the app, after the line has been closed or readable for 20 seconds. Captured from a production build of this branch
 with Vercel's own script (version 0.1.3, fetched 31 December 2026), while a shared diagram was open at
 `/?utm_source=x#d=…`:
 
@@ -17,13 +17,12 @@ with Vercel's own script (version 0.1.3, fetched 31 December 2026), while a shar
 POST https://www.livediagrams.dev/_vercel/insights/view
 Content-Type: application/json
 Origin: https://www.livediagrams.dev
-Referer: https://www.livediagrams.dev/visit-count.html
 User-Agent: Mozilla/5.0 (Macintosh; …) Chrome/…
 
 {"o":"https://www.livediagrams.dev/","sv":"0.1.3","r":""}
 ```
 
-`o` is the address, `sv` the script's version, `r` the referrer, always empty. Three `GET`s come before it: our
+`o` is the address, `sv` the script's version, `r` the referrer, always empty. There is no `Referer` header. Three `GET`s come before it: our
 `/visit-count.html` and `/visit-count.js`, and Vercel's `/_vercel/insights/script.js`. Vercel sees the IP address and the
 usual headers, as it does for every file of the site.
 
@@ -38,31 +37,38 @@ usual headers, as it does for every file of the site.
   - its request is same-origin, so the browser adds a `Referer` header with the page's whole address, query included
     (`?example=…&sim=…`).
 
-  The frame's address never changes and its referrer is empty, so neither is there to read. The frame goes after 30
-  seconds.
+  The frame's address never changes and its referrer is empty, so neither is there to read. The frame goes
+  as soon as the count is sent, when a Private diagram opens or the open one becomes Private, and after 30 seconds at most.
 
+- **The frame answers only to the app.** An embed (`?embed`) may be framed by any site, and that rule covered every path of this
+  one: another site could have framed `/visit-count.html?embed=1` and counted people who were never told, with its own address.
+  The page now has headers of its own, the same with and without `?embed`
+  (`default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'`, `Referrer-Policy: no-referrer`). Its script
+  also refuses unless the app's own page frames it, its address has nothing added, the referrer is empty and the person was told.
+- **Time counts only while the line can be read.** Four times a second the page is asked what is on top at each line of its words and
+  each of its controls. Anything in front stops the clock: a dialog, the phone's Inspector sheet, a drawer, another tab.
 - **What the frame is not.** It has our origin, so a script that set out to could still reach the app's page through
   `window.parent`. Vercel's doesn't, and Vercel already serves every script of this site. A sandboxed frame would close that,
   but its requests come from the origin `null`, and Vercel's endpoint doesn't answer those: a preflight to
   `vercel.com/_vercel/insights/view` came back without `Access-Control-Allow-Origin`.
 - **Not while a Private diagram is open.** No outside script runs beside one ([privacy audit](../PRIVACY-AUDIT.md),
-  finding 3), so that page load isn't counted.
+  finding 3), so nothing is counted while it is.
 - **The plain path, not the one that gets past ad blockers.** Vercel also serves the script from a random path so that
   blockers miss it. Somebody who blocks analytics has answered the question.
-- **No change to the Content-Security-Policy**: script, frame and request are all `'self'`, and nothing is inline.
+- **No change to the app's Content-Security-Policy**: script, frame and request are all `'self'`, and nothing is inline.
 
 ## Where it's off
 
-| Where                                           | How                                                                                                                 |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Self-hosted builds, on Vercel too               | Not in the build. It needs `VERCEL_ENV=production` and `VISITOR_COUNTS=1`, and the build fails if it finds the code |
-| Previews, development, unit tests               | Not in the build                                                                                                    |
-| The e2e build, or this build at another address | Does nothing unless the address is livediagrams.dev's                                                               |
-| Confluence, Data Center, Interactive HTML       | Their own bundles, or a self-hosted build. The same build check reads the exported viewer                           |
-| Embeds, and the app in any frame                | Checked before anything loads                                                                                       |
-| Do Not Track, Global Privacy Control            | No line, no script, no request; the switch says why                                                                 |
-| Turned off by the person                        | The same. Kept as `diagrams.visits.v1` = `off`                                                                      |
-| Storage blocked or full                         | Nothing is asked or counted, since a choice couldn't be kept                                                        |
+| Where                                           | How                                                                                                                                                                                                                                 |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Self-hosted builds, on Vercel too               | Not in the build. It needs `VERCEL_ENV=production` and `VISITOR_COUNTS=1`; `build:internal`, `package:offline` and the container build clear both. The build fails if it finds the modules, or a mention in any file, zips included |
+| Previews, development, unit tests               | Not in the build                                                                                                                                                                                                                    |
+| The e2e build, or this build at another address | Does nothing unless the address is livediagrams.dev's                                                                                                                                                                               |
+| Confluence, Data Center, Interactive HTML       | Their own bundles, or a self-hosted build. Each viewer build has the same check, also when the app around it counts                                                                                                                 |
+| Embeds, and the app in any frame                | Checked before anything loads                                                                                                                                                                                                       |
+| Do Not Track, Global Privacy Control            | No line, no script, no request, and none of this code downloaded; the switch says why                                                                                                                                               |
+| Turned off by the person                        | The same. Kept as `diagrams.visits.v1` = `off`                                                                                                                                                                                      |
+| Storage blocked or full                         | Nothing is asked or counted, since a choice couldn't be kept; the switch is off and says why                                                                                                                                        |
 
 Two traces remain in a self-hosted build: the translated words of the line and the switch, in the language files. No code
 reads them. **The one switch in code** is `VISITOR_COUNTS` in `scripts/visitor-counts.ts`: `false` removes all of it from
@@ -106,9 +112,8 @@ stored.
 
 ## Open questions for the owner
 
-1. **The privacy page promised to ask.** Until now it said "We'll never start using data in a new way without asking you
-   first." A line that tells people isn't asking. This branch changes the sentence to "telling you first, in the app".
-   The alternative that keeps the old promise is to count only people who press an **Allow** button, which will count far fewer.
+1. **The promise on the privacy page: your decision.** Until now it said "We'll never start using data in a new way without asking
+   you first." A line that tells people isn't asking. See [the two ways](#the-promise-telling-or-asking).
 2. **EU rules on what is stored in the browser.** Article 5(3) of the
    [ePrivacy Directive](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02002L0058-20091219) asks for consent to
    store or read information on somebody's device, unless it is "strictly necessary" for a service they "explicitly
@@ -117,8 +122,8 @@ stored.
      [Opinion 04/2012](https://ec.europa.eu/justice/article-29/documentation/opinion-recommendation/files/2012/wp194_en.pdf) (3.6)
      exempts a remembered preference when "the user has explicitly requested the service to remember a certain piece of
      information, for example, by clicking on a button". That seems to fit.
-   - **"told"** is weaker when the line closes by itself, as nobody asked for it to be remembered. Writing it only when
-     somebody presses × would be stricter, and would show the line again to everybody who doesn't.
+   - **"told"** is weaker: most people will ignore the line, and the word is then written after 20 seconds without their asking
+     for it. Writing it only when somebody presses × would be stricter, and would show the line again to everybody who doesn't.
 3. **EU rules on the counting itself.** Having no cookies may not settle it. The EDPB's
    [Guidelines 2/2023](https://www.edpb.europa.eu/system/files/documents/2024-10/edpb_guidelines_202302_technical_scope_art_53_eprivacydirective_v2_en_0.pdf)
    (3.3) say Article 5(3) "could apply" to solutions that rely on the IP address alone, and add that this "does not
@@ -132,11 +137,28 @@ stored.
 5. **The other pages** (privacy, terms, Confluence, skill) aren't counted: they can't show the line. Worth it later?
 6. **Which Vercel plan the site is on** decides the cost and the months in the privacy page's "For how long".
 
+## The promise: telling or asking
+
+**This is the owner's decision. The wording in this branch is only a proposal.**
+
+|                                         | A. Tell first (built)                                                                                    | B. Ask first                                                                             |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| The privacy page's last section         | Changes to "We'll never start using data in a new way without telling you first, in the app." (proposed) | Keeps "without asking you first"                                                         |
+| The line                                | **Privacy · Turn off · ×**. Counted on ×, or after 20 seconds in view                                    | **Privacy · Allow · No thanks**. Counted only after **Allow**                            |
+| Who is counted                          | Everybody who doesn't turn it off                                                                        | Only people who press Allow. Probably few; the country shares may not match all visitors |
+| The promise made to people already here | Broken unless they see being told as enough                                                              | Kept                                                                                     |
+| Open questions 2 and 3                  | Stay open                                                                                                | Mostly answered: this is the consent Article 5(3) asks for. Still not legal advice       |
+
+What B would take, on top of this branch: the × and the 20 seconds go, **Allow** and **No thanks** come (two texts in 38 languages,
+and the line's last sentence changes), "told" becomes "allowed", and **Count my visits** starts unticked and can be ticked at any time. The
+frame, the headers, the build checks and every "off" case stay as they are. The browser tests of the line need changing. It is
+easier before the first release than after: people counted under A never said yes.
+
 ## Switching it on
 
 The order matters: enable first, so the first build that counts finds Vercel's routes.
 
-1. Approve this branch, with the answers to questions 1 to 3.
+1. Approve this branch, with a choice between telling and asking, and the answers to questions 2 and 3.
 2. Vercel dashboard ▸ **Analytics** in the sidebar ▸ select the site's project ▸ **Enable**.
 3. The project's **Settings ▸ Environment Variables**: add `VISITOR_COUNTS` = `1`, for **Production** only. Check there too that
    **Enable access to System Environment Variables** is ticked; the build needs `VERCEL_ENV`.
