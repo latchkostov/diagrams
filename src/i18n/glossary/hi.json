@@ -228,7 +228,8 @@
     "import": {
       "use": "इंपोर्ट",
       "keepEnglish": true,
-      "match": ["इंपोर्ट", "इम्पोर्ट"]
+      "match": ["इंपोर्ट", "इम्पोर्ट"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "निजी",

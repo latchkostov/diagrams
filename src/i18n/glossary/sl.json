@@ -204,7 +204,8 @@
     },
     "import": {
       "use": "uvozi",
-      "match": ["uvoz", "uvož"]
+      "match": ["uvoz", "uvož"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "zaseben",

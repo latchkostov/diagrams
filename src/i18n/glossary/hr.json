@@ -235,7 +235,8 @@
     },
     "import": {
       "use": "uvezi",
-      "match": ["uvoz", "uvez", "uvest"]
+      "match": ["uvoz", "uvez", "uvest"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "privatan",

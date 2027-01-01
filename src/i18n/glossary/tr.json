@@ -202,7 +202,8 @@
     },
     "import": {
       "use": "içe aktar",
-      "match": ["içe aktar"]
+      "match": ["içe aktar"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "özel",

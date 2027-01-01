@@ -202,7 +202,8 @@
     },
     "import": {
       "use": "استيراد",
-      "match": ["استيراد", "استورد", "مستورد"]
+      "match": ["استيراد", "استورد", "مستورد"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "خاص",
