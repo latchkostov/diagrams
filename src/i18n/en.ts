@@ -5121,6 +5121,9 @@ const en = {
   "whatBreaks.playHint": "Opens Live and plays it. Nothing is added to the diagram.",
   "whatBreaks.playStale": "The diagram changed: run again first",
   "whatBreaks.playUnavailable": "Live isn't available here.",
+  // In the open row of a component: tries changes to its settings in the same outage.
+  "whatBreaks.help": "What would help?",
+  "whatBreaks.helpHint": "Replay this outage with one setting changed at a time and see what each does",
   // A component in the ranking, with the boundary it's in: "PSP router, in Payments". Shown when the boundary is
   // collapsed, or when another component has the same name.
   "whatBreaks.inBoundary": "{name}, in {boundary}",
@@ -5166,6 +5169,95 @@ const en = {
     "Nothing gets across a cut connection, in either direction, and nobody is told: a caller waits until its own time limit, if it has one. Not in the list: the only way into a component, unless a caller waits for its answer, as that component's outage says the same.",
   "whatBreaks.aboutCut":
     "Only the first minute of this simulation is played, so its end-of-run expectations aren't checked.",
+  // What would help?: the same outage again, with one change at a time.
+  "whatHelps.starting": "Replaying this outage…",
+  "whatHelps.running": "Trying one change at a time: {done, number} of {total, number}…",
+  "whatHelps.done":
+    "{count, plural, =1 {Tried # change, twice.} one {Tried # change, each alone and twice.} other {Tried # changes, each alone and twice.}}",
+  "whatHelps.nothing":
+    "There is nothing to try: this version only changes settings of a component and of the calls to it.",
+  "whatHelps.stopped": "Stopped after {done, number} of {total, number} changes.",
+  "whatHelps.stoppedEarly": "Stopped before anything was tried.",
+  "whatHelps.outOfTime": "Out of time after {done, number} of {total, number} changes.",
+  "whatHelps.traffic": "Too few messages reach it in this run to compare.",
+  "whatHelps.stale": "From before your last edit. Undo it, or run What breaks first? again, to try another change.",
+  "whatHelps.stopHint": "Stop trying changes (Esc)",
+  // Over the list. Each line says "33% → 20%": the traffic that didn't arrive, without and with the change.
+  "whatHelps.column": "Traffic that didn't arrive, before → after",
+  // {before}, {after}: percentages. Shown from left to right in every language, so keep the arrow.
+  "whatHelps.change": "{before} → {after}",
+  // The same two for a screen reader.
+  "whatHelps.less": "{after} of the traffic didn't arrive, down from {before}",
+  "whatHelps.more": "{after} of the traffic didn't arrive, up from {before}",
+  "whatHelps.noDifference": "no clear difference",
+  "whatHelps.tooBigOne": "too big to play",
+  // In place of "33% → 20%", when one of the runs has no percentage.
+  "whatHelps.noShare": "the share couldn't be measured",
+  // The changes, as titles in the list. {time}: "20 ms", "1.5 s".
+  "whatHelps.timeout": "Timeout of {time}",
+  "whatHelps.retry": "Retries with a limit",
+  "whatHelps.retryLimit": "A limit on the retries",
+  "whatHelps.fallback": "Answers from a fallback",
+  "whatHelps.replicas": "One more replica ({count} in all)",
+  // {count}: what the diagram is set to. {running}: how many of them the simulation runs, when its capacity isn't × 1.
+  "whatHelps.replicasSet": "Replicas set to {count} ({running} run in this simulation)",
+  "whatHelps.queue": "Limited queue, {time} at most",
+  // What each gives up.
+  "whatHelps.timeoutGives":
+    "Gives up on answers that are only slow. A component that is down refuses calls at once, so here there is little to cut short.",
+  "whatHelps.retryGives": "Sends more requests to a component that may be struggling.",
+  "whatHelps.repeatGives":
+    "Sends more requests to a component that may be struggling. Takes for granted that they are safe to repeat: the same one can arrive twice.",
+  "whatHelps.retryLimitGives": "Some requests are given up after fewer attempts.",
+  "whatHelps.breakerGives": "Turns calls away for a while, also just after the component is back.",
+  "whatHelps.fallbackGives": "Callers get a stand-in, such as an old or an empty answer, and not the real one.",
+  "whatHelps.replicasGives": "More to run and pay for. This outage takes all replicas down together.",
+  "whatHelps.queueGives": "Turns work away when the queue is full. That matters while the component is up.",
+  // {names}: the components whose calls don't get the setting. {reason}: one of those below, as "set already".
+  "whatHelps.left": "Not on the calls from {names}: {reason}",
+  // One of {names} when one component makes several calls. {call}: its label, or what it asks for ("POST /orders").
+  "whatHelps.callOf": "{name} ({call})",
+  // Answers from a fallback while it was down. {before}: how many there were without the change.
+  "whatHelps.standIns":
+    "{count, plural, one {# answer was a stand-in} other {# answers were stand-ins}}{before, plural, =0 {} other { (# before)}}",
+  // {before}, {after}: one of the three below. In a right-to-left language the arrow points left.
+  "whatHelps.back": "Back to normal: {before} → {after}",
+  "whatHelps.backAtOnce": "at once",
+  "whatHelps.backAfter": "after {time}",
+  "whatHelps.backNot": "not within {time}",
+  "whatHelps.met": "Expectation met with this change: {label}",
+  // {first}, {second}: "33% → 20%".
+  "whatHelps.runs": "The two runs: {first}, and {second}",
+  "whatHelps.try": "Try it",
+  "whatHelps.tryNamed": "Try it: {change}",
+  "whatHelps.tryHint": "Changes the diagram, as one step you can undo",
+  // After Try it. {change}: one of the titles above.
+  "whatHelps.tried": "Changed: {change}",
+  "whatHelps.refused":
+    "Nothing was changed: this room doesn't take the edit. It may be full, or open only for viewing.",
+  // Under "Not tried:". {reason}: one of those below the names.
+  "whatHelps.skip": "{setting}: {reason}",
+  "whatHelps.nameRetry": "Retries",
+  "whatHelps.nameFallback": "Fallback",
+  "whatHelps.nameReplicas": "Replicas",
+  "whatHelps.skipSet": "set already",
+  "whatHelps.skipSimulation": "this simulation sets its own",
+  "whatHelps.skipModel": "this diagram uses an older simulation model without it",
+  "whatHelps.skipUnsafe": "these requests aren't safe to repeat",
+  "whatHelps.skipScales": "it adds replicas by itself",
+  // No number of replicas the file can hold runs one more in this simulation.
+  "whatHelps.skipMost": "no room for one more",
+  // Why a call keeps its own, when only a limit on retries is tried.
+  "whatHelps.skipBare": "no retries to limit",
+  "whatHelps.about": "How to read this",
+  "whatHelps.aboutNotAdvice":
+    "These are measurements of this simulation, not advice. The order is always the same, and not a ranking. Whether a change is worth what it gives up is for you to decide.",
+  "whatHelps.aboutRuns":
+    "The same outage of {seconds, number} s is played {runs, number} times with each change, with different luck. Only what both runs show counts: 2 percentage points of the traffic, or 1 second in getting back to normal. Where nothing is left to chance, both runs are the same.",
+  "whatHelps.aboutOutage":
+    "This is about a component that is down. Timeouts, more replicas and queue limits are for one that is slow or has too much to do, so they seldom show a difference here.",
+  "whatHelps.aboutAlone":
+    "Each change is tried alone, with one value: on the component, or on every call to it that doesn't have the setting yet. Two together, or another value, can do something else.",
   "resilienceChecks.why":
     "Retries add load when a dependency is struggling. Bound repeated work and keep it safe to repeat.",
   "resilienceChecks.shortCircuitedMetric": "Calls failed fast by the breaker",

@@ -1,7 +1,10 @@
 // What breaks first, off the main thread: plays one share of the outages (src/checks/outageSweep.ts) and posts each
 // outcome as it finishes, so a sweep that is stopped keeps what it has. The client stops it by terminating it.
+// It plays What would help? too (./helpPlay.ts), always asked after a sweep: a worker of its own would be this one again,
+// downloaded twice.
 
 import type { DiagramFile } from "../model/types";
+import { playHelp, type HelpEnd, type HelpOptions, type HelpStep } from "./helpPlay";
 import { sweepOutages, type SweepEnd, type SweepOptions, type SweepStep } from "./outageSweep";
 
 export interface OutageRequest {
@@ -11,17 +14,25 @@ export interface OutageRequest {
 export type OutageMessage =
   Exclude<SweepStep, { kind: "slice" }> | { kind: "end"; end: SweepEnd } | { kind: "error"; error: string };
 
+export interface HelpRequest {
+  diagram: DiagramFile;
+  help: Omit<HelpOptions, "now">;
+}
+export type HelpMessage =
+  Exclude<HelpStep, { kind: "slice" }> | { kind: "end"; end: HelpEnd } | { kind: "error"; error: string };
+
 interface WorkerScope {
-  onmessage: ((e: MessageEvent<OutageRequest>) => void) | null;
-  postMessage(message: OutageMessage): void;
+  onmessage: ((e: MessageEvent<OutageRequest | HelpRequest>) => void) | null;
+  postMessage(message: OutageMessage | HelpMessage): void;
 }
 const scope = self as unknown as WorkerScope;
 
 scope.onmessage = (e) => {
   try {
-    const sweep = sweepOutages(e.data.diagram, e.data.options);
+    const asked = e.data;
+    const steps = "help" in asked ? playHelp(asked.diagram, asked.help) : sweepOutages(asked.diagram, asked.options);
     for (;;) {
-      const next = sweep.next();
+      const next = steps.next();
       if (next.done) return scope.postMessage({ kind: "end", end: next.value });
       if (next.value.kind !== "slice") scope.postMessage(next.value);
     }

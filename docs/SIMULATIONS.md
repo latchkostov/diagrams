@@ -296,3 +296,8 @@ when something in it keeps going) and cuts connections (`link` faults), at most 
 the outage starts, what counts as arrived, the order, the limits) are in the design notes of the
 [first](design-review/2026-12-24-what-breaks-first.md) and [second round](design-review/2026-12-25-what-breaks-second-round.md).
 Agents get the same ranking from `rank_outages` (`src/checks/outageReport.ts`).
+
+**What would help?** (`src/checks/helpPlay.ts`, in the same worker) plays one component's outage again, first as the
+diagram is and then with one setting changed at a time, each with two seeds. The changes are chosen in
+`src/checks/helpChanges.ts` and what counts as a difference is in `src/checks/helpPlan.ts`; the reasons are in
+[the plan](research/what-would-help.md).

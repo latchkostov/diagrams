@@ -471,6 +471,9 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
     have lists of their own beside the components, one shown at a time. While the result is current and the panel is
     open, the canvas marks what the shown list has: a band that is wider and stronger the more an outage stops, and a tag
     with the row's number, so never by colour alone. Selecting either one selects the other.
+    **What would help?**, in a component's open row, plays that outage again with one setting changed at a time. Results
+    are measurements, never advice: always in the same order, harmful ones too, each with what it gives up, and stand-ins
+    from a fallback counted apart. A difference is claimed only when a second run shows it. **Try it** is one Undo step.
 - **Network devices** (routers, switches, firewalls, ADCs) are drawn as device glyphs, the vendor being the stencil's
   name and colour. A device's **Size** is a preset (branch, campus, data centre) named for the model it comes from,
   its boxes are **Units**, and **High availability** says how they work (Standalone, Active-standby pair, Active-active

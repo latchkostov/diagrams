@@ -532,6 +532,18 @@ describe("production bundle split", () => {
     const others = assets.filter((asset) => /\.js$/.test(asset.fileName) && lucky.test(String(asset.source)));
     expect(others.map((asset) => asset.fileName).sort()).toEqual(workers.map((asset) => asset.fileName).sort());
   });
+  it("loads What would help? only when it's asked for, not with the Checks card", () => {
+    const b = plain();
+    const card = b.chunks.find((chunk) =>
+      Object.keys(chunk.modules).some((id) => /[/\\]src[/\\]checks[/\\]ui[/\\]ChecksCard\.tsx$/.test(id)),
+    );
+    const parts = [
+      ["its list", /[/\\]src[/\\]checks[/\\]ui[/\\]HelpList\.tsx$/],
+      ["its words", /[/\\]src[/\\]checks[/\\]helpWords\.ts$/],
+      ["its runs", /[/\\]src[/\\]checks[/\\]help(?:Runs|Client|Play|Changes)\.ts$/],
+    ] satisfies [string, RegExp][];
+    expect(found(bundled(closure([...startup(b), card!], b)), parts)).toEqual([]);
+  });
   it("gives every worker that plays runs what plays caches, scaling and deployments", () => {
     const plays: string[] = [];
     // A worker is an asset of its own, whatever its name and however it's started.

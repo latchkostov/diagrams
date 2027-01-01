@@ -641,6 +641,45 @@ div.check-row-head {
   font-size: 12px;
 }
 
+/* What would help?: under the row's buttons, on the row's own width. */
+.checks-help-slot {
+  width: 100%;
+}
+
+.checks-help {
+  display: grid;
+  gap: 6px;
+}
+
+.checks-help-rows,
+.checks-breaks-detail .checks-help-rows {
+  display: grid;
+  gap: 8px;
+}
+
+.checks-help-row {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+/* The result goes under a long name rather than squeezing it. */
+.checks-help-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 8px;
+  width: 100%;
+  color: var(--text);
+}
+
+.checks-help-head strong {
+  font-weight: 600;
+}
+
 .checks-breaks-names {
   display: flex;
   flex-wrap: wrap;

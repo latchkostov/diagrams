@@ -10,6 +10,7 @@ import {
   shownShare,
   SMALL_SHARE,
   targetOf,
+  watchedMs,
   type OutageKind,
   type OutageOutcome,
   type OutagePlan,
@@ -22,8 +23,8 @@ import type { NoResult, OutageView } from "./outageRuns";
 /** Names in one sentence or list before "and 4 more". */
 export const NAMES = 6;
 
-const percent = (whole: number) => isolate(formatNumber(whole / 100, { style: "percent" }));
-const seconds = (ms: number) => isolate(formatNumber(ms / 1000, { maximumFractionDigits: 1 }));
+export const percent = (whole: number) => isolate(formatNumber(whole / 100, { style: "percent" }));
+export const seconds = (ms: number) => isolate(formatNumber(ms / 1000, { maximumFractionDigits: 1 }));
 
 /**
  * The boundary to name with a row of the ranking: where it is, when it can't be seen on the canvas (`cardOf`: the
@@ -154,7 +155,7 @@ export function outageWords(o: OutageOutcome, name: (id: string) => string): { k
 export function outageRecovery(o: OutageOutcome, plan: Pick<OutagePlan, "simulation" | "startMs">): string {
   if (o.recoveredMs === null)
     return t("whatBreaks.notRecovered", {
-      seconds: seconds((plan.simulation.durationMs ?? 0) - plan.startMs - OUTAGE_MS),
+      seconds: seconds(watchedMs(plan)),
     });
   return o.recoveredMs === 0
     ? t("whatBreaks.recoveredAtOnce")

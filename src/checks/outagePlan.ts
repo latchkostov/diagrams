@@ -98,6 +98,24 @@ export interface OutageOutcome {
   failed: string[];
 }
 
+/** What one outage did before anything is rounded, or left out, for the ranking: what What would help? compares. */
+export interface OutageMeasure {
+  /** Percent of the traffic that didn't arrive, exactly. Null as in OutageOutcome.missing. */
+  share: number | null;
+  recoveredMs: number | null;
+  /** Answers from a fallback, over those the run with nothing down has. Real ones. */
+  standIns: number;
+  /** Every saved expectation that was decided, whatever the run with nothing down makes of it. */
+  expectations: { id: string; label: string; met: boolean }[];
+}
+
+/** How long a run goes on after the component is back: a saved simulation's can be longer than AFTER_MS. */
+export const watchedMs = ({ simulation, startMs }: Pick<OutagePlan, "simulation" | "startMs">) =>
+  (simulation.durationMs ?? 0) - startMs - OUTAGE_MS;
+
+/** A whole percentage, or what there is below 1. */
+export const wholeShare = (percent: number) => (percent >= 1 ? Math.round(percent) : percent);
+
 export const targetOf = (o: Pick<OutageOutcome, "node" | "boundary" | "connection">): OutageTarget => ({
   kind: o.boundary ? "boundary" : o.connection ? "connection" : "component",
   id: o.node,
