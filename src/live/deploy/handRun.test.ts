@@ -169,7 +169,7 @@ describe("a deployment made by hand", () => {
       { ...first, watchMs: 3000 },
       { ...second, rollbackSlower: 1.5, watchMs: 3000 },
     ];
-    const acts = later
+    const acts: Parameters<typeof play>[0] = later
       ? { 4000: (c: LiveController) => c.setFault(faults[0]), 4200: (c: LiveController) => c.setFault(faults[1]) }
       : { 4000: (c: LiveController) => faults.forEach((f) => c.setFault(f)) };
     const { context } = play(acts, 30_000);
