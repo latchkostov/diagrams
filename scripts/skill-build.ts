@@ -118,11 +118,15 @@ export function readRecord(root: string): ReleaseRecord {
 export const differences = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>): string[] =>
   [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((name) => a[name] !== b[name]).sort();
 
-const VERSION = /("version": ")(\d+)\.(\d+)\.(\d+)"/;
-const readVersion = (data: ReleaseFile | undefined) => {
-  const match = VERSION.exec(data?.toString() ?? "");
-  return match ? match.slice(2, 5).map(Number) : undefined;
-};
+/** A plugin's version as numbers, or undefined where there is no manifest. One that can't be read stops the release. */
+function readVersion(file: string, data: Buffer | undefined): number[] | undefined {
+  if (!data) return;
+  const { version } = JSON.parse(data.toString()) as { version?: unknown };
+  const match = typeof version === "string" && /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  if (!match)
+    throw new Error(`${file}: its version must be three numbers, like 1.2.0, not ${JSON.stringify(version)}.`);
+  return match.slice(1).map(Number);
+}
 
 /**
  * A build with the version each plugin gets if it is released over `published`. Installs take a new copy only when the
@@ -136,10 +140,11 @@ export function withVersions(
   const out = { ...fresh };
   for (const dir of [SKILL_DIR, LITE_DIR]) {
     const file = `${dir}/.claude-plugin/plugin.json`;
-    const [was, source] = [readVersion(published[file]), readVersion(fresh[file])];
+    const [was, source] = [readVersion(file, published[file]), readVersion(file, fresh[file])];
     if (!was || !source) continue;
     const stamp = (version: number[]) => {
-      out[file] = Buffer.from(fresh[file].toString().replace(VERSION, `$1${version.join(".")}"`));
+      const text = fresh[file].toString();
+      out[file] = Buffer.from(text.replace(/("version"\s*:\s*")[^"]*"/, `$1${version.join(".")}"`));
     };
     stamp(was);
     const own = (files: Readonly<Record<string, Buffer>>) =>

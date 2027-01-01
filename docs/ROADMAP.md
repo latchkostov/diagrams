@@ -66,7 +66,7 @@ first version and the risks for each.
 8. **Hot keys.** One busy key fills one partition, and more readers don't help.
 9. **Add a consumer without restarting the run** ([what it takes](backlog/2026-12-31-add-consumer-restarts.md)).
 
-Beside it: [Live says what is happening now, and suggests the one fix it proved](backlog/2026-10-24-owner-decisions.md),
+Beside it: [small ends of two settled decisions](backlog/2026-10-24-owner-decisions.md) about Live's fixes and run summaries,
 and visitor analytics without cookies, which waits for the owner's approval.
 
 ## Features next, in order · 2026-12-25

@@ -57,7 +57,7 @@ describe("script-free directory channel", () => {
     expect(manifest).toMatchObject({
       name: "livediagrams",
       displayName: "Live Diagrams",
-      version: "1.1.0",
+      version: expect.stringMatching(/^\d+\.\d+\.\d+$/),
     });
   });
 });

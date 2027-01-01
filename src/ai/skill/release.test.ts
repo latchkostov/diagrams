@@ -114,6 +114,22 @@ describe("the version of a release", () => {
     ]);
   });
 
+  it("stops the release when it can't be read, in either copy", () => {
+    for (const bad of ["2.0.0-rc.1", "2.0", ""]) {
+      expect(() => versions({ [manifest]: plugin(bad) }), bad).toThrow(
+        /plugin\.json: its version must be three numbers/,
+      );
+      expect(() => withVersions({ ...published, [manifest]: plugin(bad) }, published), bad).toThrow(/three numbers/);
+    }
+    // Written in another way, it still counts.
+    const tight = Buffer.from('{"name":"x","version":"1.0.0"}');
+    expect(versions({ [manifest]: tight, [app]: Buffer.from("new") })).toEqual(["1.10.0", "1.1.0"]);
+  });
+
+  it("is the sources' own for a plugin that was never published", () => {
+    expect(version(withVersions({}, { [manifest]: plugin("1.0.0") })[manifest])).toBe("1.0.0");
+  });
+
   it("is the sources' own when that is higher", () => {
     expect(versions({ [manifest]: plugin("2.0.0"), [app]: Buffer.from("new") })).toEqual(["2.0.0", "1.1.0"]);
   });
