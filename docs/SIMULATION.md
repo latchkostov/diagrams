@@ -450,22 +450,24 @@ earlier revision, ignores it. Without it a group keeps the one line it always ha
   when its own reader is full. The partition waits for that one; messages behind it don't pass. A deny rule gets what a
   full reader can't take, as it does without a key.
 - **Which message goes where** comes from a counter, not from the run's random numbers, so any stretch of messages has
-  nearly the exact share and nothing else in the run is drawn differently. The nth message the topic gets is at
+  nearly the exact share and nothing else in the run is drawn differently. The nth message since the topic has a key is at
   `start + n × 0.618034`, without the whole part: below the share it's the key's, and the rest of the way to 1 is divided
-  evenly over the partitions. `start` is the first Mulberry32 number of the FNV-1a hash of the seed, the topic's id and `key`.
-  Every log counts its messages like this (`Message.seat`), also without a key and while nobody reads it, so a key or a
-  reader that comes later finds them numbered. What breaks first? and What would help? use each message's own luck
-  (`"key"`).
-- **Turned on during a run**, it deals out what waits, and what is on its way when it's back or arrives. Turned off, one
-  line is left. With another share or more partitions, messages stay where they are and only new ones go by the new
-  numbers. With fewer, partition p becomes p mod those that are left. Lines that become one are in the order messages were
-  published, and all groups always agree.
+  evenly over the partitions. `start` is the first Mulberry32 number of the FNV-1a hash of the seed, the topic's id and
+  `key`. Messages are numbered (`Message.order`) also while nobody reads the topic. One from before it had a key uses its
+  sender's number, so a topic without a key keeps nothing extra. What breaks first? and What would help? use each
+  message's own luck (`"key"`).
+- **Turned on during a run**, it deals out what waits and what is on its way. Turned off, one line is left. With another
+  share or more partitions, messages stay where they are and only new ones go by the new settings. With fewer, partition p
+  becomes p mod those that are left. Lines that become one are in the order messages were published; any other line keeps
+  its order. A message's number and the topic's edits decide its partition alone, so all groups always agree.
 
 **Show capacity** (`src/sim/hotKeys.ts`, `hotLimit` in `src/sim/capacity.ts`): a topic takes no more than its busiest
 reader can follow, which is one reader's rate divided by its part of the messages. With 6 readers of 40/s and a 40% key
 that is 40 ÷ 50% = 80/s, not 240/s. Each service is sent what its partitions get. When that reader is full, the advice
 comes from the same sums with other counts: more instances if that is enough, more partitions as well if it takes both,
-and otherwise to spread the key. The same limit keeps the one-click fix and the scaling planner from offering instances
+and otherwise to spread the key. With CPU settings, reader n of every topic and group that a service reads works on its
+replica n, so hot partitions of several meet on one: their work there is added up, with an even part of everything else
+the service does. The same limit keeps the one-click fix and the scaling planner from offering instances
 or partitions that wouldn't help, and lets Monthly use say that a reader gets more than it can handle while the service
 as a whole has room.
 

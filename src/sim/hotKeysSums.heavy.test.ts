@@ -44,7 +44,7 @@ function system(seed: number) {
               ...(stencil === "aws.lambda" ? {} : { concurrency: pick([1, 2, 4]), replicas: pick([1, 2, 3, 8]) }),
             },
       // The last member takes everything, so that nothing is left without a reader.
-      edge: { travelMs: pick([50, 200]), filter: m < members - 1 ? pick([undefined, ["A"], ["B"]]) : undefined },
+      edge: { travelMs: pick([50, 200]), filter: m < members - 1 ? pick([undefined, ["A"], ["B"], []]) : undefined },
     });
     if (random() < 0.2) again.push(m);
   }
@@ -104,11 +104,16 @@ describe("what the sums say about a hot key, played", () => {
       }
       expect(growth(d), suggestion).toBeGreaterThan(0);
       if (follow(d, suggestion)) continue;
-      expect(suggestion).toContain("Spread the key");
       // As many as the key's partition can have any use for.
       d.nodes[1].props!.partitions = 200;
       for (const node of d.nodes) if (node.props?.replicas) node.props.replicas = 200;
-      expect(growth(d), suggestion).toBeGreaterThan(0);
+      // Several services have to grow at once: the general advice, and then it does help.
+      if (suggestion.endsWith("increase downstream consumer capacity."))
+        expect(growth(d), suggestion).toBeLessThan(limit * 0.03);
+      else {
+        expect(suggestion).toContain("Spread the key");
+        expect(growth(d), suggestion).toBeGreaterThan(0);
+      }
       return;
     }
     expect.unreachable("the advice never ends");
@@ -153,4 +158,62 @@ describe("what the sums say about a hot key, played", () => {
       }
     },
   );
+
+  it.each(seeds(40))("system %i: one service's processors, with several topics, groups and callers", (seed) => {
+    const random = mulberry32(seed * 15_485_863);
+    const pick = <T>(values: readonly T[]) => values[Math.floor(random() * values.length)];
+    const props = {
+      latencyMs: pick([50, 100]),
+      concurrency: pick([4, 8]),
+      replicas: pick([1, 2, 3, 6]),
+      resources: {
+        ...resourceLesson(),
+        cpuMsPerMessage: pick([20, 40]),
+        cpuLimitMilli: 1000,
+        startup: { delayMs: 0, jitterFraction: 0 },
+      },
+    } as Props;
+    const d = world({ partitions: pick([3, 6, 12]), hotKeyShare: pick([0.2, 0.4, 1]) }, [{ props }], 10);
+    const reads = d.edges[1];
+    const topics = ["topic"];
+    for (let i = 0; i < pick([1, 1, 2]); i++) {
+      // Another group of a topic there is, or another topic.
+      let from = pick(topics);
+      if (random() < 0.6) {
+        from = `topic-${i}`;
+        topics.push(from);
+        d.nodes.push(
+          {
+            ...structuredClone(d.nodes[1]),
+            id: from,
+            props: { partitions: pick([3, 6, 12]), hotKeyShare: pick([0, 0.4, 0.7]) },
+          },
+          { ...structuredClone(d.nodes[0]), id: `source-${i}`, props: { ratePerSec: pick([3, 10, 20]) } },
+        );
+        d.edges.push({ id: `in-${i}`, from: `source-${i}`, to: from });
+      }
+      d.edges.push({ ...structuredClone(reads), id: `reads-${i}`, from, props: { group: `g${i}` } });
+    }
+    if (random() < 0.3) {
+      d.nodes.push({ ...structuredClone(d.nodes[0]), id: "web", props: { ratePerSec: 10 } });
+      d.edges.push({ id: "call", from: "web", to: "reader" });
+    }
+    const at = (times: number) => {
+      const next = structuredClone(d);
+      for (const { props } of next.nodes) if (props?.ratePerSec) props.ratePerSec = Number(props.ratePerSec) * times;
+      return next;
+    };
+    const most = 1 / Math.max(...Object.values(analyzeCapacity(d).nodes).map((n) => (n.offered ? n.utilization : 0)));
+    const more = (d: DiagramFile) => {
+      const engine = start(d);
+      const waits = (ms: number) => Object.values(run(engine, ms).nodes).reduce((sum, { backlog }) => sum + backlog, 0);
+      const before = waits(20_000);
+      return (waits(40_000) - before) / 40;
+    };
+    const full = (d: DiagramFile) => trafficOf(d, { id: "", title: "", traffic: [] }).full.has("reader");
+    expect(full(at(most * 0.9))).toBe(false);
+    expect(more(at(most * 0.9)), `below ${most}`).toBeLessThan(0.4);
+    expect(full(at(most * 1.2))).toBe(true);
+    expect(more(at(most * 1.2)), `above ${most}`).toBeGreaterThan(0.4);
+  });
 });

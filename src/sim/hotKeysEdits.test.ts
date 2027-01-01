@@ -15,7 +15,7 @@ function growth(d: DiagramFile, warm = 20_000) {
 const reader = (replicas: number, latencyMs = 100, concurrency = 1): Props => ({ replicas, latencyMs, concurrency });
 
 interface Seen {
-  message: { seat?: { partition?: number }; family: { root: number } };
+  message: { partition?: number; family: { root: number } };
 }
 /** The topic alone, with its traffic off: what waits in each group's lines, by root message. */
 function still(topic: Props, groups: string[], seed = 1) {
@@ -38,7 +38,7 @@ function still(topic: Props, groups: string[], seed = 1) {
   const lines = () =>
     state.nodes
       .find((node) => node.id === "topic")!
-      .groups.map((group) => new Map([...group.pending].map((m) => [m.family.root, m.seat!.partition] as const)));
+      .groups.map((group) => new Map([...group.pending].map((m) => [m.family.root, m.partition] as const)));
   return {
     engine,
     lines,
@@ -115,7 +115,7 @@ describe("edits while messages wait", () => {
         engine.step(50);
         const last = new Map<number, number>();
         for (const m of state!.nodes.find((n) => n.id === "topic")!.groups[0].pending) {
-          const partition = m.seat!.partition!;
+          const partition = m.partition!;
           expect(partition).toBeLessThan(to);
           // What comes back is older than what never left, and goes before it.
           expect(m.family.root).toBeGreaterThan(last.get(partition) ?? 0);
@@ -142,7 +142,7 @@ it("what is on its way when the topic gets a key is spread over the readers it g
 
 describe("messages nobody reads", () => {
   it("have a place among the topic's messages, for whoever reads them later", () => {
-    let parked: { seat?: { partition?: number } }[] = [];
+    let parked: { partition?: number }[] = [];
     const engine = createEngine({
       seed: 1,
       maxParticles: 0,
@@ -155,7 +155,7 @@ describe("messages nobody reads", () => {
     engine.inject("source", 20);
     run(engine, 4000);
     expect(parked).toHaveLength(20);
-    const first = parked.map((m) => m.seat!.partition);
+    const first = parked.map((m) => m.partition);
     expect(first.every((p) => p !== undefined && p < 4)).toBe(true);
     expect(first.filter((p) => p === 0).length).toBeGreaterThanOrEqual(10);
   });
@@ -222,4 +222,114 @@ describe("the advice, followed", () => {
     Object.assign(d.nodes[2].props!, { replicas: +replicas });
     expect(growth(d)).toBeLessThan(0.1);
   });
+});
+
+describe("processor time that several hot partitions share", () => {
+  const resources = { ...resourceLesson(), cpuMsPerMessage: 40, startup: { delayMs: 0, jitterFraction: 0 } };
+  const props = { ...reader(6, 100, 4), resources: { ...resources, cpuLimitMilli: 1000 } } as Props;
+  const full = (d: DiagramFile) => [...trafficOf(d, { id: "", title: "", traffic: [] }).full];
+  /** One service that reads two topics, or one topic twice. */
+  const twice = (rate: number, topics: boolean) => {
+    const d = world({ partitions: 6, hotKeyShare: 0.4 }, [{ props }], rate);
+    if (topics) {
+      d.nodes.push(
+        { ...structuredClone(d.nodes[1]), id: "topic-2" },
+        { ...structuredClone(d.nodes[0]), id: "source-2" },
+      );
+      d.edges.push({ id: "in-2", from: "source-2", to: "topic-2" });
+    }
+    const again = structuredClone(d.edges[1]);
+    d.edges.push({ ...again, id: "again", from: topics ? "topic-2" : "topic", props: { ...again.props, group: "h" } });
+    return d;
+  };
+  it.each([true, false])("is added up by replica (two topics: %s)", (topics) => {
+    const d = twice(36, topics);
+    expect(analyzeCapacity(d).nodes.topic.capacity).toBeCloseTo(25, 6);
+    expect(full(d)).toEqual(["reader"]);
+    expect(growth(d)).toBeGreaterThan(4);
+    const less = twice(23, topics);
+    expect(full(less)).toEqual([]);
+    expect(growth(less)).toBeLessThan(0.3);
+  });
+
+  it("is also what work from elsewhere takes there", () => {
+    const at = (rate: number) => {
+      const d = world({ partitions: 6, hotKeyShare: 0.4 }, [{ props }], rate);
+      d.nodes.push({ ...structuredClone(d.nodes[0]), id: "web", props: { ratePerSec: 60 } });
+      d.edges.push({ id: "call", from: "web", to: "reader" });
+      return d;
+    };
+    // 10/s on each replica, so 15/s are left for half of the topic's messages.
+    expect(growth(at(27))).toBeLessThan(0.3);
+    expect(growth(at(36))).toBeGreaterThan(1);
+    expect(full(at(27))).toEqual([]);
+    expect(full(at(36))).toEqual(["reader"]);
+  });
+});
+
+it("a connection with an empty filter takes nothing, and holds nothing up", () => {
+  const d = world(
+    { partitions: 2, hotKeyShare: 1 },
+    [
+      { id: "a", props: reader(1, 100, 0), edge: { filter: [] } },
+      { id: "b", props: reader(1) },
+    ],
+    5,
+  );
+  expect(run(start(d), 30_000).nodes.topic.backlog).toBeLessThan(3);
+});
+
+it.each(["kafka.topic", "redis.stream", "aws.sns"])(
+  "%s without a hot key keeps nothing extra of a message",
+  (stencil) => {
+    for (const readers of [[], [{ props: reader(1, 10_000) }]]) {
+      let messages: object[] = [];
+      const engine = createEngine({
+        seed: 1,
+        maxParticles: 0,
+        verifyLedger(s) {
+          const topic = [...s.nodes].find((n) => n.id === "topic") as never as {
+            pending: Iterable<{ message: object }>;
+            groups: { pending: Iterable<object> }[];
+          };
+          messages = [...[...topic.pending].map((w) => w.message), ...topic.groups.flatMap((g) => [...g.pending])];
+        },
+      });
+      engine.load(world({ partitions: 4 }, readers, 10, { stencil }));
+      engine.inject("source", 40);
+      run(engine, 3000);
+      expect(messages.length).toBeGreaterThan(readers.length && stencil !== "kafka.topic" ? -1 : 20);
+      for (const message of messages)
+        for (const key of ["order", "place", "partition", "seat"]) expect(message).not.toHaveProperty(key);
+    }
+  },
+);
+
+it("a retry keeps its place at the back when a line doesn't merge with another", () => {
+  const d = world({ partitions: 2, hotKeyShare: 1 }, [
+    { props: { ...reader(1, 100), failureRate: 1, retry: "requeue" } as Props },
+  ]);
+  let line: number[] = [];
+  const engine = createEngine({
+    seed: 1,
+    maxParticles: 0,
+    verifyLedger(s) {
+      const topic = [...s.nodes].find((n) => n.id === "topic") as never as {
+        groups: { pending: Iterable<Seen["message"]> }[];
+      };
+      line = [...topic.groups[0].pending].map((m) => m.family.root);
+    },
+  });
+  Object.assign(d.nodes[1].props!, { maxDeliveryCount: 50, deadLetter: "route" });
+  engine.load(d);
+  engine.inject("source", 12);
+  const sorted = () => line.every((root, i) => !i || root > line[i - 1]);
+  for (let i = 0; i < 200 && (line.length < 3 || sorted()); i++) engine.step(50);
+  engine.setNodeStatus("reader", "paused");
+  run(engine, 1000);
+  const before = line;
+  expect(sorted()).toBe(false);
+  engine.setNodeProps("topic", { partitions: 4 });
+  run(engine, 50);
+  expect(line).toEqual(before);
 });

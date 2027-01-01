@@ -170,7 +170,7 @@ describe("where there is no hot key", () => {
   };
   const readers = [{ props: { latencyMs: 80, concurrency: 2, replicas: 3, jitter: 0.5, failureRate: 0.1 } }];
   it.each([
-    ["redis.streams", "p4-w4"],
+    ["redis.stream", "p4-w4"],
     ["pulsar.topic", "p4-w4"],
     ["aws.sns", "p4-w4"],
     ["rabbitmq.queue", "p4-w4"],

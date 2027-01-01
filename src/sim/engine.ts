@@ -1003,7 +1003,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       refreshGroupLimit(group);
       drainStaged(group);
     }
-    for (const id of Object.keys(patches)) if (nodes.get(id)?.groups.length) arrange(nodes.get(id)!);
+    for (const id of Object.keys(patches)) if (nodes.has(id)) arrange(nodes.get(id)!);
     // A unit of an active-standby pair failed: its own unit count went down (a capacity multiplier never changes
     // it), at least one is left, and the run is under way (a unit missing at time zero is the starting state).
     for (const [node, before] of units)

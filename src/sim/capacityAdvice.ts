@@ -12,7 +12,12 @@ interface Facts {
   hot: boolean;
   /** What such a topic's group can take, and the consumer whose busiest reader is full first. */
   limit: (group: ConsumerGroup, offered: number) => { limit: number; slowest?: string };
-  resized: (group: ConsumerGroup, partitions: number, replicas: (id: string) => number) => ConsumerGroup;
+  resized: (
+    group: ConsumerGroup,
+    partitions: number,
+    replicas: (id: string) => number,
+    others?: number,
+  ) => ConsumerGroup;
   /** Each broker says its own word for partitions (p2). */
   named: boolean;
   converged: boolean;
@@ -38,7 +43,7 @@ function hotAdvice(node: NodeCapacity, { groups, nodes, entries, limit, resized 
   const reader = entries.get(slowest)!;
   const limitAt = (partitions: number, replicas: number, others?: number) =>
     limit(
-      resized(group, partitions, (id) => (id === slowest ? replicas : (others ?? entries.get(id)!.replicas))),
+      resized(group, partitions, (id) => (id === slowest ? replicas : (others ?? entries.get(id)!.replicas)), others),
       offered,
     ).limit;
   /** The smallest that passes, when `high` does. */
@@ -69,7 +74,7 @@ function hotAdvice(node: NodeCapacity, { groups, nodes, entries, limit, resized 
     const to = counts ? least(now, Math.max(partitions, now), (n) => enough(partitions, n)) : now;
     return `${topic}: raise partitions from ${from} to ${partitions}${to > now ? ` and ${reader.input.label} ${raise(to)}` : ""}.`;
   }
-  // Another of its services may need more as well.
+  // Another of its services may need more as well, or another topic that it shares a service with.
   if (limitAt(MAX_COUNT, MAX_COUNT, MAX_COUNT) > offered) return undefined;
   return `${topic}: one partition gets ${Math.round(partitionShare(0, props.hotKeyShare!, from) * 100)}% of the messages, and one reader has to keep up with it. Spread the key, or make that reader faster: more partitions and instances aren't enough.`;
 }

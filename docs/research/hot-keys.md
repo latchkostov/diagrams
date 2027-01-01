@@ -17,15 +17,16 @@ The engine and its sums are built ([how it works](../SIMULATION.md#a-hot-key)). 
   instance. Compared with a topic of one partition and one instance, the lag is within 2%.
 - **The hot reader's other partitions** don't fall behind as much as it does: its partitions take turns, so a light one gets
   through. They share the reader's time.
-- **Every log numbers its messages**, also without a key and while nobody reads it. All groups' copies of a message share
-  one place (`Message.seat`), so an edit during a run can't put them in different partitions. To read a topic later, move
-  its kept messages with `join`, make a group with `newGroup`, and let `assignReplicas` deal out the partitions.
+- **A topic numbers its messages once it has a key**, also while nobody reads it. A message's partition follows from its
+  number and the topic's edits (`seat`), so all groups agree after an edit during a run. Without a key nothing is kept. To
+  read a topic later, move its kept messages with `join`, make a group with `newGroup`, and let `assignReplicas` deal out
+  the partitions.
 - **Advice is worked out, not fixed.** Up to one reader for each partition, more instances do help. Show capacity tries the
   counts and says which are enough.
 - **10,000 partitions** cost 10 to 25% more than an even spread, not 13 times as much (10,000 messages: 22 to 25 ms against 20 ms).
 - **The skill's download** had 2.2 kB free and the engine takes 3.4 kB. Exported files no longer carry the symbols and logos
   of file menus they don't have (`src/interop/ui/smallGlyphs.tsx`), nor the advice
-  sentence of Show capacity (`src/sim/capacityAdvice.ts`), which no screen shows. That leaves 733 B. Step 2 needs more: the
+  sentence of Show capacity (`src/sim/capacityAdvice.ts`), which no screen shows. That leaves 400 B. Step 2 needs more: the
   Flink logo alone is about 26 kB of the download, and rounding its coordinates would save about 9 kB.
 
 ## What a person gets

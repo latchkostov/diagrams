@@ -7,13 +7,13 @@ import { shareOut } from "../brokerDelivery";
 import { deliveryLimit } from "../retryPolicy";
 import { deliveryGroup, type ResourceWork } from "../resourceWork";
 import { sampledOwners } from "../sampledResources";
-import { allocateGroupReplicas, laneWidth } from "../topology";
+import { allocateGroupReplicas, laneWidth, takesAll } from "../topology";
 import { allocationWeight } from "../ledger";
 import {
   adopt,
   arrangeLines,
   dealPartitions,
-  nextSeat,
+  noteKeys,
   orderOf,
   readerFor,
   stagedLines,
@@ -424,7 +424,9 @@ export function createBroker(
 
   /** The topic's lines follow its settings: on load, on reset and after an edit, never for a message. */
   function arrange(topic: Node): void {
-    if (topic.props.hotKeyShare || topic.groups.some((group) => group.keyed)) arrangeLines(topic, nodes, drainStaged);
+    if (!topic.props.hotKeyShare && !topic.keys) return;
+    noteKeys(topic, seed());
+    arrangeLines(topic, nodes, drainStaged);
   }
 
   /** A message waits for a group of the topic: a new one, one that comes back, or one that was kept until it had readers. */
@@ -437,11 +439,12 @@ export function createBroker(
 
   function publish(node: Node, message: Message): void {
     processed(node, message);
-    if (node.props.broker?.partitioned) {
+    if (node.keys) {
       // Once for all groups, and also when there is none yet.
-      message.seat = nextSeat(node, seed(), LUCK && luck ? luck.draw(message, node.id, "key", 0) : undefined);
-      if (node.props.hotKeyShare) seat(node, message);
-    }
+      message.order = ++node.keys.count;
+      message.place = LUCK && luck ? luck.draw(message, node.id, "key", 0) : undefined;
+      seat(node, message);
+    } else if (message.order) message.order = message.place = undefined; // It had them in another topic.
     if (!node.groups.length) {
       // A queue without a consumer (including a DLQ queue) retains its backlog.
       enqueue(node, { message, remaining: 0 });
@@ -663,7 +666,7 @@ export function createBroker(
     // A deny rule always has room: with a full reader (or none at all) it gets what that one can't take.
     const denies = group.edges.some((edge) => edge.deny && !cut(edge));
     // With filters, who takes a message isn't always the partition's reader: each one's first message says.
-    const filters = group.edges.some((edge) => edge.filter?.length || edge.requestFilter);
+    const filters = !group.edges.every(takesAll);
     if (!dealPartitions(group, nodes, cut)) {
       for (const number of denies ? lines.numbers() : []) while (lines.line(number) && handFrom(node, group, number));
       return;

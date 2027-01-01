@@ -135,6 +135,8 @@ export interface ConsumerGroup {
   broker: Entry;
   edges: CompiledEdge[];
   allocations: Map<string, number>;
+  /** What `resized` made it for: how many replicas each service has, and partitions the other topics, if that changes too. */
+  sizes?: { replicas: (id: string) => number; others?: number };
 }
 export type Rates = Map<string, Map<string, number>>;
 const RATE_CAP = 1e12;
@@ -1260,9 +1262,15 @@ export function analyzeCapacity(
   /** The topics with a hot key: NodeCapacity.hotKey. */
   const hotKeys = new Map<string, NonNullable<NodeCapacity["hotKey"]>>();
   type Most = (to: string, log: boolean) => number;
-  /** As `group`, with this many partitions and replicas. */
-  const resized = (group: ConsumerGroup, partitions: number, replicas: (id: string) => number): ConsumerGroup => ({
+  /** As `group`, with this many partitions and replicas; `others`: partitions of the other topics with a hot key. */
+  const resized = (
+    group: ConsumerGroup,
+    partitions: number,
+    replicas: (id: string) => number,
+    others?: number,
+  ): ConsumerGroup => ({
     ...group,
+    sizes: { replicas, others },
     broker: { ...group.broker, props: { ...group.broker.props, partitions } },
     allocations: allocateGroupReplicas(
       group.broker.role,
@@ -1273,9 +1281,9 @@ export function analyzeCapacity(
       }),
     ),
   });
-  /** By consumer of a topic with a hot key: what its busiest reader can take, the part of everything that one gets, and
-   *  the part of everything that the consumer gets. */
-  const hotReaders = (group: ConsumerGroup, offered: number) => {
+  const offeredTo = (group: ConsumerGroup) => total(rates.get(group.broker.input.id));
+  /** By consumer of a topic with a hot key, the part of everything the topic gets that each of its readers reads. */
+  const hotParts = (group: ConsumerGroup, offered: number) => {
     const sum = new Map<string, number[]>();
     const count = (part: number, loads?: Map<string, number[]>) => {
       for (const [to, each] of loads ?? []) {
@@ -1294,22 +1302,54 @@ export function analyzeCapacity(
             hotLoads(group, (to) => match.multiplicity.has(to)),
           );
       }
-    return [...sum].flatMap(([id, loads]) => {
+    return sum;
+  };
+  /**
+   * How busy the processors are of the busiest replica that reads a part of `group`'s topic. Each topic and group gives
+   * its reader n to replica n, so the hot partitions of several meet on the same one. Other work is spread evenly.
+   */
+  const processorUse = (id: string, group: ConsumerGroup, parts: number[], offered: number) => {
+    const { props, active } = entries.get(id)!;
+    const most = resourceCapacity(props.resources, 1, 0);
+    if (most === Infinity) return 0;
+    const sum = parts.map((part) => part * offered);
+    let rest = total(rates.get(id)) - sum.reduce((a, b) => a + b, 0);
+    const { sizes } = group;
+    for (const other of [...groups.values()].flat()) {
+      if (other.edges === group.edges || !other.allocations.has(id) || !other.broker.props.broker?.partitioned)
+        continue;
+      const { hotKeyShare, partitions } = other.broker.props;
+      const now = sizes ? resized(other, (hotKeyShare && sizes.others) || partitions, sizes.replicas) : other;
+      const readers = now.allocations.get(id)!;
+      const sent = other.edges.reduce((all, edge) => all + (edge.to === id ? (connections[edge.id] ?? 0) : 0), 0);
+      const gets = hotKeyShare ? hotParts(now, offeredTo(other)).get(id) : undefined;
+      for (let i = 0; i < Math.min(readers, sum.length); i++)
+        sum[i] += gets ? gets[i] * offeredTo(other) : sent / readers;
+      rest -= sent;
+    }
+    const spread = Math.max(0, rest) / Math.max(1, sizes?.replicas(id) ?? active);
+    return Math.max(...sum.map((rate, i) => (parts[i] ? rate + spread : 0))) / most;
+  };
+  /** By consumer: the most the topic can take before one of its readers is full, and the part of everything it gets. */
+  const hotReaders = (group: ConsumerGroup, offered: number) =>
+    [...hotParts(group, offered)].flatMap(([id, loads]) => {
       const all = loads.reduce((a, b) => a + b, 0);
       const rate = Math.min(...group.edges.filter((edge) => edge.to === id && !edge.deny).map(readerRate));
-      return all ? [{ id, rate, busiest: Math.max(...loads), all }] : [];
+      const busiest = Math.max(...loads);
+      // What it can take of the topic before the busiest reader is full, or the processors it shares.
+      const use = processorUse(id, group, loads, offered);
+      return all ? [{ id, all, most: Math.min(rate / busiest, use ? offered / use : Infinity) }] : [];
     });
-  };
   /** What a topic with a hot key can take before one of the group's readers is full, and whose that is. */
   const hotLimit = (group: ConsumerGroup, offered: number, most?: Most) => {
     let limit = Infinity,
       slowest: string | undefined;
-    for (const { id, rate, busiest, all } of hotReaders(group, offered)) {
+    for (const { id, most: reads, all } of hotReaders(group, offered)) {
       const whole = Math.min(
         ...group.edges.filter((edge) => edge.to === id && !edge.deny).map((edge) => groupRate(group, edge)),
         most?.(id, true) ?? Infinity,
       );
-      const own = Math.min(rate / busiest, whole / all);
+      const own = Math.min(reads, whole / all);
       if (own < limit) [limit, slowest] = [own, id];
     }
     return { limit, slowest };
@@ -1324,8 +1364,8 @@ export function analyzeCapacity(
       const { props, active, replicas } = entries.get(to)!;
       return resourcePlan(props, 0, active, capacityMultiplier)?.max ?? replicas;
     });
-    for (const { id: to, rate, busiest, all } of hotReaders(widest, offered))
-      hot.readers[to] = Math.min(hot.readers[to] ?? Infinity, (rate / busiest) * all);
+    for (const { id: to, most, all } of hotReaders(widest, offered))
+      hot.readers[to] = Math.min(hot.readers[to] ?? Infinity, most * all);
     hotKeys.set(id, hot);
   };
   /** What a broker's consumers drain, each at `most` what its own limits leave it. */

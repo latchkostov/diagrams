@@ -18,14 +18,13 @@ export interface Keyed {
   waiting: Set<Reader>;
 }
 
-/** A message's place in a log it was published to. All copies of it, one for each group, have the same object. */
-export interface Seat {
-  /** Messages the topic had got by then. */
-  order: number;
-  /** Where its key puts it, 0 up to 1, if its own luck decides that (EngineOptions.luck). */
-  place?: number;
-  /** Only once the topic has a hot key, and then kept: a message doesn't move when the key's share changes. */
-  partition?: number;
+/** What a topic remembers from when it first had a hot key (Node.keys). */
+export interface Keys {
+  /** Where the messages' places start, and how many came since. */
+  start: number;
+  count: number;
+  /** Its settings, each from the message after number `after` on. */
+  edits: { after: number; share: number; partitions: number }[];
 }
 
 /** One thread pool (a replica) of a consumer, or one call of a function, that reads some partitions alone. */
@@ -89,12 +88,12 @@ export class Lines<T> {
   /** What was taken from the lines comes back, before anything that is newer in the same line. */
   putBack(items: readonly T[], order: (item: T) => number): void {
     for (const item of items) this.push(item);
-    for (const number of new Set(items.map(this.lineOf))) {
-      const sorted = [...this.lines.get(number)!].sort((a, b) => order(a) - order(b));
-      const line = new Deque<T>();
-      for (const item of sorted) line.push(item);
-      this.lines.set(number, line);
-    }
+    for (const number of new Set(items.map(this.lineOf))) this.sort(number, order);
+  }
+  sort(number: number, order: (item: T) => number): void {
+    const line = new Deque<T>();
+    for (const item of [...this.lines.get(number)!].sort((a, b) => order(a) - order(b))) line.push(item);
+    this.lines.set(number, line);
   }
   /** The next of any line. */
   shift(): T | undefined {
@@ -115,8 +114,9 @@ export class Lines<T> {
   }
 }
 
-const partitionOf = (message: Message) => message.seat!.partition!;
-export const orderOf = (message: Message) => message.seat!.order;
+const partitionOf = (message: Message) => message.partition!;
+/** Messages from before the topic had a key have no number. They are older than all that do, and keep their sender's order. */
+export const orderOf = (message: Message) => message.order ?? message.family.root - 2 ** 52;
 const readerOf = (work: Work) => work.delivery!.reader!.index;
 export const stagedLines = () => new Lines<Work>(readerOf, false);
 
@@ -124,23 +124,33 @@ export const stagedLines = () => new Lines<Work>(readerOf, false);
 export const partitionFor = (u: number, share: number, partitions: number): number =>
   u < share ? 0 : Math.min(partitions - 1, Math.floor(((u - share) / (1 - share)) * partitions));
 
-/** The topic's next message takes its place. `place`: by the message's own luck. */
-export function nextSeat(topic: Node, seed: number, place?: number): Seat {
-  topic.keys ??= { start: drawStream(streamSeed(seed, topic.id, "key")).value, count: 0 };
-  return { order: ++topic.keys.count, place, partition: undefined };
+/** Remembers the topic's settings from now on, once it has had a key. */
+export function noteKeys(topic: Node, seed: number): void {
+  const { hotKeyShare: share = 0, partitions } = topic.props;
+  const keys = (topic.keys ??= { start: drawStream(streamSeed(seed, topic.id, "key")).value, count: 0, edits: [] });
+  const last = keys.edits.at(-1);
+  if (last?.share !== share || last.partitions !== partitions)
+    keys.edits.push({ after: keys.count, share, partitions });
 }
 
 /**
- * The message has one of the topic's partitions: the one it had, unless that is gone. Where its key puts it comes from a
- * counter's golden-ratio steps, not the run's random numbers: any stretch of messages then has nearly the exact share, and
- * nothing else in the run draws differently.
+ * The message has one of the topic's partitions: by the settings it came with, and then the one it had, unless an edit
+ * took that away. Only its number and the edits decide, so all groups agree, whatever is under way. Where its key puts it
+ * comes from golden-ratio steps, not the run's random numbers: any stretch of messages then has nearly the exact share,
+ * and nothing else in the run draws differently.
  */
-export function seat({ keys, props: { hotKeyShare, partitions } }: Node, message: Message): void {
-  const own = message.seat!;
-  own.partition =
-    own.partition === undefined
-      ? partitionFor(own.place ?? (keys!.start + own.order * 0.6180339887498949) % 1, hotKeyShare!, partitions)
-      : own.partition % partitions;
+export function seat({ keys }: Node, message: Message): void {
+  const { start, edits } = keys!;
+  const { order = 0, place = (start + (order || message.family.root) * 0.6180339887498949) % 1 } = message;
+  let at = edits.length - 1;
+  while (at && edits[at].after >= order) at--;
+  let own: number | undefined;
+  for (; at < edits.length; at++) {
+    const { share, partitions } = edits[at];
+    if (own !== undefined) own %= partitions;
+    else if (share) own = partitionFor(place, share, partitions);
+  }
+  message.partition = own;
 }
 
 export function readerAt(keyed: Keyed, node: Node, index: number): Reader {
@@ -167,17 +177,28 @@ export function arrangeLines(topic: Node, nodes: ReadonlyMap<string, Node>, drai
   for (const group of topic.groups) {
     const keyed = group.keyed;
     if (hotKeyShare ? keyed?.partitions === partitions : !keyed) continue;
-    // Lines that become one are read in the order of the topic.
-    const waiting = [...group.pending].sort((a, b) => orderOf(a) - orderOf(b));
+    const lines = group.pending;
+    const before = lines instanceof Lines ? lines.numbers().map((number) => [...lines.line(number)!]) : [[...lines]];
     if (hotKeyShare) {
-      group.pending = new Lines<Message>(partitionOf, true);
-      for (const message of waiting) seat(topic, message);
+      const next = (group.pending = new Lines<Message>(partitionOf, true));
+      for (const message of before.flat()) seat(topic, message);
+      // A line that takes in another is read in the order of the topic. Any other keeps its own.
+      const merged = new Set<number>();
+      for (const line of keyed ? before : []) {
+        const number = partitionOf(line[0]);
+        if (next.line(number)) merged.add(number);
+        for (const message of line) next.push(message);
+      }
+      for (const message of keyed ? [] : before[0]) next.push(message);
+      for (const number of merged) next.sort(number, orderOf);
       group.keyed = { partitions, members: [], total: 0, readers: keyed?.readers ?? new Map(), waiting: new Set() };
     } else {
+      const waiting = before.flat();
+      if (before.length > 1) waiting.sort((a, b) => orderOf(a) - orderOf(b));
       group.pending = new Deque();
+      for (const message of waiting) group.pending.push(message);
       delete group.keyed;
     }
-    for (const message of waiting) group.pending.push(message);
     if (hotKeyShare && keyed) continue;
     for (const [id, queue] of group.staged) {
       const works = [...queue];

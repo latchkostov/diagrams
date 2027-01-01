@@ -77,6 +77,10 @@ export function forwardingShare(
 
 export type ForwardingMode = "output" | "injected" | "routed";
 
+/** No message has to be asked about: forwardingShare never turns one away. An empty filter takes nothing. */
+export const takesAll = (edge: { filter?: unknown; requestFilter?: unknown }): boolean =>
+  !Array.isArray(edge.filter) && !edge.requestFilter;
+
 /** A table action considers positive-weight targets in authored order; no fallback after filtering. */
 export function forwardingTargets<Edge>(
   targets: readonly { edgeId: string; weight: number }[],

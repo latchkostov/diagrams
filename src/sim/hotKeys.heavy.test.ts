@@ -16,7 +16,7 @@ interface Message {
   type: string;
   represented?: number;
   attempts: number;
-  seat?: { partition?: number };
+  partition?: number;
   family: { root: number };
 }
 interface Delivery {
@@ -73,12 +73,14 @@ function firstPlace(seed: number, topic: string): number {
 class SecondCount {
   /** Messages the topic got, and of each what is still somewhere: when it came, and its partition once it has one. */
   private published = 0;
-  private known = new Map<number, { order: number; partition?: number }>();
+  private known = new Map<number, { order: number; number: number; partition?: number }>();
   private fresh: number[] = [];
   private readonly start: number;
   /** The topic's settings, as this test made them. */
   private share: number;
   private partitions: number;
+  /** It has or had a key, so messages get numbers. */
+  private keyed: boolean;
   /** By group and message, in real messages: what was left of it, and whether a reader has had it. */
   private left = new Map<string, Map<number, { real: number; handed: boolean }>>();
   private arrived = 0;
@@ -102,34 +104,32 @@ class SecondCount {
     this.start = firstPlace(seed, "topic");
     this.share = topic.hotKeyShare;
     this.partitions = topic.partitions;
+    this.keyed = !!this.share;
   }
 
-  private partitionAt(order: number): number {
-    const place = (this.start + order * ((Math.sqrt(5) - 1) / 2)) % 1;
+  /** With a number of its own, or, from before the topic had a key, its sender's. */
+  private partitionAt(number: number): number {
+    const place = (this.start + number * ((Math.sqrt(5) - 1) / 2)) % 1;
     if (place < this.share) return 0;
     return Math.min(this.partitions - 1, Math.floor(((place - this.share) / (1 - this.share)) * this.partitions));
   }
   publish(root: number) {
-    const order = ++this.published;
-    this.known.set(root, { order, partition: this.share ? this.partitionAt(order) : undefined });
+    const number = this.keyed ? ++this.published : root;
+    const order = this.keyed ? number : root - 1e12;
+    this.known.set(root, { order, number, partition: this.share ? this.partitionAt(number) : undefined });
     this.fresh.push(root);
   }
-  /** Joins a line: one of the partitions there are now. It keeps the one it has, if that is still there. */
-  private place(root: number) {
-    const message = this.known.get(root)!;
-    message.partition =
-      message.partition === undefined ? this.partitionAt(message.order) : message.partition % this.partitions;
-  }
-  /** An edit of the topic, before the engine goes on: what waits is dealt out again. */
-  edited(state: State, props: { hotKeyShare?: number; partitions?: number }) {
+  /** An edit of the topic, before the engine goes on: wherever a message is, it keeps its partition if that is still there. */
+  edited(props: { hotKeyShare?: number; partitions?: number }) {
     const off = !this.share;
     this.share = props.hotKeyShare ?? this.share;
     this.partitions = props.partitions ?? this.partitions;
+    this.keyed ||= !!this.share;
     // Without a key no slot is a reader's: what was started then counts for nobody's.
     if (!this.share || off) this.threads.clear();
-    if (!this.share) return;
-    const topic = [...state.nodes].find(({ id }) => id === "topic")!;
-    for (const group of topic.groups) for (const message of group.pending) this.place(message.family.root);
+    for (const message of this.known.values())
+      if (message.partition !== undefined) message.partition %= this.partitions;
+      else if (this.share) message.partition = this.partitionAt(message.number);
   }
 
   private row(group: Group) {
@@ -144,9 +144,7 @@ class SecondCount {
     const own = owners[partition % owners.length];
     if (!own) return undefined;
     const takes = (id: string) =>
-      group.edges.some(
-        (edge) => edge.to.id === id && !edge.cut && (!edge.filter?.length || edge.filter.includes(type)),
-      );
+      group.edges.some((edge) => edge.to.id === id && !edge.cut && (!edge.filter || edge.filter.includes(type)));
     if (takes(own.id)) return `${own.id}:${own.index}`;
     const members = [...new Set(owners.map(({ id }) => id))];
     for (let after = 1; after < members.length; after++) {
@@ -192,13 +190,6 @@ class SecondCount {
       }
       return { group, trips, works, waiting: [...group.pending] };
     });
-    if (this.share)
-      for (const { waiting, works, trips } of seen) {
-        // What was under way at an edit has a partition when it's back, or when it gets to a reader without one.
-        for (const message of waiting) this.place(message.family.root);
-        for (const { message } of [...works, ...trips.filter(({ delivery }) => delivery!.reader)])
-          if (this.known.get(message.family.root)!.partition === undefined) this.place(message.family.root);
-      }
     const threads = new Map<number, string>();
     const load = new Map<string, number>();
     const started = new Map<string, number>();
@@ -236,8 +227,8 @@ class SecondCount {
         for (const message of waiting) {
           const { root } = message.family;
           const { order, partition } = this.known.get(root)!;
-          if (message.seat?.partition !== partition)
-            fail(`${group.name}: message ${root} is in partition ${message.seat?.partition}, not ${partition}`);
+          if (message.partition !== partition)
+            fail(`${group.name}: message ${root} is in partition ${message.partition}, not ${partition}`);
           this.checked.partitions++;
           if (!first.has(partition!)) first.set(partition!, message);
           if (!now.get(root)!.handed && !before?.get(root)?.handed)
@@ -316,7 +307,7 @@ class SecondCount {
       for (const key of this.unread) if (key.startsWith(`${group.name}:`) && !under.has(key)) this.unread.delete(key);
       for (const [root, is] of now) is.handed ||= !!before?.get(root)?.handed;
       this.left.set(group.name, now);
-      const takes = (type: string) => group.edges.some((edge) => !edge.filter?.length || edge.filter.includes(type));
+      const takes = (type: string) => group.edges.some((edge) => !edge.filter || edge.filter.includes(type));
       this.arrived += [...fresh].filter((root) => takes(this.types.get(root)!)).length * this.scale;
     }
     if (this.share) {
@@ -378,7 +369,7 @@ function world(seed: number) {
         y: 0,
         props: {
           partitions,
-          hotKeyShare: pick([0.05, 0.2, 0.4, 0.7, 1]),
+          hotKeyShare: pick([0, 0.05, 0.2, 0.4, 0.7, 1]),
           maxDeliveryCount: pick([2, 4]),
           redeliveryMs: pick([0, 200]),
           ...(random() < 0.5 ? { deadLetter: "route" } : {}),
@@ -449,7 +440,7 @@ function world(seed: number) {
         props: {
           group: `g${g}`,
           travelMs: pick([50, 100, 600]),
-          filter: pick([undefined, undefined, ["Shops"], ["Other"]]),
+          filter: pick([undefined, undefined, undefined, ["Shops"], ["Other"], []]),
         },
       });
       if (random() < 0.2)
@@ -459,6 +450,10 @@ function world(seed: number) {
           to: id,
           props: { group: `g${g}`, travelMs: 100, filter: pick([undefined, ["Other"]]) },
         });
+      // One that takes nothing may also have no room, and mustn't hold up the rest.
+      const last = d.edges.at(-1)!;
+      if (!lambda && !scaled && last.id === `read-${id}` && (last.props!.filter as string[] | undefined)?.length === 0)
+        d.nodes.at(-1)!.props!.concurrency = 0;
       if (random() < 0.4) d.edges.push({ id: `call-${id}`, from: id, to: "store", kind: "sync" });
     }
   const rate = Math.min(300, Math.max(3, capacity * pick([0.3, 0.8, 1.5])));
@@ -524,7 +519,7 @@ function play(seed: number) {
         break;
       case "topic": {
         const props = pick([{ hotKeyShare: pick([0, 0.1, 0.9]) }, { partitions: pick([1, 4, 20]) }]);
-        count.edited(state!, props);
+        count.edited(props);
         engine.setNodeProps("topic", props);
         break;
       }
@@ -555,7 +550,7 @@ function play(seed: number) {
   engine.setTraffic(false);
   // A service without a partition reads nothing, also what only it takes: as with an even spread.
   if ([...state!.nodes].find(({ id }) => id === "topic")!.props.partitions < consumers.length) {
-    count.edited(state!, { partitions: 20 });
+    count.edited({ partitions: 20 });
     engine.setNodeProps("topic", { partitions: 20 });
   }
   for (const id of consumers) {
