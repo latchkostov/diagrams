@@ -10,6 +10,7 @@ const read = (file: string) => readFileSync(path.join(plugin, file), "utf8");
 const manifest = () =>
   JSON.parse(read(".claude-plugin/plugin.json")) as {
     name: string;
+    version: string;
     displayName: string;
     description: string;
     skills: string[];
@@ -34,8 +35,8 @@ describe("the directory plugin bundle", () => {
       keywords: expect.arrayContaining(["diagrams", "architecture", "simulation"]),
       skills: ["./"],
     });
-    // Owner-requested directory version; generation never edits it.
-    expect(metadata).toHaveProperty("version", "1.0.0");
+    // `pnpm skill:release` raises it from what was last published.
+    expect(metadata.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(metadata).not.toHaveProperty("userConfig");
     expect(metadata.description.length).toBeGreaterThan(40);
     expect(metadata).not.toHaveProperty("author.email");

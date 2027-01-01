@@ -22,7 +22,7 @@ In <https://claude.ai/directory/manage>, choose **Submit new → Plugin bundle**
 | Publisher         | Live Diagrams                                                                                                          |
 | Homepage          | `https://www.livediagrams.dev`                                                                                         |
 | Licence           | MIT                                                                                                                    |
-| Version           | `version` in plugin.json (1.1.0 for the lite channel)                                                                  |
+| Version           | `version` in plugin.json; each release raises it                                                                       |
 | Contact email     | **[OWNER TO FILL IN IN THE PORTAL — do not commit an address]**                                                        |
 
 The name and short description come from
@@ -51,8 +51,8 @@ Existing `livediagrams@livediagrams` installs resolve to the lite channel at the
 
 `pnpm skill:release` builds both folders from the same sources (`src/ai/skill/files/` and the app), together.
 `pnpm skill:check` says how far they are behind. Never edit either folder by hand.
-Both manifests discover their root skill with `skills: ["./"]`. The lite manifest declares `1.1.0`;
-release tooling does not bump either manifest version.
+Both manifests discover their root skill with `skills: ["./"]`. The release command raises a
+manifest's version when that plugin's files changed ([Plugin updates](../PARALLEL-WORK.md#plugin-updates)).
 
 ## Data-handling answers
 
@@ -130,7 +130,7 @@ To release:
 
 1. Run `pnpm skill:release` on a branch of its own, commit `skills/` and merge after CI is green.
 2. Run `claude plugin validate skills/livediagrams` and `claude plugin validate skills/livediagrams-full` on that commit. Review all output; the directory channel must pass.
-3. Review the generated lite file list, shared knowledge and full export parity. Release generation never bumps a manifest version.
+3. Review the generated lite file list, shared knowledge and full export parity. Check that each plugin that changed has a higher version.
 4. Fast-forward the branch: `git push origin <master commit>:refs/heads/release/skill`.
 5. In the directory, choose **Check for new commits** (or wait for the scheduled check).
 

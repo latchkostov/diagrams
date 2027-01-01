@@ -1343,11 +1343,11 @@ describe("export-html.mjs", () => {
 });
 
 describe("releasing the viewer", () => {
-  it("keeps the directory version fixed and its manifest outside the downloadable skill", () => {
+  it("keeps the version in the plugin manifest only, and the manifest outside the downloadable skill", () => {
     const manifest = JSON.parse(readFileSync(path.join(root, ".claude-plugin", "marketplace.json"), "utf8"));
     expect(manifest.plugins[0]).not.toHaveProperty("version");
     const plugin = read(path.join(skill, ".claude-plugin", "plugin.json"));
-    expect(plugin).toHaveProperty("version", "1.0.0");
+    expect(plugin).toHaveProperty("version");
     expect(readSkill(skill).every((f) => f.name === "SKILL.md" || /^(reference|scripts)\//.test(f.name))).toBe(true);
   });
 

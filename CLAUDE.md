@@ -61,7 +61,7 @@ check the chrome budget and prefer context menus and the inspector. Every featur
 - Don't edit `docs/ROADMAP.md` in a feature PR; say in its description what it finishes. The coordinator updates it.
 - Add English messages beside their area's keys in `src/i18n/en.ts`, never at the end of the file.
 - Run `pnpm regen` for the other generated artifacts (no parity updates or translation stamping). Plugin
-  versions are fixed: do not add, bump or remove one.
+  versions go up by themselves in `pnpm skill:release`: don't edit one in a feature PR.
 - Use `pnpm sync` to fetch/rebase onto origin/master and settle safe conflicts; it signs only if git is set up to.
   For real conflicts, resolve and stage them, then `pnpm sync --continue`; abort with `git rebase --abort`. It never
   records parity goldens. Review intended output changes with `pnpm parity:update`. Details: [parallel work](docs/PARALLEL-WORK.md).

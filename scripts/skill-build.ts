@@ -118,6 +118,44 @@ export function readRecord(root: string): ReleaseRecord {
 export const differences = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>): string[] =>
   [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((name) => a[name] !== b[name]).sort();
 
+/** A plugin's version as numbers, or undefined where there is no manifest. One that can't be read stops the release. */
+function readVersion(file: string, data: Buffer | undefined): number[] | undefined {
+  if (!data) return;
+  const { version } = JSON.parse(data.toString()) as { version?: unknown };
+  const match = typeof version === "string" && /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  if (!match)
+    throw new Error(`${file}: its version must be three numbers, like 1.2.0, not ${JSON.stringify(version)}.`);
+  return match.slice(1).map(Number);
+}
+
+/**
+ * A build with the version each plugin gets if it is released over `published`. Installs take a new copy only when the
+ * version in plugin.json changes, so a plugin whose files changed goes up one minor version and an unchanged one keeps
+ * its own. A higher version in the sources wins: that is how to choose one by hand.
+ */
+export function withVersions(
+  published: Readonly<Record<string, Buffer>>,
+  fresh: Readonly<Record<string, Buffer>>,
+): Record<string, Buffer> {
+  const out = { ...fresh };
+  for (const dir of [SKILL_DIR, LITE_DIR]) {
+    const file = `${dir}/.claude-plugin/plugin.json`;
+    const [was, source] = [readVersion(file, published[file]), readVersion(file, fresh[file])];
+    if (!was || !source) continue;
+    const stamp = (version: number[]) => {
+      const text = fresh[file].toString();
+      out[file] = Buffer.from(text.replace(/("version"\s*:\s*")[^"]*"/, `$1${version.join(".")}"`));
+    };
+    stamp(was);
+    const own = (files: Readonly<Record<string, Buffer>>) =>
+      hashes(Object.fromEntries(Object.entries(files).filter(([name]) => name.startsWith(`${dir}/`))));
+    const order = source.map((n, i) => n - was[i]).find((n) => n !== 0) ?? 0;
+    if (order > 0) stamp(source);
+    else if (differences(own(published), own(out)).length) stamp([was[0], was[1] + 1, 0]);
+  }
+  return out;
+}
+
 /** Committed files that aren't the ones released together: a hand edit, a partial refresh or a bad merge. */
 export const editedByHand = (root: string): string[] => differences(readRecord(root).files, hashes(readRelease(root)));
 
@@ -170,22 +208,23 @@ export async function release(
 
     // The build reads packages from its own root. Removing `temp` removes the link, not what it points to.
     symlinkSync(path.join(root, "node_modules"), path.join(source, "node_modules"), "junction");
-    const fresh = await build(source);
+    const published = readRelease(root);
+    const fresh = withVersions(published, await build(source));
     const problems = packageProblems(fresh);
     if (problems.length) throw new Error(`This build would not install or read correctly:\n${problems.join("\n")}`);
     const files = hashes(fresh);
-    const changed = differences(hashes(readRelease(root)), files);
+    const changed = differences(hashes(published), files);
     if (!changed.length && !first) return [];
     const record: ReleaseRecord = { commit, date: new Date().toISOString().slice(0, 10), files };
     writeSkill(path.join(temp, "new"), { ...fresh, [RELEASE_RECORD]: `${JSON.stringify(record, null, 2)}\n` });
 
     refuseToErase();
-    const [published, old] = [path.join(root, "skills"), path.join(temp, "old")];
-    rename(published, old);
+    const [folder, old] = [path.join(root, "skills"), path.join(temp, "old")];
+    rename(folder, old);
     try {
-      rename(path.join(temp, "new", "skills"), published);
+      rename(path.join(temp, "new", "skills"), folder);
     } catch (error) {
-      renameSync(old, published);
+      renameSync(old, folder);
       throw error;
     }
     return changed;
