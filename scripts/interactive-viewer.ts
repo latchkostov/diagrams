@@ -486,6 +486,20 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     path: "/src/canvas/nodes/AnnotationEditor.tsx",
     stub: () => "export const AnnotationEditor = () => null;",
   },
+  // Only an editable document turns comments on (commentsPanel.sync, from CommentsHost above).
+  {
+    name: "what is open of the review comments",
+    path: "/src/canvas/comments/panel.ts",
+    stub: () => "export const commentsPanel = { setHere() {} }; export const useCommentsUsed = () => false;",
+  },
+  // Only a room makes someone follow another's run (watchBridge.setFollower, from src/collab/room/watch.ts), and a
+  // file has no rooms.
+  {
+    name: "following a shared run",
+    path: "/src/live/watchBridge.ts",
+    stub: () =>
+      "export const watchBridge = { follower: null }; export const useFollowing = () => false; export const useWatchBridge = () => {};",
+  },
   // Collaboration rooms are forbidden in offline viewers: no peer presence outlines, cursors or CSS.
   {
     name: "collaboration presence outlines and cursors",
