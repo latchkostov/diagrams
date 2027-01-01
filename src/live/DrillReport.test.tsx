@@ -96,3 +96,28 @@ it("keeps a deployment's open comparison when windows made by hand join before i
   expect(byTestId(host, "live-drill-more")).toBeNull();
   root.unmount();
 });
+
+it("watches the line about folded windows too, which comes with those made by hand", () => {
+  const watched = new Set<Element>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe = (el: Element) => watched.add(el);
+      disconnect = () => watched.clear();
+    },
+  );
+  try {
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const show = (windows: DrillWindow[]) =>
+      flushSync(() => root.render(<DrillReport windows={windows} diagram={faultDrillFixture()} />));
+    show(drillReportWindows.slice(0, 1));
+    show(drillReportWindows);
+    const more = byTestId(host, "live-drill-more");
+    expect(more).toBeTruthy();
+    expect(watched.has(more!)).toBe(true);
+    flushSync(() => root.unmount());
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

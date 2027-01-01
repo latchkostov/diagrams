@@ -3,6 +3,7 @@ import type { Fault } from "../../model/faults";
 import type { DrillWindow } from "../../sim/drillReport";
 import { startWork, type VerificationContext } from "../../sim/headless";
 import { loadScaling } from "../../sim/scalingBridge";
+import { simulationSetup } from "../../sim/topology";
 import type { NodeStatus } from "../../sim/types";
 import { playInSlices, replayLive } from "./replay";
 
@@ -36,19 +37,26 @@ export async function drillsByHand(
     // Two things hold a component down by itself: an outage, and its status, which is what Take down in the menu sets.
     // It is one window for as long as either does, whoever set or ended them.
     const outages = new Set<string>();
+    // As the engine starts it: as it is drawn, unless the simulation says otherwise.
     const downs = new Set(
-      Object.entries(simulation.setup?.status ?? {}).flatMap(([id, s]) => (s === "down" ? id : [])),
+      simulationSetup(diagram, simulation).diagram.nodes.flatMap(({ id, props }) =>
+        (simulation.setup?.status?.[id] ?? props?.status) === "down" ? id : [],
+      ),
     );
     /** Windows that began with a status. */
     const byStatus = new Set<string>();
     const nodeDown = (node: string, down: boolean) => ({ kind: "node" as const, node, down });
     const held = (node: string) => outages.has(node) || downs.has(node);
+    /** Before the engine applies a fault, which it says: one that changes nothing is no part of the story. */
     const toFault = (fault: Fault) => {
       if (fault.kind === "node") {
         if (fault.down) {
           if (!held(fault.node)) byStatus.delete(`${faultKey(fault)}${time()}`);
           outages.add(fault.node);
-        } else if (!outages.delete(fault.node) || held(fault.node)) return;
+        } else {
+          outages.delete(fault.node);
+          if (held(fault.node)) return;
+        }
       }
       recorder.fault(fault, presets.get(fault), time());
     };
@@ -81,10 +89,11 @@ export async function drillsByHand(
       byHand = false;
     };
     const setFault = engine.setFault.bind(engine);
-    engine.setFault = (fault) => {
-      if (!done()) toFault(fault);
-      setFault(fault);
-    };
+    engine.setFault = (fault, applying) =>
+      setFault(fault, () => {
+        if (!done()) toFault(fault);
+        applying?.();
+      });
     const setStatus = engine.setNodeStatus.bind(engine);
     engine.setNodeStatus = (node, status) => {
       if (!done()) toStatus(node, status, byHand);

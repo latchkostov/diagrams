@@ -6,3 +6,5 @@ came back. Before, it told only what the timeline did. A deployment made this wa
 also works for one of the timeline's that you replaced half-way.
 
 If a run is too big for that, the report says that what you did by hand is missing.
+
+A deployment you undo while paused, before it has done anything, is now over at once. It used to take one more moment.

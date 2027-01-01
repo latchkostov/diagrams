@@ -274,6 +274,7 @@ export function NoteCallout({
         </p>
         {result && ended.run?.drills && (
           <DrillReport
+            key={state.generation}
             windows={ended.run.drills}
             diagram={ui.controller.currentDiagram}
             context={report?.context ?? (state.needsRestart ? undefined : () => ui.controller.verificationContext())}

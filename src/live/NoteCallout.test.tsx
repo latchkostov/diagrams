@@ -9,6 +9,7 @@ import { loadScaling } from "../sim/scalingBridge";
 import { LiveContext, type LiveUi } from "./context";
 import { LiveController } from "./controller";
 import { drillsByHand } from "./deploy/handDrills";
+import { DeployReport } from "./deploy/lazy";
 import { NoteCallout } from "./NoteCallout";
 import { emptyInputs } from "./playbackInputs";
 
@@ -34,9 +35,9 @@ const quiet: Simulation = {
 };
 
 /** The note at the end of a run that had `act` done to it at 4 s. */
-function ended(act_: (c: LiveController) => void) {
-  const controller = new LiveController({ ...(data as DiagramFile), simulations: [quiet] });
-  controller.selectSimulation(quiet);
+function ended(act_: (c: LiveController) => void, simulation = quiet) {
+  const controller = new LiveController({ ...(data as DiagramFile), simulations: [simulation] });
+  controller.selectSimulation(simulation);
   controller.seek(4000);
   act_(controller);
   controller.seek(12_000);
@@ -106,4 +107,65 @@ it("waits while the run still catches up with a change", async () => {
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
   expect(get("live-run-result")).toBeTruthy();
   expect(drillsByHand).not.toHaveBeenCalled();
+});
+
+it("leaves out what was done once the run had ended", async () => {
+  const { controller, show } = ended((c) => c.inject("shoppers", 5));
+  const idle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  controller.setNodeStatus("stock", "down");
+  show();
+  await idle();
+  expect(drillsByHand).not.toHaveBeenCalled();
+  stops.pop()!();
+  const other = ended((c) => c.setNodeStatus("stock", "down"));
+  await other.seen("live-drill-window-0");
+  other.controller.setNodeStatus("checkout", "down");
+  other.show();
+  expect(other.get("live-drill-window-0")).toBeTruthy();
+  await idle();
+  expect(drillsByHand).toHaveBeenCalledOnce();
+  expect(other.get("live-drill-window-1")).toBeNull();
+});
+
+const release: Simulation = {
+  ...quiet,
+  id: "release",
+  timeline: [
+    {
+      atMs: 5000,
+      action: { do: "fault", fault: { kind: "deploy", node: "checkout", strategy: "rolling", rate: 0.5 } },
+    },
+  ],
+};
+
+it("keeps the keyboard where it is when what was done by hand joins the report", async () => {
+  await DeployReport.preload();
+  const real = await vi.importActual<typeof import("./deploy/handDrills")>("./deploy/handDrills");
+  let join = () => {};
+  const focused = new Promise<void>((resolve) => (join = resolve));
+  vi.mocked(drillsByHand).mockImplementationOnce((...args) => focused.then(() => real.drillsByHand(...args)));
+  const { get, seen } = ended((c) => c.setNodeStatus("stock", "down"), release);
+  await seen("live-deploy-report-0-compare");
+  const button = get("live-deploy-report-0-compare") as HTMLButtonElement;
+  button.focus();
+  join();
+  await seen("live-drill-window-1");
+  expect(get("live-drill-window-0-title")!.textContent).toContain("Take down");
+  expect(get("live-deploy-report-1-compare")).toBe(button);
+  expect(document.activeElement).toBe(button);
+});
+
+it("has a new report for a new run", async () => {
+  await DeployReport.preload();
+  const { get, seen, controller, show } = ended(() => {}, release);
+  await seen("live-deploy-report-0");
+  const before = get("live-deploy-report-0");
+  show();
+  expect(get("live-deploy-report-0")).toBe(before);
+  // Rebuilt and at its end again before anything was drawn.
+  controller.restart();
+  controller.seek(12_000);
+  show();
+  await seen("live-deploy-report-0");
+  expect(get("live-deploy-report-0")).not.toBe(before);
 });

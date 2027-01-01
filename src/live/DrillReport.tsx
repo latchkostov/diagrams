@@ -40,6 +40,9 @@ export function DrillReport({
   // Those told first stay, whatever comes before them: a comparison may be open in one.
   const [first] = useState(() => new Set(rows.slice(0, DRILL_REPORT_ROWS).map(({ key }) => key)));
   const empty = !windows.length;
+  const shown = rows.filter(({ key }, i) => i < DRILL_REPORT_ROWS || first.has(key));
+  const more = windows.length - shown.length;
+  const folded = more > 0;
   // Longer than its place, as with a comparison in it: the keyboard has to reach it to scroll it.
   useEffect(() => {
     const el = ref.current;
@@ -50,9 +53,8 @@ export function DrillReport({
     );
     for (const part of [el, ...el.children]) observer.observe(part);
     return () => observer.disconnect();
-  }, [empty]);
+  }, [empty, folded]);
   if (empty) return null;
-  const shown = rows.filter(({ key }, i) => i < DRILL_REPORT_ROWS || first.has(key));
   return (
     <section
       ref={ref}
@@ -95,9 +97,9 @@ export function DrillReport({
           );
         })}
       </ol>
-      {windows.length > shown.length && (
+      {folded && (
         <p className="lv-drill-more" data-testid="live-drill-more">
-          {t("fault.reportMore", { count: windows.length - shown.length })}
+          {t("fault.reportMore", { count: more })}
         </p>
       )}
     </section>

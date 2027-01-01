@@ -33,8 +33,8 @@ const outage: Simulation = {
 };
 
 /** A saved simulation to its end, with `acts` at their times, in steps like a screen's. */
-function play(simulation: Simulation, acts: Record<number, (c: LiveController) => void> = {}) {
-  controller = new LiveController({ ...shop, simulations: [simulation] });
+function play(simulation: Simulation, acts: Record<number, (c: LiveController) => void> = {}, diagram = shop) {
+  controller = new LiveController({ ...diagram, simulations: [simulation] });
   controller.selectSimulation(simulation);
   controller.setPlaying(true);
   for (let t = 0; !controller.getState().run!.done; t += 100) {
@@ -137,6 +137,25 @@ describe("what was done by hand in a saved simulation", () => {
     expect(controller.getState().snapshot.nodes.stock.status).toBe("down");
   });
 
+  it("leaves a component down that is drawn so, when the timeline's outage of it ends", async () => {
+    const drawnDown = {
+      ...shop,
+      nodes: shop.nodes.map((n) => (n.id === "stock" ? { ...n, props: { ...n.props, status: "down" } } : n)),
+    };
+    const c = play(outage, { 1000: (c) => c.setFault({ kind: "slow", node: "checkout", factor: 2 }) }, drawnDown);
+    expect(c.getState().snapshot.nodes.stock.status).toBe("down");
+    expect(await spans(c)).toEqual([
+      ["slow", 1000, undefined],
+      ["node", 4000, undefined],
+    ]);
+    c.dispose();
+    // The simulation's own word goes first, as in the engine.
+    const up: Simulation = { ...outage, setup: { status: { stock: "up" } } };
+    const other = play(up, { 1000: (c) => c.setFault({ kind: "slow", node: "checkout", factor: 2 }) }, drawnDown);
+    expect(other.getState().snapshot.nodes.stock.status).toBe("up");
+    expect((await spans(other))[1]).toEqual(["node", 4000, 12_000]);
+  });
+
   it("ends an outage by hand with whatever brings the component back", async () => {
     const status: Simulation = { ...quiet, timeline: [at(8000, { do: "status", node: "stock", status: "up" })] };
     expect(await spans(play(status, { 2000: down }))).toEqual([["node", 2000, 8000]]);
@@ -171,6 +190,58 @@ describe("what was done by hand in a saved simulation", () => {
     });
     expect(c.verificationContext().controls).toHaveLength(4);
     expect(await told(c)).toEqual([]);
+  });
+
+  it.each(["rolling", "all-at-once", "canary", "blue-green"] as const)(
+    "has nothing for a deployment undone before it did anything: %s",
+    async (strategy) => {
+      const c = play(quiet, {
+        4000: (c) => {
+          c.setFault({ kind: "deploy", node: "checkout", strategy, rate: 0.5 });
+          c.setFault({ kind: "deploy", node: "checkout", strategy: "undo" });
+        },
+      });
+      expect(c.getState().snapshot.nodes.checkout.rollout).toMatchObject({
+        phase: "undone",
+        startedAt: 4000,
+        endedAt: 4000,
+      });
+      expect(await told(c)).toEqual([]);
+    },
+  );
+
+  it("isn't changed by a fault that changes nothing", async () => {
+    const slow = { kind: "slow" as const, node: "stock", factor: 5 as const };
+    const bad: DeployFault = { kind: "deploy", node: "checkout", strategy: "rolling", rate: 0.5, rollbackAt: 5 };
+    const first = { 1000: (c: LiveController) => c.setFault(slow), 3000: (c: LiveController) => c.setFault(bad) };
+    const { endedAt } = play(quiet, first).getState().snapshot.nodes.checkout.rollout!;
+    const own = await told(controller);
+    expect(own[1].recoveredMs).toEqual(expect.any(Number));
+    controller.dispose();
+    const after = 100 * Math.ceil(endedAt! / 100) + 100;
+    const again = play(quiet, {
+      ...first,
+      [after]: (c) => {
+        c.setFault(slow);
+        c.setFault({ kind: "fail", node: "stock", rate: 0 });
+        c.setFault({ kind: "slow", node: "gone", factor: 5 });
+      },
+    });
+    expect(again.verificationContext().controls).toHaveLength(5);
+    expect(await told(again)).toEqual(own);
+    again.dispose();
+    // Nor is the report Live makes itself, of a timeline that says a thing twice.
+    const twice = (more: boolean): Simulation => ({
+      ...quiet,
+      timeline: [
+        at(1000, { do: "fault", fault: slow }),
+        at(3000, { do: "fault", fault: bad }),
+        ...(more ? [at(after, { do: "fault", fault: slow })] : []),
+      ],
+    });
+    const once = play(twice(false)).getState().run!.drills;
+    controller.dispose();
+    expect(play(twice(true)).getState().run!.drills).toEqual(once);
   });
 
   const quick: DeployFault = { kind: "deploy", node: "checkout", strategy: "rolling", startMs: 500, watchMs: 1000 };

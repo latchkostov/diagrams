@@ -34,11 +34,11 @@ export function replayLive(context: VerificationContext, budget: { remaining: nu
   const time = () => engine.metrics().time;
   // Free play has no script and no end: Live steps its engine, not a run.
   const free = simulation.id === FREE_PLAY;
-  // Read once a tick: it copies the run's markers and expectations.
+  // Read once a tick, as it copies the run's markers and expectations. Free play has none that count.
   let state = run.state();
   const done = () => !free && state.done;
   const sample = () => {
-    state = run.state();
+    if (!free) state = run.state();
     recorder.sample(time(), done());
   };
   const resume = () => {

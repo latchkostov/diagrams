@@ -26,7 +26,11 @@ timeline's and those made by hand, so that one which ends the other's window is 
 - **Take down** in the menu sets a component's status rather than a fault. In the report it is an outage. Two things can hold a
   component down by itself, its status and an outage of the timeline, and it is one window for as long as either does,
   whatever brings it back: the menu, the timeline or an edit of the diagram. Pausing it is no outage and ends none.
-- **Set and ended while paused** is nothing that ran, and has no window.
+- **Set and ended while paused** is nothing that ran, and has no window. A deployment undone before it stopped or started
+  anything is over at once.
+- **The engine says what a fault changes.** One that changes nothing, such as the same outage again or a deployment of
+  something that can't be deployed, starts and ends no window.
+- **What is done after the end** isn't in the report of the run that ended.
 - **Response times** are measured since the fault, as in a drill. An outage by status doesn't reset them, so its window has none.
 - **Too long to play again** (a million messages): the report says that faults applied by hand are missing.
 

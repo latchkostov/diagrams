@@ -229,8 +229,8 @@ export function createSimulationRun(
         action = step.action;
       switch (action.do) {
         case "fault":
-          drills?.fault(action.fault, action.drill, time);
-          engine.setFault(action.fault);
+          if (drills) engine.setFault(action.fault, () => drills.fault(action.fault, action.drill, time));
+          else engine.setFault(action.fault);
           break;
         case "status":
           engine.setNodeStatus(action.node, action.status);

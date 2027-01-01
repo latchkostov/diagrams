@@ -16,9 +16,19 @@ let controller: LiveController;
 beforeAll(() => loadScaling());
 afterEach(() => controller?.dispose());
 
-const shop = data as DiagramFile;
+/** With something that fails together: the components the shop's checkout needs. */
+const shop: DiagramFile = {
+  ...(data as DiagramFile),
+  groups: [{ id: "zone", label: "Zone" }] as DiagramFile["groups"],
+  nodes: (data as DiagramFile).nodes.map((n) => (["stock", "orders-db"].includes(n.id) ? { ...n, group: "zone" } : n)),
+};
 const END = 6000;
-type Act = { at: number } & ({ fault: Fault } | { node: string; status: NodeStatus });
+type Act = { at: number } & (
+  | { fault: Fault }
+  | { node: string; status: NodeStatus }
+  /** An edit of the diagram: how the component is drawn. */
+  | { node: string; drawn: NodeStatus }
+);
 interface Span {
   key: string;
   startMs: number;
@@ -48,22 +58,26 @@ function acts(random: () => number, count: number, byHand: boolean): Act[] {
         },
       }),
       () => ({ at, fault: { kind: "deploy", node, strategy: "undo" } }),
-      // A timeline that takes something down by its status is no drill, so it has no window.
-      () => ({
-        at,
-        node,
-        status: byHand ? pick(["down", "down", "up", "paused"] as const) : pick(["up", "paused"] as const),
-      }),
+      () => ({ at, fault: { kind: "boundary", boundary: "zone", down: random() < 0.6 } }),
+      () => ({ at, node, status: pick(["down", "down", "up", "paused"] as const) }),
+      () =>
+        byHand
+          ? { at, node, drawn: pick(["down", "up", "paused"] as const) }
+          : { at, node, status: pick(["down", "up"] as const) },
     ])();
   }).sort((a, b) => a.at - b.at);
 }
 
 it.each(Array.from({ length: 24 }, (_, i) => i + 1))("tells what the engine went through: %i", async (seed) => {
   const random = prng(seed);
-  const scripted = acts(random, 4, false);
+  // Each on a tick of its own, as what several did on one can't be told from how the engine is after it.
+  const scripted = acts(random, 5, false).map((act, i) => ({ ...act, at: act.at + 20 * i }));
   const timeline = scripted.map(({ at, ...act }) => ({
     atMs: at,
-    action: "fault" in act ? { do: "fault" as const, fault: act.fault } : { do: "status" as const, ...act },
+    action:
+      "fault" in act
+        ? { do: "fault" as const, fault: act.fault }
+        : { do: "status" as const, node: act.node, status: "status" in act ? act.status : act.drawn },
   }));
   const simulation: Simulation = {
     id: "random",
@@ -72,10 +86,19 @@ it.each(Array.from({ length: 24 }, (_, i) => i + 1))("tells what the engine went
     seed,
     durationMs: END,
     traffic: [{ id: "load", node: "shoppers", shape: { kind: "constant", ratePerSec: 20, durationMs: END } }],
+    setup:
+      random() < 0.3 ? { status: { [random() < 0.5 ? "checkout" : "stock"]: random() < 0.5 ? "down" : "up" } } : {},
     timeline: [...timeline, { atMs: 1500, action: { do: "note", text: "Wait", pause: true } }],
   };
-  const hands = acts(random, 6, true);
-  controller = new LiveController({ ...shop, simulations: [simulation] });
+  const hands = acts(random, 7, true);
+  const first = random() < 0.4 ? (random() < 0.5 ? "checkout" : "stock") : undefined;
+  const draw = (d: DiagramFile, id: string, status: NodeStatus): DiagramFile => ({
+    ...d,
+    nodes: d.nodes.map((n) => (n.id === id ? { ...n, props: { ...n.props, status } } : n)),
+  });
+  let drawn: DiagramFile = { ...shop, simulations: [simulation] };
+  if (first) drawn = draw(drawn, first, "down");
+  controller = new LiveController(drawn);
   controller.selectSimulation(simulation);
   controller.setPlaying(true);
   const { engine } = controller as unknown as { engine: LiveController["engine"] };
@@ -84,15 +107,29 @@ it.each(Array.from({ length: 24 }, (_, i) => i + 1))("tells what the engine went
   const spans: Span[] = [];
   const open = new Map<string, Span>();
   const deploys = new Map<string, RolloutReadout>();
-  const look = (now: number) => {
+  /** The status of each component beneath any outage, and whether its being down has a window. */
+  const statuses = new Map<string, NodeStatus>(
+    drawn.nodes.map((n) => [n.id, simulation.setup?.status?.[n.id] ?? (n.props?.status as NodeStatus) ?? "up"]),
+  );
+  const reported = new Set<string>();
+  const look = (now: number, byHand?: string) => {
     const { nodes, faults = [] } = engine.snapshot();
     const on = new Set<string>();
     for (const fault of faults)
       if (faultActive(fault) && fault.kind !== "deploy" && fault.kind !== "node") on.add(faultKey(fault));
     for (const [node, { status }] of Object.entries(nodes)) {
       const r = engine.deployment(node);
-      // While nothing runs but for the version that is on its way, it is the deployment's doing.
-      if (status === "down" && !r?.gap) on.add(faultKey({ kind: "node", node, down: true }));
+      const key = faultKey({ kind: "node", node, down: true });
+      const outage = faults.some((f) => faultKey(f) === key);
+      const held = outage || statuses.get(node) === "down";
+      const zone = ["stock", "orders-db"].includes(node) && faults.some((f) => f.kind === "boundary");
+      // While no instance of either version runs, it is the deployment's doing.
+      const swapping = r && r.endedAt === undefined && !r.old && !r.fresh;
+      if (!swapping) expect(status === "down", `${node} at ${now}`).toBe(held || zone);
+      // Something a timeline's status step, or its drawing, holds down is no drill: an outage or a hand makes it one.
+      if (!held) reported.delete(node);
+      else if (outage || byHand === node) reported.add(node);
+      if (reported.has(node)) on.add(key);
       const before = r && deploys.get(`${node}:${r.startedAt}`);
       // What a version does once it is out and fine is no longer the deployment's. One that was undone had requests in hand.
       if (r && (before?.phase !== "done" || before.bad)) deploys.set(`${node}:${r.startedAt}`, { ...r });
@@ -109,16 +146,39 @@ it.each(Array.from({ length: 24 }, (_, i) => i + 1))("tells what the engine went
         open.set(key, span);
       }
   };
+  const waits = [...scripted];
+  /** The timeline's statuses that have come. */
+  const catchUp = (now: number) => {
+    while (waits.length && waits[0].at <= now) {
+      const act = waits.shift()!;
+      if (!("fault" in act)) statuses.set(act.node, "status" in act ? act.status : act.drawn);
+    }
+  };
   for (let now = 0; ; now += 10) {
     controller.advanceTo(now / 10);
+    catchUp(now);
     look(now);
     controller.publish();
     if (controller.getState().run!.done) break;
-    for (const act of hands)
-      if (act.at === now) {
-        if ("fault" in act) controller.setFault(act.fault);
-        else controller.setNodeStatus(act.node, act.status);
+    for (const act of hands) {
+      if (act.at !== now) continue;
+      let taken: string | undefined;
+      if ("fault" in act) controller.setFault(act.fault);
+      else {
+        const before = drawn.nodes.find((n) => n.id === act.node)!.props?.status;
+        const status = "status" in act ? act.status : act.drawn;
+        if ("status" in act) controller.setNodeStatus(act.node, status);
+        else controller.updateDiagram((drawn = draw(drawn, act.node, status)));
+        // An edit that leaves it as it was drawn does nothing.
+        if ("status" in act || before !== status) {
+          const key = faultKey({ kind: "node", node: act.node, down: true });
+          const was = statuses.get(act.node) === "down" || engine.snapshot().faults?.some((f) => faultKey(f) === key);
+          statuses.set(act.node, status);
+          if (!was && status === "down") taken = act.node;
+        }
       }
+      look(now, taken);
+    }
     // Somebody continues after what they did at the pausing note.
     if (controller.getState().run!.waiting) controller.resume();
     look(now);
@@ -142,9 +202,9 @@ it.each(Array.from({ length: 24 }, (_, i) => i + 1))("tells what the engine went
   expect(inOrder(told)).toEqual(inOrder(spans));
 
   const versions = windows.filter((w) => w.deploy);
-  expect(versions.map((w) => `${(w.fault as { node: string }).node}:${w.startMs}`).sort()).toEqual(
-    [...deploys.keys()].sort(),
-  );
+  // One that was undone before it did anything has no window.
+  const ran = [...deploys].filter(([, r]) => r.endedAt !== r.startedAt).map(([key]) => key);
+  expect(versions.map((w) => `${(w.fault as { node: string }).node}:${w.startMs}`).sort()).toEqual(ran.sort());
   for (const window of versions) {
     const seen = deploys.get(`${(window.fault as { node: string }).node}:${window.startMs}`)!;
     if (window.deploy!.replaced) continue;

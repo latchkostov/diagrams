@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { DrillWindow } from "../../sim/drillReport";
-import type { ReplayControl, VerificationContext } from "../../sim/headless";
+import type { ReplayControl, TimedReplayControl } from "../../sim/headless";
 import { useLive } from "../context";
 import type { LiveState } from "../controller";
 
@@ -19,22 +19,25 @@ const counts = (op: ReplayControl) =>
  */
 export function useHandDrills(state: LiveState, wanted: boolean): LiveState & { withoutHand?: true } {
   const { controller } = useLive();
+  const { run } = state;
   // While it catches up with a change, the run isn't yet what was done to it.
-  const played =
-    wanted && state.run?.done && !state.needsRestart && !controller.busy ? controller.verificationContext() : undefined;
-  const byHand = played?.controls.some(({ op }) => counts(op)) ? played : undefined;
-  const [told, setTold] = useState<{ of: VerificationContext; drills?: DrillWindow[] }>();
+  const ended = wanted && run?.done && !state.needsRestart && !controller.busy ? run.time : 0;
+  // What was done once it had ended is no part of it: the last thing before that says which run this was.
+  const during = ended ? controller.verificationContext().controls.filter(({ time }) => time < ended) : [];
+  const last = during.some(({ op }) => counts(op)) ? during.at(-1) : undefined;
+  const [told, setTold] = useState<{ of: TimedReplayControl; drills?: DrillWindow[] }>();
   useEffect(() => {
-    if (!byHand) return;
+    if (!last) return;
     let gone = false;
+    const context = controller.verificationContext();
     const done = (drills?: DrillWindow[]) => {
-      if (!gone) setTold({ of: byHand, drills });
+      if (!gone) setTold({ of: last, drills });
     };
-    import("./handDrills").then((m) => m.drillsByHand(byHand, () => gone)).then(done, () => done());
+    import("./handDrills").then((m) => m.drillsByHand(context, () => gone)).then(done, () => done());
     return () => {
       gone = true;
     };
-  }, [byHand]);
-  if (!byHand || told?.of !== byHand) return state;
-  return told.drills ? { ...state, run: { ...state.run!, drills: told.drills } } : { ...state, withoutHand: true };
+  }, [last, controller]);
+  if (!last || !run || told?.of !== last) return state;
+  return told.drills ? { ...state, run: { ...run, drills: told.drills } } : { ...state, withoutHand: true };
 }

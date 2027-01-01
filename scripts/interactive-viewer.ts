@@ -840,7 +840,7 @@ export function viewerSwaps(root: string): Plugin {
           'engine.setLatencySinceFault(timeline.some((step) => step.action.do === "fault"));\n  const drills = undefined;',
         ],
         "/src/live/NoteCallout.tsx": [
-          '{result && ended.run?.drills && (\n          <DrillReport\n            windows={ended.run.drills}\n            diagram={ui.controller.currentDiagram}\n            context={report?.context ?? (state.needsRestart ? undefined : () => ui.controller.verificationContext())}\n          />\n        )}\n        {ended.withoutHand && (\n          <p className="lv-drill-more is-alone" data-testid="live-drill-without-hand">\n            {t("fault.reportWithoutHand")}\n          </p>\n        )}\n        {result && (state.running ?? state.simulation)?.expectations?.length ? (\n          <LatencyBudget\n            expectations={(state.running ?? state.simulation)!.expectations!}\n            results={state.run!.expectations}\n            diagram={ui.controller.currentDiagram}\n            nodes={state.snapshot.nodes}\n            run={state.needsRestart ? undefined : ui.controller}\n            untilMs={state.run!.time}\n          />\n        ) : null}',
+          '{result && ended.run?.drills && (\n          <DrillReport\n            key={state.generation}\n            windows={ended.run.drills}\n            diagram={ui.controller.currentDiagram}\n            context={report?.context ?? (state.needsRestart ? undefined : () => ui.controller.verificationContext())}\n          />\n        )}\n        {ended.withoutHand && (\n          <p className="lv-drill-more is-alone" data-testid="live-drill-without-hand">\n            {t("fault.reportWithoutHand")}\n          </p>\n        )}\n        {result && (state.running ?? state.simulation)?.expectations?.length ? (\n          <LatencyBudget\n            expectations={(state.running ?? state.simulation)!.expectations!}\n            results={state.run!.expectations}\n            diagram={ui.controller.currentDiagram}\n            nodes={state.snapshot.nodes}\n            run={state.needsRestart ? undefined : ui.controller}\n            untilMs={state.run!.time}\n          />\n        ) : null}',
           "",
         ],
         "/src/sim/engine/readouts.ts": [
@@ -848,6 +848,13 @@ export function viewerSwaps(root: string): Plugin {
           "",
         ],
       };
+      if (own(id, "/src/sim/engine.ts")) {
+        // Only the recorder asks what a fault changes.
+        const [asked, told] = ["setFault(fault, applying)", "      applying?.();\n"];
+        if (!code.includes(asked) || !code.includes(told))
+          this.error("interactive viewer: fault recorder hook changed");
+        return code.replace(asked, "setFault(fault)").replace(told, "");
+      }
       const hook = Object.entries(drillHooks).find(([path]) => own(id, path))?.[1];
       if (hook && !id.includes("?")) {
         if (!code.includes(hook[0])) this.error("interactive viewer: drill report hook changed");
