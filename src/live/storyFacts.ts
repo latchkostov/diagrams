@@ -115,7 +115,7 @@ class Faults {
     const keep = (node: string) => {
       if (!this.#before.has(node)) this.#before.set(node, this.#settings(node));
     };
-    const { setFault, setNodeStatus, setNodeProps, setNodePropsBatch } = engine;
+    const { extend, setFault, setNodeStatus, setNodeProps, setNodePropsBatch } = engine;
     engine.setFault = (fault, applying) =>
       setFault(fault, () => {
         applying?.();
@@ -123,6 +123,11 @@ class Faults {
         if (fault.kind === "purge") this.#purge(fault.node, fault.rule);
         if (fault.kind === "deploy" && fault.strategy !== "undo") this.#released.add(fault.node);
       });
+    // What joins where everything is down is down, too.
+    engine.extend = (added) => {
+      extend(added);
+      this.#changed = true;
+    };
     engine.setNodeStatus = (node, status) => {
       setNodeStatus(node, status);
       this.#changed = true;

@@ -199,8 +199,11 @@ export function savedWorld(seed: number): SavedWorld {
       n.props = { ...structuredClone(props), latencyMs: 80 };
   }
   const zone = chance(0.4);
-  if (zone)
-    diagram.groups = [{ id: "zone", kind: "zone", label: "Zone", nodeIds: ["db", "busy"] }] as DiagramFile["groups"];
+  if (zone) {
+    diagram.groups = [{ id: "zone", label: "Zone" }];
+    for (const n of diagram.nodes) if (n.id === "db" || n.id === "busy") n.group = "zone";
+    if (chance(0.5)) added.nodes[0].group = "zone";
+  }
   for (const { props } of added.edges) {
     const caller = props?.caller as Record<string, unknown> | undefined;
     if (!caller) continue;
