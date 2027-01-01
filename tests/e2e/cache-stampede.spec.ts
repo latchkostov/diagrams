@@ -52,6 +52,11 @@ for (const step of ["coalesce", "stale"] as const)
     await expect(action).toHaveAttribute("data-action", "cache");
     const label = step === "coalesce" ? "One fetch per item" : "Serve stale while refreshing";
     await expect(action).toHaveText(label);
+    // What the replay measured is beside the button, and a screen reader hears it with the button.
+    const proof = page.getByTestId("trouble-proof");
+    await expect(proof).toBeVisible();
+    await expect(proof).toHaveText(/^Replaying this run with it: 1 fetch for the item at once, not \d+\.$/);
+    await expect(action).toHaveAccessibleDescription(/^Replaying this run with it: 1 fetch for the item at once/);
     if (step === "stale") {
       const warning = page.getByTestId("trouble-stale-tradeoff");
       await expect(warning).toBeVisible();

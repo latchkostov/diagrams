@@ -320,7 +320,7 @@
 }
 
 /* A freshness choice must remain visible alongside its Apply action, even in a crowded pane. */
-.cap-callout.is-compact .cap-callout-text > .trouble-stale-tradeoff {
+.cap-callout.is-compact .cap-callout-text > :is(.trouble-stale-tradeoff, .trouble-proof) {
   position: static;
   width: auto;
   height: auto;

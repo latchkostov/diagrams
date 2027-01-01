@@ -3948,6 +3948,21 @@ const en = {
   "threads.waitHint": "Hold a thread until the reply arrives, or free it so other requests can use it.",
   "planning.more": "More",
   "threads.poolCeiling": "Connection pool limits calls to {rate} req/s.",
+  // The callout, beside a suggested fix: this same run was replayed with the change, and {after} is what it measured,
+  // {before} what the run without it did.
+  "trouble.provenCalls":
+    "Replaying this run with it: {after, plural, one {# request} other {# requests}} succeeded after the fault, not {before, number}.",
+  "trouble.provenFetches":
+    "Replaying this run with it: {after, plural, one {# fetch} other {# fetches}} for the item at once, not {before, number}.",
+  "trouble.provenPeak":
+    "Replaying this run with it: at most {after, plural, one {# message} other {# messages}} waited, not {before, number}.",
+  "trouble.provenWaiting":
+    "Replaying this run with it: {after, plural, one {# message} other {# messages}} waiting at the end, not {before, number}.",
+  "trouble.noneProven":
+    "No fix is proven: {count, plural, one {# change was} other {# changes were}} replayed, and none solved this.",
+  // What the suggested fix costs.
+  "trouble.givesUp":
+    "{fix, select, jitter {Failed calls wait longer before they retry.} budget {Some failed calls are not retried.} breaker {While the breaker is open, calls fail at once.} shedding {Requests beyond the queue limit are refused.} attempts {Calls that fail twice fail for good.} coalesce {Readers of the item wait for its one fetch.} timeout {Calls that take longer fail.} thread {The caller has to handle replies as they arrive.} other {More replicas run while it is busy.}}",
   "trouble.restore": "Restore",
   "trouble.addConsumer": "Add a consumer",
   "trouble.addDlq": "Add dead-letter queue",

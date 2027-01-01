@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { t, msg } from "../i18n";
 import { inChallenge } from "../challenges/route";
 import { useInteraction } from "../canvas/interaction";
@@ -80,6 +80,11 @@ export function TroubleCallout({ trouble, onAction, onDismiss, onShown, floating
       : trouble.action.kind === "clear-fault" && trouble.action.version
         ? t("fault.deployCause", { label: trouble.action.version })
         : trouble.detail;
+  const id = useId();
+  // What the replay showed, and what the change costs: never in a challenge, where that would be the answer.
+  const challenge = inChallenge();
+  const proof = challenge ? undefined : replayProof(trouble.action);
+  const givesUp = !challenge && trouble.action.measured && fixCost(trouble.action);
   useEffect(() => {
     return () => interaction?.dispatch({ type: "callout.closed", hadFocus: focused.current });
   }, [interaction]);
@@ -121,6 +126,16 @@ export function TroubleCallout({ trouble, onAction, onDismiss, onShown, floating
       <div className="cap-callout-text">
         <strong data-testid="trouble-headline">{trouble.headline}</strong>
         {detail && <span data-testid="trouble-detail">{detail}</span>}
+        {proof && (
+          <span className="trouble-proof" data-testid="trouble-proof" id={id}>
+            {proof}
+          </span>
+        )}
+        {givesUp && (
+          <span data-testid="trouble-gives-up" id={`${id}-cost`}>
+            {givesUp}
+          </span>
+        )}
         {trouble.action.kind === "cache" && trouble.action.step === "stale" && !puzzle && (
           <span className="trouble-stale-tradeoff" data-testid="trouble-stale-tradeoff">
             {t("cache.staleTradeoff")}
@@ -133,6 +148,7 @@ export function TroubleCallout({ trouble, onAction, onDismiss, onShown, floating
           onClick={() => onAction(trouble.action, label, applyThreadFix)}
           data-testid="trouble-action"
           data-action={trouble.action.kind}
+          aria-describedby={proof && givesUp ? `${id} ${id}-cost` : proof ? id : undefined}
           disabled={!!disabledHint}
           title={disabledHint}
         >
@@ -151,6 +167,30 @@ export function TroubleCallout({ trouble, onAction, onDismiss, onShown, floating
       </button>
     </div>
   );
+}
+
+/** The replay's result in a sentence: what it measured without the change and with it, or that nothing solved it. */
+function replayProof(action: TroubleAction): string | undefined {
+  if (action.kind === "events") return action.tried ? t("trouble.noneProven", { count: action.tried }) : undefined;
+  const m = action.measured;
+  if (!m) return;
+  switch (action.kind) {
+    case "resilience":
+      return t("trouble.provenCalls", { ...m });
+    case "cache":
+      return t("trouble.provenFetches", { ...m });
+    case "scale-threads":
+      return t("trouble.provenPeak", { ...m });
+    default:
+      return t("trouble.provenWaiting", { ...m });
+  }
+}
+
+/** What the change gives up. Serving stale copies has its own words, which stay visible in a crowded pane. */
+function fixCost(action: TroubleAction): string | undefined {
+  const fix = action.kind === "resilience" || action.kind === "cache" ? action.step : action.kind;
+  if (fix === "stale") return;
+  return t("trouble.givesUp", { fix: fix === "add-timeout" ? "timeout" : fix === "free-thread" ? "thread" : fix });
 }
 
 function resilienceFixLabel(step: import("./resilienceFixPlan").ResilienceStep): string {

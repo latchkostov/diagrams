@@ -30,7 +30,12 @@ export const WINDOW_MS = HEALTH_WINDOW_MS;
 const SAMPLE_MS = HEALTH_SAMPLE_MS;
 
 export type TroubleKind = "down" | "retry-storm" | "cache-stampede" | "dropping" | "threads-exhausted" | "lag";
-export type TroubleAction =
+/** What a fix's replay measured without the change and with it; what it counts goes with the kind of fix. */
+export interface Measured {
+  before: number;
+  after: number;
+}
+export type TroubleAction = { measured?: Measured } & (
   | {
       kind: "cache";
       node: string;
@@ -60,8 +65,10 @@ export type TroubleAction =
   | { kind: "revive"; node: string }
   | { kind: "add-consumer"; node: string }
   | { kind: "add-dlq"; node: string }
-  | { kind: "events"; node: string }
-  | { kind: "inputs" };
+  /** `tried`: this many changes were replayed to the end, and none solved it. */
+  | { kind: "events"; node: string; tried?: number }
+  | { kind: "inputs" }
+);
 
 export interface Trouble {
   /** One cause: its kind and node ("lag:orders"). The callout shows each cause once per run. */

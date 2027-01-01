@@ -177,10 +177,13 @@ it.each([
   }
 });
 
-it("a stampede no edit fixes is asked about once for each herd, and shown once", async () => {
+it.each([
+  ["nothing could be replayed", undefined],
+  ["replays solved nothing", { kind: "events", node: "cdn", tried: 2 } as TroubleAction],
+])("a stampede no edit fixes is asked about once for each herd, and shown once: %s", async (_, answer) => {
   const { diagram, simulation } = lesson();
   const c = new LiveController(diagram);
-  const verify = vi.fn(async () => undefined);
+  const verify = vi.fn(async () => answer);
   const tracker = new TroubleTracker(c, verify, () => {});
   const stop = tracker.subscribe(() => {});
   const shown = new Set<number>();
