@@ -539,7 +539,7 @@ export class LiveController {
       this.publish();
       return;
     }
-    if (!this.#updateRunner(() => this.#execute(op))) return;
+    if (this.#tooEarly(op) || !this.#updateRunner(() => this.#execute(op))) return;
     this.#record(op);
     this.#dirty = true;
     this.publish();
@@ -553,6 +553,10 @@ export class LiveController {
     while (!this.#needsRestart && this.#queued.length) {
       const { origin } = this.#queued[0];
       const op = structuredClone(this.#queued[0].op) as LiveOp;
+      if (this.#tooEarly(op)) {
+        this.#queued.shift();
+        continue;
+      }
       if (op.kind === "resume") {
         if (!this.#continueRun()) return;
       } else if (!this.#updateRunner(() => this.#execute(op))) return;
@@ -668,13 +672,15 @@ export class LiveController {
       case "fault":
         return this.#mutate(op);
       case "extend": {
-        this.#mutate(op);
         // What a simulation or the Inputs set comes over the diagram's own, as at the start.
-        const set = op.nodes.flatMap(({ id }) => {
-          const props = this.#sim?.setup?.props?.[id];
-          return props ? [[id, props as NodeSimProps] as const] : [];
+        const set = this.#sim?.setup?.props ?? {};
+        this.#mutate({
+          ...op,
+          nodes: op.nodes.map((n) => (set[n.id] ? { ...n, props: { ...n.props, ...set[n.id] } } : n)),
         });
-        if (set.length) this.#mutate({ kind: "configuration", patches: Object.fromEntries(set) });
+        // A number of replicas from there holds off the autoscaler, which only a change of settings does.
+        const patches = op.nodes.flatMap(({ id }) => (set[id] ? [[id, set[id] as NodeSimProps] as const] : []));
+        if (patches.length) this.#mutate({ kind: "configuration", patches: Object.fromEntries(patches) });
         return;
       }
       case "injectSources":
@@ -728,7 +734,8 @@ export class LiveController {
   /** As it joins again: with the settings its components have by now, as everything else has in a rebuilt run. */
   #asNow<T extends LiveOp & { kind: "extend" }>(op: T): T {
     const now = new Map(this.#diagram.nodes.map((n) => [n.id, n.props]));
-    return { ...op, nodes: op.nodes.map((n) => ({ ...n, props: now.get(n.id) ?? n.props })) };
+    // None at all is a setting too: they were cleared.
+    return { ...op, nodes: op.nodes.map((n) => ({ ...n, props: now.has(n.id) ? now.get(n.id) : n.props })) };
   }
 
   /** What joined this run later than it is now. What the log still has comes from there (#reapply). */
@@ -736,6 +743,18 @@ export class LiveController {
     if (!JOINS || !this.#joins.length) return [];
     const there = this.#trail.filter(isExtend).length;
     return this.#joins.slice(Math.max(there, logged ? this.#log.filter(isExtend).length : 0));
+  }
+
+  /** Whether a component or connection of the diagram is in the run by now: it may still wait for its moment. */
+  inRun(id: string): boolean {
+    return !this.#waiting(false).some(({ op }) => [...op.nodes, ...op.edges].some((x) => x.id === id));
+  }
+
+  /** Nothing can be done yet to what still waits for its moment. */
+  #tooEarly(op: LiveOp): boolean {
+    const on = (op.kind === "fault" ? op.fault : op) as { node?: string; edge?: string };
+    const id = on.node ?? on.edge;
+    return id !== undefined && !this.inRun(id);
   }
 
   /** Whether something joined this run on its way, or will again. */
@@ -1672,7 +1691,8 @@ export class LiveController {
 
   /** The diagram's entry points: nodes with outgoing flow and no incoming edges. */
   #sourceIds(): string[] {
-    const edges = flowEdges(this.#diagram.edges);
+    // Those of this moment: what joins later makes no source of what it reads from before it's there.
+    const edges = flowEdges(this.#diagram.edges).filter((e) => this.inRun(e.id));
     const targets = new Set(edges.map((e) => e.to));
     return this.#diagram.nodes.filter((n) => !targets.has(n.id) && edges.some((e) => e.from === n.id)).map((n) => n.id);
   }
@@ -1814,6 +1834,9 @@ export class LiveController {
     const run = this.runner;
     // A run that is over starts again. One whose script names it has to have it from the start.
     if (run && (run.state().done || this.#waiting().length || names(this.#sim!, added.joins))) return false;
+    // What the simulation sets for an autoscaled one may hold its autoscaler: that has to be so from the start.
+    const set = this.#sim?.setup?.props;
+    if (added.joins.nodes.some(({ id, props }) => set?.[id] && props?.autoscaling)) return false;
     // Added again by Redo, with what the Inputs say of it: a new run starts with that.
     if (added.joins.nodes.some(({ id }) => id in this.#inputs.props || id in this.#inputs.rates)) return false;
     this.#release?.();
@@ -1833,7 +1856,7 @@ export class LiveController {
       ...(!run && !full && this.#wayBack()),
     };
     try {
-      this.#mutate(op);
+      this.#execute(op);
     } catch (error) {
       if (error instanceof LifecycleBudgetError) return false;
       throw error;
@@ -1888,7 +1911,7 @@ export class LiveController {
     if (!JOINS || !this.#joins.length || this.#needsRestart || this.busy) return;
     const at = this.#joins.map((join) => join.key).lastIndexOf(this.#runKey(next));
     if (at < 0) return;
-    const { time, back } = this.#joins[at];
+    const { time, back, passed } = this.#joins[at];
     const extended = this.#trail.flatMap((e, i) => (isExtend(e) ? [i] : []))[at];
     // Still to come after a seek back: then nothing has to go back.
     const waits = !!this.runner && extended === undefined;
@@ -1905,6 +1928,8 @@ export class LiveController {
       this.#log = this.#log.filter((e) => e.seq < joined);
       this.checkpoints = before;
       this.#seek(time, true);
+      // The notes of that moment that were behind it then.
+      while (this.#continued(time) < passed && this.runner.state().waiting) this.resume();
       return "back";
     }
     back?.();

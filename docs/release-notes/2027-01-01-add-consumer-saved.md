@@ -12,6 +12,8 @@ Adding the first consumer of a topic or queue no longer starts a saved simulatio
 Your saved simulation stays as it is. Play it again, and the consumer is there from the start.
 
 **What still restarts the run:** every new component in a shared run, one that isn't the first reader, one that
-the simulation itself names, and one you add after the run has ended.
+the simulation itself names, an autoscaled one that it has settings for, and one you add after the run has ended.
+
+The lesson "Backlog and lag" now says what happens: the run goes on, and the jobs that piled up are worked through.
 
 How it works: [A component joins a run](../SIMULATION.md#a-component-joins-a-run).

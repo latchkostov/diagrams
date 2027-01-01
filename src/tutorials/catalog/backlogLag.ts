@@ -63,7 +63,7 @@ export const backlogLag: Tutorial = {
       id: "add-consumer",
       title: msg("tutorials.backlogLag.addTitle"),
       goal: msg("tutorials.backlogLag.addGoal"),
-      done: msg("tutorials.backlogLag.addDone"),
+      done: msg("tutorials.backlogLag.addDoneV2"),
       check: { kind: "edge", from: "queue", to: "worker" },
       targets: [{ testId: "trouble-add-consumer", tip: msg("tutorials.backlogLag.addGoal"), dim: false }],
       demo: [{ kind: "add", subject: "worker", stencil: "generic.service", after: "queue" }],
@@ -81,10 +81,10 @@ export const backlogLag: Tutorial = {
       },
       {
         title: msg("tutorials.backlogLag.progressTitle"),
-        goal: msg("tutorials.backlogLag.progressGoal"),
-        done: msg("tutorials.backlogLag.progressDone"),
+        goal: msg("tutorials.backlogLag.progressGoalV2"),
+        done: msg("tutorials.backlogLag.progressDoneV2"),
       },
     ),
   ],
-  finish: { text: msg("tutorials.backlogLag.finishV3") },
+  finish: { text: msg("tutorials.backlogLag.finishV4") },
 };

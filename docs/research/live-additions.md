@@ -51,6 +51,9 @@ The review made it smaller. Where a case isn't surely right, the run restarts:
 - **Undo needs no copy of the run.** It is a seek to a checkpoint from just before.
 - **Random designs found two mistakes** that reading didn't: a seek that stops at a note of that very moment lost the
   addition, and a drill report named the new consumer for what was lost before it was there.
+- **The review found three more**, all in what a replay works out again: who was a source when messages were injected, what
+  the simulation sets for the new component, and a setting that was cleared. The random designs have all three now. They
+  found a fourth: an autoscaled component was measured over the time before it joined.
 - **One addition waits at a time.** With the timeline before one, adding another restarts the run.
 
 ## The engine

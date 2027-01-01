@@ -10,6 +10,7 @@ import { mulberry32 } from "../sim/rng";
 import { line, node, savedWorld, whole, type SavedWorld } from "../test/additionWorlds";
 import { LiveController } from "./controller";
 import { replayLive } from "./deploy/replay";
+import autoscaling from "../examples/autoscaling-basics.json";
 import { emptyInputs } from "./playbackInputs";
 import { judge, plain } from "../test/storyJudge";
 import { tellStory } from "./storyFacts";
@@ -55,21 +56,29 @@ const play = (c: LiveController, until: number, told?: Map<number, string>) => {
     if (told && now(c) % 500 === 0) told.set(now(c), seen(c));
   }
 };
-/** What was seen, with the added one apart from the other callers of each fault. */
+/** What was seen, with those apart that the addition makes callers of each fault: itself, and the topic it reads. */
 const others = (state: string) => {
-  const named: boolean[] = [];
-  const parsed = JSON.parse(state, (key, value: unknown) => {
-    if (key !== "callers") return value;
-    named.push((value as string[]).includes("added"));
-    return (value as string[]).filter((id) => id !== "added");
-  }) as unknown[];
-  return { state: parsed, named };
+  const parsed = JSON.parse(state) as unknown[];
+  const drills = (parsed[4] ?? []) as { callers: string[]; startMs: number }[];
+  const apart = drills.map(({ callers, startMs }) => ({ callers, startMs }));
+  for (const drill of drills) drill.callers = drill.callers.filter((id) => id !== "added" && id !== "bus");
+  return { state: parsed, apart };
 };
-/** Up to the addition, and the addition: `add` is what makes it. */
-const addedAt = (w: SavedWorld, c: LiveController, add: (c: LiveController) => void, told?: Map<number, string>) => {
+/** Up to the addition, and the addition: `add` is what makes it. `inject`: what injects at all sources before that. */
+const addedAt = (
+  w: SavedWorld,
+  c: LiveController,
+  add: (c: LiveController) => void,
+  told?: Map<number, string>,
+  inject: (c: LiveController) => void = (c) => c.injectAtSources(10),
+) => {
   while (now(c) < w.at) {
     goOn(c);
+    if (now(c) === w.sources) inject(c);
     c.advance(100);
+    if (!told || now(c) >= w.at || now(c) % 500) continue;
+    goOn(c);
+    told.set(now(c), seen(c));
   }
   expect(c.runNow!.waiting).toBe(!!w.note);
   if (w.note === "after") goOn(c);
@@ -86,7 +95,7 @@ describe("a consumer that joins a saved simulation", () => {
     const said = worlds.map((w) => JSON.parse(w.said) as Record<string, unknown> & { kinds: string[] });
     for (const kind of ["node", "slow", "fail", "link", "boundary", "deploy", "props", "inject", "note"])
       expect(said.filter((w) => w.kinds.includes(kind)).length, kind).toBeGreaterThan(5);
-    for (const key of ["hot", "scales", "dead", "calls"])
+    for (const key of ["hot", "scales", "dead", "calls", "sources", "alone", "set", "edited"])
       expect(said.filter((w) => w[key]).length, key).toBeGreaterThan(3);
     for (const note of ["before", "after"]) expect(said.filter((w) => w.note === note).length).toBeGreaterThan(5);
     for (const steps of ["more", "burst", "steps"])
@@ -98,20 +107,31 @@ describe("a consumer that joins a saved simulation", () => {
     const until = w.at + 9000;
     const told = new Map<number, string>();
     const c = live(w.diagram, w.simulation);
-    while (now(c) < w.at - 500) play(c, now(c) + 500, told);
-    addedAt(w, c, join(w), told);
+    while (now(c) < w.at - 1500) play(c, now(c) + 500, told);
+    let sources: string[] = [];
+    addedAt(w, c, join(w), told, (c) => (sources = c.injectAtSources(10)));
+    expect(sources.includes("bus"), w.said).toBe(false);
     play(c, until, told);
 
     // Another way to the same run, which uses nothing of what adds one.
     const was = new Map<number, string>();
     const down = live(whole(w, { status: "down" }), w.simulation);
-    addedAt(w, down, (c) => c.setNodeStatus("added", "up"), was);
+    const same = (c: LiveController) => sources.forEach((id) => c.inject(id, 10));
+    addedAt(w, down, (c) => c.setNodeStatus("added", "up"), was, same);
     play(down, until, was);
     for (const [time, state] of was) {
+      // The other run has it from the start.
+      if (time < w.at) continue;
       const [ours, theirs] = [told.get(time)!, state].map(others);
       expect(ours.state, `${w.said} ${time}`).toEqual(theirs.state);
-      // One that was there, but down, is named for losses from before it was up. One that joined isn't.
-      ours.named.forEach((named, i) => named && expect(theirs.named[i]).toBe(true));
+      // One that was there, but down, is named for losses from before it was up, and so is the topic for those of its
+      // messages. One that joined isn't.
+      ours.apart.forEach(({ callers, startMs }, i) => {
+        const named = theirs.apart[i].callers;
+        expect(named).toEqual(expect.arrayContaining(callers));
+        if (startMs >= w.at) expect(callers, `${w.said} ${time}`).toEqual(named);
+        else if (!w.added.nodes[0].group) expect(callers.includes("bus")).toBe(named.includes("bus"));
+      });
     }
 
     // Played again from what the run was made of: reports, the story and fixes do that.
@@ -130,6 +150,8 @@ describe("a consumer that joins a saved simulation", () => {
     const random = mulberry32(w.seed);
     const moments = [w.at - 1000, w.at, w.at + 500, ...Array.from({ length: 4 }, () => 500 * Math.ceil(random() * 24))];
     for (const moment of moments) {
+      // Further back, and what was injected by hand is gone.
+      if (w.sources && moment <= w.sources) continue;
       if (random() < 0.4) c["checkpoints"] = [];
       c.seek(moment);
       goOn(c);
@@ -144,6 +166,25 @@ describe("a consumer that joins a saved simulation", () => {
       play(c, end);
       if (now(c) === end) same(end);
     }
+  });
+
+  it.each(worlds.filter((w) => w.edited))("joins with what its settings are by then ($seed)", (w) => {
+    const until = w.at + 6000;
+    const next: DiagramFile = {
+      ...whole(w),
+      nodes: [...w.diagram.nodes, ...w.added.nodes.map((n) => ({ ...n, props: w.edited!.props }))],
+    };
+    const c = live(w.diagram, w.simulation);
+    addedAt(w, c, join(w));
+    play(c, until);
+    c.seek(w.at - 500);
+    expect(["patched", "none"], w.said).toContain(c.updateDiagram(next));
+    c.seek(until);
+    goOn(c);
+    const other = live(w.diagram, w.simulation);
+    addedAt(w, other, (c) => expect(c.updateDiagram(next), w.said).toBe("joined"));
+    play(other, until);
+    expect(JSON.parse(seen(c)), w.said).toEqual(JSON.parse(seen(other)));
   });
 
   it.each(worlds.slice(0, 24))("is taken out by Undo, and then it was never there ($seed)", (w) => {
@@ -166,6 +207,7 @@ describe("a consumer that joins a saved simulation", () => {
     expect(c.updateDiagram(w.diagram)).toBe("back");
     play(c, until);
     const without = live(w.diagram, w.simulation);
+    addedAt(w, without, () => {});
     play(without, until);
     expect(JSON.parse(seen(c)), w.said).toEqual(JSON.parse(seen(without)));
   });
@@ -351,6 +393,177 @@ describe("a saved simulation that a consumer joined", () => {
     play(c, 9000);
     expect(c.updateDiagram(shop)).toBe("back");
     expect(now(c)).toBe(3000);
+  });
+
+  it("gives what was injected at the sources before it to those that were sources then", () => {
+    // A topic nothing leads to or from is no source, until something reads it.
+    const alone = { ...shop, edges: [line("src", "api", "sync")] };
+    const burst = {
+      ...sim,
+      traffic: [...sim.traffic, { id: "b", node: "bus", shape: { kind: "burst", count: 50, atMs: 3000, spreadMs: 0 } }],
+    } as Simulation;
+    const c = live(alone, burst);
+    play(c, 2000);
+    expect(c.injectAtSources(10)).toEqual(["src"]);
+    play(c, 7000);
+    expect(c.updateDiagram(whole({ diagram: alone, added }))).toBe("joined");
+    play(c, 12_000);
+    const at = seen(c);
+    expect(c.realSnapshot().nodes.worker.processed).toBe(50);
+    for (const checkpoints of [c["checkpoints"], []]) {
+      c["checkpoints"] = checkpoints;
+      c.seek(4000);
+      c.seek(12_000);
+      expect(c.realSnapshot().nodes.worker.processed).toBe(50);
+      expect(seen(c)).toBe(at);
+    }
+    // While it waits, it makes the topic no source either. Once it is there, it does.
+    c.seek(5000);
+    expect(c.injectAtSources(10)).toEqual(["src"]);
+    play(c, 8000);
+    expect(c.injectAtSources(10)).toEqual(["src", "bus"]);
+  });
+
+  it("has the settings the simulation gives it from the moment it joins", () => {
+    const slowed = {
+      ...sim,
+      setup: { props: { worker: { concurrency: 1, latencyMs: 500 } } },
+    } as unknown as Simulation;
+    const c = live(all, slowed);
+    play(c, 4000);
+    expect(c.updateDiagram(shop)).toBe("reloaded");
+    play(c, 5100);
+    expect(c.updateDiagram(all)).toBe("joined");
+    expect(c.effectiveProps("worker")).toMatchObject({ concurrency: 1, latencyMs: 500 });
+    play(c, 10_100);
+    const at = seen(c);
+    expect(c.realSnapshot().nodes.worker.processed).toBeLessThan(12);
+    c.seek(2000);
+    c.seek(10_100);
+    expect(seen(c)).toBe(at);
+  });
+
+  it("starts again with an autoscaled one that the simulation sets something for", () => {
+    const { props } = autoscaling.nodes.find((n) => n.id === "image-workers")!;
+    const scaled = (d: DiagramFile): DiagramFile => ({ ...d, planning: { revision: "p4-w4" } }) as DiagramFile;
+    const own = { ...added, nodes: [node("worker", "service.dotnet", props)] };
+    const next = whole({ diagram: scaled(shop), added: own });
+    const c = live(scaled(shop), { ...sim, setup: { props: { worker: { replicas: 3 } } } } as unknown as Simulation);
+    play(c, 5000);
+    expect(c.updateDiagram(next)).toBe("reloaded");
+    // What an input sets for one that joined already holds its autoscaler, also when the run is played again.
+    const later = live(scaled(shop), sim);
+    play(later, 5000);
+    expect(later.updateDiagram(next)).toBe("joined");
+    play(later, 8000);
+    // Measured each second from when it joined, and not over the time before that.
+    expect(later.snapshot().nodes.worker.fleet!.history.map(({ time }) => time)).toEqual([6000, 7000, 8000]);
+    later.setInputs({ ...emptyInputs(), props: { worker: { replicas: 3 } } });
+    play(later, 9000);
+    expect(later.snapshot().nodes.worker.fleet).toMatchObject({ desired: 3 });
+    later.seek(2000);
+    later.seek(9000);
+    expect(later.snapshot().nodes.worker.fleet).toMatchObject({ desired: 3, decision: { reason: "override" } });
+  });
+
+  it("joins without a setting that was cleared while it waited", () => {
+    const plainly = (props?: object) => ({
+      ...all,
+      nodes: [...shop.nodes, node("worker", "service.dotnet", props), ...all.nodes.slice(shop.nodes.length + 1)],
+    });
+    for (const cleared of [undefined, {}]) {
+      const c = live(shop, sim);
+      play(c, 5000);
+      expect(c.updateDiagram(plainly({ latencyMs: 1000 }))).toBe("joined");
+      play(c, 10_000);
+      c.seek(3000);
+      expect(c.updateDiagram(plainly(cleared))).toBe("patched");
+      c.seek(10_000);
+      const without = live(shop, sim);
+      play(without, 5000);
+      without.updateDiagram(plainly(cleared));
+      play(without, 10_000);
+      expect(seen(c)).toBe(seen(without));
+    }
+  });
+
+  it("takes nothing that is done to it or to its connections before it's there", () => {
+    const c = joined();
+    c.seek(5000);
+    const before = c.controlLog().length;
+    const everything = () => {
+      const edge = "bus-worker";
+      return [
+        c.setFault({ kind: "link", edge, cut: true }),
+        c.setFault({ kind: "link", edge: "worker-db", cut: true }),
+        c.setFault({ kind: "node", node: "worker", down: true }),
+        c.setFault({ kind: "slow", node: "worker", factor: 5 }),
+        c.setNodeStatus("worker", "paused"),
+        c.setNodeProps("worker", { replicas: 2 }),
+        c.inject("worker", 10),
+        c.sendOne("worker"),
+      ];
+    };
+    expect(everything().some(Boolean)).toBe(false);
+    expect(c.controlLog()).toHaveLength(before);
+    expect(c.getState().tweaks.size).toBe(0);
+    play(c, 20_000);
+    expect(seen(c)).toBe(seen(joined()));
+    const then = c.controlLog().length;
+    everything();
+    expect(c.controlLog()).toHaveLength(then + 8);
+    expect(c.snapshot().faults).toContainEqual(expect.objectContaining({ kind: "link", edge: "bus-worker" }));
+  });
+
+  it("is taken back behind a note of its moment that was passed, also after a seek over it", () => {
+    const noted = {
+      ...sim,
+      timeline: [
+        { atMs: 10_000, action: { do: "inject", node: "bus", count: 30 } },
+        { atMs: 10_000, action: { do: "note", text: "Look", pause: true } },
+        { atMs: 10_000, action: { do: "inject", node: "bus", count: 20 } },
+      ],
+    } as Simulation;
+    for (const from of [undefined, 5000]) {
+      const c = live(shop, noted);
+      // Over the note by a seek, or by hand.
+      if (from) c.seek(11_000);
+      c.seek(10_000);
+      goOn(c);
+      const before = seen(c);
+      expect(c.updateDiagram(all)).toBe("joined");
+      play(c, 15_000);
+      if (from) c.seek(from);
+      c.seek(14_000);
+      expect(c.updateDiagram(shop)).toBe("back");
+      expect(now(c)).toBe(10_000);
+      expect(c.runNow!.waiting).toBe(false);
+      expect(seen(c)).toBe(before);
+      play(c, 15_000);
+      const without = live(shop, noted);
+      play(without, 15_000);
+      expect(seen(c)).toBe(seen(without));
+    }
+  });
+
+  it("joins at a note in the very last moment of a run, and the run still has its story", () => {
+    const short = {
+      ...sim,
+      durationMs: 10_000,
+      traffic: [{ ...sim.traffic[0], shape: { kind: "constant", ratePerSec: 30, durationMs: 9000 } }],
+      timeline: [{ atMs: 10_000, action: { do: "note", text: "Look", pause: true } }],
+    } as Simulation;
+    const c = live(shop, short);
+    while (!c.runNow!.waiting) c.advance(100);
+    expect(now(c)).toBe(10_000);
+    expect(c.updateDiagram(all)).toBe("joined");
+    goOn(c);
+    c.advance(100);
+    expect(c.runNow!.done).toBe(true);
+    const context = c.verificationContext();
+    const story = tellStory(storyRequest(c)!);
+    expect(story).toContainEqual({ atMs: 10_000, kind: "join", node: "worker" });
+    expect(plain(story!).sort()).toEqual(judge(context, now(c)).sort());
   });
 
   it("is looked ahead into by slow motion, past the addition, and back exactly", () => {

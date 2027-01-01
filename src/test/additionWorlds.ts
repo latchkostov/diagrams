@@ -181,6 +181,10 @@ export interface SavedWorld extends World {
   simulation: Simulation;
   /** A note pauses the run at the moment of the addition. `after`: it is added once somebody went on. */
   note?: "before" | "after";
+  /** When messages are injected at all sources by hand, before the addition. */
+  sources?: number;
+  /** What the added one's settings become while the run is back before its moment. None: all of them are cleared. */
+  edited?: { props?: Record<string, unknown> };
 }
 
 /** The same designs in a saved simulation: load steps, faults, deployments, autoscaling, notes, before and after. */
@@ -284,13 +288,58 @@ export function savedWorld(seed: number): SavedWorld {
     ],
     ...(chance(0.3) && { multipliers: { traffic: 2, capacity: 2 } }),
   } as unknown as Simulation;
-  const kinds = [...new Set(timeline.map(({ action }) => (action.do === "fault" ? action.fault.kind : action.do)))];
+  // Drawn last, so that the designs are otherwise what they were.
+  const sources = chance(0.5) ? at - 1500 : undefined;
+  // A topic that is given messages by the script alone is a source once something reads it, and not before.
+  const alone = !scales && chance(0.35);
+  if (alone) {
+    diagram.edges = diagram.edges.filter((e) => e.id !== "api-bus" && e.from !== "bus");
+    simulation.timeline = timeline.filter((s) => !(s.action.do === "fault" && s.action.fault.kind === "link"));
+    simulation.traffic.push({
+      id: "alone",
+      node: "bus",
+      shape: { kind: "burst", count: 90, atMs: 1000, spreadMs: 200 },
+    });
+  }
+  const own = added.nodes[0].props as Record<string, unknown>;
+  // An autoscaled one that the simulation sets something for is there from the start: a restart.
+  const set = !own.autoscaling && chance(0.5);
+  if (set)
+    simulation.setup = {
+      props: { added: { concurrency: pick([1, 2]), latencyMs: 500, ...(chance(0.5) && { replicas: 3 }) } },
+    } as Simulation["setup"];
+  const { latencyMs: _, ...without } = own;
+  const edited = pick([
+    undefined,
+    // Clearing a scaling policy is a restart.
+    { props: scales ? without : undefined },
+    { props: without },
+    { props: { ...own, latencyMs: 700 } },
+  ]);
+  const kinds = [
+    ...new Set(
+      (simulation.timeline ?? []).map(({ action }) => (action.do === "fault" ? action.fault.kind : action.do)),
+    ),
+  ];
   return {
     ...world,
     diagram,
     added,
     simulation,
     note,
-    said: JSON.stringify({ ...JSON.parse(world.said), scales, zone, note, kinds, steps: simulation.traffic[1].id }),
+    sources,
+    edited,
+    said: JSON.stringify({
+      ...JSON.parse(world.said),
+      scales,
+      zone,
+      note,
+      sources: !!sources,
+      alone,
+      set,
+      edited: edited && JSON.stringify(edited),
+      kinds,
+      steps: simulation.traffic[1].id,
+    }),
   };
 }

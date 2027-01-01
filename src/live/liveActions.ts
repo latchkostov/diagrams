@@ -58,6 +58,8 @@ export function liveActions(host: LiveActionsHost, submenu: LiveSubmenus): Actio
   const c = host.controller;
   const guard = liveMutationGuard(host.slowMotionActive);
   const isNode = (id: string | undefined): id is string => !!id && !!c.snapshot().nodes[id];
+  /** A connection that waits for its moment (LiveController.joinOf) isn't there yet, as its component isn't. */
+  const isEdge = (id: string | undefined): id is string => !!id && c.inRun(id);
 
   const actions: Action[] = [
     {
@@ -112,7 +114,7 @@ export function liveActions(host: LiveActionsHost, submenu: LiveSubmenus): Actio
           ? isNode(ctx.nodeId)
           : ctx.target === "group"
             ? !!c.currentDiagram.groups?.some((g) => g.id === ctx.groupId)
-            : !!ctx.edgeId && canCutLink(c.currentDiagram, ctx.edgeId),
+            : isEdge(ctx.edgeId) && canCutLink(c.currentDiagram, ctx.edgeId),
       children: (ctx) => submenu(host, "fault", ctx),
     },
     {
@@ -133,7 +135,7 @@ export function liveActions(host: LiveActionsHost, submenu: LiveSubmenus): Actio
       label: (ctx) => (host.tracing() === ctx.edgeId ? t("liveSession.clearHighlight") : t("liveView.highlightPath")),
       icon: "route",
       order: 10,
-      when: (ctx) => !!ctx.edgeId,
+      when: (ctx) => isEdge(ctx.edgeId),
       run: (ctx) => host.trace(host.tracing() === ctx.edgeId ? null : ctx.edgeId!),
     },
     {

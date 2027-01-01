@@ -286,8 +286,7 @@ export function judge(context: VerificationContext, untilMs: number): string[] {
       lines.push(say(m.at, "boundary", g.id, now));
     }
     for (const { time, op } of context.controls)
-      if (op.kind === "extend" && time === m.at && time < untilMs)
-        for (const n of op.nodes) lines.push(say(m.at, "join", n.id));
+      if (op.kind === "extend" && time === m.at) for (const n of op.nodes) lines.push(say(m.at, "join", n.id));
     for (const n of d.nodes) {
       const now = m.status[n.id];
       if (!now) continue;

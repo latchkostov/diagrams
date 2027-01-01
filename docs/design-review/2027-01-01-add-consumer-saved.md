@@ -4,6 +4,8 @@
 - **A card that waits says so.** With the timeline before the addition, the component is drawn but isn't in the run. Without a
   word it would look broken. "Joins at 3.2 s" stands where its numbers will be, and uses the clock of the bar. Later its
   details have "Joined at 3.2 s".
+- **Nothing can be done to it before it's there.** Its menu has no faults then, nor have its connections: a cut that does
+  nothing would look broken, too.
 - **The next run has it from the start.** We say nothing about that: it is what the diagram shows, and what Play always did.
 
 ### UX review

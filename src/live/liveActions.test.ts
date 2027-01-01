@@ -20,6 +20,58 @@ const items = (rows: MenuNode[]): MenuItem[] =>
 
 const EXIT_SLOW_MOTION_HINT = "Exit slow motion (Esc) first";
 
+describe("live actions on what joins the run later", () => {
+  it("are there from its moment on, for the component and for its connections", () => {
+    const node = (id: string, stencil: string) => ({ id, stencil, label: id, x: 0, y: 0 });
+    const shop = {
+      format: "diagrams/v2",
+      title: "Shop",
+      nodes: [node("src", "client.user"), node("bus", "kafka.topic")],
+      edges: [{ id: "in", from: "src", to: "bus", kind: "async" }],
+    } as DiagramFile;
+    const controller = new LiveController(shop);
+    controller.selectSimulation({
+      id: "s",
+      title: "S",
+      durationMs: 20_000,
+      traffic: [{ id: "a", node: "src", shape: { kind: "constant", ratePerSec: 5, durationMs: 20_000 } }],
+    });
+    controller.seek(10_000);
+    const joined = controller.updateDiagram({
+      ...shop,
+      nodes: [...shop.nodes, node("worker", "service.dotnet")],
+      edges: [...shop.edges, { id: "out", from: "bus", to: "worker", kind: "async" }],
+    } as DiagramFile);
+    expect(joined).toBe("joined");
+    const registry = new ActionRegistry();
+    registry.register(
+      liveActions(
+        { controller, slowMotionActive: () => false, tracing: () => null, messageType: () => "Order" } as never,
+        liveSubmenus,
+      ),
+    );
+    const ids = (target: "node" | "edge", id: string) =>
+      items(
+        registry.build({
+          target,
+          [`${target}Id`]: id,
+          mode: "live",
+          surface: "menu",
+          selection: { nodeIds: [], edgeIds: [], groupIds: [] },
+          editor: {} as EditorApi,
+        } as ActionContext),
+      ).map((row) => row.id);
+    const then = [ids("node", "worker"), ids("edge", "out")];
+    expect(then[0]).toEqual(expect.arrayContaining(["sim.inject", "sim.kill", "sim.trace-next", "sim.slowmo-from"]));
+    expect(then[1]).toEqual(expect.arrayContaining(["sim.cut-link", "sim.trace"]));
+    controller.seek(5000);
+    expect([ids("node", "worker"), ids("edge", "out")]).toEqual([[], []]);
+    expect(ids("edge", "in")).toContain("sim.cut-link");
+    controller.seek(12_000);
+    expect([ids("node", "worker"), ids("edge", "out")]).toEqual(then);
+  });
+});
+
 describe("live action availability during slow motion", () => {
   it.each(["menu", "palette"] as const)(
     "disables engine changes with a hint on %s, preserving read-only actions",

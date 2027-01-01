@@ -57,6 +57,8 @@ export function createResources(
         : Math.max(1, Math.round(node.props.replicas * capacityMultiplier())),
       { concurrency: node.props.concurrency, syncMs: c ? controllerSyncMs(c) : undefined, partBudget: partBudget() },
     );
+    // One that joins a run is measured from then on, each second, as any other.
+    node.fleet.lastPublish = time();
     node.fleet.paused = node.status === "paused";
     resetController(node, node.fleet, c);
     if (node.fleet.paused) node.fleet.pausedAt = time();

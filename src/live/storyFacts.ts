@@ -6,7 +6,7 @@ import { faultTopology } from "../model/faultRuntime";
 import type { DiagramFile } from "../model/types";
 import { CallPaths } from "../sim/callPath";
 import { resolveNodeProps } from "../sim/defaults";
-import { playedDiagram } from "../sim/playedDiagram";
+import { playedDiagram, withoutJoined } from "../sim/playedDiagram";
 import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../sim/headless";
 import { dispatchReplayControl, type ReplayControl } from "../sim/replayControls";
 import { brokerRole, compileTopology, deadLetterRoutes } from "../sim/topology";
@@ -313,7 +313,13 @@ export function tellStory({ context, untilMs, mark }: StoryRequest): StoryMoment
   // What was done once the run had ended isn't part of it.
   const during = context.controls.filter(({ time }) => time < untilMs);
   const budget = { remaining: FOLLOW_LIMITS.messages };
-  const run = createHeadlessRun(diagram, simulation, budget, { ...context, controls: during }, calls);
+  const run = createHeadlessRun(
+    withoutJoined(diagram, context.controls),
+    simulation,
+    budget,
+    { ...context, controls: during },
+    calls,
+  );
   const { engine } = run;
   const faults = new Faults(run, context);
 
@@ -375,7 +381,7 @@ export function tellStory({ context, untilMs, mark }: StoryRequest): StoryMoment
   for (const { op } of later) replay(run, op);
   if (endMark(run.units.realSnapshot(), context) !== mark) return;
 
-  const joins = during.flatMap(({ time, op }) =>
+  const joins = context.controls.flatMap(({ time, op }) =>
     op.kind === "extend" ? op.nodes.map(({ id }) => ({ atMs: time, kind: "join" as const, node: id })) : [],
   );
   const moments = [...joins, ...faults.told, ...calls.told];

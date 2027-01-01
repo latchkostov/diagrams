@@ -5926,13 +5926,13 @@ const en = {
   "tutorials.rateLimit.quotaDone": "The quota now admits 10 requests per second from the 20-per-second partner.",
   "tutorials.backlogLag.addTitle": "Add a consumer",
   "tutorials.backlogLag.addGoal": "Wait for the Trouble callout, then click Add a consumer.",
-  "tutorials.backlogLag.addDone":
-    "The queue now has a connected consumer. Adding it restarts Live with the new topology.",
+  "tutorials.backlogLag.addDoneV2":
+    "The queue now has a connected consumer. It can work through what waits and what still arrives.",
   "tutorials.backlogLag.progressTitle": "Watch the consumer keep up",
-  "tutorials.backlogLag.progressGoal":
-    "Hover the new consumer and wait for Processed to reach 50. Jobs should stay nearly empty.",
-  "tutorials.backlogLag.progressDone":
-    "The new run proves the consumer keeps up; its counters start again after the topology change.",
+  "tutorials.backlogLag.progressGoalV2":
+    "Hover the new consumer and wait until its Processed is at least 50 and the queue’s backlog is 10 or less.",
+  "tutorials.backlogLag.progressDoneV2":
+    "The consumer works faster than jobs arrive, so the backlog stays small. Live goes on when a queue gets its first consumer, and keeps its counters. When it has to start again instead, it says so.",
   "tutorials.sharedApiQuotas.title": "Shared API quotas",
   "tutorials.sharedApiQuotas.summary": "Compare a shared token budget with an independent payment rate limit.",
   "tutorials.sharedApiQuotas.runTitle": "Run the launch burst",
@@ -6754,8 +6754,8 @@ const en = {
     "You bounded the API’s waiting queue; a fresh Shed delta showed excess work refused while accepted work continued. Ten waiting requests excludes work already in flight and does not promise zero failures.",
   "tutorials.healthChecks.finishV2":
     "You compared the same seeded outage with health checks off and on; surviving-zone work and bounded drops showed the routing effect. Remaining capacity still matters, and health checks do not replicate application state.",
-  "tutorials.backlogLag.finishV3":
-    "You added a consumer; a new run showed completed work and bounded backlog. Adding topology restarts Live, so this does not prove the old backlog drained.",
+  "tutorials.backlogLag.finishV4":
+    "You added a consumer and watched its work complete and the backlog stay small. If Live went on, it also drained the jobs that had piled up. If Live said that the simulation restarted, those were gone, and the run shows only that the consumer keeps up.",
   "tutorials.scaleOnBacklog.continueTitle": "Continue startup",
   "tutorials.scaleOnBacklog.continueGoal":
     "Press the narration’s Continue to let the worker finish starting. The next note will hold the Ready reading.",

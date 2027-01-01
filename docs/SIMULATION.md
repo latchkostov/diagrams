@@ -943,7 +943,10 @@ connections. It may call or send to what is there. `additionOf` (`src/sim/additi
 - **The addition stays when the timeline goes back.** What was done by hand later is cut off there, as always. The addition
   waits, and joins again at its time: in playback, in a seek, and when an input plays the run again. Until then its card
   says "Joins at 42.0 s", and no second consumer is offered.
-- **It joins with the settings it has by then**, as every other component has them in a run that is played again.
+- **It joins with the settings it has by then**, as every other component has them in a run that is played again. What the
+  saved simulation sets for it comes over them, the first time too.
+- **Before its moment nothing can be done to it**: no fault, injection or setting by hand, and no cut of its connections.
+  Messages injected at all sources go to those of that moment: a topic is no source before something reads it.
 - **A pausing note in the same moment** keeps its place before or after the addition.
 - **The run has a diagram that grows** (`SimulationRun.extend`): its drill report and the rates its caches expect include what
   joined. A fault's report names it only for what was lost after it joined.
@@ -951,7 +954,8 @@ connections. It may call or send to what is there. `additionOf` (`src/sim/additi
   forgotten.
 - **The saved simulation doesn't change.** The next run has the component from 0:00, as the diagram has.
 - It restarts when its run has ended, when another addition still waits, and when the script (traffic, timeline,
-  expectations, what it sets for connections) names the component, because then it has to be there from the start.
+  expectations, what it sets for connections) names the component, because then it has to be there from the start. So does
+  an autoscaled one that the simulation sets something for: that may hold its autoscaler from the start.
 
 Everything else that is added, removed or reconnected restarts the run: a source, a second reader, a component that only
 an existing service would call, one with a cache, and a connection drawn later. So does any addition in a
@@ -959,7 +963,8 @@ shared run. Live says why when it is a shared run, or a component that isn't a f
 
 `src/sim/additions.test.ts` compares a reader that joins with the same reader in the diagram from the start, down until
 that moment: every 10 ms, over random designs. `src/live/savedAdditions.test.ts` does it for saved simulations with load
-steps, faults, deployments, autoscaling and notes, and goes back and forth in them.
+steps, faults, deployments, autoscaling, notes, messages injected by hand, settings from the simulation and settings that
+change while the timeline is before the addition, and goes back and forth in them.
 
 ## Runner checkpoints and live scrubbing
 
