@@ -50,20 +50,24 @@ The October plan below this section is out of date. This table records where eac
 
 Also shipped and never on this roadmap: caching (#427–#445, #467), the tutorial curriculum (#398–#438), the workbench shell (#358, #359), connection shaping (#248–#283), message types (#247–#312), sampling accuracy (#226–#238), and security hardening (#244, #274, #440, #448).
 
-## Proposed: the next round · 2026-12-31
+## The next round, in order · 2026-12-31
 
-**Proposed, not decided.** The owner can accept, reorder or cut it. The [research](research/next-round-2027.md) has the
-reasons, a first version and the risks for each.
+The owner accepted this list in this order on 2026-12-31. The [research](research/next-round-2027.md) has the reasons, a
+first version and the risks for each.
 
-1. **Live moves on any diagram.** When nothing sends traffic, offer to add a source in one press.
-2. **What would help?** Replay an outage with one change at a time and show what each did. The owner should first confirm
-   that this is separate from the open decision on [Live's fix suggestions](backlog/2026-10-24-owner-decisions.md).
+1. **Live moves on any diagram.** In review: when nothing sends traffic, one press sends some.
+2. **What would help?** Being built: replay an outage with one change at a time and show what each did. It shows
+   measurements; Live's own fix suggestions stay separate.
 3. **How much can it take?** Raise the traffic in the simulation until the expectations fail.
 4. **On-call practice.** Challenges where you have to find the fault.
 5. **Drill sheet.** One page for a game day, made from an outage's results.
 6. **The story of a run.** What happened first and what came after, in a few lines.
 7. **Open a Mermaid sequence diagram.**
 8. **Hot keys.** One busy key fills one partition, and more readers don't help.
+9. **Add a consumer without restarting the run** ([what it takes](backlog/2026-12-31-add-consumer-restarts.md)).
+
+Beside it: [Live says what is happening now, and suggests the one fix it proved](backlog/2026-10-24-owner-decisions.md),
+and visitor analytics without cookies, which waits for the owner's approval.
 
 ## Features next, in order · 2026-12-25
 
@@ -152,14 +156,14 @@ Each item ships with a showcase example, a release note and a UX review, as befo
 9. **C4 multi-level views** ([research](research/c4-views.md)): the model, drill-down, editing across levels, roll-up and Structurizr and Mermaid export.
 10. **Collaboration C2 comments and C4 history.** Portable review comments that are stored in the file and work without a server are done, and so is a version history on this device.
 
-Known gaps to verify and fix along the way: whether adding a consumer still restarts the run; infrastructure imports don't mark inferred relations; the opening zoom drifts under load; and the [deadline planning](backlog/2026-10-19-deadline-cycle-planning.md) and [shared prefetch](backlog/2026-10-22-sampling-shared-prefetch-across-routes.md) accuracy gaps.
+Known gaps to verify and fix along the way: the opening zoom drifts under load; and the [deadline planning](backlog/2026-10-19-deadline-cycle-planning.md) and [shared prefetch](backlog/2026-10-22-sampling-shared-prefetch-across-routes.md) accuracy gaps.
 
 ## Waiting for the owner's decision · 2026-12-23
 
 - Accounts and invites (C3), and anything else that needs a server we run.
 - The import picker defaults, network batches 2–4 and vendor logo badges.
 - Diagrams-as-code and VS Code, GitHub or Notion integrations. The Confluence and Claude channels are live, so the next channel should come from their usage data.
-- The default for the [on-device model](backlog/2026-10-17-on-device-model.md) and the open [owner decisions](backlog/2026-10-24-owner-decisions.md).
+- The default for the [on-device model](backlog/2026-10-17-on-device-model.md).
 
 ## October 2026 plan
 

@@ -1,14 +1,25 @@
-## Owner decisions carried forward (2026-10-24)
+## Owner decisions, settled on 2026-12-31
 
-Six OPEN owner decisions. These are not implementation approvals or recommendations adopted by this triage. Repeated review findings about the same choice are consolidated here; do not count them again as engineering OPEN items. Checked against origin/master at `7b6e905130a9`.
+The six decisions carried forward on 2026-10-24 are made. The owner made the first two and left the rest to the coordinator.
 
-1. **Health semantics.** `src/live/hoverSummary.ts:53`: choose what Healthy / Needs attention means: current conditions over a named window, or cumulative incidents. The queue recommends moving cumulative failures to Outcomes and treating a small stable queue as normal, but the owner has not decided. Include the review case where failed requests can coexist with a healthy connection verdict. Decide window/reset semantics and queue criteria before rewriting those verdicts.
-2. **Fix-ladder contract and showcase.** `src/live/resilienceFixPlan.ts:72`: choose one proven contextual recommendation with replay evidence, or a visible teaching sequence. The queue recommends the former, with a public showcase that exposes a verified fix. Keep current verification refusal/quarantine behavior until this decision and its acceptance criteria are explicit.
-3. **Lesson length and authored summaries.** `src/live/runEndResult.ts:1`: choose an honest 60-second comparison with early what-to-watch narration, or a tightened timeline. Also decide whether specialized lesson summaries need explicit authored metadata or should become neutral measured outcomes on arbitrary diagrams (the remaining #225 item). Do not infer the answer from a diagram's topology. The approved pool-wait, role-guard and keyboard-outcome fixes are already in #234.
-4. **Processor caller sampling cap.** `src/sim/scale.ts:77`: keep or change the older `slots / 4` cap. It can lower the entire diagram's scale below the intended work budget; changing it moves sampled output goldens. Record the approved scale/accuracy/work contract before scheduling the engine change. The narrowed-probe caller outcome gap is a separate engineering item in the engine/sampling batch.
-5. **`skill-dist` distribution.** `docs/PARALLEL-WORK.md:56`: the task explicitly carries this owner decision, but the archived queue contains no concrete `skill-dist` proposal or acceptance criteria. Confirm the intended distribution boundary/source of truth before scheduling it. Existing unversioned commit tracking is already implemented (#220/#224); this triage does not reintroduce versions or select a separate distribution branch/repository.
-6. **Organization / merge queue.** `.github/workflows/ci.yml:1`: the task explicitly carries this owner decision, but the archived queue does not define the proposed organization move, queue policy, branch rules or cost constraints. Record those requirements and owner approval before changing repository settings or CI merge behavior. No organization, ruleset or merge settings were changed.
+### Still to build
 
-## Duplicate fragment consolidated
+1. **Health in Live: what is happening now** (`src/live/hoverSummary.ts`). Healthy and Needs attention look at the last few
+   seconds only. A small queue that doesn't grow is normal. Failures from earlier in the run stay listed under Outcomes
+   and no longer decide the verdict. A connection whose requests are failing now can't be called healthy.
+2. **Live's fixes: one proven fix** (`src/live/resilienceFixPlan.ts`). Live suggests the one change a replay showed to
+   work, with its result. If none is proven, it says so. A public example shows a verified fix.
 
-`2026-10-21-pr225-review-p2.md` is merged into decision 3. Its historical release-note pointer now names this file. Queue owner-decision sections dated 2026-10-23 are retained here without converting their recommendations into approved behavior. Code and line references are navigation anchors; no owner choice is marked DONE by this triage.
+### Settled, nothing to build
+
+3. **Length of lessons and their summaries.** Lessons keep their timelines: shortening one changes what it measures, and
+   people can already play faster or seek. A run's summary states what was measured (`src/live/runEndResult.ts`) and gets
+   no authored text, so it says the same on a lesson and on your own diagram.
+4. **The `slots / 4` cap on sampling** (`src/sim/scale.ts`) stays. It makes a dot stand for fewer requests where a caller
+   has few slots, which costs work and gains accuracy. Changing it would move every sampled result. Look at it again only
+   if a benchmark shows a real diagram that is too slow because of it.
+5. **`skill-dist`.** Not needed: `release/skill` is the branch the directory installs from, and a release raises the version
+   ([how](../PARALLEL-WORK.md#plugin-updates)).
+6. **Organization and merge queue.** Not now. GitHub's merge queue needs the repository to belong to an organization, and
+   moving it would touch the site's deployment, the plugin directory and every link to the repository. The jobs that can
+   run at once are what limits us, and a queue would add runs.

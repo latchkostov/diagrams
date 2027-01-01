@@ -1,6 +1,6 @@
-# Next round of features: proposal
+# Next round of features
 
-Written 2026-12-31 on master `e33befe5`, for the owner to accept, reorder or cut. Nothing here is decided. It follows the
+Written 2026-12-31 on master `e33befe5`, and accepted by the owner that day, in this order. It follows the
 list of 2026-12-25 in the [roadmap](../ROADMAP.md), whose last item is in review (#572).
 
 **In short.** The app is strong once a system runs. It is weakest just before that, and just after something breaks.
