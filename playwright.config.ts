@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 import { E2E_PROFILES, requiredProfiles, type E2EProfileName } from "./scripts/e2e-profiles.mjs";
 import { chromiumLaunchArgs } from "./scripts/e2e-chromium";
+import { collecting } from "./scripts/e2e-map/mark.mjs";
+import { collectE2eMap } from "./scripts/e2e-map/collect.mjs";
 import { slowmoDiagnosticEnabled, SLOWMO_DIAGNOSTIC_GREP } from "./tests/e2e/slowmo-diagnostic";
 
 /**
@@ -34,6 +36,7 @@ import { slowmoDiagnosticEnabled, SLOWMO_DIAGNOSTIC_GREP } from "./tests/e2e/slo
  * It avoids unused dev/preview servers and their watchers scanning accumulated trace/export HTML.
  * E2E_GATE=1 forbids focused tests and disables reuse for every webServer, including explicit ports.
  */
+if (collecting()) collectE2eMap();
 const CI = !!process.env.CI;
 // A verification stamp must describe this checkout: every server must be ours.
 const GATE = process.env.E2E_GATE === "1";

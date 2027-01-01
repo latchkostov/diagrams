@@ -19,6 +19,7 @@ import { lazySurfaceHmr } from "./scripts/lazy-surface-hmr";
 import { panZoomTransitions } from "./scripts/pan-zoom-transitions";
 import { reactFlowBuild } from "./scripts/react-flow-build";
 import { preloadLists } from "./scripts/preload-lists";
+import { e2eMapPlugin } from "./scripts/e2e-map/plugin.mjs";
 import { catalog } from "./src/stencils/catalog";
 
 /**
@@ -219,7 +220,7 @@ const messageLuckInWorkers = (): Plugin => {
 const canvas = canvasChunks();
 const preload = preloadLists();
 // The Interactive HTML export's template: its own single-file build, emitted beside the app.
-const viewer = interactiveViewer(() => [noPrivateExamples()]);
+const viewer = interactiveViewer(() => [noPrivateExamples(), ...e2eMapPlugin()]);
 
 export default defineConfig({
   // Relative base so the build can be served from any sub-path (e.g. latchkostov.com/tools/diagrams/).
@@ -239,6 +240,8 @@ export default defineConfig({
     ...(process.env.VITEST || process.env.E2E_GATE === "1" ? [publicExamplesOnly()] : []),
     // Messages inlined where they're used, each language a lazy catalog (src/i18n, docs/I18N.md).
     i18n(),
+    // Only while the nightly run records which spec runs which function (scripts/e2e-map).
+    ...e2eMapPlugin(),
     staticPages(),
     exampleMetadataPlugin(),
     schemaAssets(),
@@ -276,7 +279,7 @@ export default defineConfig({
     // Source names only serve Node-side generated surface tests, not the browser's runtime policies.
     __LAZY_SURFACE_METADATA__: JSON.stringify(!!process.env.VITEST),
   },
-  worker: { plugins: () => [messageLuckInWorkers()] },
+  worker: { plugins: () => [messageLuckInWorkers(), ...e2eMapPlugin()] },
   build: {
     modulePreload: { resolveDependencies: preload.resolveDependencies },
     // Icons are many small SVGs; serving them as cached files keeps them out of the main JS chunk.
