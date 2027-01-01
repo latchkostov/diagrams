@@ -1,8 +1,7 @@
 # E2E CI setup and measurements
 
-The required checks keep their names: `E2E 1/6` through `E2E 6/6`,
-`Types, lint, unit, build`, and `CI`. No merge-tool configuration change is needed.
-`Build E2E variants` is an additional prerequisite covered by the existing `CI` aggregate.
+The required check is `CI`; `Types, lint, unit, build` and `E2E n/total` feed it. How many E2E shards run depends on
+the chosen spec files ([Which tests a pull request runs](../../docs/QUALITY.md#which-tests-a-pull-request-runs)).
 
 CI builds the e2e and preview variants once, plus the internal/locked variants when
 their spec files are selected. The same-run `e2e-builds` artifact contains only those
@@ -27,7 +26,7 @@ production artifact before starting its preview server.
 
 ## Refresh duration estimates
 
-Download all six `e2e-durations-*` artifacts from a successful, representative CI run
+Download every `e2e-durations-*` artifact from a successful CI run of the whole suite
 of the current suite. Refresh explicitly and review the committed map:
 
 ```sh
@@ -50,12 +49,12 @@ Record a baseline on the PR before changing the shard setup, then an optimized r
 on the same PR. Download the jobs API responses after the runs finish:
 
 ```sh
-gh api repos/latchkostov/diagrams/actions/runs/<before-id>/jobs > tests/.output/before-jobs.json
-gh api repos/latchkostov/diagrams/actions/runs/<after-id>/jobs > tests/.output/after-jobs.json
+gh api "repos/latchkostov/diagrams/actions/runs/<before-id>/jobs?per_page=100" > tests/.output/before-jobs.json
+gh api "repos/latchkostov/diagrams/actions/runs/<after-id>/jobs?per_page=100" > tests/.output/after-jobs.json
 node scripts/ci/e2e-timings.mjs tests/.output/before-jobs.json tests/.output/after-jobs.json
 ```
 
-The table reports all six shard job durations, the elapsed E2E path after change
+The table reports the longest shard, the elapsed E2E path after change
 detection (including the producer and runner queues), and the overall path from
 the first job start to completion of the `CI` aggregate. It refuses incomplete or
 failed runs. Include both run links and any observed queue delay when reporting

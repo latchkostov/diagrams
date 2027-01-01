@@ -144,8 +144,9 @@ specs occur. Shards keep auto workers and zero retries, and never write verifica
 including `--shard 1/1`.
 
 `pnpm gate quick [spec...]` runs static checks, Vitest tests related to files changed since
-the merge-base with origin/master, and only the explicit or changed E2E specs on production
-builds. It warns if origin/master is ahead. `--only unit,e2e` selects categories and includes
+the merge-base with origin/master, and E2E specs on production builds: the explicit ones, or without any the
+ones [CI would choose](#which-tests-a-pull-request-runs). That is often hours on one machine, so it runs the changed
+specs and then the closest others, about ten minutes on two workers, and says how many it leaves to CI. It warns if origin/master is ahead. `--only unit,e2e` selects categories and includes
 their build dependencies. `--repeat N` repeats the entire E2E invocation back to back.
 Explicit `.test.ts` / `.test.tsx` arguments select only those Vitest files instead of related tests
 and are excluded from E2E arguments. Reviewers use explicit files with `--only unit --workers 1
@@ -306,13 +307,11 @@ build that bundles the test storage provider, so `pnpm build` on CI proves produ
 `.github/workflows/ci.yml` (all jobs start together unless noted):
 
 - Runs on master pushes, `ci/**` pushes (platform trials without opening a PR), and pull requests.
-- **Detect changes:** reads the changed files through the GitHub API (no checkout). It skips the e2e
-  matrix when a pull request or push touches only `docs/**`, `*.md` or `LICENSE`, and on a push to
-  `master` whose tree a pull request run already passed (a squash merge of a PR tested against the current
-  `master`). If `master` moved in between, the tree differs and everything runs.
+- **Detect changes:** decides which browser tests run ([below](#which-tests-a-pull-request-runs)) and writes the
+  choice, with a reason for each spec file, to the job summary.
 - **Types, lint, unit, build:** `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:coverage`, `pnpm build`
   (with the test-hook and private-example guards), then `pnpm size`. Runs on every event, beside e2e.
-- **E2E 1/6 … 6/6** (after Detect changes): the Playwright suite in six shards of whole spec files, three
+- **E2E 1/n … n/n** (after Detect changes): the chosen spec files in up to 18 shards (8 on `master`), three
   workers each (the runners have 4 vCPUs). The local action `.github/actions/e2e` (shared with the nightly
   workflow, so both test the same setup) builds the e2e and production bundles while apt installs Chromium's
   system libraries (on cache hits and misses), then runs the shard with `E2E_PREBUILT=1`. The pnpm store
@@ -327,10 +326,45 @@ build that bundles the test storage provider, so `pnpm build` on CI proves produ
   Update the goldens with `pnpm parity:update` when a change means to alter output.
 - **Self-host image and chart:** the root and subpath Docker smoke tests, Caddy validation, `helm lint`
   and an ingress/TLS chart render. Uses the same cached Chromium as the e2e shards.
-- **CI:** the one check to require for merging. It passes when every job that had to run passed; a
-  skipped e2e matrix counts as passed. On a passing pull request run it uploads a
-  `ci-tested-tree-<tree>` marker. A later run on exactly the same tree looks it up and skips the matrix: the
-  merge's push run, or a stacked branch that already contained the pull request below it. Everything else still runs.
+- **CI:** the one check to require for merging. It passes when every job that had to run passed. Skipped browser
+  tests count only when Detect changes finished and said why; if the choice failed or was cancelled, CI fails.
+- **Report a broken master** (pushes to `master` only): opens the one issue labelled `master-failure`, or updates it,
+  with the failed tests and the commits since the last green run.
+
+Unit tests run in five shards of whole files plus two for cache agreement, and heavy tests in four, dealt out by
+`tests/unit-timings.json` (`scripts/ci/balanced-sequencer.mjs`, which also says how to refresh it).
+
+### Which tests a pull request runs
+
+Types, lint, format, unit and heavy tests, the build, size limits, parity and self-hosting always run. Browser tests
+are chosen by `scripts/ci/e2e-select.mjs`:
+
+| Change                                                                                                           | Browser tests                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Documentation only                                                                                               | None                                                                                                    |
+| The lockfile, build config (and what it imports), test setup, shared fixtures, the workflow or the choice itself | All                                                                                                     |
+| Anything the map knows nothing about, no map, or one older than four days                                        | All                                                                                                     |
+| The label `full-ci` on the pull request                                                                          | All                                                                                                     |
+| Anything else                                                                                                    | Every spec file that reaches the change, every spec file the pull request edits, and a fixed set of ten |
+
+"Reaches" comes from a map the nightly run makes (`scripts/e2e-map`): a build in which every function reports the first
+time it runs, so the map knows which spec files run which function, in pages, frames, workers and exported files.
+A changed line counts for the function it is in. A changed constant counts for the functions that read it, a message
+for the code that shows it, and a style rule for the code that uses its class. A spec file also counts when it, or a
+helper it uses, imports or reads a changed file. Specs the map hasn't seen always run.
+
+Most features here touch code that nearly every screen runs, so most pull requests still run most of the suite. On 54
+merged changes of December 24 to 31, 37 ran everything and the other 16 with code ran three quarters of it on average.
+A cap on the number of specs was tried against the failures of December 12 to 31 and rejected: at a third of the suite
+it would have hidden two in five failing spec files. The speed comes from more, smaller jobs.
+
+What a pull request can miss: a spec that reaches the change only in a way the map didn't see (a path no test took that
+night, or a link added since), and failures that depend on timing. The run on `master` finds those. It runs the whole
+suite after every push, without blocking anybody, unless the same tree already passed it in full. Only such a full pass
+leaves a `ci-tested-tree-<tree>` marker; a run of chosen tests never does. A push that arrives while `master` is being
+tested waits, and replaces one already waiting, so the newest is always tested.
+
+`node scripts/ci/e2e-select-cli.mjs` prints the choice for a checkout.
 
 Shards are balanced by measured time, not by test count. `scripts/e2e-shard.mjs` deals the spec files out
 longest first, each to the least loaded shard, using the seconds per file in `tests/e2e-timings.json`.
@@ -388,7 +422,7 @@ and show mean/max against the budget. The latest complete successful shard set a
 comparison, searching earlier attempts when a later rerun is partial and naming the selected attempt.
 Measurements from different attempts are never combined into a complete set. Historical means can
 hide drift after infrastructure changes. If a shard exceeds 125% of
-that run's mean, refresh the existing duration map from **that one run's** six `e2e-durations-*` artifacts
+that run's mean, refresh the existing duration map from **that one run's** `e2e-durations-*` artifacts
 using the updater above. Review the projected plan, then measure actual CI wall time after pushing.
 
 A newer push to the same branch cancels the running workflow. `CI=true` selects three Playwright
@@ -422,6 +456,10 @@ seed batches, each with a 20-minute
 test deadline inside a 30-minute job. All matrices keep `fail-fast: false`. Every dispatch keeps its
 own run without a workflow concurrency group that could replace a pending run.
 [Cancellation evidence and budget rationale](release-notes/2026-10-27-nightly-job-results.md).
+
+- **Browser test map** (a build, ten shards and a merge): which spec file runs which function, for pull requests
+  ([above](#which-tests-a-pull-request-runs)). These runs prove nothing about the app and never open the issue; while
+  they fail, pull requests use the last map, and after four days run everything.
 
 When any of them fails, **Report failure** opens an issue labelled `nightly-failure` (creating the label
 if needed), or, when one is already open, replaces its body and comments on it. The body lists each failed

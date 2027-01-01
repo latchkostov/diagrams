@@ -19,6 +19,8 @@ owner's working reference and stay on this machine.
 ## Commands
 
 - Default per branch: `pnpm gate quick [spec...] --max-wait 1`, targeted specs, then push; PR CI is the full gate.
+  A PR runs the browser tests that reach its change; label it `full-ci` for a risky change. Every push to master runs
+  the whole suite, and a failure there opens an issue labelled `master-failure`.
   For timing-sensitive UI, also run affected specs and neighbours under load (`--linux --repeat 5 --workers N`).
   `pnpm gate full [--linux] --max-wait 1` remains optional for flake hunts, red CI, or extra pre-push confidence;
   it requires a clean commit. Do not queue full gates by default. See `docs/QUALITY.md`.
