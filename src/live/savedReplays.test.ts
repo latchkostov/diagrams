@@ -153,6 +153,8 @@ describe("a run that the timeline goes back and forth in", () => {
         if (what === "undo") {
           if (!c.hasJoins || random() < 0.5) continue;
           const waits = clock < w.at;
+          // As when they were too big to keep, or an input changed and was reset.
+          if (random() < 0.3) c["checkpoints"] = [];
           expect(c.updateDiagram(w.diagram), said.join("\n")).toBe(waits ? "none" : "back");
           goOn(c);
           said.push(`${clock} undo`);
@@ -173,7 +175,7 @@ describe("a run that the timeline goes back and forth in", () => {
           const reached = joining && !c.hasJoins ? now(c) : last;
           const to = Math.min(reached, 100 * Math.floor((random() * last) / 100));
           if (to === w.at) continue;
-          if (to < now(c) && random() < 0.3) c["checkpoints"] = [];
+          if (random() < 0.3) c["checkpoints"] = [];
           const before = on();
           const from = now(c);
           c.seek(to);
