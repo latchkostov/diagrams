@@ -5,10 +5,12 @@ import { cacheFixture } from "../lab/cacheFixture";
 import { fallbackFixture } from "../lab/fallbackFixture";
 import type { CacheTable } from "../model/caching";
 import type { DiagramFile } from "../model/types";
+import { watchCheckpoints } from "../test/checkpointProbe";
 import { propertyRuns, propertyTimeout } from "../test/fastCheck";
 import { lossesFromTraces, wholeJourneys } from "../test/lossOracle";
 import { recoveryWorkMs } from "../test/resilienceRecovery";
 import { arbResilienceDiagram } from "../test/resilienceScenarios";
+import { assertCacheInvariants } from "./cacheInvariants";
 import { createEngine, observeEngineEvents } from "./engine";
 import "./cache/cacheRuntime";
 import { assertResilienceInvariants } from "./resilienceInvariants";
@@ -317,14 +319,7 @@ it("a shared fetch costs nothing when every reader was answered, and its readers
         back: fc.constantFrom(undefined, "plain" as const, "fallback" as const),
       }),
       (aside, covered, latencyMs, deadlineMs, scale, transitions, extras) => {
-        const { d, origin } = sharedReaders(
-          aside,
-          covered,
-          latencyMs,
-          // A reader waiting on another's fetch has no timeout of its own, so a fetch that waits for itself needs one.
-          aside && extras.back ? (deadlineMs ?? 150) : deadlineMs,
-          extras,
-        );
+        const { d, origin } = sharedReaders(aside, covered, latencyMs, deadlineMs, extras);
         const run = (diagram: DiagramFile) => {
           const e = engine(diagram, scale, 1000);
           const targets = [origin, "reader0", "cache", aside && extras.second ? "origin2" : origin];
@@ -338,18 +333,27 @@ it("a shared fetch costs nothing when every reader was answered, and its readers
           };
           e.setFault({ kind: "purge", node: "cache" });
           play(transitions.slice(0, transitions.length >> 1));
-          const cp = e.checkpoint();
-          const finish = () => {
-            play(transitions.slice(transitions.length >> 1));
-            for (const id of targets) e.setNodeStatus(id, "up");
-            for (let i = 0; i < 60 && e.metrics().inSystem; i++) e.step(1000);
-            return e.snapshot();
-          };
-          const first = finish();
-          expect(first.inSystem).toBe(0);
-          e.restore(cp);
-          expect(finish()).toEqual(first);
-          return first;
+          const watch = watchCheckpoints();
+          try {
+            const cp = e.checkpoint();
+            const cache = watch.sources[0][0].get("cache")!.cache!;
+            assertCacheInvariants(cache);
+            const finish = () => {
+              play(transitions.slice(transitions.length >> 1));
+              for (const id of targets) e.setNodeStatus(id, "up");
+              for (let i = 0; i < 60 && e.metrics().inSystem; i++) e.step(1000);
+              return e.snapshot();
+            };
+            const first = finish();
+            expect(first.inSystem).toBe(0);
+            assertCacheInvariants(cache, true);
+            e.restore(cp);
+            expect(finish()).toEqual(first);
+            assertCacheInvariants(watch.copies[0][0].get("cache")!.cache!, true);
+            return first;
+          } finally {
+            watch.stop();
+          }
         };
         const s = run(d);
         const raw = Object.values(s.events).filter((event) => event.kind === "drop").length;
@@ -375,6 +379,74 @@ it("a shared fetch costs nothing when every reader was answered, and its readers
     { numRuns: propertyRuns(200) },
   );
   expect(Math.min(spared, lost)).toBeGreaterThan(5);
+});
+
+it("two paused calls replay overlapping cache replies and partial refusals at scale 10", () => {
+  fc.assert(
+    fc.property(
+      fc.boolean(),
+      fc.boolean(),
+      fc.integer({ min: 1, max: 8 }),
+      fc.integer({ min: 20, max: 60 }),
+      fc.integer({ min: 1100, max: 1500 }),
+      (warm, resumes, limit, slow, ticks) => {
+        const d = cacheAsideFixture();
+        d.nodes[2].props!.cache = { rules: [], default: { ttlMs: 60000, keys: 1, coalesce: true } };
+        const policy = { wait: "non-blocking", replyMs: 20 };
+        d.edges[1].props!.caller = policy;
+        d.edges[2].props!.caller = { ...policy, onMiss: "lookup", deadlineMs: 150 };
+        d.nodes.push({
+          ...d.nodes[1],
+          id: "backend",
+          props: { concurrency: 1, jitter: 0, latencyMs: 100, queue: { limit } },
+        });
+        d.edges.push({
+          id: "side",
+          from: "service",
+          to: "backend",
+          kind: "sync",
+          props: { networkDelayMs: 50, caller: { ...policy, fallback: {} } },
+        });
+        const e = engine(d, 10, 5000);
+        e.setFault({ kind: "purge", node: "cache", mode: "hard" });
+        if (warm) {
+          e.inject("source", 1);
+          e.step(3000);
+        }
+        // An older slow lookup arrives after its sibling's hit or failed origin fetch.
+        e.setNodeProps("cache", { latencyMs: slow * 10 });
+        e.inject("source", 1);
+        e.step(30);
+        e.setNodeProps("cache", { latencyMs: 10 });
+        e.setNodeStatus("database", "paused");
+        e.inject("source", 1);
+        e.step(50);
+        e.setNodeStatus("service", "paused");
+        e.step(ticks * 10);
+        e.setNodeStatus("database", "up");
+        e.step(1500);
+        const token = e.checkpoint();
+        const finish = () => {
+          e.setNodeStatus("service", resumes ? "up" : "down");
+          e.step(3000);
+          return realSnapshot(e.snapshot());
+        };
+        const result = finish();
+        expect(result.inSystem).toBe(0);
+        const side = result.edges.side.calls!;
+        expect(side.failed).toBeGreaterThan(0);
+        expect((side.fallback ?? 0) + (side.unanswered ?? 0)).toBeCloseTo(side.failed, 6);
+        const { cache, service } = result.nodes;
+        expect(service.failed + service.processed).toBeCloseTo(warm ? 30 : 20, 6);
+        expect(cache.cache!.fetches).toBe(!warm && resumes ? 2 : 1);
+        expect(cache.cacheDetails!.window!.fetches).toBe(!warm && resumes ? 1 : 0);
+        expect(cache.cache!.fills).toBe(warm || resumes ? 1 : 0);
+        e.restore(token);
+        expect(finish()).toEqual(result);
+      },
+    ),
+    { numRuns: propertyRuns(100) },
+  );
 });
 
 const settings = fc.record({
@@ -429,7 +501,7 @@ it("readers with different fallbacks lose exactly what their own requests left u
           if (above) caller(`in${i}`).fallback = {};
           requests[i].forEach((id, k) => {
             Object.assign(caller(id), {
-              deadlineMs: aside && back ? (deadlineMs ?? 150) : deadlineMs,
+              deadlineMs,
               ...(covered[k] ? { fallback: {} } : {}),
               ...(aside ? { retry } : {}),
             });
@@ -596,13 +668,14 @@ const refusals = (e: SimEngine) =>
     const at = (node: string, ...kinds: string[]) => steps.filter((s) => s.node === node && kinds.includes(s.kind));
     return {
       done: at("page", "done").length > 0,
+      replyAt: at("reviews", "done").length ? at("reviews", "send").at(-1)?.until : undefined,
       refused: at("reviews", "reject").length + at("page", "end").filter((s) => s.reason === "breaker open").length,
       answered: at("page", "fallback").length,
     };
   });
 
 it("the refused part of a cohort is answered once, by a caller that runs, and only if it completes the rest", () => {
-  const seen = { resumed: 0, failed: 0, shedCompletedDown: 0, probedCompletedDown: 0 };
+  const seen = { resumed: 0, failed: 0, shedReplied: 0, probeHeld: 0 };
   fc.assert(
     fc.property(
       fc.constantFrom(2, 4, 10, 50),
@@ -636,8 +709,18 @@ it("the refused part of a cohort is answered once, by a caller that runs, and on
         e.setNodeStatus("reviews", "up");
         const before = read().edges.call.calls!;
         e.step(ticks * 10);
-        expect(read().edges.call.calls!.fallback).toBe(before.fallback);
-        const held = refusals(e).some((v) => v.refused > v.answered);
+        const paused = read();
+        expect(paused.edges.call.calls!.fallback).toBe(before.fallback);
+        if (probes && paused.edges.call.calls!.failed && ticks > 40) {
+          // Pausing holds a due retry and defers any new retry decision.
+          expect(paused.edges.call.calls!).toMatchObject({
+            retried: before.retried,
+            backingOff: before.backingOff,
+            failed: scale,
+          });
+          seen.probeHeld++;
+        }
+        const held = refusals(e).filter((v) => v.refused > v.answered);
         e.setNodeStatus("page", resumes ? "up" : "down");
         for (let i = 0; i < 100 && e.metrics().inSystem; i++) e.step(1000);
         const s = read();
@@ -655,11 +738,16 @@ it("the refused part of a cohort is answered once, by a caller that runs, and on
           expect(degraded).toBeCloseTo(fallback, 6);
         }
         if (resumes) expect(unanswered).toBe(0);
-        if (!held) return;
+        else {
+          expect(s.nodes.page.processed).toBe(paused.nodes.page.processed);
+          expect(fallback).toBe(before.fallback);
+        }
+        if (!held.length) return;
         if (resumes) seen.resumed++;
-        else if (!visited.some((v) => v.done && v.refused)) seen.failed++;
-        else if (probes) seen.probedCompletedDown++;
-        else seen.shedCompletedDown++;
+        else if (blocking && held.some((v) => v.replyAt !== undefined && v.replyAt <= paused.time)) {
+          // Even a successful reply during the pause cannot complete the visit after shutdown.
+          seen.shedReplied++;
+        } else seen.failed++;
       },
     ),
     { numRuns: propertyRuns(1500) },

@@ -160,23 +160,14 @@ export function createFallbacks(
     },
     function cancelFallback(call: Call, edge: Edge): void {
       const branch = call.branches.get(edge.id)!;
+      const held = branch.received;
+      if (held) branch.received = undefined;
+      if (held?.failedDots !== undefined) unanswered(edge, held.failedDots, held.timeout ? "deadline" : "error");
       if (branch.fallbackEvent === undefined) return;
-      const event = removeDue(logical(), branch.fallbackEvent, logicalIndices())!;
+      const event = held ?? removeDue(logical(), branch.fallbackEvent, logicalIndices())!;
       unanswered(edge, branch.fallbackDots, event.fallback!);
       branch.fallbackEvent = branch.fallbackDots = undefined;
       branch.state = "failed";
-    },
-    /** An answer due while its caller is paused waits, still cancellable, until the caller resumes. */
-    function pauseFallback(event: Logical): void {
-      schedule({ ...event, end: Infinity });
-    },
-    function resumeFallbacks(call: Call): void {
-      settleParts(call, call.attempt.outcome?.ok !== false);
-      for (const { fallbackEvent } of call.branches.values()) {
-        const index = fallbackEvent === undefined ? undefined : logicalIndices().get(fallbackEvent);
-        if (index === undefined || logical()[index].end !== Infinity) continue;
-        schedule({ ...removeDue(logical(), fallbackEvent!, logicalIndices())!, end: time() });
-      }
     },
     settleParts,
     /** The cover a request goes out under: its caller's own if the request has a fallback. */

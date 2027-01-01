@@ -39,7 +39,7 @@ it("a saturated non-blocking caller preserves master's local-work throughput at 
   expect(Math.abs(sampled - 180)).toBeLessThanOrEqual(tolerance);
 });
 
-it.each([1, 10])("pause → reply → down fails an unexecuted continuation, preserving the join (scale %s)", (scale) => {
+it.each([1, 10])("pause → reply → down discards an unread reply and fails the caller once (scale %s)", (scale) => {
   const d = waitingFixture();
   d.edges[0].kind = "sync";
   d.edges[0].props = { travelMs: 10, networkDelayMs: 10 };
@@ -59,15 +59,15 @@ it.each([1, 10])("pause → reply → down fails an unexecuted continuation, pre
   e.step(50);
   e.setNodeStatus("caller", "paused");
   e.step(300);
-  expect([...outcomes.values()].map((o) => o.ok)).toEqual([true]);
-  const joined = [...outcomes.values()][0];
+  expect(e.snapshot().nodes.partner.processed).toBe(1);
+  expect(outcomes.size).toBe(0);
   e.setNodeStatus("caller", "down");
   e.step(2000);
   expect(e.snapshot().nodes.caller).toMatchObject({ processed: 0, failed: 1 });
   expect(e.snapshot().nodes.result.processed).toBe(0);
   expect(e.snapshot().edges.input.calls?.failed).toBe(1);
   expect(e.snapshot().inSystem).toBe(0);
-  expect([...outcomes.values()]).toEqual([joined, { ok: false, code: undefined, at: 350 }]);
+  expect([...outcomes.values()]).toEqual([{ ok: false, code: undefined, at: 350 }]);
 });
 
 it("managed admission rejections commit a failed outcome without becoming processing failures", () => {
@@ -255,7 +255,7 @@ it.each(["down", "drain", "outage"])("%s after answer only releases the answered
   expect(state().partBudget.used).toBe(0);
 });
 
-it("a reply decided while paused commits once on resume, even if down follows", () => {
+it("a reply received while paused commits once on resume, even if down follows", () => {
   const { engine } = answered();
   engine.reset();
   engine.inject("source", 1);

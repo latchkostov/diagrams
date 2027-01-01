@@ -79,8 +79,7 @@ it.each([1, 3, 10])(
     const expiresAt = branch.end;
     engine.setNodeStatus("caller", "paused");
     engine.step(1000);
-    expect(outcomes.length).toBeGreaterThan(0);
-    expect(outcomes.every((outcome) => !outcome.ok && outcome.at === expiresAt)).toBe(true);
+    expect(outcomes).toHaveLength(0);
     expect(engine.snapshot().nodes.caller.failed).toBe(0);
     expect(engine.snapshot().edges.call.calls).toMatchObject({ timedOut: 1, late: 1 });
     const pool = [...state.ledger.reservations.values()].find((reservation) => reservation.scope === "pool");
@@ -90,6 +89,7 @@ it.each([1, 3, 10])(
     engine.setScale(1);
     engine.setNodeStatus("caller", "up");
     engine.step(2000);
+    expect(outcomes[0]).toMatchObject({ ok: false, at: expiresAt });
     expect(engine.snapshot().nodes.caller).toMatchObject({ processed: 0, failed: 1 });
     expect(state.ledger.reservations.size).toBe(0);
     expect(state.logical).toHaveLength(0);

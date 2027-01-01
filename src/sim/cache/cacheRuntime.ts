@@ -161,11 +161,12 @@ export const cacheRuntime: CacheRuntime = {
   },
   flight(work, now, id, refresh = false) {
     const lookup = work.cache!;
+    const size = refresh && lookup.item < 0 ? lookup.revalidate! : 1;
     const fetch: import("../engine/model").Work = {
       message: {
         ...work.message,
         id,
-        represented: refresh && lookup.item < 0 ? lookup.revalidate! : 1,
+        represented: size,
         width: undefined,
         returnCall: undefined,
         family: {
@@ -178,7 +179,7 @@ export const cacheRuntime: CacheRuntime = {
       },
       remaining: 0,
       route: work.route,
-      cache: refresh ? { ...lookup, outcome: "stale" } : { ...lookup },
+      cache: { ...lookup, size, outcome: refresh ? "stale" : lookup.outcome },
       cacheOwner: work.cacheOwner,
       cacheFlight: {
         key: cacheRuntime.flightKey(lookup.rule!.id, lookup.item, refresh && lookup.item < 0 ? id : undefined),
@@ -360,7 +361,7 @@ export const cacheRuntime: CacheRuntime = {
     cache.window!.buckets[bucket] += size;
     if (!sync || (request && request.method !== "GET" && request.method !== "HEAD") || !rule || rule.policy.noStore) {
       add("notCached");
-      return { rule, item: -1, outcome: "not-cached", at: now };
+      return { rule, item: -1, outcome: "not-cached", at: now, size };
     }
     const currentRate = rate(rule, now, size),
       bands = rule.popularity!.bands;
@@ -431,6 +432,7 @@ export const cacheRuntime: CacheRuntime = {
     return {
       rule,
       item,
+      size,
       outcome: stale ? "stale" : hit ? "hit" : "miss",
       at: now,
       ...(revalidate ? { revalidate } : {}),

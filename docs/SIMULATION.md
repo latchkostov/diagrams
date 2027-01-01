@@ -19,8 +19,14 @@ cancels an in-flight fetch. Runs start warm; a purge at 0 ms starts cold. Purges
 
 For cache-aside, a service first calls its cache, then a sibling origin Request whose
 `caller.onMiss` names the unconditional cache connection. Only misses call the origin; success
-implicitly writes back. Caller thread holds include the miss share. All replicas share one cache;
-there are no per-location caches, eviction, storage limits or stale-if-error guarantees.
+implicitly writes back. A reader joining another caller's fetch starts its own origin deadline when
+it joins. This applies to both a service's `onMiss` request and a read-through cache that joins
+the same fetch. On expiry the reader uses its own fallback or fails. Only the fetch owner
+uses origin connections, counts attempts, retries or feeds the breaker. Other readers can still
+receive the fill. A fetch enters the cache window and starts its latency clock when the origin call
+starts. Its recorded size stays fixed across scale changes. Caller thread holds include the miss share.
+All replicas share one cache. There are no per-location caches, eviction, storage limits or stale-if-error
+guarantees.
 Statistical tail warm-up and soft purge are approximations; stores report rate and never queue.
 
 Checks use one Cold cache probe per caching node (at most three): configured free-play traffic,
@@ -495,7 +501,13 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
   while it's down: the brokers stop delivering to it and keep its messages, so the callout and its badge say they
   **wait** ("Messages wait in orders until it's back", "Down · 2/s waiting in orders"); "fail" is for nodes requests
   are pushed to. The `capacity` check calls a node saved down **down**, not one that can't keep up.
-- `paused` nodes accept and hold messages (backlog grows) but don't process or pull.
+- `paused` nodes accept and hold messages (backlog grows) but don't process or pull. Dependencies
+  can finish and deadlines still run. The caller buffers replies, failures and due retries in arrival
+  order across all its calls. It can't send a queued call, spend retry budget, act on a cache miss,
+  fill a cache or answer waiting readers. On resume it first fails unfinished work on replicas whose
+  termination grace has expired. It then handles buffered events in order, skipping calls that have
+  ended. If the caller goes down during the pause, it discards the buffer and fails unfinished work
+  with `callee-down`.
 
 ## Traffic & injection
 

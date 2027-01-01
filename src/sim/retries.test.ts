@@ -673,10 +673,11 @@ it("a sibling failure while the caller is paused cancels backoff without leaving
   e.step(70);
   expect(e.snapshot().edges.call.calls).toMatchObject({ backingOff: 1 });
   e.setNodeStatus("caller", "paused");
-  // The sibling's failure decides the paused call; its retry is cancelled while the call stays open.
+  // The sibling failed first. Its buffered reply cancels the retry when the caller resumes.
   e.step(500);
-  expect(e.snapshot().edges.call.calls).toMatchObject({ retried: 1, backingOff: 0 });
+  expect(e.snapshot().edges.call.calls).toMatchObject({ retried: 1, backingOff: 1 });
   e.setNodeStatus("caller", "up");
+  expect(e.snapshot().edges.call.calls).toMatchObject({ retried: 1, backingOff: 0 });
   e.step(3000);
   expect(e.snapshot().edges.call.calls).toMatchObject({ attempts: 2, backingOff: 0, held: 0 });
   expect(e.snapshot().nodes.caller.failed).toBe(1);

@@ -320,10 +320,10 @@ it("completed deferred dispatches require no empty traversal when replies settle
     const call = [...watch.sources[0][0].get("service")!.calls.values()][0];
     expect(call.deferred).toBeUndefined();
     let enumerations = 0;
-    call.deferred = new Proxy([], {
+    call.deferred = new Proxy(new Map(), {
       get(target, key, receiver) {
         if (key === Symbol.iterator) enumerations++;
-        return Reflect.get(target, key, receiver);
+        return key === "get" ? target.get.bind(target) : Reflect.get(target, key, receiver);
       },
     });
     e.step(200);

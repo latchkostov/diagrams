@@ -104,6 +104,8 @@ export interface NodeCache {
   latency?: import("../latency").LatencyRecorder;
 }
 export interface CacheLookup {
+  /** Real requests charged at lookup, independent of later scale edits. */
+  size: number;
   aside?: true;
   origin?: string;
   rule?: CacheRuleState;
