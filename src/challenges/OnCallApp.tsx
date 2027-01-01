@@ -24,8 +24,10 @@ import "./onCall.css";
 
 const noop = () => {};
 const NO_DIAGRAMS: never[] = [];
-/** Lets the page paint and answer between two simulated seconds. */
-const breathe = () => new Promise<void>((resolve) => setTimeout(resolve));
+/** Lets the page paint and answer between two simulated seconds. A tab in the background has a second's wait per timer. */
+const breathe = async () => {
+  if (!document.hidden) await new Promise<void>((resolve) => setTimeout(resolve));
+};
 
 /**
  * An incident: the challenges' shell around a system that runs, with something wrong in it. It can be looked at and
