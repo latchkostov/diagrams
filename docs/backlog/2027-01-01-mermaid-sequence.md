@@ -9,4 +9,4 @@
 - **All of a long message.** A connection's name ends at 60 characters. The rest could go to its description.
 - **Entity codes.** About 30 names are read (`#quot;`, `#hearts;`), and any number. Another name stays as it's written.
 - **Translate the new messages** (`mermaidImport`), and `fileDialog.liveDiagramsJSONDrawioXMLAMermaid`, which now names
-  sequence diagrams.
+  sequences too.

@@ -1227,7 +1227,7 @@ const en = {
   "fileDialog.staticDiagram": "Static diagram",
   "fileDialog.pasteADiagram": "Paste a diagram",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid":
-    "Live Diagrams JSON, draw.io XML, a Mermaid flowchart or sequence diagram, a docker-compose file, Kubernetes manifests, an AsyncAPI document, a Terraform plan (terraform show -json) or a file of traces (OpenTelemetry or Jaeger JSON). The format is detected for you.",
+    "Live Diagrams JSON, draw.io XML, a Mermaid flowchart or sequence, a docker-compose file, Kubernetes manifests, an AsyncAPI document, a Terraform plan (terraform show -json) or a file of traces (OpenTelemetry or Jaeger JSON). The format is detected for you.",
   "fileDialog.readClipboard": "Read clipboard",
   "fileDialog.import": "Import",
   "fileDialog.diagramText": "Diagram text",

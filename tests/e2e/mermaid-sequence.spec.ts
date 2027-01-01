@@ -16,7 +16,7 @@ async function expectCheckout(page: Page) {
   for (const id of ["Shopper", "Web", "API", "Q", "DB", "Worker", "Mail"])
     await expect(page.getByTestId(`node-${id}`)).toBeVisible();
   await waitForAutosave(page);
-  const d = (await savedCurrentDiagram(page))!;
+  const d = await savedCurrentDiagram(page);
   expect(d.edges.map((e) => `${e.from} ${e.kind} ${e.to}: ${e.label}`)).toEqual([
     "Shopper sync Web: Press Buy",
     "Web sync API: POST /orders",
