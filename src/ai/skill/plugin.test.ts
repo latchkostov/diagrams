@@ -50,6 +50,9 @@ describe("the directory plugin bundle", () => {
       expect.objectContaining({ name: "livediagrams", source: "./skills/livediagrams" }),
     ]);
     expect(marketplace.plugins[0]).not.toHaveProperty("version");
+    // What the marketplace installs is the committed folder, under the name it lists.
+    for (const { name, source } of marketplace.plugins)
+      expect(JSON.parse(readFileSync(path.join(root, source, ".claude-plugin/plugin.json"), "utf8")).name).toBe(name);
   });
 
   it("includes a useful README, the complete licence and a directory-sized listing icon", () => {

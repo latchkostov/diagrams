@@ -22,7 +22,9 @@ import { pathToFileURL } from "node:url";
 import { constants, deflateRawSync, inflateRawSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { publicExamples, specJson } from "../../../scripts/skill-gen";
-import { buildSkill, writeSkill } from "../../../scripts/skill-build";
+import { buildRelease, buildSkill, writeSkill } from "../../../scripts/skill-build";
+import { packageProblems } from "../../../scripts/skill-package";
+import { isGeneratedSkillFile, RELEASE_RECORD, skillSource } from "../../../scripts/sync-lib";
 import { readSkill, withFresh, zipSkill } from "../../../scripts/skill-assets";
 import generated from "../../../scripts/generated-files.json";
 import { selfHostSamples } from "../../../scripts/self-host-headers";
@@ -1042,6 +1044,18 @@ describe.each([
     expect([...named].filter((icon) => !Object.hasOwn(icons, icon))).toEqual([]);
     for (const [name, svg] of Object.entries(icons)) expect(svg, name).toMatch(/^<svg[\s>]/);
   });
+});
+
+describe("the next release", () => {
+  it("installs, and sync knows every file in it as generated or by its source, never both", async () => {
+    const files = await buildRelease(root);
+    expect(packageProblems(files)).toEqual([]);
+    for (const file of Object.keys(files)) {
+      const source = skillSource(file);
+      expect(isGeneratedSkillFile(file), file).toBe(!(source && existsSync(path.join(root, source))));
+    }
+    expect(isGeneratedSkillFile(RELEASE_RECORD)).toBe(true);
+  }, 120_000);
 });
 
 describe("the committed skill", () => {

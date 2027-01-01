@@ -1,5 +1,10 @@
 import ts from "typescript";
-export type GeneratedPolicy = { files: string[] };
+
+/**
+ * `regions` is always empty and no longer read here: a branch from before the skill release loads its own, older sync,
+ * which reads the rebased policy and needs the list to be there.
+ */
+export type GeneratedPolicy = { files: string[]; regions?: string[] };
 
 /** The published skill folders: only `pnpm skill:release` writes them (scripts/skill-build.ts). */
 export const RELEASED_DIR = "skills/";
@@ -11,6 +16,19 @@ export const MESSAGES_GOLDEN = "tests/parity/goldens/node/i18n/catalogs.json";
 /** Where a published skill file is written by hand, if it is: the caller checks that the source exists. */
 export const skillSource = (file: string): string | undefined =>
   file.startsWith(SKILL_DIR) ? `src/ai/skill/files/${file.slice(SKILL_DIR.length)}` : undefined;
+
+/**
+ * Published files the release build generates, so sync may drop a branch's copy of one. Everything else in `skills/`
+ * could be somebody's work. An explicit list: skill.heavy.test.ts compares it with a fresh build.
+ */
+export const isGeneratedSkillFile = (file: string): boolean =>
+  file === RELEASE_RECORD ||
+  /^skills\/livediagrams\/(?:\.claude-plugin\/plugin\.json|(?:SKILL|README|LICENSE)\.md|reference\/(?:format|simulation)\.md)$/.test(
+    file,
+  ) ||
+  /^skills\/livediagrams-full\/(?:reference\/stencils\.md|scripts\/lib\/(?:app\.mjs|inject\.mjs|spec\.json|viewer(?:-template\.html|\.json|-\d+\.(?:js|css)|-font-\d+\.woff2)|icons(?:-\d+)?\.json))$/.test(
+    file,
+  );
 
 export function classifyConflict(
   file: string,
@@ -116,13 +134,25 @@ export function mergeEnglish(baseText: string, upstreamText: string, branchText:
  */
 export function mergeMessages(baseText: string, upstreamText: string, branchText: string): string {
   const read = (text: string) => {
-    const data = JSON.parse(text) as Record<string, unknown>;
-    return new Map(
-      Object.entries(data).map(([key, value]) => {
-        if (typeof value !== "string") throw new Error("Expected one line per message in the messages golden");
-        return [key, { value }];
-      }),
-    );
+    // JSON.parse for strict syntax; the tree for what it hides: a repeated key, or an array or string read as entries.
+    JSON.parse(text);
+    const [statement] = ts.parseJsonText("catalogs.json", text).statements;
+    const object = statement?.expression;
+    if (!object || !ts.isObjectLiteralExpression(object))
+      throw new Error("Expected one object of messages in the messages golden");
+    const entries = new Map<string, { value: string }>();
+    for (const property of object.properties) {
+      if (
+        !ts.isPropertyAssignment(property) ||
+        !ts.isStringLiteral(property.name) ||
+        !ts.isStringLiteral(property.initializer)
+      )
+        throw new Error("Expected one line per message in the messages golden");
+      const key = property.name.text;
+      if (entries.has(key)) throw new Error(`Duplicate message in the messages golden: ${key}`);
+      entries.set(key, { value: property.initializer.text });
+    }
+    return entries;
   };
   const merged = union("message", read(baseText), read(upstreamText), read(branchText));
   merged.sort(([a], [b]) => (a < b ? -1 : 1));

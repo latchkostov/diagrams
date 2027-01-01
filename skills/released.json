@@ -1,11 +1,11 @@
 {
-  "commit": "bb10e24b2320e9f4b8f64438423ddb26f9e49363",
-  "date": "2027-01-01",
+  "commit": "629f1b7512a7f9271b495296431cf45d7ffabe6c",
+  "date": "2026-12-31",
   "files": {
     "skills/livediagrams-full/.claude-plugin/icon.png": "2a4a3636b0eefb52655941776a3f0781aaa0934561ccd198450b932fdce7f542",
     "skills/livediagrams-full/.claude-plugin/plugin.json": "46d078342fc2346a252055b5b8a49586b232b29a52b0299ee0eff0b0920bc3eb",
     "skills/livediagrams-full/LICENSE": "f7b0bae580c19678e156b986dedcce18ec25dfb356c82a6dd6439f811c16d649",
-    "skills/livediagrams-full/README.md": "f13b96ebf91437af4ba83c50646d92404bf68243463f24e5d9a177e637b603b3",
+    "skills/livediagrams-full/README.md": "e23e21982f744ffc97692f432ade71fa777cc0b4771743135cff06760ccc04f0",
     "skills/livediagrams-full/SKILL.md": "2aef3eb4a825fac1c4b30c7dd7aef691312dfe822b2bb52b20c7030c49d26a81",
     "skills/livediagrams-full/reference/format.md": "7650d7400861c7d3831bd88baaa15a6079522917b22e40af343e15d253f7354d",
     "skills/livediagrams-full/reference/outputs.md": "7a3848fc0f4e1dfe12a9bb44134bfb9aef7bf0238c912001b57871dccfd996fe",

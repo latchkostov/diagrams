@@ -35,17 +35,16 @@ if (out) {
 
 const { checkRepositoryTextEncoding } = await load("scripts/text-encoding.ts");
 checkRepositoryTextEncoding(root);
-const recorded = fs.existsSync(path.join(root, skill.RELEASE_RECORD)) ? skill.readRecord(root) : undefined;
-const committed = skill.hashes(skill.readRelease(root));
-const fresh = await skill.buildRelease(root);
-const freshHashes = skill.hashes(fresh);
-const stale = skill.differences(committed, freshHashes);
 
 if (check) {
+  const recorded = fs.existsSync(path.join(root, skill.RELEASE_RECORD)) ? skill.readRecord(root) : undefined;
+  const committed = skill.hashes(skill.readRelease(root));
+  const freshHashes = skill.hashes(await skill.buildRelease(root));
+  const stale = skill.differences(committed, freshHashes);
   const edited = recorded ? skill.differences(recorded.files, committed) : Object.keys(committed);
   if (edited.length) {
     console.error(
-      `The committed skill isn't one whole release (${edited.join(", ")}). Edit src/ai/skill/files/ instead, and put the folder back: git checkout origin/master -- skills/`,
+      `The committed skill isn't one whole release (${edited.join(", ")}). Edit src/ai/skill/files/ instead, and put the folder back: git restore --source=origin/master --staged --worktree -- skills/`,
     );
     process.exit(1);
   }
@@ -64,20 +63,22 @@ if (check) {
   process.exit(0);
 }
 
-if (!stale.length && recorded && !skill.differences(recorded.files, freshHashes).length) {
-  console.log("skill:release: the committed copy is already current; nothing to refresh.");
-  process.exit(0);
+try {
+  const commit = skill.releaseCommit((...a) => {
+    const r = spawnSync("git", a, { cwd: root, encoding: "utf8" });
+    if (r.status !== 0) throw new Error(r.stderr || `git ${a[0]} failed`);
+    return r.stdout;
+  });
+  const date = new Date().toISOString().slice(0, 10);
+  const changes = skill.publishRelease(root, await skill.buildRelease(root), { commit, date });
+  if (!changes) console.log("skill:release: the committed copy is already current; nothing to refresh.");
+  else {
+    for (const line of changes) console.log(line);
+    console.log(
+      "Skill released. Commit skills/ on a branch of its own. New installs get it once merged; existing installs keep their cached copy while the version in plugin.json stays the same.",
+    );
+  }
+} catch (error) {
+  console.error(`skill:release: ${error.message}`);
+  process.exit(1);
 }
-const commit = git("merge-base", "HEAD", "origin/master") || git("rev-parse", "HEAD");
-const record = { commit, date: new Date().toISOString().slice(0, 10), files: freshHashes };
-const writes = Object.fromEntries(
-  stale.filter((name) => Object.hasOwn(fresh, name)).map((name) => [path.join(root, name), fresh[name]]),
-);
-writes[path.join(root, skill.RELEASE_RECORD)] = `${JSON.stringify(record, null, 2)}\n`;
-for (const file of Object.keys(writes)) fs.mkdirSync(path.dirname(file), { recursive: true });
-// Stage every file first and roll back a failed swap.
-const { applyRelease } = await load("scripts/skill-viewer.ts");
-applyRelease(writes);
-for (const name of stale.filter((file) => !Object.hasOwn(fresh, file))) fs.rmSync(path.join(root, name));
-for (const name of stale) console.log(`${Object.hasOwn(fresh, name) ? "wrote" : "removed"} ${name}`);
-console.log("Skill released. Commit skills/ on a branch of its own; plugin updates track commits.");

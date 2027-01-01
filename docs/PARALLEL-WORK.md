@@ -62,6 +62,12 @@ and opens a PR with only that. `pnpm skill:check` says how far the snapshot is b
 record holds every file's hash, and a unit test fails if a file was edited, added or removed by hand, so a snapshot
 may be old but never half new: its scripts, validator, viewer and docs always come from one commit.
 
+The release refuses to run with uncommitted sources, or on a branch whose sources differ from the origin/master commit
+it records (`docs/` and `skills/` aside); for a build that wouldn't install (a skill path, icon or relative link that
+leads nowhere, or anything but text in the lite folder); and if it would erase a hand edit in `skills/`. Unit tests
+hold both committed folders to the same install and link rules. CI does not rebuild the recorded commit: its checkouts
+are shallow, and an old commit needs its own dependencies. If a release is killed halfway, run it again.
+
 ## Shared lists
 
 - **`docs/ROADMAP.md`:** feature PRs don't edit it. Say in the PR what it finishes; the coordinator updates it after merging.
@@ -94,17 +100,21 @@ Staleness checks direct contributors to `pnpm regen`.
 
 ## Plugin updates
 
-The marketplace omits `version`, and the skill has no versioned plugin manifest. Claude Code's documented
-[commit tracking](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version) then uses
-commits to distinguish updates. `pnpm skill:release` refreshes files only: no patch arithmetic, no manifest
-edit, no bot and no post-merge commit. The former master-plus-one rule is retired. Existing users can run
-`/plugin marketplace update livediagrams` or `claude plugin update livediagrams@livediagrams`; background
-updates require enabling auto-update for this marketplace. A marketplace pinned to a branch/tag still follows
-that ref. Unrelated repository commits can also cause an update; this is acceptable for this single-plugin repo.
+Both plugin manifests declare a fixed `version`: `1.0.0` for the full plugin, `1.1.0` for the lite one. Claude Code
+compares that string, [not commits](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version),
+so after a skill release is merged:
+
+- A new install gets the released files.
+- An existing install keeps its cached copy. Neither `/plugin marketplace update`, `claude plugin update` nor background
+  auto-update replaces it while the version stays the same.
+- The site's `/skill/` folder and ZIP are built from master and don't depend on either.
+
+`pnpm skill:release` never edits a version, and no PR adds, bumps or removes one: whether releases should change it is the
+owner's decision.
 
 On 2026-10-17, the branch-protection endpoint reported master unprotected, and the rulesets endpoint returned
-no rulesets. We still keep signed contributor commits. Commit tracking avoids requiring a bot signing key,
-repository write permissions, release races or any action that pushes to master.
+no rulesets. We still keep signed contributor commits. The release step needs no bot signing key, repository write
+permission or action that pushes to master.
 
 ## Sync
 
@@ -112,13 +122,18 @@ Start with a clean, committed branch, then run `pnpm sync`. It fetches origin an
 Commits are signed only if git is set up to sign (`commit.gpgsign`). At a conflict it:
 
 1. Takes upstream's copy of generated files, then runs `pnpm regen` before continuing, and again at the end.
-2. Keeps upstream's `skills/`. If the branch edited a hand-written skill file there, that edit moves to
-   `src/ai/skill/files/`; if it competes with master's, sync stops and names both files. A release branch is
-   released again on the new master.
+2. Keeps upstream's `skills/`. Generated files there are dropped, and an edit of a hand-written one moves to
+   `src/ai/skill/files/`. Sync stops, discarding nothing, at an edit that competes with the source's, and at any added,
+   deleted or renamed file the sources don't already match. A release branch is released again on the new master.
 3. Joins English keys and messages-golden lines by key. Separate additions and identical edits merge; competing edits,
    deletion versus edit, unknown syntax and duplicate keys stop for review. It parses data without executing it.
 4. Lists remaining real conflicts and stops. Resolve and `git add` each file, then `pnpm sync --continue`.
-   Use `git rebase --abort` while the rebase is in progress to return to the starting point.
+   Use `git rebase --abort` while the rebase is in progress to return to the starting point. Continuing stops if a
+   tracked file has changes that aren't staged, because finishing an empty step would erase them.
+
+**Branches from before the skill release (2026-12-31)** start with their own, older sync, which doesn't know the new
+layout. Run `pnpm sync` a second time after it finishes: the new sync then moves edits of published skill files to the
+sources. `"regions": []` in `scripts/generated-files.json` is there for that older sync; remove it once no such branch is open.
 
 Only files named by these rules are staged automatically. If the final steps change files, sync amends the last
 branch commit; if HEAD is master itself, it makes a new commit instead. Review the rewritten branch before pushing.
@@ -130,7 +145,10 @@ golden conflict stops for review. After any rebase run i18n/skill checks, tests 
 proof of output parity.
 
 GitHub ignores local merge drivers and `pnpm sync`, so the aim is that additions never conflict in a plain merge.
-`node scripts/merge-conflicts.mjs` measures it on recent history.
+`node scripts/merge-conflicts.mjs` measures historical overlap: how many neighbouring commits of master would have
+conflicted had they been open together. They were often written one after the other, so it isn't a count of real PR
+conflicts. `--without <path>` ignores a path's conflicts and is an optimistic estimate: it assumes that moving those edits
+elsewhere causes none there.
 
 ## Remaining hotspots
 
@@ -140,7 +158,7 @@ GitHub ignores local merge drivers and `pnpm sync`, so the aim is that additions
 | DESIGN-REVIEW.md: 70 edits at the top      | Unique review fragments; existing screenshot directories preserved                       |
 | BACKLOG.md: 26 edits                       | Independent entries; resolve the affected file                                           |
 | UX-PRINCIPLES.md: 47 edits                 | Retained shared behavior contract; per-PR findings go to review fragments                |
-| marketplace.json: 39 version edits         | No version edits; commit tracking                                                        |
+| marketplace.json: 39 version edits         | No version edits; releases leave both plugin versions alone                              |
 | Viewer/app/schemas/references: 18–38 edits | Schemas untracked; the skill is a release snapshot that feature PRs never touch          |
 | en.ts: 21 edits                            | Retained catalog; keys beside their area, and a conservative three-way key union in sync |
 | bundleSplit.build.test.ts: 22 edits        | Retained bundle contract; do not regenerate or weaken it                                 |

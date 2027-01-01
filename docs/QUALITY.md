@@ -3,7 +3,8 @@
 Every feature batch goes through the same gates before the next one starts:
 
 1. **Build:** feature agents work in their lanes (`docs/PLAN.md`) with unit + e2e tests.
-2. **Verify:** `pnpm gate quick [spec...] --max-wait 1` and targeted regressions locally, then push.
+2. **Verify:** check only what the change touches (types, lint and format of changed files, related unit files by name,
+   parity for changed outputs, size limits; [commands](PARALLEL-WORK.md#verification-without-local-contention)), then push.
    PR CI is the default full gate and runs with zero retries. For timing-sensitive UI, first repeat affected specs and neighbours
    under load (`--linux --repeat 5 --workers N`). A local full gate is optional for flake hunts, red CI,
    or anyone who wants the complete run before pushing.
@@ -75,8 +76,8 @@ and makes stale installs fail before commands run; pnpm 12's isolated hoisting d
 The one-day release-age default remains, with exact-version exceptions for the requested patches
 published on 2026-10-14; remove those once aged. Cache the path from `pnpm store path` (currently store
 v11), not an assumed v10 location. Change Node in `.nvmrc`, `engines` and Docker together. Run full
-parity without rewriting goldens, check bundle size, and refresh the skill viewer if `skill:check`
-warns. Measurements and migration decisions: [toolchain modernization](TOOLCHAIN-MODERNIZATION.md).
+parity without rewriting goldens and check bundle size. Leave `skills/` alone if `skill:check` warns: the coordinator
+releases it separately. Measurements and migration decisions: [toolchain modernization](TOOLCHAIN-MODERNIZATION.md).
 
 ## E2E projects and ports
 
@@ -88,8 +89,9 @@ pinned Chromium and the pinned Playwright Docker image; it never installs system
 Doctor explains how to fix Node/pnpm pins, missing installs, Docker access and low disk space.
 Both the OS temp drive and repository drive need at least 8 GiB free.
 
-For everyday branch work, run `pnpm gate quick [spec...] --max-wait 1 --ports 6660`, add targeted
-regressions, commit and push, then use PR CI as the full gate. Sync before pushing. For timing-sensitive
+For everyday branch work, check only what the change touches
+([commands](PARALLEL-WORK.md#verification-without-local-contention)), add targeted regressions, commit, sync and push,
+then use PR CI as the full gate. Skip the full `pnpm gate quick`: a shared config file makes it run nearly everything. For timing-sensitive
 UI, run the affected specs and neighbours under load with `--linux --repeat 5 --workers N` first;
 choose N within the reported CPU/RAM budget. A busy exit is a reason to use CI, not to bypass a lock.
 

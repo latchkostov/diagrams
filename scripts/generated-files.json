@@ -22,5 +22,6 @@
     "deploy/self-host/aws/embed-response-headers-policy.json",
     "deploy/self-host/aws/assets-response-headers-policy.json",
     "deploy/self-host/aws/auth-response-headers-policy.json"
-  ]
+  ],
+  "regions": []
 }

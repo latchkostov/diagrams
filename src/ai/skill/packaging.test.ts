@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { editedByHand } from "../../../scripts/skill-build";
+import { editedByHand, readRelease } from "../../../scripts/skill-build";
+import { LITE_DIR } from "../../../scripts/skill-lite";
+import { packageProblems } from "../../../scripts/skill-package";
 import { releasedFiles, SKILL_DIR } from "../../../scripts/skill-viewer";
 import { directoryProblems } from "./directoryLimits";
 import { assembleViewer } from "./files/scripts/lib/viewer.mjs";
@@ -12,8 +14,40 @@ describe("directory-readable skill packaging", () => {
     ).toEqual([]);
   });
 
+  it("both committed folders install, and every link in them resolves", () => {
+    expect(packageProblems(readRelease(process.cwd()))).toEqual([]);
+  });
+
+  it("finds what would break an installed folder, in either one", () => {
+    const good = readRelease(process.cwd());
+    const broken = (file: string, change: (text: string) => string) =>
+      packageProblems({ ...good, [file]: change(good[file].toString()) });
+    for (const dir of [SKILL_DIR, LITE_DIR]) {
+      const manifest = `${dir}/.claude-plugin/plugin.json`;
+      const edit = (fields: object) => (text: string) => JSON.stringify({ ...JSON.parse(text), ...fields });
+      for (const entry of ["./missing/", "../", "../livediagrams/reference"])
+        expect(broken(manifest, edit({ skills: [entry] }))).toEqual([`${manifest}: no skill at ${entry}`]);
+      expect(broken(manifest, edit({ skills: [] }))).toEqual([`${manifest}: no skills`]);
+      expect(broken(manifest, edit({ icon: "./none.png" }))).toEqual([`${manifest}: no icon at ./none.png`]);
+      expect(broken(manifest, () => "{")).toContain(`${manifest}: missing, or not JSON`);
+      expect(broken(`${dir}/SKILL.md`, (text) => `${text}\n[More](reference/none.md#part)\n`)).toEqual([
+        `${dir}/SKILL.md: broken link to reference/none.md`,
+      ]);
+      // A link out of the folder works in the repository and nowhere else.
+      const outside = `../${dir === SKILL_DIR ? "livediagrams" : "livediagrams-full"}/SKILL.md`;
+      expect(broken(`${dir}/SKILL.md`, (text) => `${text}\n[Other](${outside})\n`)).toEqual([
+        `${dir}/SKILL.md: broken link to ${outside}`,
+      ]);
+    }
+    expect(packageProblems({ ...good, [`${LITE_DIR}/scripts/run.mjs`]: "#!/usr/bin/env node" })).toHaveLength(2);
+    expect(broken(`${LITE_DIR}/SKILL.md`, (text) => `${text}\nRun pnpm install.\n`)).toEqual([
+      `${LITE_DIR}/SKILL.md: mentions pnpm`,
+    ]);
+    expect(broken(`${LITE_DIR}/SKILL.md`, (text) => text + "a b ".repeat(20_000))).toHaveLength(1);
+  });
+
   it("the committed skill has at most 512 files of at most 262144 bytes, without long encoded text", () => {
-    expect(directoryProblems(SKILL_DIR)).toEqual([]);
+    for (const dir of [SKILL_DIR, LITE_DIR]) expect(directoryProblems(dir), dir).toEqual([]);
   });
 
   it("splits at statement boundaries and restores binary fonts and Unicode exactly", () => {

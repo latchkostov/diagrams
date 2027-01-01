@@ -5,6 +5,7 @@ import path from "node:path";
 import { format, resolveConfig } from "prettier";
 import {
   classifyConflict,
+  isGeneratedSkillFile,
   mergeEnglish,
   mergeMessages,
   RELEASE_RECORD,
@@ -60,9 +61,20 @@ export function sync(root: string, run: Run, log: (text: string) => void, contin
     const source = skillSource(file);
     return source && existsSync(path.join(root, source)) ? source : undefined;
   };
+  /** Git's --skip resets the tree, and regeneration stages whole files: neither may meet edits nobody staged. */
+  const refuseUnstaged = () => {
+    const files = checked(git("diff", "--name-only", "-z"))
+      .split("\0")
+      .filter(Boolean);
+    if (files.length)
+      throw new Error(
+        `These files have changes that aren't staged, and continuing could erase them:\n${files.map((f) => `  ${f}`).join("\n")}\nStage what belongs to this commit (git add), save the rest outside the repository, then pnpm sync --continue.`,
+      );
+  };
   /**
-   * The published skill is master's: a branch's edits to hand-written files move to their sources, and the rest goes
-   * back. A release branch (it changes the record) takes a new release instead.
+   * The published skill is master's: a branch's edits to hand-written files move to their sources, and generated files
+   * go back. Anything else that the sources don't already say stops the sync before it changes a file. A release
+   * branch (it changes the record) takes a new release instead, which makes the same check against the record.
    */
   const settleReleased = () => {
     const changed = checked(
@@ -81,27 +93,46 @@ export function sync(root: string, run: Run, log: (text: string) => void, contin
       const shown = git("show", `${ref}:${file}`);
       return shown.status === 0 ? shown.stdout : undefined;
     };
+    const moves = new Map<string, { file: string; merged: string }>();
+    const unknown: string[] = [];
     for (const file of changed) {
-      const source = sourceOf(file);
+      if (isGeneratedSkillFile(file)) continue;
+      const source = skillSource(file);
       const before = text("origin/master", file);
       const after = text("HEAD", file);
-      if (source && before !== undefined && after !== undefined) {
-        const current = readFileSync(path.join(root, source), "utf8");
-        let merged: string;
+      const current = source && text("HEAD", source);
+      const binary = [before, after, current].some((t) => t?.includes("\uFFFD"));
+      if (source && !binary && before !== undefined && after !== undefined && current !== undefined) {
         try {
-          merged = mergeProse(before, current, after);
+          const merged = mergeProse(before, current, after);
+          if (merged !== withoutGeneratedRegions(current)) moves.set(source, { file, merged });
         } catch {
-          throw new Error(`Move this branch's edit of ${file} to ${source}, put ${file} back, commit, and sync again.`);
+          unknown.push(`edit of ${file} -> ${source}: it competes with the source's own text`);
         }
-        if (merged !== current) {
-          writeFileSync(path.join(root, source), merged);
-          checked(git("add", "--", source));
-          log(`moved: ${file} -> ${source}`);
-        }
+        continue;
       }
-      if (before === undefined) checked(git("rm", "--quiet", "--", file));
-      else checked(git("checkout", "origin/master", "--", file));
+      // The sources already say the same: deleted there too, or added there with the same text.
+      if (source && after === undefined && current === undefined) continue;
+      if (
+        !binary &&
+        after !== undefined &&
+        current !== undefined &&
+        withoutGeneratedRegions(after) === withoutGeneratedRegions(current)
+      )
+        continue;
+      const change = after === undefined ? "deletion" : before === undefined ? "addition" : "edit";
+      unknown.push(`${change} of ${file}${source ? ` -> ${source}` : ""}`);
     }
+    if (unknown.length)
+      throw new Error(
+        `The branch is rebased, but it changes published skill files in ways sync can't move to their sources. Nothing was discarded. Move by hand (a rename shows as a deletion and an addition):\n${unknown.map((line) => `  ${line}`).join("\n")}\nThen put the folder back with git restore --source=origin/master --staged --worktree -- ${RELEASED_DIR}, commit, and pnpm sync again.`,
+      );
+    for (const [source, { file, merged }] of moves) {
+      writeFileSync(path.join(root, source), merged);
+      checked(git("add", "--", source));
+      log(`moved: ${file} -> ${source}`);
+    }
+    checked(git("restore", "--source=origin/master", "--staged", "--worktree", "--", RELEASED_DIR));
     log(`kept origin/master's ${RELEASED_DIR} (only pnpm skill:release changes it)`);
   };
   return (async () => {
@@ -134,7 +165,8 @@ export function sync(root: string, run: Run, log: (text: string) => void, contin
           log(`regenerate: ${file}`);
           continue;
         }
-        if (kind === "released" && !sourceOf(file)) {
+        if (kind === "released" && !isGeneratedSkillFile(file) && !sourceOf(file)) continue;
+        if (kind === "released" && isGeneratedSkillFile(file)) {
           // Binary fonts too, so git copies it. Rebase stage 2 is the new upstream.
           if (git("cat-file", "-e", `:2:${file}`).status === 0) {
             checked(git("checkout", "--ours", "--", file));
@@ -170,7 +202,9 @@ export function sync(root: string, run: Run, log: (text: string) => void, contin
         throw new Error(
           `Resolve these conflicts, git add each resolved file, then pnpm sync --continue:\n${remaining.map((f) => `  ${f}`).join("\n")}\nSync only joins the messages golden by key; it never resolves other parity goldens. Run pnpm parity:update and review any intended output changes. Abort with git rebase --abort.`,
         );
+      refuseUnstaged();
       regenerate(loadPolicy(root));
+      refuseUnstaged();
       const hasChanges = checked(git("diff", "--cached", "--name-only")).trim();
       result = git("-c", "core.editor=true", "rebase", hasChanges ? "--continue" : "--skip");
       // A signing/exec/locking failure is not a merge conflict. Never retry it in a loop.

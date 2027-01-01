@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// How often neighbouring commits of master would have conflicted as open PRs (docs/PARALLEL-WORK.md): replays each
-// commit onto its predecessor's parent with a plain `git merge-tree`, as GitHub merges, without local merge drivers.
+// Historical overlap between neighbouring commits of master (docs/PARALLEL-WORK.md): replays each commit onto its
+// predecessor's parent with a plain `git merge-tree`, as GitHub merges, without local merge drivers. It stands in for
+// conflicts between open PRs; it doesn't count real ones.
 //
 //   node scripts/merge-conflicts.mjs [count=110] [--ref origin/master] [--without <path prefix>]...
 //
-// --without leaves out files under a prefix, to see what remains without them.
+// --without ignores conflicts under a prefix. An optimistic estimate of removing that cause: the same edits, made
+// somewhere else, could conflict there.
 import { execFile } from "node:child_process";
 import console from "node:console";
 import process from "node:process";
@@ -48,6 +50,8 @@ async function worker() {
   }
 }
 await Promise.all([worker(), worker()]);
-console.log(`${conflicting} of ${commits.length - 1} neighbours conflict`);
+console.log(
+  `Historical overlap: ${conflicting} of ${commits.length - 1} neighbouring commits conflict${without.length ? ` (optimistic estimate, ignoring ${without.join(", ")})` : ""}`,
+);
 for (const [name, n] of [...files].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 25))
   console.log(`${String(n).padStart(4)}  ${name}`);

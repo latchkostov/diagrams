@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -15,11 +15,11 @@ const fakeRoot = (prefix: string) => {
 
 const en = (entries: Record<string, string>) => `const en = ${JSON.stringify(entries)} as const;\nexport default en;\n`;
 
-/** Real index stages and merge-file, with only network and regeneration replaced. */
+/** Real index stages and merge-file, with only network and regeneration replaced. `null` deletes a file. */
 function repository(
   base: Record<string, string>,
-  upstream: Record<string, string>,
-  branch: Record<string, string>,
+  upstream: Record<string, string | null>,
+  branch: Record<string, string | null>,
   regenerate: (root: string) => void,
 ) {
   const root = fakeRoot("diagrams-sync-repository-");
@@ -29,8 +29,12 @@ function repository(
     if (result.status !== 0) throw new Error(result.stderr || result.stdout);
     return result.stdout;
   };
-  const write = (files: Record<string, string>) => {
+  const write = (files: Record<string, string | null>) => {
     for (const [name, text] of Object.entries(files)) {
+      if (text === null) {
+        rmSync(join(root, name));
+        continue;
+      }
       mkdirSync(join(root, name, ".."), { recursive: true });
       writeFileSync(join(root, name), text, "utf8");
     }
@@ -96,6 +100,10 @@ describe("sync conflict classification", () => {
       "src/canvas/CanvasView.tsx",
     ])
       expect(classifyConflict(file, generated)).toBe("manual");
+  });
+
+  it("keeps the empty region list that syncs from before the skill release read after their rebase", () => {
+    expect(generated.regions).toEqual([]);
   });
 
   it("strips generated regions alone, leaving authored skill prose for a normal three-way merge", () => {
@@ -170,6 +178,24 @@ describe("messages golden union", () => {
     ).toThrow(/Competing message: c\.edit/);
     expect(() => mergeMessages('{ "de": { "areas": {} } }', golden(base), golden(base))).toThrow(/one line/);
   });
+
+  it.each([
+    ["a repeated message", '{ "a": "1", "b": "2", "a": "3" }', /Duplicate message.*: a/],
+    ["a repeated message, written another way", '{ "a": "1", "\\u0061": "1" }', /Duplicate message.*: a/],
+    ["an array", '["1"]', /one object/],
+    ["a string", '"12"', /one object/],
+    ["null", "null", /one object/],
+    ["a number for a message", '{ "a": 1 }', /one line/],
+    ["a comment", '{ "a": "1" /* note */ }', SyntaxError],
+  ])("stops at %s on any side", (_what, text, error) => {
+    const good = golden({ "a.old": "1" });
+    for (const sides of [
+      [text, good, good],
+      [good, text, good],
+      [good, good, text],
+    ] as const)
+      expect(() => mergeMessages(...sides)).toThrow(error);
+  });
 });
 
 describe("sync git orchestration", () => {
@@ -221,10 +247,119 @@ describe("sync git orchestration", () => {
       () => {},
     );
     try {
-      await expect(sync(fixture.root, fixture.run, () => {})).rejects.toThrow(`edit of ${PUBLISHED} to ${SOURCE}`);
+      await expect(sync(fixture.root, fixture.run, () => {})).rejects.toThrow(`edit of ${PUBLISHED} -> ${SOURCE}`);
       expect(fixture.git("show", `HEAD:${PUBLISHED}`)).toBe("Branch.\n");
     } finally {
       rmSync(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
+  it("never drops a published file it can't place: a rename, an addition, a deletion, or an unknown file", async () => {
+    const full = "skills/livediagrams-full";
+    const files = "src/ai/skill/files";
+    const fixture = repository(
+      {
+        [`${files}/reference/outputs.md`]: "Outputs.\n",
+        [`${full}/reference/outputs.md`]: "Outputs.\n",
+        [`${files}/scripts/share-link.mjs`]: "share",
+        [`${full}/scripts/share-link.mjs`]: "share",
+        [SOURCE]: "Base.\n",
+        [PUBLISHED]: "Base.\n",
+        [app]: "base",
+      },
+      { "src/app.ts": "upstream" },
+      {
+        [`${full}/reference/outputs.md`]: null,
+        [`${full}/reference/results.md`]: "Outputs.\nMore prose.\n",
+        [`${full}/reference/another.md`]: "Another document.\n",
+        [`${full}/scripts/share-link.mjs`]: null,
+        "skills/livediagrams/notes.md": "Notes.\n",
+        [PUBLISHED]: "Branch.\n",
+        [app]: "branch",
+      },
+      () => {},
+    );
+    try {
+      const error = await sync(fixture.root, fixture.run, () => {}).then(
+        () => "",
+        (e: unknown) => String(e),
+      );
+      for (const line of [
+        `deletion of ${full}/reference/outputs.md -> ${files}/reference/outputs.md`,
+        `addition of ${full}/reference/results.md -> ${files}/reference/results.md`,
+        `addition of ${full}/reference/another.md -> ${files}/reference/another.md`,
+        `deletion of ${full}/scripts/share-link.mjs -> ${files}/scripts/share-link.mjs`,
+        "addition of skills/livediagrams/notes.md",
+      ])
+        expect(error).toContain(`\n  ${line}\n`);
+      expect(error).not.toContain(app);
+      // Nothing moved or went back: the whole branch is still there, rebased, and the tree is clean.
+      expect(fixture.git("show", `HEAD:${full}/reference/results.md`)).toBe("Outputs.\nMore prose.\n");
+      expect(fixture.git("show", `HEAD:${PUBLISHED}`)).toBe("Branch.\n");
+      expect(fixture.git("show", `HEAD:${SOURCE}`)).toBe("Base.\n");
+      expect(fixture.git("status", "--porcelain")).toBe("");
+
+      // What the message asks for, then a second sync. The sources may say it all first, too.
+      fixture.git("mv", `${files}/reference/outputs.md`, `${files}/reference/results.md`);
+      writeFileSync(join(fixture.root, files, "reference/results.md"), "Outputs.\nMore prose.\n");
+      writeFileSync(join(fixture.root, files, "reference/another.md"), "Another document.\n");
+      fixture.git("rm", "--quiet", `${files}/scripts/share-link.mjs`);
+      fixture.git("rm", "--quiet", "skills/livediagrams/notes.md");
+      fixture.git("add", files);
+      fixture.git("commit", "-m", "Move to the sources");
+      await sync(fixture.root, fixture.run, () => {});
+      expect(fixture.git("diff", "--name-only", "origin/master", "HEAD", "--", "skills/")).toBe("");
+      expect(fixture.git("show", `HEAD:${SOURCE}`)).toBe("Branch.\n");
+      expect(fixture.git("show", `HEAD:${files}/reference/results.md`)).toBe("Outputs.\nMore prose.\n");
+      expect(fixture.git("status", "--porcelain")).toBe("");
+      // The command the message gives removes additions too.
+      writeFileSync(join(fixture.root, "skills/extra.md"), "x");
+      fixture.git("add", "--all");
+      fixture.git("restore", "--source=origin/master", "--staged", "--worktree", "--", "skills/");
+      expect(fixture.git("status", "--porcelain")).toBe("");
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
+  it("leaves a conflict in a published file it doesn't know to a person", async () => {
+    const unknown = "skills/livediagrams/notes.md";
+    const fixture = repository({ "a.md": "a" }, { [unknown]: "Upstream.\n" }, { [unknown]: "Branch.\n" }, () => {});
+    try {
+      await expect(sync(fixture.root, fixture.run, () => {})).rejects.toThrow(
+        /Resolve these conflicts[^]*livediagrams\/notes\.md/,
+      );
+      expect(fixture.git("show", `:3:${unknown}`)).toBe("Branch.\n");
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
+  it("continuing never erases edits nobody staged, whether the step is empty or not", async () => {
+    for (const resolution of ["upstream\n", "both\n"]) {
+      const fixture = repository(
+        { "a.md": "base\n", "b.md": "base\n" },
+        { "a.md": "upstream\n" },
+        { "a.md": "branch\n" },
+        () => {},
+      );
+      const b = join(fixture.root, "b.md");
+      try {
+        await expect(sync(fixture.root, fixture.run, () => {})).rejects.toThrow(/Resolve these conflicts/);
+        writeFileSync(join(fixture.root, "a.md"), resolution);
+        fixture.git("add", "a.md");
+        writeFileSync(b, "precious\n");
+        await expect(sync(fixture.root, fixture.run, () => {}, true)).rejects.toThrow(/aren't staged[^]*b\.md/);
+        expect(readFileSync(b, "utf8")).toBe("precious\n");
+        expect(fixture.calls.some(([command, ...args]) => command === "pnpm" || args.includes("--skip"))).toBe(false);
+        // With the edit out of the way, the same command finishes.
+        writeFileSync(b, "base\n");
+        await sync(fixture.root, fixture.run, () => {}, true);
+        expect(fixture.git("show", "HEAD:a.md")).toBe(resolution);
+        expect(fixture.git("status", "--porcelain")).toBe("");
+      } finally {
+        rmSync(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      }
     }
   });
 
@@ -365,7 +500,7 @@ describe("sync git orchestration", () => {
         if (command === "pnpm") writeFileSync(join(root, "vercel.json"), "fresh");
         else if (args[0] === "rev-parse") stdout = args[1] === "--git-path" ? ".git/inactive" : "upstream";
         else if (args[0] === "branch") stdout = "feature";
-        else if (args[0] === "diff") stdout = "vercel.json";
+        else if (args[0] === "diff") stdout = args.includes("--cached") ? "vercel.json" : "";
         return { status: 0, stdout, stderr: "" };
       };
       await sync(root, run, () => {});
@@ -404,7 +539,7 @@ describe("sync git orchestration", () => {
                   : "upstream";
           else if (args[0] === "diff") {
             if (args.includes("--diff-filter=U")) stdout = conflict ? "vercel.json\0" : "";
-            else stdout = staged ? "vercel.json\n" : "";
+            else stdout = staged && args.includes("--cached") ? "vercel.json\n" : "";
           } else if (args[0] === "show") stdout = "upstream";
           else if (args[0] === "add") {
             conflict = false;
