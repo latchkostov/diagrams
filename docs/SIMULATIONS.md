@@ -170,7 +170,8 @@ The state machine is `src/sim/rollout.ts`. It loads with the scaling policies, d
 node, so checkpoints hold it. A deployment's fault ends by itself: when the new version is out and fine, or undone. The
 drill report then tells how many requests met it, how many the component failed, and when it was noticed and undone.
 A deployment made by hand in Free play has the same report 2.5 simulated seconds after it ends: the run so far is played once
-more, unseen, with the drill recorder (`src/live/deploy/handRun.ts`).
+more, unseen, with the drill recorder (`src/live/deploy/handRun.ts`). Any fault applied by hand while a saved simulation plays
+is in the report at its end, in the same way (`src/live/deploy/handDrills.ts`, [the plan](research/faults-by-hand.md)).
 **Compare strategies** replays the run with the same seed and each other strategy. The sources and decisions are in
 [the plan](research/deployments.md); **A release that goes wrong** in the gallery shows it.
 

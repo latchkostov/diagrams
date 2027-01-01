@@ -3,6 +3,7 @@ import { tRich } from "../i18n/rich";
 import { runEndResult } from "./runEndResult";
 import type { VerificationContext } from "../sim/headless";
 import { DrillReport } from "./DrillReport";
+import { useHandDrills } from "./deploy/useHandDrills";
 import { LatencyBudget } from "./LatencyBudget";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -46,7 +47,8 @@ export function NoteCallout({
   const restoreNoteFocus = useRef(false);
   const noteNavigation = useRef<HTMLButtonElement | null>(null);
   const interaction = useInteraction();
-  const result = report?.text ?? runEndResult(state, ui.controller.currentDiagram);
+  const ended = useHandDrills(state, !report);
+  const result = report?.text ?? runEndResult(ended, ui.controller.currentDiagram);
   const note = result ? { text: result, focus: [], atMs: state.run!.time } : state.run?.note;
   const waiting = !!state.run?.waiting;
   const subject = troubleSubject ?? note?.focus[0];
@@ -270,12 +272,17 @@ export function NoteCallout({
         <p className="lv-note-text" data-testid={result ? "live-run-result" : "live-note-text"}>
           {note.text}
         </p>
-        {result && state.run?.drills && (
+        {result && ended.run?.drills && (
           <DrillReport
-            windows={state.run.drills}
+            windows={ended.run.drills}
             diagram={ui.controller.currentDiagram}
             context={report?.context ?? (state.needsRestart ? undefined : () => ui.controller.verificationContext())}
           />
+        )}
+        {ended.withoutHand && (
+          <p className="lv-drill-more is-alone" data-testid="live-drill-without-hand">
+            {t("fault.reportWithoutHand")}
+          </p>
         )}
         {result && (state.running ?? state.simulation)?.expectations?.length ? (
           <LatencyBudget

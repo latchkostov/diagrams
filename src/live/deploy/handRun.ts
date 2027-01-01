@@ -1,17 +1,10 @@
 import type { DeployFault } from "../../model/faults";
 import type { DrillWindow } from "../../sim/drillReport";
 import type { VerificationContext } from "../../sim/headless";
-import { applyDue, dispatchReplayControl, type TimedReplayControl } from "../../sim/replayControls";
+import type { TimedReplayControl } from "../../sim/replayControls";
 import type { RolloutReadout } from "../../sim/rollout";
-import { requireScalingRuntime } from "../../sim/scalingBridge";
-import { SIM_TICK_MS } from "../../sim/scheduler";
-import { createSimulationRun } from "../../sim/simulation";
-import { simulationSetup } from "../../sim/topology";
-import { resolveScale, toRealUnits } from "../../sim/units";
-import { stencilRole } from "../../stencils/roles";
+import { replayLive } from "./replay";
 
-/** Longest the page goes without answering: a slice of one replay. */
-const SLICE_MS = 12;
 /** After a deployment ended: until it is known whether losses stopped (RECOVERY_QUIET_MS, and a sample). */
 export const AFTER_MS = 2500;
 
@@ -40,57 +33,29 @@ export function replayByHand(
   budget: { remaining: number },
   instead?: DeployFault,
 ): HandReplay {
-  const { diagram, simulation, initialTraffic } = context.origin;
   const node = (fault as DeployFault).node;
-  const run = createSimulationRun(diagram, simulation, { messageBudget: budget });
-  run.setTraceActions(false);
-  const { engine } = run;
-  engine.setTraffic(initialTraffic);
-  const recorder = requireScalingRuntime().drills(
-    simulationSetup(diagram, simulation).diagram,
-    diagram.nodes.filter((n) => stencilRole(n.stencil) === "source").map((n) => n.id),
-    engine,
-    (dots) => toRealUnits(dots, resolveScale(simulation.scale)),
-  );
-  const target = {
-    engine,
-    resume() {},
-    inject: run.inject,
-    setMultipliers: run.setMultipliers,
-  };
-  let cursor = 0;
-  let time = 0;
+  const replay = replayLive(context, budget);
+  const { engine, recorder, time, control } = replay;
   const its = ({ time: at, op }: TimedReplayControl) =>
     op.kind === "fault" && op.fault.kind === "deploy" && op.fault.node === node && at >= startMs;
   // Started twice at one moment, while paused: the last one is what ran.
   const start = context.controls.filter((c) => its(c) && c.time === startMs && starts(c)).at(-1);
-  const controls = () => {
-    cursor = applyDue(context.controls, cursor, time, (control) => {
-      const { op } = control;
-      const started = control === start;
-      const again = started && instead ? { ...op, fault: instead } : op;
-      if (its(control)) recorder.fault((again as typeof op & { kind: "fault" }).fault, undefined, time);
-      // Free play measures times from its start. The report wants its sources' since the deployment. The others stay, as
-      // they did while it ran: the limit for being slow of another deployment may read them.
-      engine.setLatencySinceFault(started && "sources");
-      dispatchReplayControl(again, target);
-    });
+  replay.control = (next) => {
+    const { op } = next;
+    const started = next === start;
+    const again = started && instead ? { ...op, fault: instead } : op;
+    if (its(next)) recorder.fault((again as typeof op & { kind: "fault" }).fault, undefined, time());
+    // Free play measures times from its start. The report wants its sources' since the deployment. The others stay, as
+    // they did while it ran: the limit for being slow of another deployment may read them.
+    engine.setLatencySinceFault(started && "sources");
+    control({ ...next, op: again });
   };
   return {
-    play(until, clock) {
-      while (time < until) {
-        if (!clock()) return false;
-        controls();
-        engine.step(SIM_TICK_MS);
-        time += SIM_TICK_MS;
-        recorder.sample(time, false);
-      }
-      return true;
-    },
-    time: () => time,
+    play: replay.play,
+    time,
     endedAt: (of = node) => engine.deployment(of)?.endedAt,
     report() {
-      recorder.sample(time, true);
+      recorder.sample(time(), true);
       return recorder
         .report()
         .filter((w) => w.startMs === startMs)
@@ -121,14 +86,4 @@ export function ownNumbers(at: Pick<DrillWindow, "fault" | "startMs">, r: Rollou
       ...(unjudged && { unjudged }),
     },
   };
-}
-
-/** Plays `replay` until `until` in short slices, so the page keeps answering. False when it was stopped. */
-export async function playInSlices(replay: HandReplay, until: number, stopped: () => boolean): Promise<boolean> {
-  for (;;) {
-    const slice = performance.now() + SLICE_MS;
-    if (replay.play(until, () => performance.now() < slice)) return true;
-    await new Promise((resolve) => setTimeout(resolve));
-    if (stopped()) return false;
-  }
 }

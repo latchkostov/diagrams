@@ -91,7 +91,8 @@ what such a replay needs, for Checks. So nothing is added to Live's own work or 
 comparison's, and a deployment gets the callers, the response times and the recovery that only the recorder knows. When the
 run is too long or too busy to play again, the report has the rest of the story from the component itself.
 
-Only deployments: another fault made by hand has no end of its own.
+Only deployments: another fault made by hand has no end of its own. In a saved simulation
+[all of them are in the report](faults-by-hand.md).
 
 ## Never ready
 

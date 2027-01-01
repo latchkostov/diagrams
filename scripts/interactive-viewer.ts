@@ -830,6 +830,7 @@ export function viewerSwaps(root: string): Plugin {
       // The run-end drill report and latency budgets stay in the app: the skill download keeps its size budget.
       if (own(id, "/src/live/DrillReport.tsx")) return "export const DrillReport = () => null;";
       if (own(id, "/src/sim/drillReport.ts")) return "export const createDrillRecorder = () => undefined;";
+      if (own(id, "/src/live/deploy/useHandDrills.ts")) return "export const useHandDrills = (state) => state;";
       if (own(id, "/src/live/LatencyBudget.tsx")) return "export const LatencyBudget = () => null;";
       if (own(id, "/src/editor/loadSimulationEdits.ts")) return "export const simulationEdit = () => {};";
       if (own(id, "/src/sim/latencyHops.ts")) return "export const latencyHops = () => undefined;";
@@ -839,7 +840,7 @@ export function viewerSwaps(root: string): Plugin {
           'engine.setLatencySinceFault(timeline.some((step) => step.action.do === "fault"));\n  const drills = undefined;',
         ],
         "/src/live/NoteCallout.tsx": [
-          "{result && state.run?.drills && (\n          <DrillReport\n            windows={state.run.drills}\n            diagram={ui.controller.currentDiagram}\n            context={report?.context ?? (state.needsRestart ? undefined : () => ui.controller.verificationContext())}\n          />\n        )}\n        {result && (state.running ?? state.simulation)?.expectations?.length ? (\n          <LatencyBudget\n            expectations={(state.running ?? state.simulation)!.expectations!}\n            results={state.run!.expectations}\n            diagram={ui.controller.currentDiagram}\n            nodes={state.snapshot.nodes}\n            run={state.needsRestart ? undefined : ui.controller}\n            untilMs={state.run!.time}\n          />\n        ) : null}",
+          '{result && ended.run?.drills && (\n          <DrillReport\n            windows={ended.run.drills}\n            diagram={ui.controller.currentDiagram}\n            context={report?.context ?? (state.needsRestart ? undefined : () => ui.controller.verificationContext())}\n          />\n        )}\n        {ended.withoutHand && (\n          <p className="lv-drill-more is-alone" data-testid="live-drill-without-hand">\n            {t("fault.reportWithoutHand")}\n          </p>\n        )}\n        {result && (state.running ?? state.simulation)?.expectations?.length ? (\n          <LatencyBudget\n            expectations={(state.running ?? state.simulation)!.expectations!}\n            results={state.run!.expectations}\n            diagram={ui.controller.currentDiagram}\n            nodes={state.snapshot.nodes}\n            run={state.needsRestart ? undefined : ui.controller}\n            untilMs={state.run!.time}\n          />\n        ) : null}',
           "",
         ],
         "/src/sim/engine/readouts.ts": [

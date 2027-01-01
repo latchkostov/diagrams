@@ -11,7 +11,8 @@ import type { LiveState } from "../controller";
 import { useLive } from "../context";
 import { deployResult } from "../drillWords";
 import { NoteCallout } from "../NoteCallout";
-import { AFTER_MS, ownNumbers, playInSlices, replayByHand, starts, toldBefore } from "./handRun";
+import { AFTER_MS, ownNumbers, replayByHand, starts, toldBefore } from "./handRun";
+import { playInSlices } from "./replay";
 import { deployStory, seconds } from "./words";
 
 /** Messages one replay may play. */
