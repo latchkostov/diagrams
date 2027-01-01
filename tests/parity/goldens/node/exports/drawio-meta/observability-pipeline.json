@@ -1,7 +1,7 @@
 {
   "withIcons": {
-    "sha256": "2a10dfb0288cc4c971635b5518531cca7556cf1687e08dcdf1d2fb843b1fac21",
-    "bytes": 182955,
+    "sha256": "b2b4d5cace6c360e9538ce90691ac21a7c6b2a4ac22d5c362e91711c3032af10",
+    "bytes": 174067,
     "inlined": {
       "aws.aurora": "aws-aurora 99c39529fc98ae62",
       "aws.iam-role": "aws-iam-role bd4cb5cfaa081156",
@@ -14,7 +14,7 @@
       "generic.rate-limiter": "generic-rate-limiter 7f75f8aa59c5823e",
       "generic.scheduler": "generic-scheduler e9060d1f29acbbe0",
       "grafana": "grafana 6d9cdbf24a7433ad",
-      "jaeger": "jaeger cf437f71b4eafda4",
+      "jaeger": "jaeger 42e8c6ebfa064384",
       "kafka.connect": "kafka 81e432d1da74c5fe",
       "kafka.topic": "kafka 81e432d1da74c5fe",
       "load-balancer": "generic-load-balancer 1316765f75d1d432",
@@ -22,7 +22,7 @@
       "mysql": "mysql 8385a36b957c1e58",
       "nginx": "nginx 8d6595e217ce21f1",
       "opentelemetry": "opentelemetry 5bcc78922128103e",
-      "postgres": "postgresql 5bc8dcc1fbb1ec10",
+      "postgres": "postgresql 9b3915a7d62ce5fd",
       "prometheus": "prometheus 9f1b367cd67b82a6",
       "redis.cache": "redis a2b5f283f87eccc0",
       "service.dotnet": "dotnet 625b7d68f63c47d9",

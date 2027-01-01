@@ -1,8 +1,8 @@
 {
   "withIcons": {
-    "sha256": "18e7caf49d87e5c9165f89d116fcd33311ccb04c0bd9f5bc7f3a3cb79f9b3295",
-    "bytes": 36981,
-    "inlined": { "cisco.isr": "net-router 470e17f3277c44a1", "cisco.nexus": "net-switch c2f4dc3f7e8bbddd", "client.browser": "client-browser 0022934839e05a07", "client.team": "client-team 932a5c20d72853c7", "f5.bigip": "net-adc 5a4604d3be814648", "paloalto.ngfw": "net-firewall 6643d189423b9fb6", "postgres": "postgresql 5bc8dcc1fbb1ec10", "service.dotnet": "dotnet 625b7d68f63c47d9" }
+    "sha256": "6708ecdcd29c11d3ff92580284ae278b78281e0ec14db20edd476ad9d7affab6",
+    "bytes": 31373,
+    "inlined": { "cisco.isr": "net-router 470e17f3277c44a1", "cisco.nexus": "net-switch c2f4dc3f7e8bbddd", "client.browser": "client-browser 0022934839e05a07", "client.team": "client-team 932a5c20d72853c7", "f5.bigip": "net-adc 5a4604d3be814648", "paloalto.ngfw": "net-firewall 6643d189423b9fb6", "postgres": "postgresql 9b3915a7d62ce5fd", "service.dotnet": "dotnet 625b7d68f63c47d9" }
   },
   "readBack": [
     {

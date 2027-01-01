@@ -1,17 +1,17 @@
 {
   "withIcons": {
-    "sha256": "deb7ed878bdc43650c0d9313aee11b13090c9c137341068daa9b5377e6098de5",
-    "bytes": 353869,
+    "sha256": "e3c868f0fa7d3f4cabb6569bb11aa2371cc0393a6d1205e193070ea9f9e0744e",
+    "bytes": 300285,
     "inlined": {
       "airflow": "airflow bb347b1c98e3b7d4",
-      "argocd": "argo f05272f641716862",
+      "argocd": "argo 6aa7cc8cfe8645d8",
       "aws.iam-role": "aws-iam-role bd4cb5cfaa081156",
       "cassandra": "cassandra 80930638fefc124c",
       "client.browser": "client-browser 0022934839e05a07",
       "client.mobile": "client-mobile d67b2ae30eb449e3",
       "databricks": "databricks e12c620773a11ca3",
       "envoy": "envoy c09b4f87160491c1",
-      "flink": "flink c8f2d493877447b7",
+      "flink": "flink 764857c8413115fe",
       "generic.batch-job": "generic-batch-job b4b740a6bd33435a",
       "generic.config-store": "generic-config-store ef55f06431b5c98f",
       "generic.email": "generic-email ce10423898f3e51d",

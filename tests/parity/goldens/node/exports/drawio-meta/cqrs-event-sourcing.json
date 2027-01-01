@@ -1,7 +1,7 @@
 {
   "withIcons": {
-    "sha256": "9c9eb8a10ef65b29f6b878275e4f15e01820aa3816571aaeac34789f85aa64aa",
-    "bytes": 49926,
+    "sha256": "35ba969b053edbc311cc91c0aa35ad46a4d57bb9ffeeecf11a8ba1fbb355320c",
+    "bytes": 47122,
     "inlined": {
       "client.mobile": "client-mobile d67b2ae30eb449e3",
       "elasticsearch": "elasticsearch d154cead8640e871",
@@ -10,7 +10,7 @@
       "kafka.connect": "kafka 81e432d1da74c5fe",
       "kafka.topic": "kafka 81e432d1da74c5fe",
       "kong": "kong 0372a0b2e4a644bf",
-      "postgres": "postgresql 5bc8dcc1fbb1ec10",
+      "postgres": "postgresql 9b3915a7d62ce5fd",
       "service.dotnet": "dotnet 625b7d68f63c47d9",
       "service.node": "nodejs ad81b1a87b698cc5",
       "service.python": "python a10eacac248223c9"

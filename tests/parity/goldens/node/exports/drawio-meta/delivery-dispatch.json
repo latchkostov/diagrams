@@ -1,10 +1,10 @@
 {
   "withIcons": {
-    "sha256": "6924825b9c2f1d313b0c537906f840c4cfc61bd892f4c0a906e60b1a456ee4eb",
-    "bytes": 310643,
+    "sha256": "ae6d3af4ac5977985cbe7950aeeef51565edc2823f68675ec94b325ef08fb1e4",
+    "bytes": 260875,
     "inlined": {
       "client.mobile": "client-mobile d67b2ae30eb449e3",
-      "flink": "flink c8f2d493877447b7",
+      "flink": "flink 764857c8413115fe",
       "gcp.bigquery": "gcp-bigquery 42caf47f29e60a47",
       "gcp.cloud-load-balancing": "gcp-cloud-load-balancing 7a09c65cc3d98983",
       "gcp.cloud-run": "gcp-cloud-run 666a84135b1afa45",

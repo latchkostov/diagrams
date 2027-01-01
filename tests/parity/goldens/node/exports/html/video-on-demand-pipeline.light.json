@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "3e207ba7e0a32ba8e385d82df1509cb4e7b69a63e4a252889df502a64f84c33b", "bytes": 164225 },
+  "file": { "sha256": "d9b5a95fb4a8125b6140398ef3aab6ba44fc6c3d90eab86c5f36425bff14581a", "bytes": 146480 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -887,7 +887,7 @@
       "client-mobile": { "sha256": "b59f9659c6a761a2d7413154aa557fbddef653dd248cfc9ac6a240556c09625b", "bytes": 419 },
       "client-partner": { "sha256": "5ef8cf3f65d4860b21565c94b6e4f95ecd65538ab44d3d7a81a4212215b4fa10", "bytes": 645 },
       "elasticsearch": { "sha256": "224c01316361b0813a093eaf7386da7aa4330cb3f28f257fce540ce730613ceb", "bytes": 851 },
-      "flink": { "sha256": "e054482f1f069e432b744e4eb50d76bc3eb8f8d11cea02000c2f0535f9ff6ca6", "bytes": 73080 },
+      "flink": { "sha256": "24e9e68c6c6ec3e455a0dd498f76aaec70e4185c89e0d21cc5c2427be4bff340", "bytes": 55335 },
       "generic-cache": { "sha256": "bde82d4fee168224a3bbf1879fa3701690330f46edf0b82b518fafe9b5c7a113", "bytes": 504 },
       "generic-cdn": { "sha256": "de0ca0a8bd4fe3e2c16d9d74338394ad4efb0ec1e9ecbff756ac11a67547ddf4", "bytes": 471 },
       "generic-email": { "sha256": "f0db58eaa97e89831f8591e9a1557e2470bca8fd215a0b887d8430147f9ddd19", "bytes": 447 },

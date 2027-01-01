@@ -1,10 +1,10 @@
 {
   "withIcons": {
-    "sha256": "abce6540454051dc59a2c468ab40301a692a4d87c6a356e2d72a70817b4db8fa",
-    "bytes": 335443,
+    "sha256": "5d5ac1ffb9a7b3a2d54b5aae743351e2624c62137d3f78add053ba6b3de83bb2",
+    "bytes": 306743,
     "inlined": {
       "airflow": "airflow bb347b1c98e3b7d4",
-      "argocd": "argo f05272f641716862",
+      "argocd": "argo 6aa7cc8cfe8645d8",
       "aws.aurora": "aws-aurora 99c39529fc98ae62",
       "aws.iam-role": "aws-iam-role bd4cb5cfaa081156",
       "aws.parameter-store": "aws-parameter-store e237da1b1cf0ae75",
@@ -14,7 +14,7 @@
       "datadog": "datadog 106eb04bf50aa9ce",
       "dbt": "dbt cc2f047830e81153",
       "elasticsearch": "elasticsearch d154cead8640e871",
-      "flink": "flink c8f2d493877447b7",
+      "flink": "flink 764857c8413115fe",
       "generic.external-api": "generic-external-api 8115696d1b46c6c6",
       "generic.ml-model": "generic-ml-model acfb1474e73f390a",
       "generic.projection": "generic-projection 94f0dbf24a33cacd",

@@ -1,7 +1,7 @@
 {
   "withIcons": {
-    "sha256": "bbcc6d08f3252342bff121566e4efd95739479f4538056fdb79139737f221f1a",
-    "bytes": 181304,
+    "sha256": "bf8afd60f20392928dbc35bc68b597bf6da716d8385154cfff52b002d35e4eb0",
+    "bytes": 156420,
     "inlined": {
       "cisco.catalyst": "net-switch c2f4dc3f7e8bbddd",
       "cisco.isr": "net-router 470e17f3277c44a1",
@@ -10,7 +10,7 @@
       "client.partner": "client-partner ab557544ad77cdc8",
       "client.team": "client-team 932a5c20d72853c7",
       "databricks": "databricks e12c620773a11ca3",
-      "flink": "flink c8f2d493877447b7",
+      "flink": "flink 764857c8413115fe",
       "generic.batch-job": "generic-batch-job b4b740a6bd33435a",
       "generic.email": "generic-email ce10423898f3e51d",
       "generic.external-api": "generic-external-api 8115696d1b46c6c6",

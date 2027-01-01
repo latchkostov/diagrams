@@ -1,14 +1,14 @@
 {
   "withIcons": {
-    "sha256": "1da6e190d804f34210f1667300fb98e9171507047936c783212cab9cc4c15a07",
-    "bytes": 87848,
+    "sha256": "133e218cc1b0a965383019481df9846bea26d00578cb00c55bb575e97a6b9443",
+    "bytes": 79436,
     "inlined": {
       "client.browser": "client-browser 0022934839e05a07",
       "grafana": "grafana 6d9cdbf24a7433ad",
       "kafka.schema-registry": "kafka 81e432d1da74c5fe",
       "kafka.topic": "kafka 81e432d1da74c5fe",
       "nginx": "nginx 8d6595e217ce21f1",
-      "postgres": "postgresql 5bc8dcc1fbb1ec10",
+      "postgres": "postgresql 9b3915a7d62ce5fd",
       "prometheus": "prometheus 9f1b367cd67b82a6",
       "redis.cache": "redis a2b5f283f87eccc0",
       "service.dotnet": "dotnet 625b7d68f63c47d9",

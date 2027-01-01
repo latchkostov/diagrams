@@ -5,6 +5,11 @@ comments, titles and fixed `width`/`height` stripped (only `viewBox` + `xmlns` k
 unreferenced ids removed, and referenced gradient/mask/filter ids prefixed with the file name so
 icons never clash when inlined.
 
+The paths of `flink`, `jaeger`, `react`, `argo`, `salesforce` and `postgresql` have one digit after the point, where
+their sources have up to three. Each point is rounded where it is, so errors don't add up. Against the originals at 14 to
+170 px, light and dark, they look the same. They were the heaviest, and every exported file and the agent skill carry
+icons. `haproxy` keeps its digits (its thin lines get uneven), and so do the AWS icons: their terms don't allow changes.
+
 ## Sources
 
 | Source                                                                                                                             | Version    | License / terms                                                                                                                                                                                                                                              |

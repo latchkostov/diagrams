@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "f2b248db08a48b99bc9364d3842420ac44a0f43e7387ed91458cd13506c80240", "bytes": 39953 },
+  "file": { "sha256": "ed429099f77aa16acc534dcbf8c84b9170c411c5e17ff6eaf526fcc8192a4d32", "bytes": 37879 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -437,7 +437,7 @@
       "java": { "sha256": "5267ef9b941ed3577d43b258c86bd6f218c30356da4c8edf6ef49a989845b337", "bytes": 2011 },
       "kafka": { "sha256": "938a96212aef8da520eca3435f23c1a3304ce25fbfaf0e5712ce548353abc5ef", "bytes": 4092 },
       "nodejs": { "sha256": "5d31625856d847dbfd22e16f061e65622e638f5621e5b49b8fec1fdde933de7e", "bytes": 1848 },
-      "postgresql": { "sha256": "95779d4aab758053d1839595cc9716e1eedb1021a015a00331e54268a5daf5c0", "bytes": 7732 },
+      "postgresql": { "sha256": "ff764edfa8295e5149af8e20e2a93c03c9ff06326ed1a517c1c673279a0db1b6", "bytes": 5658 },
       "sendgrid": { "sha256": "e477f12f566a4d5c36a22ff9bb0104eb4be9fdcdd03c4b03dfa2fe43eff7ceee", "bytes": 624 },
       "stripe": { "sha256": "d73033ac5105145a1a5dc226c8c4a9b744369e2c0ae7234e97671c799656fd31", "bytes": 738 },
       "vault": { "sha256": "85504d51abd2458c156b7b65ae6590805bc10bf64065272705bb9cdd0f7eb7e5", "bytes": 549 }

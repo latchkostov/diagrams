@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "67fe2e7bd865119b2d0bfc7af0fcc2046c981d73ba5286928d1a846bd402c435", "bytes": 24822 },
+  "file": { "sha256": "190c415851259557cbc676ec613c3d4d6a8d3dd1688ab5ac0b51444aa998c44d", "bytes": 22748 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -146,7 +146,7 @@
       "generic-webhook": { "sha256": "f73d0eda19274f25a80e339ef1119c82f8aed73222085462017cf001b6c0ebed", "bytes": 595 },
       "java": { "sha256": "5267ef9b941ed3577d43b258c86bd6f218c30356da4c8edf6ef49a989845b337", "bytes": 2011 },
       "nodejs": { "sha256": "5d31625856d847dbfd22e16f061e65622e638f5621e5b49b8fec1fdde933de7e", "bytes": 1848 },
-      "postgresql": { "sha256": "95779d4aab758053d1839595cc9716e1eedb1021a015a00331e54268a5daf5c0", "bytes": 7732 }
+      "postgresql": { "sha256": "ff764edfa8295e5149af8e20e2a93c03c9ff06326ed1a517c1c673279a0db1b6", "bytes": 5658 }
     },
     "options": { "theme": "dark", "banner": "Confidential: internal use only", "startSimulation": null, "exportedOn": "2026-01-01" }
   }

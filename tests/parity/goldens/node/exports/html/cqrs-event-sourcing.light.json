@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "1083c6cabb3c43356e5b9d601b21529316b13b8d951432ee9a5c01325e461733", "bytes": 37747 },
+  "file": { "sha256": "0509c6a9bd209c01319d045c103473e7c86cb4bb5d9c6092e4f9dd40875a7c14", "bytes": 35673 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -411,7 +411,7 @@
       "kafka": { "sha256": "938a96212aef8da520eca3435f23c1a3304ce25fbfaf0e5712ce548353abc5ef", "bytes": 4092 },
       "kong": { "sha256": "2cd1ef1fa23dd2249d2100c267a39ad87631328d4cd74930e91aca1a3d148ceb", "bytes": 762 },
       "nodejs": { "sha256": "5d31625856d847dbfd22e16f061e65622e638f5621e5b49b8fec1fdde933de7e", "bytes": 1848 },
-      "postgresql": { "sha256": "95779d4aab758053d1839595cc9716e1eedb1021a015a00331e54268a5daf5c0", "bytes": 7732 },
+      "postgresql": { "sha256": "ff764edfa8295e5149af8e20e2a93c03c9ff06326ed1a517c1c673279a0db1b6", "bytes": 5658 },
       "python": { "sha256": "24ad742e3267f1dbf1cdd067693d7972380f3982a63e0142dd2f6e2a08bde610", "bytes": 1797 }
     },
     "options": { "theme": "light", "startSimulation": "busy-day", "exportedOn": "2026-01-01" }

@@ -1916,7 +1916,7 @@
       },
       "icons": {
         "airflow": { "sha256": "37cca726072562fb6fade75fb22591d5dee56c3986da88ef9660f38826d7148f", "bytes": 2248 },
-        "argo": { "sha256": "cdefeeda022d43b02cb0b9c8056c76787a0d0a0da89b8fbb866bafa5a14a739f", "bytes": 12427 },
+        "argo": { "sha256": "e14e17374fe805b1c6f9923947ceb30442f49f6ad4446bfbbcb60c6e31f53476", "bytes": 9649 },
         "aws-aurora": { "sha256": "480d7be0e980a2a660e9be3b699142d84b487a23827f35e7d3ba3b427a922bc1", "bytes": 4445 },
         "aws-dynamodb": { "sha256": "682c5f50891c32b946f08761514899c04263bb0452a64d26a8c4d2602d8264dc", "bytes": 6120 },
         "aws-iam-role": { "sha256": "a9a02b6d4d4583ed5926c2737a7cc9963a7ec8d7a446b204564430abb6dd35c4", "bytes": 3721 },
@@ -1933,7 +1933,7 @@
         "dbt": { "sha256": "277cb9b85ff052ed1952ff33c11de68f9e347fef036090f1516d15b320b2b612", "bytes": 1922 },
         "dotnet": { "sha256": "993caba10a755f1f3ba9e25ff9fd3d529ed2d04cefe18a76d40aece85c6a7f36", "bytes": 1020 },
         "elasticsearch": { "sha256": "224c01316361b0813a093eaf7386da7aa4330cb3f28f257fce540ce730613ceb", "bytes": 851 },
-        "flink": { "sha256": "e054482f1f069e432b744e4eb50d76bc3eb8f8d11cea02000c2f0535f9ff6ca6", "bytes": 73080 },
+        "flink": { "sha256": "24e9e68c6c6ec3e455a0dd498f76aaec70e4185c89e0d21cc5c2427be4bff340", "bytes": 55335 },
         "generic-external-api": { "sha256": "d3a95660f5a9fb8dbd298a79af1604cd83926a306583abeee407a7389b130be8", "bytes": 369 },
         "generic-ml-model": { "sha256": "a5bf688c8fa897b8be4409278db4e52bfefa0eb1728dca80fadaaca006e8a8d3", "bytes": 1168 },
         "generic-projection": { "sha256": "2bdc02957c456d79e281f22e53c7c6aa6ba6a579890ea671e6a46675830e7236", "bytes": 640 },

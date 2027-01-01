@@ -310,7 +310,7 @@
     "net-firewall": { "sha256": "e74432f5ddeb079dd3a07076c0222d2f8190a0baa18072af0876ca8dfa919a14", "bytes": 780 },
     "net-router": { "sha256": "446818b3b3767d4dd39c01decbf16d0ec749defd0f66335e729862e7e9855d46", "bytes": 693 },
     "net-switch": { "sha256": "23de7dbb72699dcf30420accfa5876b36b3931d3649b3015558e5ccc871c12c6", "bytes": 561 },
-    "postgresql": { "sha256": "95779d4aab758053d1839595cc9716e1eedb1021a015a00331e54268a5daf5c0", "bytes": 7732 }
+    "postgresql": { "sha256": "ff764edfa8295e5149af8e20e2a93c03c9ff06326ed1a517c1c673279a0db1b6", "bytes": 5658 }
   },
   "options": { "theme": "dark", "banner": "Confidential: internal use only", "startSimulation": null, "exportedOn": "2026-01-01" }
 }
