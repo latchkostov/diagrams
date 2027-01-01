@@ -115,7 +115,7 @@ export function createAccounting(
     if (loss.undecided) node.undecided = (node.undecided ?? 0) - dots;
     if (lost) return lose(node, dots, loss.outage, loss.timeoutOrigin, loss.report);
     if (message.family.trace) step(message, "recover", node.id);
-    if (LUCK && loss.refused) opts.luck?.answered(message, node.id, loss.refused);
+    if (LUCK && loss.refused) opts.luck?.answered(node.id, loss.refused);
   }
 
   function lose(node: Node, dots: number, outage?: boolean, timeoutOrigin?: string, report?: LossProvenance): void {

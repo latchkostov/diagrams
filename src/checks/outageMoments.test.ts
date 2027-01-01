@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DiagramFile } from "../model/types";
 import { drillSource, replayOf } from "../test/drillSource";
-import { lossy, quiet, quota } from "../test/drillCases";
+import { lossy, neverBack, quiet, quota } from "../test/drillCases";
 import { edge, fast, node } from "../test/outages";
 import type { OutageOutcome } from "./outagePlan";
 import { sweepOutages } from "./outageSweep";
@@ -68,9 +68,9 @@ describe("the moments of an outage", () => {
     expect(queue.usual).toBeLessThanOrEqual(3);
     expect(queue.mostMs).toBeGreaterThanOrEqual(9_500);
     expect(queue.mostMs).toBeLessThanOrEqual(10_500);
-    expect(queue.clearMs).toBeGreaterThanOrEqual(2_000);
-    expect(queue.clearMs).toBeLessThanOrEqual(5_000);
-    expect(outcome.recoveredMs).not.toBeNull();
+    expect(queue.left).toBe(false);
+    expect(outcome.recoveredMs).toBeGreaterThanOrEqual(2_000);
+    expect(outcome.recoveredMs).toBeLessThanOrEqual(5_000);
   });
 
   it("doesn't blame the far end of a cut, which hears nothing of it", () => {
@@ -93,8 +93,15 @@ describe("the moments of an outage", () => {
 
   it("is back to normal only once every queue is", () => {
     const { moments, outcome } = replayOf(lossy, { kind: "component", id: "worker" }, "s");
-    expect(moments.normalMs).toBe(Math.max(outcome.recoveredMs!, ...moments.queues.map((q) => q.clearMs!)));
     expect(moments.noticed).toEqual([]);
+    expect(moments.queues.map(({ node, left }) => [node, left])).toContainEqual(["queue", false]);
+    expect(outcome.recoveredMs).toBeGreaterThan(0);
+  });
+
+  it("says what still waits more than usual at the end", () => {
+    const { moments, outcome } = replayOf(neverBack, { kind: "component", id: "worker" });
+    expect(moments.queues.find((q) => q.node === "queue")!.left).toBe(true);
+    expect(outcome.recoveredMs).toBeNull();
   });
 
   it("counts real messages when one stands for several", () => {

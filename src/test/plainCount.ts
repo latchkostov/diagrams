@@ -1,213 +1,363 @@
-import { createLuck } from "../checks/commonLuck";
+import { createLuck, type Sent } from "../checks/commonLuck";
 import { outageSimulation, type OutageTarget } from "../checks/outagePlan";
 import type { DiagramFile, Simulation } from "../model/types";
 import { buildDrillSheet } from "../report/drillSheet";
 import { toMarkdown } from "../report/markdown";
 import { createSimulationRun } from "../sim/simulation";
+import { stencilRole } from "../stencils/roles";
 import { drillSource } from "./drillSource";
 
-// A second count of an outage, to check the drill sheet against. It only reads the engine's own counters twice a second
-// in both runs and subtracts, component by component: no message is followed, and nothing that works the sheet out
-// (src/checks/outageDamage.ts, outageTrouble.ts, outageMoments.ts) is used. The sheet itself is read back from its
-// Markdown. The share that didn't arrive isn't counted here: outageSweep.heavy.test.ts and outageTargets.heavy.test.ts
-// compare that with ordinary runs.
+// A second judge of an outage. It plays both runs itself, reads the engine's state every half second, and works out from
+// that alone who had trouble, since when, when everything was back to normal, and the totals. The definitions are those of
+// src/checks/outageTrouble.ts, written out again in another way: nothing that the sheet is made with is used, and none
+// of its numbers are taken over. Then it reads the finished sheet back from its Markdown, and compares.
+// The share that didn't arrive and the messages still held up aren't judged here: outageSweep.heavy.test.ts and
+// outageTargets.heavy.test.ts compare the share with ordinary runs.
 
-const STEP = 500;
-const OUTAGE = 10_000;
-/** Less than this is rounding. */
-const SOME = 1e-5;
-/** One message spared makes up for one that is hit this close to it. */
-const SLACK = 1000;
-const COUNTERS = ["rejected", "deadLettered", "timedOut", "shortCircuited"] as const;
+const TICK = 500;
+const OUTAGE = 20;
+/** Ticks: what goes wrong this much sooner or later in the other run is the same. */
+const SAME = 2;
+const ROUNDING = 1e-5;
 
-interface Counted {
-  /** Whose trouble, by reading: what went wrong there so far. */
-  harm: Map<string, number[]>;
-  waiting: Map<string, number[]>;
-  /** By component, at the end. */
-  lost: Map<string, number>;
-  refused: Map<string, number>;
-  aside: Map<string, number>;
-  answers: Map<string, { samples: number; p95: number }[]>;
+/** Something lost: when, by which tick it was told, and whether it had got there or met something down. */
+interface Drop {
+  at: number;
+  told: number;
+  what: string;
+  node: string;
+  along?: string;
+  gotThere: boolean;
+  dots: number;
+}
+
+/** One run, by tick from the start. Index 0 is the start itself. */
+interface Seen {
+  /** By component: everything that went wrong there so far. */
+  wrong: Record<string, number[]>;
+  waiting: Record<string, number[]>;
+  answers: Record<string, { samples: number; p95: number }[]>;
+  /** By message: the tick at which nothing of it was on its way any more. */
+  done: number[];
+  /** By component: requests that a fallback completed, and calls it answered. */
+  stoodIn: Record<string, { requests: number; calls: number }>;
+  messages: readonly Sent[];
+  /** By message: where it was handled, and where what is left of it is at the end. */
+  handled: Set<string>[];
+  left: Set<string>[];
+  totals: { lost: number; deadLettered: number; refused: number };
   scale: number;
+  drops: readonly Drop[];
 }
 
-interface Down {
-  nodes: ReadonlySet<string>;
-  /** The connection that is cut. */
-  cut?: string;
-}
-
-function play(d: DiagramFile, simulation: Simulation, { nodes: down, cut }: Down, startMs?: number): Counted {
+function play(
+  d: DiagramFile,
+  simulation: Simulation,
+  out?: { down: readonly string[]; cut?: string; from: number; usual: Seen },
+): Seen {
   const ids = d.nodes.map((n) => n.id);
-  const from = new Map(d.edges.map((e) => [e.id, e.from]));
-  const zero = () => new Map(ids.map((id) => [id, 0]));
-  const series = () => new Map(ids.map((id) => [id, [] as number[]]));
-  const [lost, dropped, answered] = [zero(), zero(), zero()];
-  const add = (to: Map<string, number>, id: string, n: number) => to.set(id, (to.get(id) ?? 0) + n);
+  const each = <T>(value: () => T): Record<string, T> => Object.fromEntries(ids.map((id) => [id, value()]));
   const seed = simulation.seed ?? 1;
+  let answered = 0;
+  const luck = createLuck(seed, { answered: (_, dots) => (answered += dots) });
+  const drops: Drop[] = [];
+  let lost = 0;
+  let now = 0;
+  const handled: Set<string>[] = [];
   const run = createSimulationRun(d, simulation, {
     seed,
-    luck: createLuck(seed, { answered: (_, node, dots) => add(answered, node, dots) }),
-    onLoss({ node, dots, connection, at = 0 }) {
-      add(lost, node, dots);
-      // What is down, and a cut, have nobody to notice it but whoever sent it there. The engine ends the
-      // outage only after what else happens in that millisecond.
-      const isOut =
-        startMs !== undefined &&
-        at >= startMs &&
-        at <= startMs + OUTAGE &&
-        (down.has(node) || (cut !== undefined && connection === cut));
-      if (!isOut) add(dropped, node, dots);
-      else if (connection !== undefined && !down.has(from.get(connection)!)) add(dropped, from.get(connection)!, dots);
+    luck,
+    onHandled({ origin, node }) {
+      if (origin !== undefined) (handled[origin] ??= new Set()).add(node);
+    },
+    onLoss({ node, dots, connection, intentional, origin, at = 0 }) {
+      lost += dots;
+      const what = JSON.stringify([origin, at, node, connection]);
+      drops.push({ at, told: now, what, node, along: connection, gotThere: intentional !== "down", dots });
     },
   });
-  run.setTraceActions(false);
-  const counted: Counted = {
-    harm: series(),
-    waiting: series(),
-    lost,
-    refused: zero(),
-    aside: zero(),
-    answers: new Map(ids.map((id) => [id, []])),
-    scale: run.state().scale ?? 1,
-  };
-  const count = (node: string, field: (typeof COUNTERS)[number] | "backlog") =>
+  const read = (node: string, field: "rejected" | "deadLettered" | "timedOut" | "shortCircuited" | "backlog") =>
     run.engine.measure({ node, field }) ?? 0;
-  for (let at = STEP; at <= simulation.durationMs!; at += STEP) {
-    run.step(STEP);
-    const { nodes } = run.engine.snapshot();
+  const seen: Seen = {
+    wrong: each(() => [0]),
+    waiting: each(() => [0]),
+    answers: each(() => [{ samples: 0, p95: 0 }]),
+    done: [],
+    stoodIn: {},
+    messages: luck.messages,
+    handled,
+    left: [],
+    totals: { lost: 0, deadLettered: 0, refused: 0 },
+    scale: run.state().scale ?? 1,
+    drops,
+  };
+  const ticks = simulation.durationMs! / TICK;
+  for (let tick = 1; tick <= ticks; tick++) {
+    now = tick;
+    run.step(TICK);
+    const latest = run.engine.snapshot().nodes;
     for (const id of ids) {
-      const own = COUNTERS.reduce((sum, field) => sum + count(id, field), 0) + run.engine.fallbackCalls(id);
-      counted.harm.get(id)!.push(own - answered.get(id)! + dropped.get(id)!);
-      counted.waiting.get(id)!.push(count(id, "backlog"));
-      const { samples = 0, p95 = 0 } = nodes[id]?.latency ?? {};
-      counted.answers.get(id)!.push({ samples, p95 });
+      seen.wrong[id].push(
+        read(id, "rejected") +
+          read(id, "deadLettered") +
+          read(id, "timedOut") +
+          read(id, "shortCircuited") +
+          run.engine.fallbackCalls(id),
+      );
+      seen.waiting[id].push(read(id, "backlog"));
+      seen.answers[id].push({ samples: latest[id]?.latency?.samples ?? 0, p95: latest[id]?.latency?.p95 ?? 0 });
+    }
+    luck.messages.forEach(({ family }, i) => {
+      if (family.alive === family.parked) seen.done[i] ??= tick;
+    });
+  }
+  run.engine.whereabouts!((origin, node) => {
+    if (origin !== undefined) (seen.left[origin] ??= new Set()).add(node);
+  });
+  // A loss is told once nobody answered for it, which can be later than when it happened. One from before the outage
+  // that there isn't with nothing down came about when it was told.
+  const before = new Set(out?.usual.drops.map(({ what }) => what));
+  for (const { at, told, what, node, along, gotThere, dots } of drops) {
+    const made = out && at <= out.from * TICK && !before.has(what);
+    const tick = made ? told : Math.max(1, Math.ceil(at / TICK));
+    // In the millisecond in which it goes down, something can have gone wrong just before that.
+    const then = out && tick <= out.from + OUTAGE && (tick > out.from || (at === out.from * TICK && !gotThere));
+    // Nobody is there to see it, or it never got there: then it's for whoever sent it, unless that is down too.
+    const unseen = then && (out.down.includes(node) || (!gotThere && along === out.cut));
+    const who = unseen ? d.edges.find((e) => e.id === along)?.from : node;
+    if (who === undefined || (unseen && out.down.includes(who))) continue;
+    for (let i = tick; i <= ticks; i++) seen.wrong[who][i] += dots;
+  }
+  for (const id of ids)
+    seen.stoodIn[id] = {
+      requests: run.engine.measure({ node: id, field: "degraded" }) ?? 0,
+      calls: run.engine.fallbackCalls(id),
+    };
+  const all = (field: "rejected" | "deadLettered") => ids.reduce((sum, id) => sum + read(id, field), 0);
+  seen.totals = { lost, deadLettered: all("deadLettered"), refused: all("rejected") - answered };
+  return seen;
+}
+
+/** A dead-letter queue, or another that nobody reads: it keeps what it gets, which is no backlog. */
+const keeps = (d: DiagramFile, { id, stencil }: DiagramFile["nodes"][number]) =>
+  ["queue", "topic", "stream"].includes(stencilRole(stencil)) && !d.edges.some((e) => e.from === id);
+
+/** What went wrong after one tick, up to and with another. */
+const between = (all: readonly number[], after: number, upTo: number) =>
+  all[Math.min(upTo, all.length - 1)] - all[Math.max(0, after)];
+
+/** The first tick by which more went wrong than can be paired off, or undefined: some stretch has too many. */
+function firstTrouble(now: readonly number[], usual: readonly number[]): number | undefined {
+  for (let to = 1; to < now.length; to++)
+    for (let after = 0; after < to; after++)
+      if (between(now, after, to) > between(usual, after - SAME, to + SAME) + ROUNDING) return to;
+  return undefined;
+}
+
+/** How many of those from a tick on can't be paired off, whatever came before. */
+function unpaired(now: readonly number[], usual: readonly number[], from: number): number {
+  const left = usual.map((_, i) => (i ? between(usual, i - 1, i) : 0));
+  let without = 0;
+  for (let i = from; i < now.length; i++) {
+    let some = between(now, i - 1, i);
+    for (let j = Math.max(1, i - SAME); j <= Math.min(left.length - 1, i + SAME); j++) {
+      const pair = Math.min(some, left[j]);
+      some -= pair;
+      left[j] -= pair;
+    }
+    without += some;
+  }
+  return without;
+}
+
+/** Messages that one run still has on the way to a component where they have been in the other, less the reverse. */
+function heldUp(d: DiagramFile, now: Seen, usual: Seen): number {
+  const next = (from: ReadonlySet<string>): ReadonlySet<string> => {
+    const all = new Set([...from, ...d.edges.flatMap((e) => (from.has(e.from) ? [e.to] : []))]);
+    return all.size > from.size ? next(all) : all;
+  };
+  const behind = (a: Seen, b: Seen) =>
+    a.messages.filter((_, i) => {
+      const can = a.left[i] && next(a.left[i]);
+      return can && [...(b.handled[i] ?? [])].some((id) => can.has(id) && !a.handled[i]?.has(id));
+    }).length;
+  return behind(now, usual) - behind(usual, now);
+}
+
+/** Ticks from coming back until it's all normal again, or undefined. */
+function recovery(d: DiagramFile, now: Seen, usual: Seen, back: number): number | undefined {
+  if (heldUp(d, now, usual) > 3) return undefined;
+  const end = now.wrong[d.nodes[0].id].length - 1;
+  const bad = new Set<number>();
+  for (const node of d.nodes) {
+    const { id } = node;
+    for (let i = back + 1, rest = unpaired(now.wrong[id], usual.wrong[id], i); i <= end; i++) {
+      const after = i < end ? unpaired(now.wrong[id], usual.wrong[id], i + 1) : 0;
+      if (rest - after > ROUNDING) bad.add(i);
+      rest = after;
+    }
+    if (keeps(d, node)) continue;
+    for (let i = back; i <= end; i++) {
+      const normally = Math.max(...usual.waiting[id].slice(Math.max(0, i - SAME), i + SAME + 1));
+      const more = now.waiting[id][i] - normally;
+      if (more > 3 && more > normally / 10) bad.add(i + 1);
     }
   }
-  for (const id of ids) {
-    counted.refused.set(id, count(id, "rejected") - answered.get(id)!);
-    counted.aside.set(id, count(id, "deadLettered"));
-  }
-  return counted;
-}
-
-const sum = (values: Iterable<number>) => [...values].reduce((a, b) => a + b, 0);
-
-/** What a sheet says, read back: names are ids here. */
-function readBack(text: string) {
-  const plain = text.replace(/\\(?=[^\w\s])/g, "");
-  const rows = plain.split("\n").flatMap((l) => {
-    const cells = l.startsWith("| ") ? l.split(" | ").map((c) => c.replace(/^\| /, "").trim()) : [];
-    return cells.length > 1 ? [[cells[0], cells[1]] as const] : [];
+  usual.done.forEach((due, message) => {
+    for (let i = Math.max(back, due + SAME) + 1; i <= (now.done[message] ?? end + 1); i++) bad.add(i);
   });
-  const number = (s: string) => Number(s.replace(/,/g, ""));
-  const counted = (first: string) => {
-    const value = rows.find(([label]) => label === first)?.[1];
-    const [, more, usual] = /^([\d,]+)(?: more than the usual ([\d,]+))?$/.exec(value ?? "0")!;
-    return { more: number(more), usual: number(usual ?? "0") };
-  };
-  const at = (what: RegExp) => {
-    const row = rows.find(([first, says]) => /^[\d.]+ s$/.test(first) && what.test(says));
-    return row && Number(row[0].slice(0, -2)) * 1000;
-  };
-  return {
-    lost: counted("Messages lost"),
-    aside: counted("Messages set aside in a dead-letter queue"),
-    refused: counted("Messages turned away by a limit"),
-    trouble: rows.find(([label]) => label === "Who has trouble")![1],
-    /** From the start of the outage. Undefined: it never is. */
-    normalMs: at(/not everything is/) === undefined ? at(/is back to normal/) : undefined,
-  };
+  const moments = [back, ...[...bad].sort((a, b) => a - b)];
+  const last = moments.at(-1)!;
+  if (last === back) return 0;
+  // Calm for less than a second, or for less than it was once before it went wrong again, isn't over.
+  const pauses = moments.slice(1).map((at, i) => at - 1 - moments[i]);
+  return end - last < Math.max(SAME, ...pauses) ? undefined : last - back;
 }
 
-/** Everything a drill sheet says that the second count doesn't, for one outage. */
+/** A sheet's Markdown, read back. Components are called Q0Q, Q1Q and so on. */
+function readBack(text: string) {
+  const rows = text
+    .replace(/\\(?=[^\w\s])/g, "")
+    .split("\n")
+    .filter((l) => l.startsWith("| "))
+    .map((l) => l.slice(2).split(" | "));
+  const value = (first: string) => rows.find(([label]) => label === first)?.[1].trim();
+  const numbers = (s = "") => [...s.matchAll(/\d[\d,.]*/g)].map(([n]) => Number(n.replace(/,/g, "")));
+  const components = (s = "") => [...s.matchAll(/Q(\d+)Q/g)].map(([, i]) => Number(i));
+  const timed = (what: RegExp) =>
+    rows.flatMap(([at, says]) => {
+      const seconds = /^([\d.]+) s$/.exec(at)?.[1];
+      return seconds && what.test(says) ? [{ tick: (Number(seconds) * 1000) / TICK, says }] : [];
+    });
+  return { value, numbers, components, timed, rows };
+}
+
+/** Everything a drill sheet, or the ranking's row, says about an outage that the judge doesn't find. */
 export function disagreements(diagram: DiagramFile, target: OutageTarget, simulation?: string): string[] {
   const d: DiagramFile = {
     ...diagram,
-    nodes: diagram.nodes.map((n) => ({ ...n, label: n.id })),
-    groups: diagram.groups?.map((g) => ({ ...g, label: g.id })),
+    nodes: diagram.nodes.map((n, i) => ({ ...n, label: `Q${i}Q` })),
+    groups: diagram.groups?.map((g) => ({ ...g, label: "Group" })),
   };
   const s = drillSource(d, target, { traffic: simulation ?? null });
-  const { plan, outcome, moments } = s;
+  const { plan, outcome } = s;
   const sheet = readBack(toMarkdown(buildDrillSheet(s)));
-  const down: Down = {
-    nodes: new Set(outcome.boundary?.down ?? (outcome.connection ? [] : [outcome.node])),
+  const start = plan.startMs / TICK;
+  const back = start + OUTAGE;
+  const usual = play(d, plan.simulation);
+  const now = play(d, outageSimulation(plan, outcome), {
+    down: outcome.boundary?.down ?? (outcome.connection ? [] : [outcome.node]),
     cut: outcome.connection && outcome.node,
-  };
-  const usual = play(d, plan.simulation, down);
-  const now = play(d, outageSimulation(plan, outcome), down, plan.startMs);
+    from: start,
+    usual,
+  });
   const wrong: string[] = [];
-  const check = (ok: boolean, what: string) => {
-    if (!ok) wrong.push(what);
+  const same = (what: string, says: unknown, judged: unknown) => {
+    if (JSON.stringify(says) !== JSON.stringify(judged))
+      wrong.push(`${what}: says ${JSON.stringify(says)}, judged ${JSON.stringify(judged)}`);
   };
-  const start = plan.startMs / STEP;
-  const end = plan.simulation.durationMs! / STEP;
-  /** A counter as of a time, in readings from the start of the run. */
-  const by = (all: readonly number[], reading: number) => (reading > 0 ? all[Math.min(reading, end) - 1] : 0);
-  const named = new Map(moments.noticed.map(({ node, fromMs }) => [node, fromMs / STEP + start]));
-  const over = sheet.normalMs === undefined ? undefined : sheet.normalMs / STEP + start;
 
-  for (const { id } of d.nodes) {
-    const [normally, today] = [usual.harm.get(id)!, now.harm.get(id)!];
-    const more = (reading: number) => by(today, reading) - by(normally, reading);
-    const first = named.get(id);
-    // Nobody harmed is missing, and everybody named was harmed: at that time, and not before.
-    check(first !== undefined || more(end) <= SOME, `${id} had ${more(end)} more and isn't named`);
-    if (first !== undefined) {
-      if (down.nodes.has(id)) check(first >= start + OUTAGE / STEP, `${id} is named while it is down`);
-      check(first >= start, `${id} is named before the outage`);
-      check(by(today, first) - by(today, first - 1) > SOME, `${id} is named at ${first}, and nothing happened then`);
-      if (by(normally, end) === 0)
-        check(more(first) > SOME && more(first - 1) <= SOME, `${id} wasn't first harmed at ${first}`);
-    }
-    if (over === undefined) continue;
-    // No trouble once everything is back to normal, and no queue.
-    const spared = by(normally, over) - by(normally, over - SLACK / STEP);
-    check(more(end) - more(over) <= spared + SOME, `${id} had ${more(end) - more(over)} more after back to normal`);
-    const [then, waits] = [usual.waiting.get(id)!, now.waiting.get(id)!];
-    for (let r = over; r <= end; r++) {
-      const around = Math.max(...[-2, -1, 0, 1, 2].map((i) => by(then, Math.max(start, r + i))));
-      check(by(waits, r) - around <= Math.max(3, 0.1 * around), `${id} still has ${by(waits, r)} waiting at ${r}`);
-    }
+  // Who, and since when.
+  const since = new Map<number, number[]>();
+  d.nodes.forEach(({ id }, i) => {
+    const first = firstTrouble(now.wrong[id], usual.wrong[id]);
+    if (first !== undefined) since.set(first - start, [...(since.get(first - start) ?? []), i]);
+  });
+  const ordered = [...since].sort(([a], [b]) => a - b);
+  const everybody = ordered.flatMap(([, who]) => who).sort((a, b) => a - b);
+  same(
+    "who has trouble",
+    sheet.components(sheet.value("Who has trouble")).sort((a, b) => a - b),
+    everybody,
+  );
+  const callers = outcome.callers.map((id) => d.nodes.findIndex((n) => n.id === id));
+  same(
+    "callers that had no trouble",
+    callers.filter((i) => !everybody.includes(i)),
+    [],
+  );
+  if (ordered.some(([tick]) => tick < 0)) wrong.push("trouble before the outage");
+  const firsts = sheet.timed(/^First trouble/);
+  const rest = sheet.timed(/^From here on/);
+  same(
+    "first trouble",
+    [...firsts, ...rest].map(({ tick }) => tick),
+    ordered.slice(0, firsts.length + rest.length).map(([tick]) => tick),
+  );
+  same("moments of trouble left out", !rest.length && firsts.length < ordered.length, false);
+  for (const [i, { says }] of [...firsts, ...rest].entries()) {
+    const then = i < firsts.length ? ordered[i]?.[1] : ordered.slice(i).flatMap(([, who]) => who);
+    const listed = sheet.components(says);
+    same(
+      "named too soon, or too late",
+      listed.filter((who) => !then?.includes(who)),
+      [],
+    );
+    same(
+      "how many at once",
+      listed.length + (/(\d+) more/.exec(says) ? Number(/(\d+) more/.exec(says)![1]) : 0),
+      then?.length,
+    );
   }
-  check(
-    outcome.callers.every((id) => named.has(id)),
-    "a caller of the ranking isn't on the sheet",
-  );
-  // The names on the sheet are all of them.
-  check(
-    named.size ? [...named.keys()].every((id) => sheet.trouble.includes(id)) : sheet.trouble === "Nobody else",
-    `the sheet names ${sheet.trouble}`,
-  );
 
-  // Each number: how many more each component counts than normally, in real messages.
-  for (const key of ["lost", "aside", "refused"] as const) {
-    const extra = sum([...now[key]].map(([id, n]) => Math.max(0, n - usual[key].get(id)!)));
-    const real = (dots: number) => Math.round(dots * now.scale);
-    const expected = extra > SOME ? Math.max(1, real(extra)) : 0;
-    check(sheet[key].more === expected, `${key}: ${sheet[key].more}, counted ${expected}`);
-    if (sheet[key].more)
-      check(sheet[key].usual === real(sum(usual[key].values())), `${key}: the usual isn't ${sheet[key].usual}`);
+  // Until when: the sheet and the ranking say the same.
+  const recovered = recovery(d, now, usual, back);
+  const over = sheet.timed(/is back to normal/).map(({ tick }) => tick - OUTAGE);
+  same("back to normal", over, recovered === undefined ? [] : [recovered]);
+  same("never back to normal", sheet.timed(/Not back to normal/).length, recovered === undefined ? 1 : 0);
+  same("the ranking's recovery", outcome.recoveredMs, recovered === undefined ? null : recovered * TICK);
+
+  // How much: in all, over normal.
+  const real = (dots: number) => (dots > ROUNDING ? Math.max(1, Math.round(dots * now.scale)) : 0);
+  for (const [key, label] of [
+    ["lost", "Messages lost"],
+    ["deadLettered", "Messages set aside in a dead-letter queue"],
+    ["refused", "Messages turned away by a limit"],
+  ] as const) {
+    const [more, before] = [real(now.totals[key] - usual.totals[key]), real(usual.totals[key])];
+    same(`the ranking's ${key}`, outcome[key], more);
+    if (key === "lost" || more)
+      same(label, sheet.numbers(sheet.value(label)), before ? (more ? [more, before] : [before]) : [more]);
+    else same(label, sheet.value(label), undefined);
   }
-  for (const q of moments.queues) {
-    const most = (of: Counted) => Math.round(Math.max(...of.waiting.get(q.node)!.slice(start)) * now.scale);
-    check(q.most === most(now) && q.usual === most(usual), `${q.node} has up to ${q.most}, normally ${q.usual}`);
+
+  // Who answers from a fallback, and how many requests more.
+  const stoodIn = d.nodes.flatMap(({ id }, i) => {
+    const [more, calls] = (["requests", "calls"] as const).map((of) => now.stoodIn[id][of] - usual.stoodIn[id][of]);
+    return calls > ROUNDING && more > ROUNDING ? [[i, real(more)]] : [];
+  });
+  const answering = sheet.value("Who answers from a fallback") ?? "";
+  same("who answers from a fallback", sheet.numbers(answering.replace(/Q(\d+)Q/g, "$1")), stoodIn.flat());
+
+  // How much waits where, and when it's most: the four where that is furthest from normal, or fewer.
+  const fullest = sheet.timed(/^Most waiting/);
+  for (const { tick, says } of fullest) {
+    const all = now.waiting[d.nodes[sheet.components(says)[0]].id].slice(start + 1);
+    same(`when most wait: ${says}`, tick, all.indexOf(Math.max(...all)) + 1);
   }
-  for (const [id, all] of now.waiting) {
-    const [most, normally] = [all, usual.waiting.get(id)!].map((of) => Math.max(...of.slice(start)));
-    if (most - normally > Math.max(3, 0.1 * normally))
-      check(
-        moments.queues.some((q) => q.node === id),
-        `${id} piles up to ${most}, and isn't on the sheet`,
-      );
-  }
-  if (moments.answers) {
-    const { node, before, during } = moments.answers;
-    // The last reading of each that the next fault hasn't started again.
-    const [first, last] = [start - 1, start + OUTAGE / STEP - 1].map((r) => now.answers.get(node)![r - 1]);
-    check(first.p95 === before && last.p95 === during, `${node} answers in ${before} and ${during} ms`);
-    check(Math.min(first.samples, last.samples) >= 20, `${node} has too few answers to say how long they take`);
+  const piles = d.nodes.filter((_, i) => sheet.value(`Messages waiting at Q${i}Q`) !== undefined);
+  same("moments when most wait", fullest.length, Math.min(4, piles.length));
+  d.nodes.forEach((node, i) => {
+    const { id } = node;
+    const says = sheet.value(`Messages waiting at Q${i}Q`);
+    const [most, normally] = [now, usual].map((of) => Math.max(...of.waiting[id].slice(start + 1)));
+    if (keeps(d, node) || most - normally <= Math.max(3, normally / 10)) same(`waiting at ${id}`, says, undefined);
+    else same(`waiting at ${id}`, sheet.numbers(says), normally ? [real(most), real(normally)] : [real(most)]);
+  });
+
+  // How long answers take, before and during: the tick before each fault, as that starts the count again.
+  const label = sheet.rows.find(([first]) => /^95 of 100/.test(first));
+  const told = d.nodes.flatMap(({ id, stencil }, i) => {
+    const [before, during] = [start - 1, back - 1].map((tick) => now.answers[id][tick]);
+    const enough = before?.samples >= 20 && during.samples >= 20 && stencilRole(stencil) === "source";
+    return enough ? [{ i, before: Math.round(before.p95), during: Math.round(during.p95) }] : [];
+  });
+  const slowest = Math.max(...told.map((t) => t.during));
+  if (!told.length) same("how long answers take", label, undefined);
+  else {
+    const one = told.find((t) => t.i === sheet.components(label?.[0])[0]);
+    same("how long answers take", sheet.numbers(label?.[1]), one && [one.before, one.during]);
+    same("the slowest answers", one?.during, slowest);
   }
   return wrong;
 }

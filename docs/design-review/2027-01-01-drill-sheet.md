@@ -33,6 +33,16 @@ After an independent review:
   row takes the focus.
 - On a phone, a 20-letter word reached into the column to write in. Every cell now breaks a word that is too wide for it.
 
+After a second one:
+
+- "50 more than the usual 146" was said of messages that were only lost somewhere else. The sheet now says "no more than the
+  usual 146".
+- The sheet said when each queue was normal again, and when no more was lost, beside when everything was. Three times for one
+  question is two too many: it now has the last, and says of a queue only when it is still longer than usual at the end.
+- Where trouble comes and goes, as with a breaker that opens every 12 s, a recovery time was a matter of when the simulation
+  happened to end. The sheet now says "Not back to normal in the time simulated".
+- "s00, 0 requests" answered from a fallback. That row is left out.
+
 ### Where it isn't
 
 Live, Present and read-only views don't have the Checks card, so they don't have this either. Somebody who may only view a

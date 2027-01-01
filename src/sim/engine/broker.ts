@@ -385,14 +385,12 @@ export function createBroker(
       if (broker.dlq?.deny && accepts(broker.dlq, trip.message)) block(trip.message, broker.dlq);
       else if (broker.dlq && accepts(broker.dlq, trip.message)) {
         broker.deadLettered += dotsOf(trip.message);
-        if (LUCK) luck?.hurt(trip.message, broker.id, "setAside", dotsOf(trip.message));
         log("deadletter", broker, trip.message, `${trip.message.attempts} deliveries`);
         lineage.deadLettered(trip.message, broker.id, trip.message.attempts);
         deliver(broker.dlq, trip.message, "dlq");
       } else if (broker.props.deadLetter === "built-in") {
         // P4: the broker's own dead-letter subqueue keeps it (Service Bus); nothing is lost and no edge is drawn.
         broker.deadLettered += dotsOf(trip.message);
-        if (LUCK) luck?.hurt(trip.message, broker.id, "setAside", dotsOf(trip.message));
         log("deadletter", broker, trip.message, `${trip.message.attempts} deliveries; built-in dead-letter queue`);
         lineage.deadLettered(trip.message, broker.id, trip.message.attempts);
         gone(broker, trip.message, "deadletter", "built-in dead-letter queue");

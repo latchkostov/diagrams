@@ -135,7 +135,7 @@ describe("a component that can't touch a message gets exactly 0 for it, on 20 ma
         for (const down of [own[0], own[own.length - 1]]) {
           const now = play(down);
           expect(stories(now, others), `${diagram.title}, ${down}`).toBe(stories(normal, others));
-          expect(harm(down, now, others)).toEqual({ missing: 0, waiting: 0, recoveredMs: 0 });
+          expect(harm(down, now, others)).toEqual({ missing: 0, waiting: 0 });
           // The outage itself is seen.
           expect(harm(down, now).missing).toBeGreaterThan(1);
         }
@@ -460,10 +460,9 @@ describe("where calls wait, and a call has got there before its dot is drawn to"
     for (let rate = 80; rate <= 110; rate += 2) {
       const { play, normal, harm } = calls(rate / 10);
       const now = play("worker");
-      const { waiting, recoveredMs } = harm("worker", now);
+      const { waiting } = harm("worker", now);
       const left = (of: typeof normal) => of.messages.length - of.arrived.filter((list) => list?.length).length;
       expect(waiting, `${rate / 10} a second`).toBe(Math.max(0, left(now) - left(normal)));
-      if (!waiting) expect(recoveredMs, `${rate / 10} a second`).not.toBeNull();
       counts.add(waiting);
     }
     expect(counts.size).toBeGreaterThan(5);
@@ -545,7 +544,7 @@ it("weighs what a second pass loses by the traffic, however little of it arrives
   expect(Math.abs(harm("shared").missing! - 60)).toBeLessThan(4);
 });
 
-it("is back to normal when the last message that was late has arrived, however shortly before the end", () => {
+it("nothing is missing or held up when the last message that was late arrives, however shortly before the end", () => {
   const { plan, play, normal, harm } = accounts(
     seeded(
       {
@@ -569,8 +568,7 @@ it("is back to normal when the last message that was late has arrived, however s
   expect(plan.simulation.durationMs).toBe(30_000);
   expect(last).toBeGreaterThan(29_500);
   expect(now.arrived.filter((list) => list?.length)).toHaveLength(normal.messages.length);
-  // To the reading before.
-  expect(harm("worker", now)).toEqual({ missing: 0, waiting: 0, recoveredMs: 29_500 - (plan.startMs + 10_000) });
+  expect(harm("worker", now)).toEqual({ missing: 0, waiting: 0 });
 });
 
 it("counts a message as there when it is, not from a try that failed long before to the next", () => {

@@ -1373,6 +1373,9 @@ const en = {
   "report.trafficUpToMany": "{count, plural, one {up to {rate} from # source} other {up to {rate} from # sources}}",
   // Messages that the simulation starts by itself at a moment of its own: "2,000 messages started at Event store".
   "report.trafficStarted": "{count, plural, one {# message started at {names}} other {# messages started at {names}}}",
+  // The same, when there are more that the simulation ends too soon for.
+  "report.trafficStartedIn":
+    "{count, plural, one {# message started at {names} in {seconds} s} other {# messages started at {names} in {seconds} s}}",
   // After one of those above: "up to 80/s from Shoppers · simulation “The sale opens”".
   "report.trafficIn": "simulation “{simulation}”",
   // Under the picture. {names} are boundaries, each drawn as one card instead of what's in it.
@@ -5450,16 +5453,15 @@ const en = {
     "{count, plural, one {Most waiting at {name}: # message} other {Most waiting at {name}: # messages}}",
   "drillSheet.atBack": "It comes back",
   "drillSheet.atBackNormal": "It comes back, and everything is back to normal at once",
-  // Before that, when somebody still has trouble or a queue is still longer than usual.
-  "drillSheet.atNothingMore": "No more is lost, turned away or late than normally",
   "drillSheet.atNormal": "Everything is back to normal",
-  "drillSheet.atEnd": "The simulation ends, and not everything is back to normal",
+  "drillSheet.atEnd": "The simulation ends. Not back to normal in the time simulated",
   // What to watch: the first column, then what the simulation had.
   // {share}: a percentage, or words such as "under 1%".
   "drillSheet.shareOfNormal": "{share} of what normally arrives",
   "drillSheet.lost": "Messages lost",
   // {count}: messages over the {usual} that are lost, set aside or turned away in the same run with nothing down.
   "drillSheet.moreThanUsual": "{count} more than the usual {usual}",
+  "drillSheet.noMoreThanUsual": "no more than the usual {usual}",
   "drillSheet.deadLettered": "Messages set aside in a dead-letter queue",
   "drillSheet.refused": "Messages turned away by a limit",
   "drillSheet.heldUp": "Messages still held up at the end",
@@ -5472,8 +5474,6 @@ const en = {
   // {most}, {usual}: numbers of messages.
   "drillSheet.waitingUpTo": "up to {most}, normally up to {usual}",
   "drillSheet.waitingUpToNone": "up to {most}, normally none",
-  "drillSheet.waitingGone": "normal again {seconds} s after the outage",
-  "drillSheet.waitingGoneAtOnce": "normal again once the outage is over",
   "drillSheet.waitingLeft": "still more than usual at the end",
   "drillSheet.answers": "95 of 100 answers to {name} take at most",
   "drillSheet.answersTook": "{before} ms before, {during} ms in the outage",

@@ -34,7 +34,6 @@ const account = (stories: Story[]): Account => ({
     }),
   ),
   lost: stories.map(({ lost }) => lost?.map((at) => ({ at, node: "db", dots: 1 }))),
-  hurt: [],
   done: stories.map(({ done }) => done),
   still: stories.map(({ done, still = ["queue"] }) => (done === undefined ? new Set(still) : undefined)),
   visits: new Map([
@@ -48,6 +47,10 @@ const account = (stories: Story[]): Account => ({
       ),
     ],
   ]),
+  harm: new Map(),
+  losses: [],
+  waiting: new Map(),
+  handled: new Map(),
   ways: new Map(),
   answering: new Set(),
   totals: new Map(),
@@ -61,7 +64,7 @@ const against = (...pairs: [normal: Story, now: Story][]) => {
   return harm([...pairs.map((p) => p[0]), ...rest], [...pairs.map((p) => p[1]), ...rest]);
 };
 const at = (ms: number): Story => ({ arrived: [ms], done: Math.ceil(ms / 500) * 500 });
-const nothing = { missing: 0, waiting: 0, recoveredMs: 0 };
+const nothing = { missing: 0, waiting: 0 };
 
 describe("one message against itself", () => {
   it("is no harm when nothing changed", () => {
@@ -73,18 +76,18 @@ describe("one message against itself", () => {
     expect(against([at(8000), { done: 8000 }])).toEqual({ ...nothing, missing: 10 });
   });
 
-  it("is on time up to a second late", () => {
+  it("is there however late", () => {
     expect(against([at(20_000), at(20_900)])).toEqual(nothing);
-    expect(against([at(20_000), at(22_000)])).toEqual({ ...nothing, recoveredMs: 6500 });
+    expect(against([at(20_000), at(22_000)])).toEqual(nothing);
   });
 
-  it("is held up for as long as it's behind, and back to normal is when none is", () => {
-    expect(against([at(8000), at(18_000)])).toEqual({ ...nothing, recoveredMs: 2500 });
-    expect(against([at(8000), {}])).toEqual({ missing: 10, waiting: 1, recoveredMs: null });
+  it("is held up when it's still behind at the end", () => {
+    expect(against([at(8000), at(18_000)])).toEqual(nothing);
+    expect(against([at(8000), {}])).toEqual({ missing: 10, waiting: 1 });
   });
 
   it("is held up at the end if it normally had arrived, however shortly before", () => {
-    expect(against([at(29_990), {}])).toEqual({ missing: 10, waiting: 1, recoveredMs: null });
+    expect(against([at(29_990), {}])).toEqual({ missing: 10, waiting: 1 });
     expect(against([{}, {}])).toEqual(nothing);
     // Lost is lost.
     expect(against([at(29_990), { done: 30_000 }])).toMatchObject({ missing: 10, waiting: 0 });
@@ -100,7 +103,7 @@ describe("one message against itself", () => {
     expect(against([now, {}], [{}, log]).missing).toBeGreaterThan(9);
   });
 
-  it("can be one of a few that don't keep the rest from being back to normal", () => {
+  it("counts when it's one of a few", () => {
     const many = (waiting: number, due: number) => {
       const normal = Array.from({ length: 200 }, (_, i) => (i < waiting ? at(due) : at(10_000)));
       return harm(
@@ -109,8 +112,8 @@ describe("one message against itself", () => {
       );
     };
     // The share and the count don't round them off.
-    expect(many(1, 29_500)).toEqual({ missing: expect.closeTo(0.5), waiting: 1, recoveredMs: 0 });
-    expect(many(3, 29_500)).toEqual({ missing: expect.closeTo(1.5), waiting: 3, recoveredMs: null });
+    expect(many(1, 29_500)).toEqual({ missing: expect.closeTo(0.5), waiting: 1 });
+    expect(many(3, 29_500)).toEqual({ missing: expect.closeTo(1.5), waiting: 3 });
     // At one per cent the share says so, and so does this.
     const exact = Array.from({ length: 100 }, (_, i) => at(i ? 10_000 : 29_500));
     expect(
@@ -118,21 +121,21 @@ describe("one message against itself", () => {
         exact,
         exact.map((s, i) => (i ? s : {})),
       ),
-    ).toEqual({ missing: expect.closeTo(1), waiting: 1, recoveredMs: null });
+    ).toEqual({ missing: expect.closeTo(1), waiting: 1 });
     // Late is late.
-    expect(many(1, 28_000)).toEqual({ missing: expect.closeTo(0.5), waiting: 1, recoveredMs: null });
+    expect(many(1, 28_000)).toEqual({ missing: expect.closeTo(0.5), waiting: 1 });
   });
 
   it("is held up too where it doesn't end anywhere", () => {
-    expect(against([{ done: 8000 }, {}])).toEqual({ missing: 0, waiting: 1, recoveredMs: null });
+    expect(against([{ done: 8000 }, {}])).toEqual({ missing: 0, waiting: 1 });
   });
 
   it("is held up by one copy, while another is always on its way", () => {
-    expect(against([{ arrived: [8000] }, { arrived: [18_000] }])).toEqual({ ...nothing, recoveredMs: 2500 });
-    expect(against([{ arrived: [8000] }, {}])).toEqual({ missing: 10, waiting: 1, recoveredMs: null });
+    expect(against([{ arrived: [8000] }, { arrived: [18_000] }])).toEqual(nothing);
+    expect(against([{ arrived: [8000] }, {}])).toEqual({ missing: 10, waiting: 1 });
     // The other place's arrival isn't this one's, only late: this one was lost.
     const both: Story = { arrived: [8000, [17_000, "log"]], done: 17_000 };
-    expect(against([both, { arrived: [[17_000, "log"]], done: 17_000 }])).toMatchObject({ recoveredMs: 0 });
+    expect(against([both, { arrived: [[17_000, "log"]], done: 17_000 }])).toMatchObject({ waiting: 0 });
   });
 
   it("isn't held up when it was dropped, though another copy still waits somewhere else in both runs", () => {
@@ -142,7 +145,6 @@ describe("one message against itself", () => {
     expect(against([normal, { still: ["elsewhere", "queue"] }])).toEqual({
       missing: 10,
       waiting: 1,
-      recoveredMs: null,
     });
   });
 
@@ -159,19 +161,7 @@ describe("one message against itself", () => {
     expect(against([parts, { arrived: [8000] }])).toEqual(nothing);
   });
 
-  it("is back to normal when the last late one has arrived, however shortly before the end", () => {
-    expect(against([at(25_000), at(29_930)])).toEqual({ missing: 0, waiting: 0, recoveredMs: 14_500 });
-    expect(against([at(25_000), { lost: [29_930], done: 30_000 }]).recoveredMs).toBeNull();
-  });
-
-  it("isn't back to normal while the outage still loses messages", () => {
-    expect(against([at(20_000), { lost: [20_000], done: 20_000 }])).toEqual({
-      ...nothing,
-      missing: 10,
-      recoveredMs: 5000,
-    });
-    expect(against([at(29_600), { lost: [29_600], done: 30_000 }]).recoveredMs).toBeNull();
-    // It would have been lost anyway.
+  it("isn't missing when it's lost in both", () => {
     const lost = { lost: [20_000], done: 20_000 };
     expect(against([lost, lost])).toEqual(nothing);
   });
@@ -222,7 +212,6 @@ describe("one message in the place of another", () => {
     const pairs = times.map((ms): [Story, Story] => [at(ms), lostAt(ms)]);
     expect(against(...pairs, [lostAt(21_000), at(21_000)])).toMatchObject({
       missing: expect.closeTo(100 * (4 / 9)),
-      recoveredMs: 7000,
     });
   });
 

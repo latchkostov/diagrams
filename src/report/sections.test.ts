@@ -15,6 +15,7 @@ import { formatRate } from "../live/format";
 import { formatUtilization } from "../live/capacityModel";
 import { rankedNodes } from "../live/capacityView";
 import type { DiagramFile, DiagramNode, Simulation } from "../model/types";
+import { cutOff } from "../test/drillCases";
 import { ALL, outagesOf, shop, source } from "../test/reportSource";
 import type { OptionalSection } from "./document";
 import { toHtml } from "./html";
@@ -252,6 +253,12 @@ describe("for somebody who has only the document", () => {
     expect(summary(rebuild, { traffic: "rebuild" })).toBe(
       "140/s from Banking app · 2,000 messages started at Statement projection · simulation “Rebuild a read model”",
     );
+    // Only as much as the outages are played with, or would be.
+    expect(summary(cutOff, { traffic: "s" })).toBe("55 messages started at web in 60 s · simulation “Quiet hour”");
+    const gone = structuredClone(cutOff) as DiagramFile;
+    gone.nodes = gone.nodes.map((n) => (n.id === "web" ? { ...n, id: "other" } : n));
+    gone.edges = [];
+    expect(summary(gone, { traffic: "s" })).toBe("");
   });
 
   it("links the summary to the sections, in the page only", () => {

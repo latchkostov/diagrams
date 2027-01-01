@@ -115,3 +115,80 @@ export const east = file(
   [edge("web", "api"), edge("api", "stock"), edge("web", "west")],
   { groups: [{ id: "east", label: "East", x: 0, y: 0, width: 9, height: 9 }] },
 );
+
+// The six of the second review. Each had one wrong answer, and runs 30 s.
+
+/** More at the very start than the service takes: it turns some away before the run has begun. */
+export const atOnce = file(
+  [client("web", 1), service("worker", { concurrency: 1, latencyMs: 200, queue: { limit: 1 } })],
+  [edge("web", "worker", "async")],
+  {
+    planning: { revision: "p4-w3" },
+    ...playing({ web: constant(1) }, { timeline: [{ atMs: 0, action: { do: "inject", node: "worker", count: 20 } }] }),
+  },
+);
+
+/** A worker that fails: what it couldn't try during the outage is set aside after it. */
+export const lateDead = file(
+  [
+    client("web", 3),
+    node("queue", "azure.service-bus.queue", { maxDeliveryCount: 2 }),
+    service("worker", { failureRate: 0.45 }),
+  ],
+  [edge("web", "queue", "async"), edge("queue", "worker", "async")],
+  { planning: { revision: "p3" }, ...playing({ web: constant(3) }, { seed: 704 }) },
+);
+
+/** All is lost either way: in the service, or before it gets there. */
+export const moved = file(
+  [client("web", 5), service("api"), service("broken", { failureRate: 1 })],
+  [edge("web", "api", "async"), edge("api", "broken", "async")],
+  playing({ web: constant(5) }),
+);
+
+/** Calls that are turned away, tried again and answered from a fallback all the time. */
+export const busy = file(
+  [client("web", 12), service("api"), service("stock", { concurrency: 1, latencyMs: 250, queue: { limit: 3 } })],
+  [
+    edge("web", "api"),
+    edge("api", "stock", "sync", {
+      caller: {
+        deadlineMs: 1200,
+        retry: { maxAttempts: 3, backoffMs: 50, strategy: "fixed", retryOn: ["throttled", "transient", "timeout"] },
+        fallback: { latencyMs: 0 },
+      },
+    }),
+  ],
+  { planning: { revision: "p4-w3" }, ...playing({ web: constant(12) }, { seed: 703 }) },
+);
+
+/** A breaker that is open most of the time, and opens at other moments after the outage. */
+export const breaker = file(
+  [client("web", 3), service("api"), service("broken", { failureRate: 1 })],
+  [
+    edge("web", "api"),
+    edge("api", "broken", "sync", {
+      caller: { deadlineMs: 150, breaker: { minimumCalls: 3, openMs: 12_000 }, fallback: { latencyMs: 0 } },
+    }),
+  ],
+  { planning: { revision: "p4-w3" }, ...playing({ web: constant(3) }, { seed: 715 }) },
+);
+
+/** Two minutes of traffic, of which a sweep plays one: 101 messages that take until 1:46. */
+export const cutOff = file(
+  [client("web", 3), service("api")],
+  [edge("web", "api", "async")],
+  playing(
+    {},
+    {
+      durationMs: 120_000,
+      timeline: [{ atMs: 6000, action: { do: "inject", node: "web", count: 101, spreadMs: 100_000 } }],
+    },
+  ),
+);
+
+/** It can do 40 a second of the 36 that come: the 360 that wait take longer than the simulation does. */
+export const neverBack = file(
+  [client("web", 36), node("queue", "aws.sqs"), service("worker", { latencyMs: 50, concurrency: 2, replicas: 1 })],
+  [edge("web", "queue", "async"), edge("queue", "worker", "async")],
+);

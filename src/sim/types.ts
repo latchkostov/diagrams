@@ -662,16 +662,9 @@ export interface MessageLuck {
   left(who: Lucky, connection: string, at: number): void;
   /** A copy got to a component, along a connection unless it started there. */
   arrived(who: Lucky, node: string, at: number, via?: string): void;
-  /** Something went wrong with it at a component, other than being dropped, which onLoss tells. */
-  hurt(who: Lucky, node: string, what: Hurt, dots: number): void;
   /** What a component's limit had turned away was answered from a caller's fallback after all. */
-  answered(who: Lucky, node: string, dots: number): void;
+  answered(node: string, dots: number): void;
 }
-/**
- * A limit turned it away, a queue set it aside (dead letters), a call about it ran out of time or met an open breaker,
- * or was answered from a fallback.
- */
-export type Hurt = "refused" | "setAside" | "gaveUp" | "fallback";
 
 export interface EngineOptions {
   onLoss?: (loss: LossProvenance) => void;

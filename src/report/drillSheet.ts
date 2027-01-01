@@ -68,7 +68,8 @@ const toFill = (label: string, first: string, rows: Inline[][][]): Block => ({
 
 export function buildDrillSheet(s: DrillSource): ReportDocument {
   const { diagram: d, outcome: o, plan, moments } = s;
-  const { normalMs, usual } = moments;
+  const { recoveredMs } = o;
+  const { usual } = moments;
   const called = outageNames(d);
   const component = (id: string) => called(id);
   const isCut = !!o.connection;
@@ -173,14 +174,11 @@ export function buildDrillSheet(s: DrillSource): ReportDocument {
         ms: q.mostMs,
         text: t("drillSheet.atMost", { name: isolate(component(q.node)), count: q.most }),
       })),
-      { ms: OUTAGE_MS, text: normalMs === 0 ? t("drillSheet.atBackNormal") : t("drillSheet.atBack") },
-      ...(o.recoveredMs !== null && o.recoveredMs !== normalMs
-        ? [{ ms: OUTAGE_MS + o.recoveredMs, text: t("drillSheet.atNothingMore") }]
-        : []),
-      ...(normalMs === null
+      { ms: OUTAGE_MS, text: recoveredMs === 0 ? t("drillSheet.atBackNormal") : t("drillSheet.atBack") },
+      ...(recoveredMs === null
         ? [{ ms: end, text: t("drillSheet.atEnd") }]
-        : normalMs
-          ? [{ ms: OUTAGE_MS + normalMs, text: t("drillSheet.atNormal") }]
+        : recoveredMs
+          ? [{ ms: OUTAGE_MS + recoveredMs, text: t("drillSheet.atNormal") }]
           : []),
     ].sort((a, b) => a.ms - b.ms);
     return [
@@ -196,7 +194,13 @@ export function buildDrillSheet(s: DrillSource): ReportDocument {
   const watch = (): (Block | false)[] => {
     /** Every number is on top of what goes wrong anyway: where anything does, it says so. */
     const more = (n: number, usually: number) =>
-      usually ? t("drillSheet.moreThanUsual", { count: count(n), usual: count(usually) }) : count(n);
+      !usually
+        ? count(n)
+        : n > 0
+          ? t("drillSheet.moreThanUsual", { count: count(n), usual: count(usually) })
+          : t("drillSheet.noMoreThanUsual", { usual: count(usually) });
+    /** More calls answered from a fallback, but no more requests: nothing to see. */
+    const stoodIn = o.fallback.filter((f) => f.requests);
     const clean = !usual.lost && !usual.deadLettered && !usual.refused;
     const rows: [label: string, value: string | false][] = [
       // Without one, the lost messages below are what there is to go by.
@@ -209,20 +213,16 @@ export function buildDrillSheet(s: DrillSource): ReportDocument {
       [t("drillSheet.deadLettered"), !!o.deadLettered && more(o.deadLettered, usual.deadLettered)],
       [t("drillSheet.refused"), !!o.refused && more(o.refused, usual.refused)],
       // So few that it's back to normal: they are only on their way.
-      [t("drillSheet.heldUp"), o.recoveredMs === null && !!o.waiting && count(o.waiting)],
+      [t("drillSheet.heldUp"), recoveredMs === null && !!o.waiting && count(o.waiting)],
       [t("drillSheet.noticed"), noticed.length ? all(noticed) : t("drillSheet.nobody")],
-      [t("drillSheet.fallback"), !!o.fallback.length && fallbackNames(o, component, Infinity)],
-      ...moments.queues.map(({ node, most, usual, clearMs }): [string, string] => [
+      [t("drillSheet.fallback"), !!stoodIn.length && fallbackNames({ ...o, fallback: stoodIn }, component, Infinity)],
+      ...moments.queues.map(({ node, most, usual, left }): [string, string] => [
         t("drillSheet.waiting", { name: isolate(component(node)) }),
         joined([
           usual
             ? t("drillSheet.waitingUpTo", { most: count(most), usual: count(usual) })
             : t("drillSheet.waitingUpToNone", { most: count(most) }),
-          clearMs === null
-            ? t("drillSheet.waitingLeft")
-            : clearMs
-              ? t("drillSheet.waitingGone", { seconds: seconds(clearMs) })
-              : t("drillSheet.waitingGoneAtOnce"),
+          left && t("drillSheet.waitingLeft"),
         ]),
       ]),
       [
@@ -265,20 +265,20 @@ export function buildDrillSheet(s: DrillSource): ReportDocument {
           ? t("drillSheet.stopOthersListed", { section: title.watch, list: t("drillSheet.noticed") })
           : t("drillSheet.stopOthers", { names: all(noticed) }),
     ];
-    const gone = moments.queues.find((q) => q.clearMs !== null);
+    const gone = moments.queues.find((q) => !q.left);
     return [
       p(t("drillSheet.stopNow")),
       list([...worse.flatMap((text) => (text ? [[text]] : [])), fillIn(t("drillSheet.ownLimit"))]),
       p(t("drillSheet.afterwards")),
       list([
-        normalMs === null
+        recoveredMs === null
           ? [
               t("drillSheet.noRecovery", { seconds: seconds(watchedMs(plan)) }),
               " ",
               ...fillIn(t("drillSheet.agreedTime")),
             ]
-          : normalMs
-            ? [t("drillSheet.slowRecovery", { seconds: seconds(normalMs) })]
+          : recoveredMs
+            ? [t("drillSheet.slowRecovery", { seconds: seconds(recoveredMs) })]
             : [t("drillSheet.slowRecoveryAtOnce")],
         ...(gone ? [[t("drillSheet.keepsGrowing", { name: isolate(component(gone.node)) })]] : []),
         fillIn(t("drillSheet.whomToCall")),
@@ -289,8 +289,12 @@ export function buildDrillSheet(s: DrillSource): ReportDocument {
 
   const saved = d.simulations?.find((x) => x.id === s.traffic)?.title;
   const traffic =
-    assumedTraffic(d, plan.simulation, s.traffic === null ? undefined : (saved ?? plan.simulation.title)) ??
-    t("whatBreaks.ownRates");
+    assumedTraffic(
+      d,
+      plan.simulation,
+      plan.simulation.durationMs!,
+      s.traffic === null ? undefined : (saved ?? plan.simulation.title),
+    ) ?? t("whatBreaks.ownRates");
   const revision = d.planning?.revision;
   const locale = getLocale();
   const date = formatDate(s.now, { day: "numeric", month: "long", year: "numeric" });

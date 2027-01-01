@@ -4,8 +4,10 @@ Left out of the [first version](../research/drill-sheet.md).
 
 - **Outages that did no harm.** "Nothing should happen" is worth practising too, but What breaks first? only counts them.
 - **Translate the new messages** (`drillSheet`, `whatBreaks.drillSheet`, `whatBreaks.drillSheetHint`,
-  `whatBreaks.missingLarge`, `whatBreaks.shareLarge` and `report.trafficStarted`). They show in
+  `whatBreaks.missingLarge`, `whatBreaks.shareLarge`, `report.trafficStarted` and `report.trafficStartedIn`). They show in
   English until then, also in a right-to-left sheet.
+- **How long trouble that comes and goes does so.** The sheet only says that it isn't back to normal. Playing a longer
+  simulation would tell a slow recovery from none.
 - **Agents.** `rank_outages` could return a sheet for one outage.
 - **Several outages on one plan**, for a game day with more than one drill.
 - **Longer outages.** The simulated one lasts 10 s, and a drill lasts minutes. The sheet says that more can be lost and pile

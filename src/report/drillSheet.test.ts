@@ -91,13 +91,13 @@ describe("says what the simulation measured", () => {
     expect(expected).toContain("First trouble at");
   });
 
-  it("names the queue that fills, when it's fullest and when it is normal again", () => {
+  it("names the queue that fills, and when it's fullest", () => {
     const s = drillSource(jobs(), component("worker"));
     const text = sheet(s);
     const queue = s.moments.queues.find((q) => q.node === "queue")!;
     expect(section(text, "What should happen")).toContain(`Most waiting at Mail queue: ${queue.most} messages`);
     expect(row(section(text, "What to watch"), "Messages waiting at Mail queue")![0]).toBe(
-      `up to ${queue.most}, normally ${queue.usual ? `up to ${queue.usual}` : "none"} · normal again ${queue.clearMs! / 1000} s after the outage`,
+      `up to ${queue.most}, normally ${queue.usual ? `up to ${queue.usual}` : "none"}`,
     );
     expect(section(text, "When to stop")).toContain("What waits at Mail queue keeps growing.");
   });
@@ -154,10 +154,9 @@ describe("says nothing the simulation didn't", () => {
   it("isn't back to normal while a queue is still longer than usual", () => {
     const s = drillSource(lossy, component("worker"), { traffic: "s" });
     const text = sheet(s);
-    const last = Math.max(...s.moments.queues.map((q) => q.clearMs!));
-    expect(s.outcome.recoveredMs).toBeLessThan(last);
-    expect(at(text, "Everything is back to normal")).toBe((10_000 + last) / 1000);
-    expect(at(text, "No more is lost")).toBe((10_000 + s.outcome.recoveredMs!) / 1000);
+    expect(s.moments.noticed).toEqual([]);
+    expect(s.outcome.recoveredMs).toBeGreaterThan(0);
+    expect(at(text, "Everything is back to normal")).toBe((10_000 + s.outcome.recoveredMs!) / 1000);
   });
 
   it("compares with what is lost anyway, in every number and every reason to stop", () => {
@@ -166,7 +165,7 @@ describe("says nothing the simulation didn't", () => {
     expect(s.outcome).toMatchObject({ missing: 0, lost: 0 });
     expect(s.moments.usual.lost).toBeGreaterThan(30);
     expect(row(text, "Traffic that didn't arrive")![0]).toBe("0% of what normally arrives");
-    expect(row(text, "Messages lost")![0]).toBe(`0 more than the usual ${s.moments.usual.lost}`);
+    expect(row(text, "Messages lost")![0]).toBe(`no more than the usual ${s.moments.usual.lost}`);
     const stop = section(text, "When to stop");
     expect(stop).toContain(
       "- Less arrives than normally. In the simulation, all that normally arrives did in the end.",
@@ -280,7 +279,7 @@ describe("when to stop", () => {
     expect(stops({ ...s, moments: { ...s.moments, noticed: [] } })).toContain("In the simulation nothing did.");
   });
 
-  const back = (normalMs: number | null) => ({ ...s, moments: { ...s.moments, normalMs } });
+  const back = (recoveredMs: number | null) => measured(s, { recoveredMs });
   it("says how long recovery took, and asks for a time where the simulation has none", () => {
     expect(stops(back(2500))).toContain("much longer than the simulation's 2.5 s.");
     expect(stops(back(null))).toMatch(/wasn't either, 15 s after the outage\. Agreed time: _{20}/);

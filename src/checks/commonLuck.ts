@@ -56,12 +56,12 @@ interface Place {
 }
 
 /** What a run tells of its messages besides. */
-type Told = Pick<MessageLuck, "arrived" | "left" | "hurt" | "answered">;
+type Told = Pick<MessageLuck, "arrived" | "left" | "answered">;
 
 /** One run's luck, and the messages its sources sent, by number. */
 export function createLuck(
   seed: number,
-  { arrived = () => {}, left = () => {}, hurt = () => {}, answered = () => {} }: Partial<Told> = {},
+  { arrived = () => {}, left = () => {}, answered = () => {} }: Partial<Told> = {},
 ): MessageLuck & { messages: readonly Sent[] } {
   const messages: Sent[] = [];
   const places: Partial<Record<LuckKind, Map<string, Place>>> = {};
@@ -75,7 +75,6 @@ export function createLuck(
     messages,
     arrived,
     left,
-    hurt,
     answered,
     born(family, node, type, bornAt, route) {
       return messages.push({ family, kind: JSON.stringify([node, type, route]), bornAt, choices: [] }) - 1;

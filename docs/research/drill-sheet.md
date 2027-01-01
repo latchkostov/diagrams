@@ -29,7 +29,7 @@ When to stop comes before the measurements, as it is what somebody looks for in 
    line to fill in, and a list to tick off.
 2. **The outage is played again when the dialog opens**, in the sweep's own worker, with the same seed and traffic: one run
    with nothing down and one with the outage. The ranking keeps only totals, and a drill needs to know when: when each caller
-   first has trouble, where work piles up, how much, and when that is gone. The numbers are the row's own, as the run is the
+   first has trouble, where work piles up, how much, and when everything is back to normal. The numbers are the row's own, as the run is the
    same. The date on the sheet is then also the date of the simulation.
 3. **Out of date means no sheet.** The button is off while the ranking is from before an edit, as Play this outage is. When
    somebody in a room edits while the dialog is open, the dialog and the sheet itself say that the diagram has changed since.
@@ -45,24 +45,34 @@ When to stop comes before the measurements, as it is what somebody looks for in 
 
 ## Whose trouble, since when, and until when
 
-Everything the sheet says about trouble goes by one definition, written down in `src/checks/outageTrouble.ts`:
+The sheet, the ranking and What would help? go by one definition, in `src/checks/outageTrouble.ts`, so they give one
+recovery. It needs nothing from the engine but its counters and what it reports as lost, every half second:
 
-- **What.** A message is lost, turned away by a limit or set aside in a dead-letter queue, or a call about it is given up on
-  or answered from a fallback. Only what goes beyond normal counts: each message is compared with itself in the run with
-  nothing down. Where that run has trouble of its own, the sheet says "3 more than the usual 37".
-- **Whose.** The component's where it goes wrong. While something is down nobody is there to notice it, so then it is the
-  trouble of whoever sent the message, also when that component fails some on a normal day. A caller that sent nothing
-  during the outage isn't named. Once the component is back, what goes wrong there is its own again.
-- **When.** At the reading that first shows it, twice a second.
-- **Back to normal.** Once nobody has trouble any more, nothing is late or held up, and no queue is longer than usual. When
-  the last message is through before the last queue is, the sheet has a line for each.
+- **What.** A message is lost, turned away by a limit or set aside in a dead-letter queue, or a call is given up on or
+  answered from a fallback. Only what goes beyond normal counts. The run with nothing down sends the same messages with the
+  same luck, so at each component what goes wrong in one run is paired with what goes wrong in the other at most a second
+  sooner or later. What is left over is trouble.
+- **Whose.** The component's where it goes wrong. What is lost at something that is down, or along a cut, is the trouble of
+  whoever sent it, also when that component fails some on a normal day. If the sender is down too, it is only counted as lost.
+- **Since when.** The first half second with more than can be paired. What failed before the outage and was only lost because
+  of it counts from when it was lost, so nothing before the outage is its trouble.
+- **Back to normal.** The end of the last half second in which somebody had trouble, a message was more than a second behind
+  the other run, or more waited at a component than it normally does within a second of then ("more" is over three, and over
+  a tenth). Only when the calm after that is at least a second, and at least as long as any pause before it, and no more than
+  three messages are held up at the end. Otherwise the sheet says "Not back to normal in the time simulated": where trouble
+  comes and goes around it, the last one in the simulation isn't a recovery.
+- **How much.** Lost, set aside and turned away are differences between the totals of the two runs. What only moved from one
+  component to another is "no more than the usual 146".
 
-What can't be told is left out: how long answers took when there are fewer than 20 before the outage or in it, and a share to
-stop at when nearly all of the traffic is missing already.
+What can't be told is left out: how long answers took when there are fewer than 20 before the outage or in it, when a single
+queue was normal again, and a share to stop at when nearly all of the traffic is missing already.
 
-A second count checks it (`src/test/plainCount.ts`): it subtracts the engine's own counters of the two runs, component by
-component, follows no message, and reads the finished sheet back. `drillSheet.count.test.ts` runs it on small systems, and
-`drillSheet.count.heavy.test.ts` on every example and on random systems.
+A second count checks all of this (`src/test/plainCount.ts`). It plays both runs itself, reads the engine's state every half
+second, works out the same things in another way, and reads the finished sheet back. It uses nothing the sheet is made with.
+It doesn't judge the share that didn't arrive, which `outageSweep.heavy.test.ts` compares with ordinary runs, nor how many
+messages are held up. `drillSheet.count.test.ts` runs it on small systems, and `drillSheet.count.heavy.test.ts` on every
+example, on random systems, and on random systems where a lot goes wrong with nothing down too
+(`src/test/troubledSystems.ts`).
 
 ## Left out
 

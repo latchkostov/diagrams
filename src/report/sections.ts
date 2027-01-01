@@ -11,7 +11,7 @@ import {
   outageWords,
   endedEarly,
 } from "../checks/outageWords";
-import { OUTAGE_MS, harmful, outageOrder } from "../checks/outagePlan";
+import { OUTAGE_MS, SWEEP_LIMITS, harmful, outageOrder } from "../checks/outagePlan";
 import type { OutageView } from "../checks/outageRuns";
 import type { Evidence, ExpectationResult, PlannedLoss } from "../checks/evidence";
 import { withEvidence } from "../checks/evidenceMerge";
@@ -892,9 +892,14 @@ function glance(s: ReportSource): Block[] {
   if (onlyNotes(d)) return [];
   if (has("components")) add("components", t("report.components"), size);
   else items.push({ text: [size] });
+  const view = has("outages") && s.outages && "ok" in s.outages ? s.outages.ok : undefined;
+  /** How much of the traffic the outages were played with: what starts later is in none of the numbers here. */
+  const played =
+    (view?.status === "done" ? view.plan.simulation.durationMs : undefined) ??
+    Math.min(s.workload[1].durationMs ?? Infinity, SWEEP_LIMITS.simulatedMs);
   const traffic =
     has("capacity") || has("outages") || has("cost")
-      ? assumedTraffic(s.workload[0], s.workload[1], trafficName(s))
+      ? assumedTraffic(s.workload[0], s.workload[1], played, trafficName(s))
       : undefined;
   if (traffic) items.push({ text: labelled({ bold: [t("report.trafficAssumed")] }, traffic) });
   if (has("capacity")) add("capacity", t("report.capacity"), s.capacity().headline);

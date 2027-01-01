@@ -83,6 +83,7 @@ export interface OutageOutcome {
    * component isn't on the way to such an end, so there's no share to give.
    */
   missing: number | null;
+  /** How much more is lost in all than with nothing down: what one place loses instead of another isn't more. */
   lost: number;
   deadLettered: number;
   /** Turned away by a rate limit or a quota: not lost by the engine's count, and not arrived either. */
@@ -92,7 +93,7 @@ export interface OutageOutcome {
   callers: string[];
   /** Callers that answered from a fallback, and how many requests more that completed. They count as arrived. */
   fallback: { node: string; requests: number }[];
-  /** From coming back until nothing more was lost, set aside or turned away, and nothing was late; null: not by the end of the run. */
+  /** From coming back until everything was back to normal (src/checks/outageTrouble.ts); null: not in the time simulated. */
   recoveredMs: number | null;
   /** Saved expectations that hold with nothing down and fail with this down. */
   failed: string[];
@@ -116,18 +117,13 @@ export interface OutageMoments {
    * can have it too, once it is back.
    */
   noticed: { node: string; fromMs: number }[];
-  /**
-   * How long after the end of the outage everything was back to normal: nobody had trouble, nothing was late and no queue
-   * was longer than usual. Never before OutageOutcome.recoveredMs. Null: not by the end of the run.
-   */
-  normalMs: number | null;
   /** What the run with nothing down loses, sets aside and turns away all the same. */
   usual: { lost: number; deadLettered: number; refused: number };
   /**
-   * Where more waited than with nothing down, most first: the most that waits normally and in the outage, and how long
-   * after the end of the outage that was over. Null: not by the end of the run.
+   * Where more waited at its fullest than with nothing down, most first: the most that waits normally and in the outage,
+   * when that was, and whether more than normally still waits when the run ends.
    */
-  queues: { node: string; usual: number; most: number; mostMs: number; clearMs: number | null }[];
+  queues: { node: string; usual: number; most: number; mostMs: number; left: boolean }[];
   /**
    * How long 95 of 100 answers to one source took at most, in ms: the slowest in the outage. Missing: none had enough
    * answers both before and during it to tell.
