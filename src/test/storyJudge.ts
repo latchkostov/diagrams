@@ -1,6 +1,7 @@
 import type { Fault } from "../model/faults";
 import type { DiagramFile } from "../model/types";
 import { CallPaths } from "../sim/callPath";
+import { resolveNodeProps } from "../sim/defaults";
 import { dispatchReplayControl, type VerificationContext } from "../sim/replayControls";
 import { createSimulationRun } from "../sim/simulation";
 import type { SimulationRun } from "../sim/types";
@@ -22,6 +23,9 @@ interface Moment {
   sent: { call: object; edge: string; pair: string; count: number }[];
   /** Every component's own settings. */
   settings: Record<string, string>;
+  /** What the engine makes of them: how long the work takes, in ms or CPU ms, slowed or not, and its own failures. */
+  work: Record<string, number>;
+  fails: Record<string, number>;
   purged: string[];
   released: string[];
 }
@@ -65,6 +69,26 @@ function steps(
 export const stateAt = (context: VerificationContext, atMs: number) =>
   steps(context, atMs, undefined, () => {}).units.realSnapshot();
 
+/** With the engine's own defaults (src/sim/defaults.ts), which a judge has no business guessing. */
+function efforts(
+  d: DiagramFile,
+  engine: SimulationRun["engine"],
+  faults: readonly Fault[],
+): Pick<Moment, "work" | "fails"> {
+  const work: Record<string, number> = {};
+  const fails: Record<string, number> = {};
+  for (const n of d.nodes) {
+    const p = resolveNodeProps(d, n, engine.effectiveProps(n.id));
+    const apis = [p.admission?.api, ...(p.admission?.endpoints ?? []).map((e) => e.behaviour)];
+    const slow = faults.find((f) => f.kind === "slow" && f.node === n.id) as { factor: number } | undefined;
+    const ms =
+      p.latencyMs + (p.resources?.cpuMsPerMessage ?? 0) + apis.reduce((sum, a) => sum + (a?.latencyMs ?? 0), 0);
+    work[n.id] = ms * (slow?.factor ?? 1);
+    fails[n.id] = p.failureRate + apis.reduce((sum, a) => sum + (a?.errorRate ?? 0), 0);
+  }
+  return { work, fails };
+}
+
 /** The run, a state per step. */
 export function watchRun(context: VerificationContext, untilMs: number): Moment[] {
   const scale = context.origin.simulation.scale ?? 1;
@@ -98,6 +122,7 @@ export function watchRun(context: VerificationContext, untilMs: number): Moment[
         }),
       ),
       sent,
+      ...efforts(context.origin.diagram, engine, faults),
       settings: Object.fromEntries(ids.map((id) => [id, JSON.stringify(engine.effectiveProps(id)) ?? ""])),
       purged: events.filter((e) => /\(cache (purge|deploy)\)$/.test(e.text)).map((e) => e.nodeId),
       released: faults.flatMap((f) => (f.kind === "deploy" && !was.includes(JSON.stringify(f)) ? [f.node] : [])),
@@ -211,6 +236,25 @@ export function judge(context: VerificationContext, untilMs: number): string[] {
     while (from >= 0 && !normal(moments[from])) from--;
     return (begun.get(what) ?? []).some((at) => at > from && at < i);
   };
+  // Down by itself at the start, whatever its boundary does: the same start without any outage of a boundary.
+  const outage = (f?: Fault) => f?.kind === "boundary";
+  const ownStart = () =>
+    steps(
+      {
+        ...context,
+        origin: {
+          ...context.origin,
+          simulation: {
+            ...simulation,
+            timeline: simulation.timeline?.filter(({ action }) => !(action.do === "fault" && outage(action.fault))),
+          },
+        },
+        controls: context.controls.filter(({ op }) => !(op.kind === "fault" && outage(op.fault))),
+      },
+      0,
+      undefined,
+      () => {},
+    ).engine.frame().nodes;
   moments.forEach((m, i) => {
     const was = moments[i - 1] as Moment | undefined;
     const status = (id: string, x = was) => x?.status[id] ?? "up";
@@ -230,11 +274,7 @@ export function judge(context: VerificationContext, untilMs: number): string[] {
     for (const n of d.nodes) {
       const now = m.status[n.id];
       if (!was) {
-        // Down by itself at the start, whatever its boundary does: nobody does that by hand in these runs.
-        const scripted = (simulation.timeline ?? []).filter((s) => s.atMs === 0).map((s) => s.action);
-        const set = scripted.filter((a) => a.do === "status" && a.node === n.id).at(-1);
-        const own = set?.do === "status" ? set.status : (simulation.setup?.status?.[n.id] ?? n.props?.status);
-        if (now === "down" && (!hidden.has(n.id) || own === "down" || has(m, "node", n.id))) {
+        if (now === "down" && (!hidden.has(n.id) || ownStart()[n.id].status === "down")) {
           begins(`status ${n.id}`, i);
           lines.push(say(m.at, "status", n.id, "down"));
         }
@@ -248,19 +288,14 @@ export function judge(context: VerificationContext, untilMs: number): string[] {
       if (now !== "up" || ["source", "queue", "topic", "stream"].includes(role(d, n.id))) continue;
       if (has(was, "deploy", n.id) || has(m, "deploy", n.id)) continue;
       if (was && was.settings[n.id] !== m.settings[n.id]) continue;
-      const own = JSON.parse(m.settings[n.id] || "{}") as {
-        latencyMs?: number;
-        failureRate?: number;
-        api?: { latencyMs?: number; errorRate?: number };
-      };
-      const takes = (own.latencyMs ?? (role(d, n.id) === "processor" ? 120 : 0)) + (own.api?.latencyMs ?? 0) > 0;
-      if (factor(was) !== factor(m) && takes) {
-        const ended = factor(m) === 1;
-        if (!ended) begins(`slow ${n.id}`, i);
-        if (!ended || wasTold(`slow ${n.id}`, i, (x) => factor(x) === 1))
-          lines.push(say(m.at, "slow", n.id, factor(m)));
+      // The settings are the same, so the work before was this much, also at the very start.
+      const [before, after] = [was ? was.work[n.id] : m.work[n.id] / factor(m), m.work[n.id]];
+      if (after > before || (after < before && wasTold(`slow ${n.id}`, i, (x) => factor(x) === 1))) {
+        begins(`slow ${n.id}`, i);
+        const how = factor(m) === 1 ? "ends" : factor(was) === 1 ? "begins" : "changes";
+        lines.push(say(m.at, "slow", n.id, factor(m), how));
       }
-      if (rate(was) !== rate(m) && !(own.failureRate ?? 0) && !(own.api?.errorRate ?? 0)) {
+      if (rate(was) !== rate(m) && !m.fails[n.id]) {
         const starts = !rate(was);
         if (starts) begins(`fail ${n.id}`, i);
         if (starts || (!rate(m) && wasTold(`fail ${n.id}`, i, (x) => !rate(x))))
@@ -299,7 +334,7 @@ export const plain = (moments: readonly StoryMoment[]): string[] =>
       case "boundary":
         return say(m.atMs, m.kind, m.boundary, m.down);
       case "slow":
-        return say(m.atMs, m.kind, m.node, m.factor);
+        return say(m.atMs, m.kind, m.node, m.factor, m.factor === 1 ? "ends" : m.again ? "changes" : "begins");
       case "fail":
         return say(m.atMs, m.kind, m.node, m.rate);
       case "link":

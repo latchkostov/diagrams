@@ -7,7 +7,7 @@ import type { DiagramFile } from "../model/types";
 import { CallPaths } from "../sim/callPath";
 import { resolveNodeProps } from "../sim/defaults";
 import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../sim/headless";
-import { dispatchReplayControl } from "../sim/replayControls";
+import { dispatchReplayControl, type ReplayControl } from "../sim/replayControls";
 import { brokerFeeds, brokerRole, compileTopology, deadLetterRoutes } from "../sim/topology";
 import type { NodeStatus, SimulationRun } from "../sim/types";
 import { representedOf, resolveScale } from "../sim/units";
@@ -25,7 +25,7 @@ export type StoryEvent =
   /** `start`: it was so when the run began. */
   | { kind: "status"; node: string; status: NodeStatus; start?: true }
   | { kind: "boundary"; boundary: string; down: boolean }
-  /** `again`: that it was slow was told already, by another amount. */
+  /** `again`: it was slow already, by another amount. */
   | { kind: "slow"; node: string; factor: number; again?: true }
   | { kind: "fail"; node: string; rate: number }
   | { kind: "link"; edge: string; cut: boolean }
@@ -68,6 +68,14 @@ const takesTime = (p: ResolvedProps) =>
 const failsByItself = (p: ResolvedProps) => p.failureRate > 0 || behaviours(p).some((api) => (api?.errorRate ?? 0) > 0);
 const behaviours = (p: ResolvedProps) => [p.admission?.api, ...(p.admission?.endpoints ?? []).map((e) => e.behaviour)];
 
+const replay = (run: SimulationRun, op: ReplayControl): void =>
+  dispatchReplayControl(op, {
+    engine: run.engine,
+    resume: () => run.resume(),
+    inject: (node, count, opts) => run.inject(node, count, opts),
+    setMultipliers: (patch) => run.setMultipliers(patch),
+  });
+
 /** The faults of a run, moment by moment (./storyRules.ts). */
 class Faults {
   readonly told: StoryMoment[] = [];
@@ -87,10 +95,11 @@ class Faults {
   readonly #members: ReadonlyMap<string, readonly string[]>;
   readonly #run: SimulationRun;
   readonly #diagram: DiagramFile;
-  readonly #origin: VerificationContext["origin"];
+  readonly #context: VerificationContext;
 
-  constructor(run: SimulationRun, origin: VerificationContext["origin"]) {
-    const { diagram, simulation } = (this.#origin = origin);
+  constructor(run: SimulationRun, context: VerificationContext) {
+    this.#context = context;
+    const { diagram, simulation } = context.origin;
     this.#run = run;
     this.#diagram = diagram;
     const { members, ranges } = faultTopology(diagram);
@@ -207,9 +216,10 @@ class Faults {
         { id: node, stencil, label: "", x: 0, y: 0 },
         this.#run.engine.effectiveProps(node),
       );
-      if (slow !== slower && takesTime(props) && (slower !== 1 || wasSlow)) {
+      // Getting faster is news only where a slowdown was told.
+      if (slow !== slower && takesTime(props) && (slower > slow || wasSlow)) {
         if (slower !== 1) begun.slow.add(node);
-        tell({ kind: "slow", node, factor: slower, ...(wasSlow && slower !== 1 && { again: true }) });
+        tell({ kind: "slow", node, factor: slower, ...(slow !== 1 && slower !== 1 && { again: true }) });
       }
       if (fail !== fails && !failsByItself(props) && (fails ? !fail : failed)) {
         if (fails) begun.fail.add(node);
@@ -224,13 +234,16 @@ class Faults {
     this.#released = new Set();
   }
 
-  /** The statuses a run starts with, had no boundary an outage then. */
+  /** The statuses a run starts with, with what was done by hand before it went on, had no boundary an outage then. */
   #ownStart(): ReadonlyMap<string, string> {
-    const { diagram, simulation } = this.#origin;
+    const { origin, controls } = this.#context;
+    const { diagram, simulation } = origin;
     const timeline = simulation.timeline?.filter(
       ({ atMs, action }) => atMs > 0 || action.do !== "fault" || action.fault.kind !== "boundary",
     );
     const run = createHeadlessRun(diagram, { ...simulation, timeline }, { remaining: FOLLOW_LIMITS.messages });
+    for (const { time, op } of controls)
+      if (time === 0 && (op.kind !== "fault" || op.fault.kind !== "boundary")) replay(run, op);
     while (run.state().waiting) run.resume();
     return new Map(Object.entries(run.engine.frame().nodes).map(([id, n]) => [id, n.status]));
   }
@@ -289,7 +302,7 @@ export function tellStory({ context, untilMs, mark }: StoryRequest): StoryMoment
   const budget = { remaining: FOLLOW_LIMITS.messages };
   const run = createHeadlessRun(diagram, simulation, budget, { ...context, controls: during }, calls);
   const { engine } = run;
-  const faults = new Faults(run, context.origin);
+  const faults = new Faults(run, context);
 
   const roles = new Map(diagram.nodes.map((n) => [n.id, stencilRole(n.stencil)]));
   const compiled = compileTopology({ ...diagram, edges: flowEdges(diagram.edges) });
@@ -343,17 +356,10 @@ export function tellStory({ context, untilMs, mark }: StoryRequest): StoryMoment
   advanceHeadless(run, untilMs, undefined, MOMENT_MS);
   // A note may pause in the last step too: the run is over once it is passed, with what was done while it waited.
   const later = context.controls.slice(during.length);
-  const apply = ({ op }: (typeof later)[number]) =>
-    dispatchReplayControl(op, {
-      engine,
-      resume: () => run.resume(),
-      inject: (node, count, opts) => run.inject(node, count, opts),
-      setMultipliers: (patch) => run.setMultipliers(patch),
-    });
-  while (!run.state().done && later.length) apply(later.shift()!);
+  while (!run.state().done && later.length) replay(run, later.shift()!.op);
   read();
   // A story of any other run would tell something nobody has seen.
-  later.forEach(apply);
+  for (const { op } of later) replay(run, op);
   if (endMark(run.units.realSnapshot(), context) !== mark) return;
 
   const moments = [...faults.told, ...calls.told];

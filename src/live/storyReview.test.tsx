@@ -467,3 +467,53 @@ it("G. the end of something that wasn't told isn't told either", () => {
   );
   expect(words(moments, d)).toEqual(["1000 Worker goes down", "3000 Worker is up again"]);
 });
+
+// The third review.
+
+it("tells a slowdown only when the work gets slower than it was just before", () => {
+  const d = faultDrillFixture();
+  const slow = (atMs: number, factor: 1 | 2 | 5 | 10) => fault(atMs, { kind: "slow", node: "worker", factor });
+  const down = (atMs: number, is: boolean) => fault(atMs, { kind: "node", node: "worker", down: is });
+  const hidden = (factor: 5 | 10, ...then: ReturnType<typeof fault>[]) => {
+    const timeline = [down(1000, true), slow(1500, factor), down(2000, false), ...then];
+    return words(facts(d, busy(7000, { timeline })).moments, d);
+  };
+  const before = ["1000 Worker goes down", "2000 Worker is up again"];
+  expect(hidden(10, slow(3000, 2))).toEqual(before);
+  expect(hidden(10, slow(3000, 2), slow(4000, 1))).toEqual(before);
+  // It was slow already, so the line says how much slower than normal, and its end is told.
+  expect(hidden(5, slow(3000, 10), slow(4000, 2), slow(5000, 1))).toEqual([
+    ...before,
+    "3000 Worker now takes 10 times as long as normal",
+    "4000 Worker now takes 2 times as long as normal",
+    "5000 Worker is back to its normal speed",
+  ]);
+});
+
+it("tells what was taken down by hand before the run went on, beside a boundary that is down from the start", async () => {
+  const d = faultDrillFixture();
+  const outside = d.nodes.find((n) => n.stencil !== "client.user" && n.group !== "zone-b" && n.id !== "caller")!;
+  const zone = fault(0, { kind: "boundary", boundary: "zone-b", down: true });
+  const { controller: c } = await live(d, busy(4000, { timeline: [zone] }));
+  c.setNodeStatus(outside.id, "down");
+  play(c, 1900);
+  c.setNodeStatus(outside.id, "up");
+  play(c);
+  const told = storyOf(c)!.filter((m) => m.kind === "status");
+  expect(told.map((m) => [m.atMs, m.node, m.status])).toEqual([
+    [0, outside.id, "down"],
+    [1900, outside.id, "up"],
+  ]);
+});
+
+it("a jump passes every note that pauses at its moment, however many", async () => {
+  const notes = Array.from({ length: 150 }, () => note(1000));
+  const outage = fault(1000, { kind: "node", node: "worker", down: true });
+  const ui = await live(faultDrillFixture(), busy(3000, { timeline: [...notes, outage] }));
+  play(ui.controller);
+  await ui.show();
+  expect(ui.lines().map(({ at, jumps }) => [at, jumps])).toEqual([[1000, true]]);
+  act(() => ui.lines()[0].el.click());
+  expect(ui.controller.getState().run!.waiting).toBe(false);
+  expect(ui.controller.snapshot().nodes.worker.status).toBe("down");
+});

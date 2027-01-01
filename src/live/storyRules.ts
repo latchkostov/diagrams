@@ -192,7 +192,8 @@ class Rolling {
  *   when something starts that was paused from the beginning, as a dead-letter queue's reader is meant to be.
  * - A component goes down, is paused or is up again when its status is another than before. Under a boundary whose
  *   outage begins or ends in that moment, the boundary is told instead, if any component in it changed.
- * - A slowdown is told for a component that is up and whose work takes time.
+ * - A slowdown is told for a component that is up and whose work takes time, when it gets slower than it was just before,
+ *   also where that was hidden. That it gets faster again, but not yet normal, is told only after such a line.
  * - Failures start when a component that is up failed nothing before and fails now, and end when it fails nothing again.
  *   A change of the share in between isn't told. Nor is anything of one that fails by itself: a fault replaces its own
  *   failure rate, so it could even fail less than before.

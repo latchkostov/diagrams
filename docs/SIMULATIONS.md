@@ -304,8 +304,8 @@ already shows the end.
 
 **A second judge.** `src/test/storyJudge.ts` writes the engine's state down after every step and decides every line again with plain
 loops. `storyAgrees.test.ts` compares the two on made-up systems. `storyAgrees.heavy.test.ts` does so on more of them, with each jump,
-and on a quarter of the examples. Which ones changes every week, so the coverage adds up. The names of its tests say how to run a
-failing one again.
+and on a quarter of the examples. Those are always the same, except in the nightly run, which takes others every night
+(`STORY_ROUND`). The names of its tests say how to run a failing one again.
 
 ## Played headless: Run simulations
 

@@ -58,5 +58,7 @@ export function jumpable(c: LiveController): (moment: StoryMoment) => boolean {
 /** To the very moment, with everything done that happens in it, also behind a note that pauses there. */
 export function jumpTo(controller: LiveController, { atMs }: StoryMoment): void {
   controller.seek(atMs);
-  for (let i = 0; i < 100 && !controller.busy && controller.getState().run?.waiting; i++) controller.resume();
+  // Each time passes a note, unless a budget refuses it.
+  for (const _ of controller.verificationContext().origin.simulation.timeline ?? [])
+    if (!controller.busy && controller.getState().run?.waiting) controller.resume();
 }

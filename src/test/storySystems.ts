@@ -142,7 +142,7 @@ export function storySystem(seed: number): { diagram: DiagramFile; simulation: S
         sets(begins, node, { failureRate: 0, latencyMs: 50 }),
         does(begins + 500, on),
         does(begins + 1000, { kind: "node", node, down: false }),
-        does(begins + 1500, off),
+        does(begins + 1500, on.kind === "slow" ? { ...on, factor: pick([1, 2, 10]) } : off),
       ],
       // An outage around what is down already, and what comes back during it.
       () => [
@@ -210,6 +210,10 @@ export function playAs(seed: number, diagram: DiagramFile, simulation: Simulatio
   const next = random(seed * 104_729);
   const c = new LiveController(diagram, { replayDelayMs: 0 });
   c.selectSimulation(simulation);
+  // Before the run goes on, as somebody does who prepares it.
+  const early = random(seed * 15_485_863);
+  if (hands && early() < 0.15)
+    c.setNodeStatus(diagram.nodes[1 + Math.floor(early() * (diagram.nodes.length - 1))].id, "down");
   c.setSpeed([1, 4, 8][Math.floor(next() * 3)]);
   c.setPlaying(true);
   const frame = 20 + next() * 60;
