@@ -341,7 +341,7 @@ describe("sync git orchestration", () => {
   });
 
   it("never replaces a folder that holds an ignored file, also when continuing", async () => {
-    const branch = [{ "a.md": "branch\n" }, { later: "a file" }];
+    const branch: Files[] = [{ "a.md": "branch\n" }, { later: "a file" }];
     const fixture = repository({ "a.md": "base\n" }, { "a.md": "upstream\n", scratch: "a file" }, branch);
     writeFileSync(join(fixture.root, ".git/info/exclude"), "draft.md\n");
     fixture.write({ "scratch/draft.md": "mine" });
