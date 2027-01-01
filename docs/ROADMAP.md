@@ -137,7 +137,7 @@ Each item ships with a showcase example, a release note and a UX review, as befo
 9. **C4 multi-level views** ([research](research/c4-views.md)): the model, drill-down, editing across levels, roll-up and Structurizr and Mermaid export.
 10. **Collaboration C2 comments and C4 history.** Portable review comments that are stored in the file and work without a server are done, and so is a version history on this device.
 
-Known gaps to verify and fix along the way: whether adding a consumer still restarts the run; infrastructure imports don't mark inferred relations; the opening zoom drifts under load; and the [deadline planning](backlog/2026-10-19-deadline-cycle-planning.md) and [shared prefetch](backlog/2026-10-22-sampling-shared-prefetch-across-routes.md) accuracy gaps.
+Known gaps to verify and fix along the way: whether adding a consumer still restarts the run; the opening zoom drifts under load; and the [deadline planning](backlog/2026-10-19-deadline-cycle-planning.md) and [shared prefetch](backlog/2026-10-22-sampling-shared-prefetch-across-routes.md) accuracy gaps.
 
 ## Waiting for the owner's decision · 2026-12-23
 
@@ -202,7 +202,6 @@ Rules: every user-visible feature ships with a showcase example. Every push pass
 10. **Known gaps from reviews:**
 
 - Add a consumer restarts the run.
-- Infrastructure imports don't mark inferred relations.
 - Dependency outages aren't simulated.
 - Follow-up review P2s from #123 (contrast budget caching, spatial-query budgets, raw autoscaling prop guards, AI-panel opening while Inputs is open).
 - The zoom a diagram opens at depends on timing and drifts slightly under load. The parity harness found it, and it doesn't pin it yet.
