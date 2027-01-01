@@ -14,7 +14,15 @@ import { zipSkillInWorker } from "./skill-zip-worker";
 export { zipSkill } from "./skill-zip";
 import type { ServerResponse } from "node:http";
 import { runnerImport, type Plugin } from "vite";
-import { isReleased, REGION_FILES, releasedFiles, SKILL_DIR, SKILL_SOURCE, type ReleaseFile } from "./skill-viewer";
+import {
+  isReleased,
+  REGION_FILES,
+  releasedFiles,
+  shippedFile,
+  SKILL_DIR,
+  SKILL_SOURCE,
+  type ReleaseFile,
+} from "./skill-viewer";
 
 export const SKILL_NAME = "livediagrams";
 export const SKILL_ZIP = "livediagrams-skill.zip";
@@ -46,6 +54,13 @@ export function readSkill(dir = SKILL_ROOT): SkillFile[] {
   return out.sort(byName);
 }
 
+/** The hand-written files, as they ship. */
+const readSources = (): SkillFile[] =>
+  readSkill(SOURCE_ROOT).flatMap(({ name, data }) => {
+    const shipped = shippedFile(name, data);
+    return shipped ? [{ name, data: shipped }] : [];
+  });
+
 /** The skill but for its viewer: the sources with the generated files over them. */
 async function freshBase(): Promise<SkillFile[]> {
   // Loaded on demand: it pulls in the app's catalog, schemas and validators, which the config itself doesn't need.
@@ -54,7 +69,7 @@ async function freshBase(): Promise<SkillFile[]> {
     configFile: false,
     logLevel: "error",
   });
-  return overlay(readSkill(SOURCE_ROOT), await module.generateSkillFiles(REPO_ROOT));
+  return overlay(readSources(), await module.generateSkillFiles(REPO_ROOT));
 }
 
 const byName = (a: SkillFile, b: SkillFile) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
@@ -100,8 +115,7 @@ export function skillAssetsPlugin(
     return withFresh(files, releasedFiles(REPO_ROOT, template));
   };
   /** Hand-written files, which need no build. */
-  const authored = () =>
-    viewerTemplate ? readSkill(SOURCE_ROOT).filter((f) => !REGION_FILES.includes(f.name)) : readSkill();
+  const authored = () => (viewerTemplate ? readSources().filter((f) => !REGION_FILES.includes(f.name)) : readSkill());
   return {
     name: "skill-assets",
     async generateBundle() {

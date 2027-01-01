@@ -24,7 +24,7 @@ import { buildViewerTemplate } from "./interactive-viewer";
 import { generateSkillFiles } from "./skill-gen";
 import { generateLiteFiles, LITE_DIR } from "./skill-lite";
 import { packageProblems } from "./skill-package";
-import { releasedFiles, SKILL_DIR, SKILL_SOURCE, type ReleaseFile } from "./skill-viewer";
+import { releasedFiles, shippedFile, SKILL_DIR, SKILL_SOURCE, type ReleaseFile } from "./skill-viewer";
 
 export const RELEASE_RECORD = "skills/released.json";
 
@@ -54,7 +54,12 @@ export function listFiles(dir: string, rel = ""): string[] {
 export async function buildSkill(root: string, template?: string): Promise<Record<string, Buffer>> {
   const source = path.join(root, SKILL_SOURCE);
   const files: Record<string, ReleaseFile> = {
-    ...Object.fromEntries(listFiles(source).map((name) => [name, readFileSync(path.join(source, name))])),
+    ...Object.fromEntries(
+      listFiles(source).flatMap((name) => {
+        const data = shippedFile(name, readFileSync(path.join(source, name)));
+        return data ? [[name, data]] : [];
+      }),
+    ),
     ...(await generateSkillFiles(root)),
     ...releasedFiles(root, template ?? (await buildViewerTemplate(root))),
   };

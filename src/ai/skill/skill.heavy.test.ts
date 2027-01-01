@@ -26,6 +26,7 @@ import {
   REGION_FILES,
   RELEASED,
   releasedFiles,
+  shippedFile,
   SKILL_DIR,
   SKILL_SOURCE,
   type ReleaseFile,
@@ -158,7 +159,7 @@ describe("generated skill files", () => {
         expect(content, `${name} ${region}: written by the build, not by hand`).toBe("\n");
         expect(built.get(name), name).toMatch(new RegExp(`BEGIN GENERATED ${region} -->\n\n- `));
       }
-      if (!regions.length) expect(built.get(name), name).toBe(text);
+      if (!regions.length) expect(built.get(name), name).toBe(shippedFile(name, data)?.toString("utf8"));
     }
   });
 

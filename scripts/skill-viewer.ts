@@ -17,6 +17,47 @@ export const SKILL_SOURCE = "src/ai/skill/files";
 /** Source files with regions filled in by scripts/skill-gen.ts (empty in the source). */
 export const REGION_FILES = ["reference/format.md", "reference/simulation.md"];
 
+/**
+ * A script of SKILL_SOURCE as it ships: without the comments for whoever maintains it, which every download would pay
+ * for. `keepTop`: what stands above the first statement stays, which in a command says how to use it. Licence notices
+ * always stay. Nothing else of the code changes.
+ */
+export function withoutComments(code: string, keepTop = false): string {
+  const source = ts.createSourceFile("script.mjs", code, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const top = keepTop ? (source.statements[0]?.getStart(source) ?? code.length) : 0;
+  const comments = new Map<number, number>();
+  // Comments are looked for only between tokens, so a string, template or regular expression that looks like one is safe.
+  const visit = (node: ts.Node) => {
+    const children = node.getChildren(source);
+    if (children.length) return children.forEach(visit);
+    for (const { pos, end } of [
+      ...(ts.getLeadingCommentRanges(code, node.pos) ?? []),
+      ...(ts.getTrailingCommentRanges(code, node.end) ?? []),
+    ])
+      if (pos >= top && !/licen[cs]e|copyright|^\/\*!|@preserve/i.test(code.slice(pos, end))) comments.set(pos, end);
+  };
+  visit(source);
+  let out = "";
+  let from = 0;
+  for (const [pos, end] of [...comments].sort(([a], [b]) => a - b)) {
+    const before = code.slice(from, pos).replace(/[ \t]+$/, "");
+    const ownLine = /(?:^|\n)$/.test(out + before);
+    const after = /^[ \t]*(?:\r?\n|$)/.exec(code.slice(end));
+    // With a line to itself it takes the line along; after code, the spaces before it; between code, itself only.
+    out += after ? before : code.slice(from, pos);
+    from = after && ownLine ? end + after[0].length : end;
+  }
+  return out + code.slice(from);
+}
+
+/** A file of SKILL_SOURCE as the built skill has it; undefined for one only this repository needs (types). */
+export const shippedFile = (name: string, data: Buffer): Buffer | undefined =>
+  name.endsWith(".d.mts")
+    ? undefined
+    : name.endsWith(".mjs")
+      ? Buffer.from(withoutComments(data.toString("utf8"), !name.startsWith("scripts/lib/")))
+      : data;
+
 /** The viewer's files, by path under the skill folder. */
 export const RELEASED = {
   template: "scripts/lib/viewer-template.html",

@@ -1,8 +1,11 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { minifySync } from "vite";
 import { describe, expect, it } from "vitest";
-import { editedByHand, readRelease } from "../../../scripts/skill-build";
+import { editedByHand, listFiles, readRelease } from "../../../scripts/skill-build";
 import { LITE_DIR } from "../../../scripts/skill-lite";
 import { packageProblems } from "../../../scripts/skill-package";
-import { releasedFiles, SKILL_DIR } from "../../../scripts/skill-viewer";
+import { releasedFiles, shippedFile, SKILL_DIR, SKILL_SOURCE, withoutComments } from "../../../scripts/skill-viewer";
 import { directoryProblems } from "./directoryLimits";
 import { assembleViewer } from "./files/scripts/lib/viewer.mjs";
 
@@ -66,5 +69,49 @@ describe("directory-readable skill packaging", () => {
     expect(Object.keys(files).filter((name) => /viewer-\d+\.js$/.test(name))).toHaveLength(2);
     expect(files["scripts/lib/viewer-font-0.woff2"]).toEqual(font);
     expect(assembleViewer((name) => Buffer.from(files[`scripts/lib/${name}`]))).toBe(original);
+  });
+
+  it("ships scripts without maintainers' comments, and with the same code, usage and licence notices", () => {
+    const code = [
+      "#!/usr/bin/env node",
+      "// Usage: node x.mjs",
+      "",
+      'import a from "a"; // why',
+      "/** About b. */",
+      "const b = `// not ${/* gone */ a} /* this */`;",
+      "  // gone",
+      "const c = /[/]/*2; /* gone */ const d = 'http://x'; /* Copyright X */",
+      "/*! Licence Y */",
+      "export { b, c, d };",
+      "// gone",
+      "",
+    ];
+    const kept = [
+      'import a from "a";',
+      "const b = `// not ${ a} /* this */`;",
+      "const c = /[/]/*2;  const d = 'http://x'; /* Copyright X */",
+      "/*! Licence Y */",
+      "export { b, c, d };",
+      "",
+    ];
+    expect(withoutComments(code.join("\n"), true)).toBe([...code.slice(0, 3), ...kept].join("\n"));
+    expect(withoutComments(code.join("\n"))).toBe([code[0], "", ...kept].join("\n"));
+    expect(withoutComments(code.join("\r\n"), true)).toBe([...code.slice(0, 3), ...kept].join("\r\n"));
+  });
+
+  it("leaves the code of every script as it is", () => {
+    const source = path.join(process.cwd(), SKILL_SOURCE);
+    const minified = (text: string) => minifySync("x.mjs", text).code;
+    const scripts = listFiles(source).filter((name) => name.endsWith(".mjs"));
+    expect(scripts.length).toBeGreaterThan(5);
+    for (const name of scripts) {
+      const before = readFileSync(path.join(source, name));
+      const after = shippedFile(name, before)!.toString("utf8");
+      expect(minified(after), name).toBe(minified(before.toString("utf8")));
+      const usage = /^#!.*\n(?:\/\/.*\n)+/.exec(before.toString("utf8"))?.[0];
+      // Every command says at its top how to use it.
+      expect(usage !== undefined, name).toBe(!name.startsWith("scripts/lib/"));
+      if (usage) expect(after.startsWith(usage), name).toBe(true);
+    }
   });
 });
