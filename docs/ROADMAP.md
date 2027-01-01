@@ -55,13 +55,14 @@ Also shipped and never on this roadmap: caching (#427–#445, #467), the tutoria
 The owner accepted this list in this order on 2026-12-31. The [research](research/next-round-2027.md) has the reasons, a
 first version and the risks for each.
 
-1. **Live moves on any diagram.** In review: when nothing sends traffic, one press sends some.
-2. **What would help?** Being built: replay an outage with one change at a time and show what each did. It shows
+1. **Live moves on any diagram.** **Done** (#582): when nothing sends traffic, one press sends some.
+2. **What would help?** **Done** (#586): replay an outage with one change at a time and see what each did. It shows
    measurements; Live's own fix suggestions stay separate.
-3. **How much can it take?** Raise the traffic in the simulation until the expectations fail.
-4. **On-call practice.** Challenges where you have to find the fault.
-5. **Drill sheet.** One page for a game day, made from an outage's results.
-6. **The story of a run.** What happened first and what came after, in a few lines.
+3. **How much can it take?** Being built: raise the traffic in the simulation until the expectations fail.
+4. **On-call practice.** **Done** (#588): challenges where you have to find the fault
+   ([how it works](research/on-call-practice.md)).
+5. **Drill sheet.** Being built: one page for a game day, made from an outage's results.
+6. **The story of a run.** Being built: what happened first and what came after, in a few lines.
 7. **Open a Mermaid sequence diagram.**
 8. **Hot keys.** One busy key fills one partition, and more readers don't help.
 9. **Add a consumer without restarting the run** ([what it takes](backlog/2026-12-31-add-consumer-restarts.md)).
