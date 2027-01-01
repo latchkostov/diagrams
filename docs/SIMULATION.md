@@ -951,7 +951,10 @@ connections. It may call or send to what is there. `additionOf` (`src/sim/additi
 - **The run has a diagram that grows** (`SimulationRun.extend`): its drill report and the rates its caches expect include what
   joined. A fault's report names it only for what was lost after it joined.
 - **Undo** takes the run to just before the addition. If the timeline is before it already, the addition is only
-  forgotten. Slow motion ends first, as with every other change: what it has recorded ahead was never played.
+  forgotten. Slow motion ends first, as with every other change: what it has recorded ahead was never played. Without a
+  checkpoint from before the addition (a change of Inputs drops them, also one that was reset), the run is played again from
+  its start with what was done by hand. If a setting changed during that time, that would be another run, so it restarts.
+- **Its recent numbers begin when it joins.** Cards and problems count all of it from then on, with no sample from before.
 - **The saved simulation doesn't change.** The next run has the component from 0:00, as the diagram has.
 - It restarts when its run has ended, when another addition still waits, and when the script (traffic, timeline,
   expectations, what it sets for connections) names the component, because then it has to be there from the start. So does
@@ -1055,7 +1058,8 @@ frozen. Code: `src/live/slowmo/` (pure: `script.ts`, `session.ts`, `sampler.ts`,
   slices (at most 2 s simulated or ~6 ms of work, then a browser frame) until the journey is done, at
   most **30 s** of simulated time ahead. Pausing notes pass as in `seek`, and the timeline's trace
   actions wait, so the tracer keeps the chosen message. Then the checkpoint is
-  restored exactly and the tracer keeps following the same root, so after slow motion live shows the
+  restored exactly. Until then the clock and the picture stay where they were, and whatever is logged or published, changes
+  the run or what is followed ends the recording first. The tracer keeps following the same root, so after slow motion live shows the
   very journey that was replayed (runs are deterministic; a unit test compares the steps).
 - **Nothing can arrive** (free play with no traffic and an empty system, a finished run): the session
   is _armed_. The live trace waits (the card offers **Send one now**) and slow motion starts once the

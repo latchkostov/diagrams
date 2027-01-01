@@ -12,6 +12,8 @@ import { LiveController } from "./controller";
 import { replayLive } from "./deploy/replay";
 import autoscaling from "../examples/autoscaling-basics.json";
 import { emptyInputs } from "./playbackInputs";
+import { timeTick } from "./controlLog";
+import { currentHealth } from "./healthWindow";
 import * as record from "./slowmo/record";
 import * as script from "./slowmo/script";
 import { SlowMotion } from "./slowmo/session";
@@ -515,6 +517,204 @@ describe("a saved simulation that a consumer joined", () => {
       play(other, 9000);
       expect(seen(c)).toBe(seen(other));
     }
+  });
+
+  it.each([undefined, "p3-w1"])(
+    "has every failure since it joined on its card, played or sought (planning %s)",
+    (revision) => {
+      const planned = (d: DiagramFile) => (revision ? { ...d, planning: { revision } } : d) as DiagramFile;
+      const broken = [node("worker", "service.dotnet", { concurrency: 5, latencyMs: 100, failureRate: 1 })];
+      const c = live(planned(shop), sim);
+      // As on screen, where the clock publishes as it goes.
+      for (let time = 200; time <= 7000; time += 200) {
+        play(c, time);
+        c.publish();
+      }
+      expect(c.updateDiagram(planned(whole({ diagram: shop, added: { ...added, nodes: broken } })))).toBe("joined");
+      const cards = () => {
+        c.publish();
+        const { nodes, edges } = c.realSnapshot();
+        return [nodes.worker, nodes.bus, edges["worker-db"]?.calls].map((of) => ({ ...currentHealth(of) }));
+      };
+      const told = new Map<number, ReturnType<typeof cards>>();
+      for (let time = 7200; time <= 24_000; time += 200) {
+        play(c, time);
+        told.set(time, cards());
+        const { failed } = c.realSnapshot().nodes.worker;
+        if (time <= 16_000) expect(told.get(time)![0].failed, `${time}`).toBe(failed);
+      }
+      expect(told.get(12_000)![0].failed).toBeGreaterThan(50);
+      for (const time of [12_000, 9000, 16_000, 24_000, 8000]) {
+        for (const from of [0, 6000, 11_000]) {
+          c.seek(from);
+          c.seek(time);
+          const [worker, bus] = cards();
+          expect([worker.failed, worker.processed, bus.processed], `${from} to ${time}`).toEqual([
+            told.get(time)![0].failed,
+            told.get(time)![0].processed,
+            told.get(time)![1].processed,
+          ]);
+        }
+      }
+    },
+  );
+
+  it("counts recent failures in real messages after the size of a dot changed", () => {
+    const failing = edited(all, "worker", { failureRate: 1 });
+    const c = live(failing, { ...sim, scale: 1 } as Simulation);
+    play(c, 11_000);
+    replayed(c, () => c.setInputs({ ...emptyInputs(), scale: 5 }));
+    play(c, 12_000);
+    const failed = () => {
+      c.publish();
+      return currentHealth(c.realSnapshot().nodes.worker).failed;
+    };
+    const at = failed();
+    c.seek(0);
+    c.seek(12_000);
+    expect(at).toBe(failed());
+  });
+
+  it("is undone after a change of Inputs was reset, with what was done before it", () => {
+    for (const earlier of [false, true]) {
+      const c = live(shop, sim);
+      const other = live(shop, sim);
+      for (const run of [c, other]) {
+        play(run, 2000);
+        if (earlier) run.setInputs({ ...emptyInputs(), props: { api: { latencyMs: 300 } } });
+        play(run, 3000);
+        run.inject("bus", 50);
+        run.setFault({ kind: "node", node: "db", down: true });
+        play(run, 7000);
+      }
+      expect(c.updateDiagram(all)).toBe("joined");
+      play(c, 8000);
+      const inputs = c.getState().inputs;
+      c.setInputs({ ...inputs, capacity: 3 });
+      play(c, 9000);
+      c.setInputs(inputs);
+      // With other settings from the start it would be another run: then it starts again, and Live says so.
+      expect(c.updateDiagram(shop)).toBe(earlier ? "reloaded" : "back");
+      if (earlier) expect(now(c)).toBe(0);
+      else expect(seen(c)).toBe(seen(other));
+    }
+  });
+
+  it("shows and logs nothing of what slow motion looks ahead at, whatever is done meanwhile", () => {
+    const idle = { ...shop, nodes: [...shop.nodes, node("quiet", "client.user")] };
+    idle.edges = [...shop.edges, line("quiet", "api", "sync")];
+    const next = whole({ diagram: idle, added });
+    const fresh = () => {
+      const c = live(idle, sim);
+      play(c, 7000);
+      expect(c.updateDiagram(next)).toBe("joined");
+      play(c, 8000);
+      c.seek(6000);
+      return c;
+    };
+    // Every public method of the controller: a new one needs its line here.
+    const actions: Record<string, (c: LiveController) => unknown> = {
+      controlLog: (c) => c.controlLog(),
+      expectedTimeoutLosses: (c) => c.expectedTimeoutLosses(),
+      verificationContext: (c) => c.verificationContext(),
+      onOp: (c) => c.onOp(() => {})(),
+      as: (c) => c.as("remote", () => c.setSpeed(2)),
+      applyRemote: (c) => c.applyRemote({ tick: c.tick, op: { kind: "speed", speed: 2 } }),
+      advanceTo: (c) => c.advanceTo(900),
+      seekCost: (c) => c.seekCost(3000),
+      digestInputs: (c) => c.digestInputs(),
+      inRun: (c) => c.inRun("worker"),
+      joinOf: (c) => c.joinOf("worker"),
+      snapshot: (c) => c.snapshot(),
+      realSnapshot: (c) => c.realSnapshot(),
+      publish: (c) => c.publish(),
+      traceNext: (c) => c.traceNext("bus"),
+      traceMessage: (c) => c.traceMessage(1),
+      traceSlowest: (c) => c.traceSlowest(),
+      traceDeadLettered: (c) => c.traceDeadLettered(),
+      sendOne: (c) => c.sendOne("bus"),
+      endTrace: (c) => c.endTrace(),
+      isHeld: (c) => c.isHeld,
+      advance: (c) => c.advance(500),
+      setPlaying: (c) => c.setPlaying(true),
+      togglePlaying: (c) => c.togglePlaying(),
+      setSpeed: (c) => c.setSpeed(2),
+      trafficHint: (c) => c.trafficHint(),
+      setTraffic: (c) => c.setTraffic(true),
+      step: (c) => c.step(),
+      resume: (c) => c.resume(),
+      restart: (c) => c.restart(),
+      seek: (c) => c.seek(3000),
+      selectSimulation: (c) => c.selectSimulation({ ...sim, id: "other" }),
+      setBase: (c) => c.setBase({ ...sim, multipliers: { capacity: 2 } } as Simulation),
+      editBase: (c) => c.editBase({ ...sim, multipliers: { capacity: 2 } } as Simulation),
+      setInputs: (c) => c.setInputs({ ...emptyInputs(), capacity: 2 }),
+      commitInputs: (c) => c.commitInputs(sim),
+      flush: (c) => c.flush(),
+      inject: (c) => c.inject("bus", 5),
+      injectAtSources: (c) => c.injectAtSources(5),
+      setFault: (c) => c.setFault({ kind: "node", node: "db", down: true }),
+      setNodeStatus: (c) => c.setNodeStatus("db", "down"),
+      setNodeProps: (c) => c.setNodeProps("db", { latencyMs: 7 }),
+      clearTweaks: (c) => c.clearTweaks("db"),
+      effectiveProps: (c) => c.effectiveProps("db"),
+      replicaPage: (c) => c.replicaPage("db"),
+      queuedCalls: (c) => c.queuedCalls("src-api"),
+      partitionLag: (c) => c.partitionLag("bus"),
+      updateDiagram: (c) => c.updateDiagram({ ...next, title: "Other" }),
+      updateBeside: (c) => c.updateBeside({ ...next, prices: {} } as DiagramFile),
+      subscribe: (c) => c.subscribe(() => {})(),
+    };
+    // Slow motion's own, those that only end a controller, and those that read what is published.
+    const apart = ["constructor", "hold", "lookAhead", "dispose", "getState"];
+    const methods = Object.entries(Object.getOwnPropertyDescriptors(LiveController.prototype))
+      .filter(([, { value }]) => typeof value === "function")
+      .map(([name]) => name);
+    expect(methods.filter((name) => !(name in actions) && !apart.includes(name))).toEqual([]);
+    for (const [name, act] of Object.entries(actions)) {
+      const c = fresh();
+      const slices: (() => void)[] = [];
+      const slow = new SlowMotion(c, {
+        build: () => ({}) as never,
+        code: { ...script, ...record },
+        schedule: (work) => {
+          slices.push(work);
+          return () => slices.splice(slices.indexOf(work), 1);
+        },
+      });
+      const shown: number[] = [];
+      c.subscribe(() =>
+        shown.push(c.getState().snapshot.time, timeTick(c.getState().run?.time ?? 0) * 10, c.tick * 10),
+      );
+      c.onOp(({ tick }) => shown.push(tick * 10));
+      slow.start({ kind: "next", node: "quiet" });
+      while (c["engine"].metrics().time < 7500 && slices.length) slices.shift()!();
+      expect(c["engine"].metrics().time, name).toBeGreaterThan(7000);
+      act(c);
+      shown.push(c.tick * 10, c.snapshot().time, c.runNow!.time, c.getState().snapshot.time);
+      expect(Math.max(...shown), name).toBeLessThanOrEqual(6000);
+      for (const { tick } of c.controlLog()) expect(tick, name).toBeLessThanOrEqual(600);
+      slow.end();
+      expect(now(c), name).toBeLessThanOrEqual(6000);
+    }
+  });
+
+  it("keeps what is asked to be followed, and the speed, while slow motion looks ahead", () => {
+    const c = live(shop, sim);
+    play(c, 1000);
+    for (const act of [() => c.traceNext("db"), () => c.setSpeed(4)]) {
+      c.hold(true, () => {
+        ahead.restore();
+        c.hold(false);
+      });
+      const ahead = c.lookAhead();
+      ahead.tracer.request({ next: "message", node: "api" });
+      ahead.step(2000);
+      act();
+      expect([now(c), c.isHeld]).toEqual([1000, false]);
+    }
+    expect(c["engine"].tracer.pending()).toEqual({ next: "message", node: "db" });
+    expect(c.getState().speed).toBe(4);
   });
 
   it("joins when only something else of the script has the name of its connection", () => {

@@ -303,7 +303,7 @@ export class LiveController {
   /** The switch when this run began. What is done by hand from there is in the log (#stateAt). */
   #initialTraffic = false;
   /** Slow motion has the engine ahead of the run: what it reads isn't the run's until that is over. */
-  #ahead = false;
+  #ahead?: number;
   /** What the current engine was built from, detached (see `verificationContext`). */
   #runOrigin!: VerificationOrigin;
   #initialInputs!: LiveInputs;
@@ -346,7 +346,7 @@ export class LiveController {
    * The snapshot reports the engine's progress through the slices.
    */
   get tick(): number {
-    return this.#replaySeek?.fromTick ?? timeTick(this.engine.metrics().time);
+    return this.#ahead ?? this.#replaySeek?.fromTick ?? timeTick(this.engine.metrics().time);
   }
 
   /** The run the log belongs to (bumps on restart, another simulation and a structural edit). */
@@ -600,6 +600,7 @@ export class LiveController {
 
   /** Logs an op on this tick. The log keeps its own frozen copy, and only the latest Inputs snapshot. */
   #record(op: LiveOp, origin = this.#origin, replayFrom?: ReplayStart, tick = this.#opTick): void {
+    this.#settle();
     const entry: LogEntry = Object.freeze({ run: this.#run, seq: ++this.#seq, tick, op: own(op) });
     if (op.kind === "inputs") this.#log = this.#log.filter((e) => e.op.kind !== "inputs");
     this.#log.push(entry);
@@ -632,9 +633,12 @@ export class LiveController {
     ({ traffic: this.#traffic, tweaks: this.#tweaks } = this.#stateAt(seq));
   }
 
-  /** Ends slow motion's look ahead, before something reads or changes the run. */
+  /**
+   * Ends slow motion's look ahead. Whatever changes the run or what's followed in it does this first, and so does all
+   * that is logged or published: nobody may see what was only recorded.
+   */
   #settle(): void {
-    if (this.#ahead) this.#release?.();
+    if (this.#ahead !== undefined) this.#release?.();
   }
 
   /** A new run: its log starts empty. The switch stays as the person has it. */
@@ -789,6 +793,12 @@ export class LiveController {
     return this.#joins.slice(Math.max(there, logged ? this.#log.filter(isExtend).length : 0));
   }
 
+  /** The diagram's components that are in the run by now. */
+  #present() {
+    const { nodes } = this.#diagram;
+    return JOINS && this.#joins.length ? nodes.filter(({ id }) => this.inRun(id)) : nodes;
+  }
+
   /** Whether a component or connection of the diagram is in the run by now: it may still wait for its moment. */
   inRun(id: string): boolean {
     return !this.#waiting(false).some(({ op }) => [...op.nodes, ...op.edges].some((x) => x.id === id));
@@ -867,7 +877,7 @@ export class LiveController {
 
   /** Latest engine snapshot; recomputed at most once per advance / action. */
   snapshot(): SimSnapshot {
-    if (this.#dirty) {
+    if (this.#dirty && this.#ahead === undefined) {
       this.#snap = this.engine.snapshot();
       snapshotContinuity.set(this.#snap, this.#continuity);
       this.#runState = this.runner?.state() ?? null;
@@ -900,6 +910,7 @@ export class LiveController {
 
   /** Rebuilds the published state and tells subscribers. Called by actions and the UI clock. */
   publish(): void {
+    this.#settle();
     const snapshot = this.realSnapshot();
     this.runHistory.sample(snapshot, this.#generation);
     this.#health.observe(snapshot, this.#generation, this.#diagram.edges, this.runner?.state().done);
@@ -995,12 +1006,14 @@ export class LiveController {
 
   /** Follow the next message to arrive at (or start from) a node; anywhere when omitted. */
   traceNext(nodeId?: string): void {
+    this.#settle();
     this.engine.tracer.request({ next: "message", node: nodeId });
     this.publish();
   }
 
   /** Follow a message on screen (a clicked particle). False when it's no longer in the system. */
   traceMessage(messageId: number): boolean {
+    this.#settle();
     const root = this.engine.tracer.follow(messageId);
     this.publish();
     return root !== undefined;
@@ -1008,6 +1021,7 @@ export class LiveController {
 
   /** Follow the slowest finished journey still remembered. False when none has finished yet. */
   traceSlowest(): boolean {
+    this.#settle();
     let best: { rootId: number; ms: number } | undefined;
     for (const s of this.engine.tracer.recent()) {
       if (!s.done || s.partial || s.endedAt === undefined) continue;
@@ -1024,6 +1038,7 @@ export class LiveController {
    * not creation order: an older message can dead-letter after a newer one (more deliveries, a longer path).
    */
   traceDeadLettered(): "now" | "waiting" {
+    this.#settle();
     let hit: { rootId: number; at: number } | undefined;
     for (const s of this.engine.tracer.recent()) {
       // Ties go to the later record, as a newer message would have won before.
@@ -1042,6 +1057,7 @@ export class LiveController {
   }
 
   endTrace(): void {
+    this.#settle();
     if (!this.engine.tracer.followed() && !this.engine.tracer.pending()) return;
     this.engine.tracer.clear();
     this.publish();
@@ -1074,7 +1090,9 @@ export class LiveController {
     const owner = runner ?? engine;
     const cp = owner.checkpoint();
     const trail = this.#trail.length;
-    this.#ahead = true;
+    // What is shown stays as it is now.
+    this.snapshot();
+    this.#ahead = this.tick;
     const time = () => (runner ? runner.state().time : engine.metrics().time);
     let budgetError: unknown;
     runner?.setTraceActions(false);
@@ -1117,7 +1135,7 @@ export class LiveController {
       },
       partitionLag: (nodeId, message) => this.#readPartitionLag(nodeId, resolveScale(engine.snapshot().scale), message),
       restore: () => {
-        this.#ahead = false;
+        this.#ahead = undefined;
         owner.restore(cp);
         if (this.#trail.length > trail) {
           this.#trail.length = trail;
@@ -1731,6 +1749,7 @@ export class LiveController {
 
   /** Injects at every node that has no incoming edges (the diagram's entry points). */
   injectAtSources(count: number): string[] {
+    this.#settle();
     if (this.#needsRestart) return [];
     this.#apply({ kind: "injectSources", count });
     return this.#sourceIds();
@@ -1761,6 +1780,7 @@ export class LiveController {
 
   /** Forget a node's tweaks (after saving them to the diagram, for instance). */
   clearTweaks(nodeId: string): void {
+    this.#settle();
     this.#tweaks = new Map(this.#tweaks);
     this.#tweaks.delete(nodeId);
     this.publish();
@@ -1963,7 +1983,7 @@ export class LiveController {
     // Still to come after a seek back: then nothing has to go back.
     const waits = !!this.runner && extended === undefined;
     const before = this.checkpoints.filter((p) => p.trail <= extended && p.cp.time <= time);
-    if (!waits && !(this.runner ? before.length : back)) return;
+    if (!waits && !(this.runner ? before.length || this.#replaysTo(extended) : back)) return;
     this.#joins.length = at;
     this.#diagram = next;
     this.#structKey = key;
@@ -1982,6 +2002,18 @@ export class LiveController {
     this.#dirty = true;
     this.publish();
     return waits ? "none" : "back";
+  }
+
+  /**
+   * Without a checkpoint: whether the run played from its start is the one there was before the addition at `extended` of
+   * the trail. Not if a setting changed on the way there, or replaced one by hand since: a replay has that from the start.
+   */
+  #replaysTo(extended: number): boolean {
+    const { seq } = this.#log.filter(isExtend)[this.#trail.slice(0, extended).filter(isExtend).length];
+    return (
+      !this.#trail.slice(0, extended).some(({ op }) => op.kind === "configuration") &&
+      ![...this.#superseded.keys()].some((gone) => gone < seq)
+    );
   }
 
   /**
@@ -2069,7 +2101,7 @@ export class LiveController {
     if (revisionAtLeast(this.#diagram.planning?.revision, "p3-w1")) {
       this.#health.observe(this.realSnapshot(), this.#generation);
     } else {
-      const scale = this.#state?.scale ?? 1;
+      const scale = resolveScale(this.#runOrigin.simulation.scale);
       const measure = (node: string, field: "processed" | "failed" | "dropped" | "rejected" | "backlog") =>
         (this.engine.measure({ node, field }) ?? 0) * scale;
       this.#health.observe(
@@ -2077,7 +2109,7 @@ export class LiveController {
           time: this.engine.metrics().time,
           scale,
           nodes: Object.fromEntries(
-            this.#diagram.nodes.map(({ id }) => [
+            this.#present().map(({ id }) => [
               id,
               {
                 processed: measure(id, "processed"),
@@ -2194,7 +2226,7 @@ export class LiveController {
       };
     }
     this.#applySpeed();
-    this.#ahead = false;
+    this.#ahead = undefined;
     // A fresh engine reflects no logged op: whoever replays the log moves this on. Free play starts a new one.
     this.#standAt(again && this.#sim ? 0 : Infinity);
     this.#applied = 0;
