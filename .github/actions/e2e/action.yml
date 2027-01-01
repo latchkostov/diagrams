@@ -44,10 +44,10 @@ runs:
       run: |
         case "$TARGET" in build|dev) ;; *) echo "::error::target must be build or dev, got $TARGET"; exit 1 ;; esac
         case "$BROWSER_SETUP" in install|image) ;; *) echo "::error::unknown browser setup $BROWSER_SETUP"; exit 1 ;; esac
-        list=" $(node scripts/e2e-shard.mjs "$SHARD" "$TOTAL") "
+        list="$(node scripts/e2e-shard.mjs "$SHARD" "$TOTAL")"
         self_host=""
-        case "$list" in *" tests/e2e/self-host.spec.ts "*) self_host="internal" ;; esac
-        case "$list" in *" tests/e2e/self-host-locked.spec.ts "*) self_host="${self_host:+$self_host,}locked" ;; esac
+        if grep -qxF tests/e2e/self-host.spec.ts <<< "$list"; then self_host="internal"; fi
+        if grep -qxF tests/e2e/self-host-locked.spec.ts <<< "$list"; then self_host="${self_host:+$self_host,}locked"; fi
         echo "E2E_SELF_HOST=$self_host" >> "$GITHUB_ENV"
         echo "Self-hosting variants for this shard: ${self_host:-none}"
     - uses: ./.github/actions/chromium-cache
@@ -69,7 +69,8 @@ runs:
         TOTAL: ${{ inputs.total }}
       run: |
         list="$(node scripts/e2e-shard.mjs "$SHARD" "$TOTAL")"
-        read -ra specs <<< "$list"
+        specs=()
+        while IFS= read -r spec; do specs+=("$spec"); done <<< "$list"
         node scripts/ci/e2e-builds.mjs build "$TARGET" "${specs[@]}" > "$RUNNER_TEMP/e2e-builds.log" 2>&1 &
         builds=$!
         if [ "$BROWSER_SETUP" = "install" ]; then pnpm exec playwright install-deps chromium; fi
@@ -95,7 +96,8 @@ runs:
         TOTAL: ${{ inputs.total }}
       run: |
         list="$(node scripts/e2e-shard.mjs "$SHARD" "$TOTAL")"
-        read -ra specs <<< "$list"
+        specs=()
+        while IFS= read -r spec; do specs+=("$spec"); done <<< "$list"
         node scripts/ci/e2e-builds.mjs check "$TARGET" "${specs[@]}"
     - name: Playwright
       shell: bash
@@ -116,8 +118,11 @@ runs:
         PLAYWRIGHT_BLOB_OUTPUT_NAME: ${{ inputs.blob-name }}
       run: |
         list="$(node scripts/e2e-shard.mjs "$SHARD" "$TOTAL")"
-        read -ra specs <<< "$list"
+        specs=()
+        while IFS= read -r spec; do specs+=("$spec"); done <<< "$list"
         args=(--repeat-each="$REPEAT")
         if [ -n "$RETRIES" ]; then args+=(--retries="$RETRIES"); fi
         echo "Spec files: ${specs[*]}"
         pnpm exec playwright test "${args[@]}" "${specs[@]}"
+        # Passing is not enough: the report must show that every planned file ran.
+        node scripts/ci/e2e-complete.mjs "$E2E_TARGET" "${specs[@]}"

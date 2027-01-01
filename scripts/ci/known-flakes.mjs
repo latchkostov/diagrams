@@ -137,14 +137,15 @@ export function checkRun(runId, { gh = (...args) => execFileSync("gh", args, { e
         artifact.name,
       );
       if (!match || artifact.expired) continue;
-      const job = match[1]
-        ? // Runs from before the fourth part have "/3".
-          jobs.find(({ name }) => name.startsWith(`Unit coverage ${match[1]}/`))?.name
+      // The number of parts changes over time, and master has fewer: match up to the slash.
+      const part = match[1]
+        ? `Unit coverage ${match[1]}/`
         : match[2]
-          ? `Heavy tests ${match[2]}/2`
+          ? `Heavy tests ${match[2]}/`
           : match[3]
-            ? `E2E ${match[3]}/6`
+            ? `E2E ${match[3]}/`
             : "Build, size, skill ZIP";
+      const job = jobs.find(({ name }) => name.startsWith(part))?.name;
       const current = jobs.find((candidate) => candidate.name === job);
       const created = Date.parse(artifact.created_at);
       // Artifact names survive reruns. Only a unique report uploaded during this attempt's job is evidence.

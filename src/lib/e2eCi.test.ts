@@ -1,10 +1,13 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
-import { join, resolve } from "node:path";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { dirname, join, resolve } from "node:path";
 import console from "node:console";
 import { afterEach, expect, it, vi } from "vitest";
 import { parse } from "yaml";
+import { balancedShard, timingsFromLog } from "../../scripts/ci/balanced-sequencer.mjs";
+import { docsOnly } from "../../scripts/ci/docs-only.mjs";
 import { buildArtifacts, requiredProfiles, verifyArtifacts } from "../../scripts/ci/e2e-builds.mjs";
+import { notRun, SKIPS_WHOLE } from "../../scripts/ci/e2e-complete.mjs";
 import { E2E_PROFILES } from "../../scripts/e2e-profiles.mjs";
 import { planShards, updateTimings } from "../../scripts/e2e-shard.mjs";
 
@@ -21,6 +24,8 @@ afterEach(() => {
   vi.unstubAllEnvs();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
+
+const workflow = () => parse(readFileSync(".github/workflows/ci.yml", "utf8"));
 
 it("builds each required variant once and preserves conditional self-host profiles", async () => {
   const specs = ["tests/e2e/self-host.spec.ts", "tests/e2e/self-host-locked.spec.ts"];
@@ -232,8 +237,8 @@ it("ignores interrupted timing reports so incomplete files retain their previous
   expect(() => updateTimings([partial], root)).toThrow("No successful first attempts");
 });
 
-it("wires six unchanged check names to one artifact producer and skips browser installs in the image", () => {
-  const { jobs } = parse(readFileSync(".github/workflows/ci.yml", "utf8"));
+it("wires every shard to one artifact producer and skips browser installs in the image", () => {
+  const { jobs } = workflow();
   const action = parse(readFileSync(".github/actions/e2e/action.yml", "utf8"));
   const steps = action.runs.steps as {
     name?: string;
@@ -244,8 +249,9 @@ it("wires six unchanged check names to one artifact producer and skips browser i
     with?: Record<string, string>;
   }[];
   const producer = jobs["e2e-build"];
-  expect(producer.needs).toBe("changes");
-  expect(producer.if).toBe(jobs.e2e.if);
+  // The build starts at once, beside the look at what changed.
+  expect(producer.needs).toBeUndefined();
+  expect(producer.if).toBeUndefined();
   expect(producer.steps.filter((s: { run?: string }) => s.run === "node scripts/ci/e2e-builds.mjs build")).toHaveLength(
     1,
   );
@@ -254,7 +260,15 @@ it("wires six unchanged check names to one artifact producer and skips browser i
   expect(artifact.with.path.trim().split("\n")).toEqual(Object.values(E2E_PROFILES).map((p) => p.outDir));
   expect(jobs.e2e.needs).toContain("e2e-build");
   expect(jobs.e2e.name).toBe("E2E ${{ matrix.shard }}/${{ strategy.job-total }}");
-  expect(jobs.e2e.strategy.matrix.shard).toEqual([1, 2, 3, 4, 5, 6]);
+  const [forPull, otherwise] = [...(jobs.e2e.strategy.matrix.shard as string).matchAll(/'(\[[\d,]+\])'/g)].map(
+    ([, list]) => JSON.parse(list) as number[],
+  );
+  expect(jobs.e2e.strategy.matrix.shard).toContain("github.event_name == 'pull_request' &&");
+  for (const [list, count] of [
+    [forPull, 18],
+    [otherwise, 8],
+  ] as const)
+    expect(list).toEqual(Array.from({ length: count }, (_, i) => i + 1));
   expect(jobs.e2e.container.image).toBe("${{ needs.e2e-build.outputs.playwright-image }}");
   expect(jobs.e2e.container.options).toContain("--ipc=host");
   expect(jobs.e2e.steps.find((s: { uses?: string }) => s.uses === "./.github/actions/e2e").with).toMatchObject({
@@ -289,81 +303,219 @@ it("wires six unchanged check names to one artifact producer and skips browser i
   );
 });
 
-// The step's own script, with `gh` answered from here. Windows' plain `bash` may be WSL's, so there it needs Git Bash.
-const TREE = "a".repeat(40);
-const PASSED = "pull_request .github/workflows/ci.yml success";
-function changes({
-  event = "pull_request",
-  tree = TREE,
-  marker = "",
-  run = PASSED,
-  files = "src/App.tsx",
-}: {
-  event?: string;
-  tree?: string;
-  marker?: string;
-  run?: string;
-  files?: string;
-}) {
-  const { jobs } = parse(readFileSync(".github/workflows/ci.yml", "utf8"));
-  const step = jobs.changes.steps.find((s: { id?: string }) => s.id === "filter");
-  const out = join(fixture(), "output");
-  writeFileSync(out, "");
-  const gh = `gh() {
-    case "$*" in
-      *"artifacts?name=ci-tested-tree-${TREE} "*) echo "$MARKER" ;;
-      *"/actions/runs/"*) echo "$RUN" ;;
-      *"/git/commits/"*) echo "$PR_TREE" ;;
-      *"/files"*|*"/compare/"*) echo "$FILES" ;;
-    esac
-  }
-`;
-  const result = spawnSync("bash", ["-eo", "pipefail", "-c", gh + step.run], {
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      MARKER: marker,
-      RUN: run,
-      FILES: files,
-      PR_TREE: tree,
-      HEAD_TREE: event === "push" ? tree : "",
-      EVENT: event,
-      REPO: "o/r",
-      REPO_ID: "1",
-      PR_NUMBER: "2",
-      BEFORE_SHA: "b".repeat(40),
-      GITHUB_SHA: "c".repeat(40),
-      GITHUB_OUTPUT: out.replaceAll("\\", "/"),
-    },
-  });
-  expect(result.status, result.stderr).toBe(0);
-  return Object.fromEntries(
-    readFileSync(out, "utf8")
-      .trim()
-      .split("\n")
-      .map((line) => line.split("=")),
-  );
-}
+// The steps' own scripts. Windows' plain `bash` may be WSL's, so there it needs Git Bash.
 const inBash = it.skipIf(process.platform === "win32" && !process.env.MSYSTEM);
+const bash = (script: string, cwd: string, env: Record<string, string>) =>
+  spawnSync("bash", ["-eo", "pipefail", "-c", script], { cwd, encoding: "utf8", env: { ...process.env, ...env } });
 
-inBash.each(["push", "pull_request"])(
-  "skips the browser matrix on %s for a tree that passed CI, and only then",
-  (event) => {
-    expect(changes({ event, marker: "77" }).e2e).toBe("false");
-    expect(changes({ event }).e2e).toBe("true");
-    // Another tree's marker, a run that didn't pass, or one of another workflow proves nothing.
-    expect(changes({ event, marker: "77", tree: "d".repeat(40) }).e2e).toBe("true");
-    expect(changes({ event, marker: "77", run: "pull_request .github/workflows/ci.yml failure" }).e2e).toBe("true");
-    expect(changes({ event, marker: "77", run: "push .github/workflows/ci.yml success" }).e2e).toBe("true");
-    expect(changes({ event, marker: "77", run: "pull_request .github/workflows/other.yml success" }).e2e).toBe("true");
-    // An answer that isn't a tree can't match by accident.
-    expect(changes({ event, marker: "77", tree: "" }).e2e).toBe("true");
-  },
-);
+it("refuses spec names that a shell or Playwright could read as something else", () => {
+  const root = fixture();
+  writeFileSync(join(root, "tests/e2e/b.spec.ts"), "");
+  for (const bad of ["a --list b.spec.ts", "-g.spec.ts", "a\u00a0b.spec.ts", "a$(id).spec.ts", "a*.spec.ts"]) {
+    const file = join(root, "tests/e2e", bad);
+    writeFileSync(file, "");
+    expect(() => planShards(1, root), bad).toThrow("Spec file names may hold only");
+    rmSync(file);
+  }
+  expect(planShards(1, root)[0].files).toEqual(["b.spec.ts"]);
+});
 
-inBash("still records the tree of a pull request it skips, and still skips prose", () => {
-  expect(changes({ marker: "77" })).toEqual({ tree: TREE, e2e: "false" });
-  expect(changes({ files: "docs/PLAN.md\nREADME.md" })).toEqual({ tree: TREE, e2e: "false" });
-  expect(changes({ files: "docs/PLAN.md\nsrc/App.tsx" }).e2e).toBe("true");
-  expect(changes({ files: "" }).e2e).toBe("true");
+const ran = (file: string, ...statuses: string[]) => ({
+  suites: [{ specs: [{ file, tests: [{ results: statuses.map((status) => ({ status })) }] }] }],
+});
+
+it("accounts for every planned spec file, apart from those that skip on purpose", () => {
+  const plan = ["tests/e2e/a.spec.ts", "tests/e2e/b.spec.ts"];
+  const report = (b: object) => ({ suites: [ran("a.spec.ts", "passed"), b] });
+  expect(notRun(report(ran("b.spec.ts", "skipped", "passed")), plan, "build")).toEqual([]);
+  // Skipped whole, only listed, or not in the report at all.
+  for (const b of [ran("b.spec.ts", "skipped"), ran("b.spec.ts"), {}])
+    expect(notRun(report(b), plan, "build")).toEqual([plan[1]]);
+  expect(notRun({}, SKIPS_WHOLE.build, "build")).toEqual([]);
+  expect(notRun({}, ["tests/e2e/csp.spec.ts"], "dev")).toEqual([]);
+  expect(notRun({}, ["tests/e2e/csp.spec.ts"], "build")).toEqual(["tests/e2e/csp.spec.ts"]);
+  expect(() => notRun({}, plan, "other")).toThrow("target");
+  for (const file of Object.values(SKIPS_WHOLE).flat()) expect(existsSync(file), file).toBe(true);
+});
+
+inBash("fails a browser shard whose Playwright passes without running every planned file", () => {
+  const root = fixture();
+  for (const file of ["scripts/e2e-shard.mjs", "scripts/ci/e2e-complete.mjs"]) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    cpSync(file, join(root, file));
+  }
+  mkdirSync(join(root, "tests/.output"), { recursive: true });
+  for (const file of ["a.spec.ts", "b.spec.ts"]) writeFileSync(join(root, "tests/e2e", file), "");
+  const { steps } = parse(readFileSync(".github/actions/e2e/action.yml", "utf8")).runs;
+  const script = steps.find((s: { name?: string }) => s.name === "Playwright").run;
+  const shard = (report: object, code = 0) =>
+    bash(
+      `pnpm() { printf '[%s]' "$@"; echo "$REPORT" > tests/.output/results.json; return ${code}; }\n${script}`,
+      root,
+      {
+        SHARD: "1",
+        TOTAL: "1",
+        REPEAT: "1",
+        RETRIES: "",
+        E2E_TARGET: "build",
+        REPORT: JSON.stringify(report),
+      },
+    );
+  const a = ran("a.spec.ts", "passed");
+  const good = shard({ suites: [a, ran("b.spec.ts", "passed")] });
+  expect(good.status, good.stderr).toBe(0);
+  expect(good.stdout).toContain("[test][--repeat-each=1][tests/e2e/a.spec.ts][tests/e2e/b.spec.ts]");
+  expect(shard({ suites: [a, ran("b.spec.ts", "skipped")] }).status).toBe(1);
+  expect(shard({ suites: [a, ran("b.spec.ts")] }).stderr).toContain("ran no test: tests/e2e/b.spec.ts");
+  expect(shard({ suites: [a, ran("b.spec.ts", "passed")] }, 1).status).toBe(1);
+  // A bad name stops the step before Playwright starts.
+  writeFileSync(join(root, "tests/e2e/a --list b.spec.ts"), "");
+  const unsafe = shard({ suites: [a, ran("b.spec.ts", "passed")] });
+  expect(unsafe.status).toBe(1);
+  expect(unsafe.stdout).not.toContain("[test]");
+});
+
+it("takes only documentation that nothing ships or serves for documentation", () => {
+  expect(docsOnly(["docs/PLAN.md", "docs/screenshots/a.png", "README.md", "CLAUDE.md", "AGENTS.md"])).toBe(true);
+  for (const file of [
+    "src/App.tsx",
+    "src/ai/prompt.md",
+    "skills/livediagrams-full/SKILL.md",
+    "deploy/self-host/README.md",
+    "docs/tutorials/sample-traffic.yaml",
+    "LICENSE",
+    "package.json",
+    "docs",
+    "notdocs/a.md",
+  ])
+    expect(docsOnly(["docs/PLAN.md", file]), file).toBe(false);
+  expect(docsOnly([])).toBe(false);
+});
+
+it("runs the browser tests for every document they read", () => {
+  const read = readdirSync("tests/e2e", { recursive: true })
+    .map((f) => join("tests/e2e", String(f)))
+    .filter((f) => f.endsWith(".ts"))
+    .flatMap((f) => [...readFileSync(f, "utf8").matchAll(/["'`]((?:\.\/)?docs\/[\w./-]+)/g)].map(([, path]) => path))
+    // Written there by hand-run captures, never read.
+    .filter((path) => !path.startsWith("docs/screenshots/"));
+  expect(read).toContain("docs/tutorials/sample-traffic.yaml");
+  for (const path of read) expect(docsOnly([path]), path).toBe(false);
+});
+
+/** The `changes` step in a repository of its own: the commit under test on top of its base. */
+function changes(event: string, edit: (root: string) => void, { ref = "refs/heads/master", before = "" } = {}) {
+  const root = fixture();
+  const git = (...args: string[]) =>
+    execFileSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args],
+      {
+        cwd: root,
+        encoding: "utf8",
+      },
+    ).trim();
+  const commit = () => {
+    git("add", "-A");
+    git("commit", "-q", "--no-verify", "-m", "x");
+  };
+  git("init", "-q");
+  mkdirSync(join(root, "scripts/ci"), { recursive: true });
+  cpSync("scripts/ci/docs-only.mjs", join(root, "scripts/ci/docs-only.mjs"));
+  mkdirSync(join(root, "docs"));
+  mkdirSync(join(root, "src"));
+  writeFileSync(join(root, "docs/PLAN.md"), "one\n");
+  writeFileSync(join(root, "src/code.md"), "the same text in both places\n");
+  commit();
+  const base = git("rev-parse", "HEAD");
+  git("remote", "add", "origin", root);
+  edit(root);
+  commit();
+  const out = join(root, "output");
+  const step = workflow().jobs.changes.steps.find((s: { id?: string }) => s.id === "filter");
+  const result = bash(step.run, root, {
+    EVENT: event,
+    REF: ref,
+    BEFORE_SHA: before || base,
+    GITHUB_OUTPUT: out.replaceAll("\\", "/"),
+  });
+  return { status: result.status, output: existsSync(out) ? readFileSync(out, "utf8") : "" };
+}
+
+inBash("skips the browser tests only for a change known to be documentation alone", () => {
+  const prose = (root: string) => writeFileSync(join(root, "docs/PLAN.md"), "two\n");
+  const code = (root: string) => (prose(root), writeFileSync(join(root, "src/new.ts"), ""));
+  const moved = (root: string) => {
+    rmSync(join(root, "src/code.md"));
+    writeFileSync(join(root, "docs/code.md"), "the same text in both places\n");
+  };
+  for (const event of ["pull_request", "push"]) {
+    expect(changes(event, prose)).toEqual({ status: 0, output: "docs-only=true\n" });
+    for (const edit of [code, moved]) expect(changes(event, edit).output).toBe("docs-only=false\n");
+  }
+  // Nothing to compare with: a first or forced push, and trial branches, whose earlier push may never have finished.
+  expect(changes("push", prose, { before: "0".repeat(40) })).toEqual({ status: 0, output: "docs-only=false\n" });
+  expect(changes("push", prose, { ref: "refs/heads/ci/trial" }).output).toBe("docs-only=false\n");
+});
+
+/** The required check's verdict for some job results. */
+function gate(results: Record<string, string>) {
+  const step = workflow().jobs.ci.steps.find((s: { name?: string }) => s.name === "Check results");
+  const jobs = ["CHANGES", "CHECKS", "SELF_HOST", "PARITY", "E2E_BUILD", "E2E"];
+  const ok = Object.fromEntries(jobs.map((job) => [job, "success"]));
+  return bash(step.run, ".", { ...ok, DOCS_ONLY: "false", ...results }).status;
+}
+
+inBash("fails the required check when any job it started failed, was cancelled or never ran", () => {
+  const docs = { DOCS_ONLY: "true", E2E: "skipped" };
+  expect(gate({})).toBe(0);
+  expect(gate(docs)).toBe(0);
+  for (const result of ["failure", "cancelled", "skipped", ""]) {
+    for (const job of ["CHANGES", "CHECKS", "SELF_HOST", "PARITY", "E2E_BUILD"])
+      for (const rest of [{}, docs]) expect(gate({ ...rest, [job]: result }), `${job} ${result}`).toBe(1);
+    expect(gate({ E2E: result }), `E2E ${result}`).toBe(1);
+    if (result !== "skipped") expect(gate({ ...docs, E2E: result })).toBe(1);
+  }
+  expect(gate({ DOCS_ONLY: "" })).toBe(1);
+  expect(gate({ DOCS_ONLY: "", E2E: "skipped" })).toBe(1);
+});
+
+it("has the required check wait for every job, and lets no merge replace another's run on master", () => {
+  const { concurrency, jobs, permissions } = workflow();
+  const needed = new Set<string>(["ci"]);
+  for (const name of needed) for (const n of [jobs[name].needs ?? []].flat()) needed.add(n);
+  // Only the merged report, made after a failure, isn't waited for.
+  expect(Object.keys(jobs).filter((name) => !needed.has(name))).toEqual(["e2e-report"]);
+  for (const name of ["ci", "checks"]) expect(jobs[name].if).toBe("always()");
+  expect(permissions).toEqual({ contents: "read" });
+  // GitHub refuses `queue: max` together with cancelling, so both depend on the branch.
+  expect(concurrency).toEqual({
+    group: "${{ github.workflow }}-${{ github.ref }}",
+    "cancel-in-progress": "${{ github.ref != 'refs/heads/master' }}",
+    queue: "${{ github.ref == 'refs/heads/master' && 'max' || 'single' }}",
+  });
+});
+
+it("gives every unit test file and every cache agreement batch to exactly one job", () => {
+  const { unit, coverage, heavy } = workflow().jobs;
+  const parts = unit.strategy.matrix.include as { shard: number; args?: string; batches?: string }[];
+  const shards = parts.filter((p) => p.args).map((p) => p.args);
+  expect(shards).toEqual(shards.map((_, i) => `--shard=${i + 1}/${shards.length}`));
+  const batches = parts.flatMap((p) => (p.batches === undefined ? [] : String(p.batches).split(" ")));
+  expect(batches.sort()).toEqual(["0", "1", "2", "3", "4"]);
+  expect(parts.map((p) => p.shard)).toEqual(parts.map((_, i) => i + 1));
+  expect(unit.name).toBe(`Unit coverage \${{ matrix.shard }}/${parts.length}`);
+  expect(coverage.steps.find((s: { name?: string }) => s.name === "Merge coverage").run).toMatch(
+    new RegExp(` ${parts.length}$`),
+  );
+  expect(heavy.name).toBe(`Heavy tests \${{ matrix.part }}/${heavy.strategy.matrix.part.length}`);
+
+  const seconds = { a: 100, b: 60, c: 50 };
+  expect([1, 2].map((i) => balancedShard(["a", "b", "c", "d"], i, 2, seconds))).toEqual([
+    ["a", "d"],
+    ["b", "c"],
+  ]);
+  expect(
+    timingsFromLog(" ✓  unit  src/a.test.ts (3 tests | 1 skipped) 1600ms\n ✓ heavy src/b.heavy.test.tsx (1 test) 90ms"),
+  ).toEqual({ "src/a.test.ts": 2, "src/b.heavy.test.tsx": 0 });
 });

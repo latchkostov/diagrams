@@ -4,10 +4,12 @@ on:
     branches: [master, "ci/**"]
   pull_request:
 
-# A newer push to the same branch or PR supersedes the running checks.
+# A newer push to the same pull request or trial branch supersedes the running checks. On master nothing is cancelled:
+# every merge gets its own full run, one after another (GitHub keeps up to 100 waiting with `queue: max`).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  queue: ${{ github.ref == 'refs/heads/master' && 'max' || 'single' }}
 
 permissions:
   contents: read
@@ -18,89 +20,36 @@ env:
   CI: "true"
 
 jobs:
-  # Decides whether the e2e matrix has anything to prove. This runs instead of a `paths-ignore` trigger:
-  # skipping the workflow would leave the `CI` gate check pending on a docs-only pull request.
+  # Decides whether the browser tests have anything to prove. This runs instead of a `paths-ignore` trigger: skipping
+  # the workflow would leave the `CI` gate check pending on a docs-only pull request.
   changes:
     name: Detect changes
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-      pull-requests: read
     outputs:
-      e2e: ${{ steps.filter.outputs.e2e }}
-      tree: ${{ steps.filter.outputs.tree }}
+      docs-only: ${{ steps.filter.outputs.docs-only }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request's merge commit and its parents: the change is the difference from the first one.
+          fetch-depth: 2
       - name: Classify changed files
         id: filter
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          REPO_ID: ${{ github.repository_id }}
           EVENT: ${{ github.event_name }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REF: ${{ github.ref }}
           BEFORE_SHA: ${{ github.event.before }}
-          HEAD_TREE: ${{ github.event.head_commit.tree_id }}
         run: |
-          # Prose and licence text can't break the app; the checks job (lint, format) still runs on them.
-          docs_only() {
-            local file any=false
-            while IFS= read -r file; do
-              [ -z "$file" ] && continue
-              any=true
-              case "$file" in
-                docs/*|*.md|LICENSE) ;;
-                *) return 1 ;;
-              esac
-            done <<< "$1"
-            [ "$any" = true ]
-          }
-
-          # The `CI` gate records every tree it passes as a `ci-tested-tree-<tree>` artifact. The same tree has
-          # nothing new to prove in a browser. Only a marker from this workflow's own passing pull_request run on
-          # a branch of this repository counts (a fork can upload an artifact under any name). The tree pins
-          # ci.yml too.
-          already_passed() {
-            local tree="$1" run_id
-            [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || return 1
-            run_id="$(gh api "repos/$REPO/actions/artifacts?name=ci-tested-tree-$tree" \
-              --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == $REPO_ID)][0].workflow_run.id // empty")" || return 1
-            [ -n "$run_id" ] || return 1
-            [ "$(gh api "repos/$REPO/actions/runs/$run_id" --jq '"\(.event) \(.path) \(.conclusion)"')" \
-              = "pull_request .github/workflows/ci.yml success" ] || return 1
-            echo "Tree $tree already passed CI in run $run_id; skipping the e2e matrix."
-          }
-
-          if [ "$EVENT" = "push" ]; then
-            # A squash-merged pull request whose CI ran against the current master lands exactly the tree
-            # that run tested. If master moved in between, the tree is new and the matrix runs.
-            tree="$HEAD_TREE"
-            files=""
-            if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
-              files="$(gh api "repos/$REPO/compare/$BEFORE_SHA...$GITHUB_SHA" --jq '.files[].filename' || true)"
-            fi
-          else
-            # The tree this run tests (the PR merged into its base); the gate records it for later runs. It comes
-            # back in stacked work: a branch that contained the one below it is the same tree once that one lands.
-            tree="$(gh api "repos/$REPO/git/commits/$GITHUB_SHA" --jq '.tree.sha' || true)"
-            [[ "$tree" =~ ^[0-9a-f]{40}$ ]] && echo "tree=$tree" >> "$GITHUB_OUTPUT"
-            files="$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename' || true)"
+          base=""
+          if [ "$EVENT" = pull_request ]; then
+            base="HEAD^1"
+          elif [ "$REF" = refs/heads/master ] && git fetch --quiet --depth=1 origin "$BEFORE_SHA"; then
+            base="$BEFORE_SHA"
           fi
-
-          if already_passed "$tree"; then
-            echo "e2e=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          echo "Changed files:"
-          echo "${files:-(unknown)}"
-          if [ -n "$files" ] && docs_only "$files"; then
-            echo "Docs only: skipping the e2e matrix."
-            echo "e2e=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "e2e=true" >> "$GITHUB_OUTPUT"
-          fi
+          # Without a base to compare with (a trial branch, a first or forced push), everything runs.
+          docs=false
+          if [ -n "$base" ]; then docs="$(node scripts/ci/docs-only.mjs "$base")"; fi
+          echo "docs-only=$docs" | tee -a "$GITHUB_OUTPUT"
 
   # Keep the former check name as an aggregate, so existing merge tooling stays compatible.
   checks:
@@ -128,21 +77,43 @@ jobs:
       - run: pnpm format:check
 
   unit:
-    name: Unit coverage ${{ matrix.shard }}/4
+    name: Unit coverage ${{ matrix.shard }}/7
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        # Five shards of whole files, balanced by measured time (scripts/ci/balanced-sequencer.mjs). Cache agreement,
+        # six minutes of tests in one file, has two jobs of its own, split by its seed batches.
+        include:
+          - { shard: 1, args: --shard=1/5 }
+          - { shard: 2, args: --shard=2/5 }
+          - { shard: 3, args: --shard=3/5 }
+          - { shard: 4, args: --shard=4/5 }
+          - { shard: 5, args: --shard=5/5 }
+          - { shard: 6, batches: "0" }
+          - { shard: 7, batches: 1 2 3 4 }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/toolchain
       - name: Unit coverage
-        run: >-
-          pnpm test:coverage --shard=${{ matrix.shard }}/4 --maxWorkers=3
-          --reporter=default --reporter=./scripts/ci/vitest-json.mjs
-          --outputFile.json=tests/.output/unit-results.json
+        env:
+          BALANCED_SHARDS: "1"
+          UNIT_SHARD_WITHOUT_AGREEMENT: ${{ matrix.args && '1' || '' }}
+          ARGS: ${{ matrix.args }}
+          BATCHES: ${{ matrix.batches }}
+        run: |
+          read -ra args <<< "$ARGS"
+          if [ -n "$BATCHES" ]; then
+            pattern=""
+            for batch in $BATCHES; do
+              pattern+="${pattern:+|}$(node scripts/ci/property-files.mjs "agreement-$batch" --pattern)"
+            done
+            args=(src/sim/cacheAgreement.test.ts "--testNamePattern=$pattern")
+          fi
+          pnpm test:coverage "${args[@]}" --maxWorkers=3 \
+            --reporter=default --reporter=./scripts/ci/vitest-json.mjs \
+            --outputFile.json=tests/.output/unit-results.json
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -169,7 +140,7 @@ jobs:
           pattern: unit-coverage-*
           path: tests/.output/unit-coverages
       - name: Merge coverage
-        run: node scripts/ci/merge-coverage.mjs tests/.output/unit-coverages coverage 4
+        run: node scripts/ci/merge-coverage.mjs tests/.output/unit-coverages coverage 7
       - name: Record tested revision
         run: git rev-parse HEAD > coverage/tested-sha.txt
       - uses: actions/upload-artifact@v7
@@ -213,26 +184,24 @@ jobs:
           retention-days: 14
 
   heavy:
-    name: Heavy tests ${{ matrix.part }}/2
+    name: Heavy tests ${{ matrix.part }}/4
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        # Two parts of about the same length. The second takes whatever the first doesn't name, so no file falls through.
-        include:
-          - part: 1
-            files: src/ai/ src/checks/ src/lib/
-          - part: 2
-            files: --exclude=src/ai/** --exclude=src/checks/** --exclude=src/lib/**
+        # Whole files, balanced by measured time (scripts/ci/balanced-sequencer.mjs).
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/toolchain
       # ZIP determinism and W3 no-cache replay belong to the build lane; all other heavy assertions run here, one file
       # after another in each part.
       - name: Heavy tests
+        env:
+          BALANCED_SHARDS: "1"
         run: >-
-          pnpm test:heavy ${{ matrix.files }} --testNamePattern='^(?!.*zips the skill folder)'
+          pnpm test:heavy --shard=${{ matrix.part }}/4 --testNamePattern='^(?!.*zips the skill folder)'
           --exclude=src/sim/caching.noop.heavy.test.ts
           --reporter=default --reporter=./scripts/ci/vitest-json.mjs --outputFile=tests/.output/heavy-results.json
       - uses: actions/upload-artifact@v7
@@ -248,23 +217,28 @@ jobs:
   # updates goldens (`pnpm parity:update` refuses on CI). Runs on every event: the skill's references are Markdown,
   # so a docs-only change can still move a golden.
   parity:
-    name: Output parity
+    name: Output parity (${{ matrix.tier }})
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [node, browser]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/toolchain
       - name: Type-check the harness
+        if: matrix.tier == 'node'
         run: pnpm exec tsc --noEmit -p tests/parity
       # The Node tier runs here; the browser tier in Playwright's Linux image for the installed version, through
       # Docker (scripts/parity.mjs), exactly as it runs on a laptop, so goldens recorded anywhere match.
       - name: Parity
-        run: pnpm parity
+        run: pnpm parity --tier ${{ matrix.tier }}
       - name: Upload actual outputs and diffs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: parity-output
+          name: parity-output-${{ matrix.tier }}
           path: |
             tests/.output/parity
             tests/.output/parity-results
@@ -272,8 +246,7 @@ jobs:
 
   e2e-build:
     name: Build E2E variants
-    needs: changes
-    if: needs.changes.outputs.e2e == 'true'
+    # Starts beside `changes`: waiting for it would cost every pull request half a minute. Documentation builds in vain.
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     outputs:
@@ -302,7 +275,7 @@ jobs:
   e2e:
     name: E2E ${{ matrix.shard }}/${{ strategy.job-total }}
     needs: [changes, e2e-build]
-    if: needs.changes.outputs.e2e == 'true'
+    if: needs.changes.outputs.docs-only == 'false'
     runs-on: ubuntu-26.04
     # The pinned image already contains Chromium and its system libraries.
     container:
@@ -313,7 +286,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        # Nobody waits for master: fewer jobs there leave room for pull requests.
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]' || '[1,2,3,4,5,6,7,8]') }}
     steps:
       - uses: actions/checkout@v7
       # Setup and the run, shared with the nightly workflow. Each shard runs whole spec files,
@@ -381,8 +355,6 @@ jobs:
           path: tests/.output/merged-report
           retention-days: 14
 
-  # The one check to require for merging: passes when every job that had to run passed, and an e2e matrix
-  # that `changes` skipped (docs only, or a tree a pull request run already passed) counts as passed.
   self-host:
     name: Self-host image and chart
     runs-on: ubuntu-26.04
@@ -402,6 +374,8 @@ jobs:
       - name: Assert both chart modes
         run: node scripts/self-host-chart-test.mjs
 
+  # The one check to require for merging. Every job has to succeed; only the browser tests may be skipped, and only when
+  # `changes` itself succeeded and found documentation alone.
   ci:
     name: CI
     needs: [changes, checks, parity, e2e-build, e2e, self-host]
@@ -415,32 +389,19 @@ jobs:
           CHECKS: ${{ needs.checks.result }}
           SELF_HOST: ${{ needs.self-host.result }}
           PARITY: ${{ needs.parity.result }}
-          E2E: ${{ needs.e2e.result }}
           E2E_BUILD: ${{ needs.e2e-build.result }}
-          E2E_WANTED: ${{ needs.changes.outputs.e2e }}
+          E2E: ${{ needs.e2e.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs-only }}
         run: |
-          echo "changes=$CHANGES checks=$CHECKS self-host=$SELF_HOST parity=$PARITY e2e=$E2E (wanted: $E2E_WANTED)"
-          [ "$CHANGES" = "success" ] || { echo "::error::change detection $CHANGES"; exit 1; }
-          [ "$CHECKS" = "success" ] || { echo "::error::checks $CHECKS"; exit 1; }
-          [ "$SELF_HOST" = "success" ] || { echo "::error::self-host $SELF_HOST"; exit 1; }
-          [ "$PARITY" = "success" ] || { echo "::error::output parity $PARITY"; exit 1; }
-          if [ "$E2E_WANTED" = "true" ]; then
-            [ "$E2E_BUILD" = "success" ] || { echo "::error::e2e builds $E2E_BUILD"; exit 1; }
-            [ "$E2E" = "success" ] || { echo "::error::e2e $E2E"; exit 1; }
-          else
-            [ "$E2E" = "skipped" ] || [ "$E2E" = "success" ] || { echo "::error::e2e $E2E"; exit 1; }
-          fi
+          echo "changes=$CHANGES checks=$CHECKS self-host=$SELF_HOST parity=$PARITY e2e-build=$E2E_BUILD e2e=$E2E (docs only: $DOCS_ONLY)"
+          [ "$CHANGES" = success ] || { echo "::error::change detection $CHANGES"; exit 1; }
+          [ "$CHECKS" = success ] || { echo "::error::checks $CHECKS"; exit 1; }
+          [ "$SELF_HOST" = success ] || { echo "::error::self-host $SELF_HOST"; exit 1; }
+          [ "$PARITY" = success ] || { echo "::error::output parity $PARITY"; exit 1; }
+          [ "$E2E_BUILD" = success ] || { echo "::error::e2e builds $E2E_BUILD"; exit 1; }
+          case "$DOCS_ONLY" in
+            false) [ "$E2E" = success ] || { echo "::error::e2e $E2E"; exit 1; } ;;
+            true) [ "$E2E" = skipped ] || { echo "::error::e2e $E2E although only documentation changed"; exit 1; } ;;
+            *) echo "::error::no answer from change detection: '$DOCS_ONLY'"; exit 1 ;;
+          esac
           echo "All required jobs passed."
-      # Only reached when the gate passed. The push that lands this tree on master finds the artifact by
-      # name and skips the e2e matrix (see `changes`).
-      - name: Record tested tree
-        if: github.event_name == 'pull_request' && needs.changes.outputs.tree != ''
-        run: echo "$GITHUB_SHA" > tested-tree.txt
-      - name: Upload tested tree marker
-        if: github.event_name == 'pull_request' && needs.changes.outputs.tree != ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-tested-tree-${{ needs.changes.outputs.tree }}
-          path: tested-tree.txt
-          retention-days: 14
-          overwrite: true

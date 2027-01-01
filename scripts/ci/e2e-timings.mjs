@@ -14,23 +14,21 @@ const timestamp = (job, field) => {
 };
 
 export function ciTimings({ jobs }) {
-  const shards = Array.from({ length: 6 }, (_, i) => {
-    const name = `E2E ${i + 1}/6`;
-    const job = jobs.find((job) => job.name === name);
-    if (!job || job.status !== "completed" || job.conclusion !== "success")
-      throw new Error(`Need six successful, completed shards: ${name}`);
-    return job;
-  });
+  // Pull requests, master and older runs have different numbers of shards: each name says how many there are.
+  const shards = jobs.filter((job) => /^E2E \d+\/\d+$/.test(job.name));
+  const total = Number(shards[0]?.name.split("/")[1]);
+  if (!total || shards.length !== total || shards.some((j) => j.status !== "completed" || j.conclusion !== "success"))
+    throw new Error("Need every shard successful and completed");
   const changes = jobs.find((job) => job.name === "Detect changes");
   if (!changes) throw new Error("Missing Detect changes job");
   const end = Math.max(...shards.map((job) => timestamp(job, "completed_at")));
   const gate = jobs.find((job) => job.name === "CI");
   if (!gate || gate.conclusion !== "success") throw new Error("Need a successful CI gate");
   return [
-    ...shards.map((job) => ({
-      name: job.name,
-      seconds: (timestamp(job, "completed_at") - timestamp(job, "started_at")) / 1000,
-    })),
+    {
+      name: "Longest E2E shard",
+      seconds: Math.max(...shards.map((job) => timestamp(job, "completed_at") - timestamp(job, "started_at"))) / 1000,
+    },
     {
       name: "E2E critical path (after change detection, including build and queue)",
       seconds: (end - timestamp(changes, "completed_at")) / 1000,

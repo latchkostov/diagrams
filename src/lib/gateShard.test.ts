@@ -122,7 +122,7 @@ it("uses the shared duration planner, preserves whole files, and builds only sel
     encoding: "utf8",
   });
   expect(cli.status, cli.stderr).toBe(0);
-  expect(cli.stdout.trim().split(" ")).toEqual(shardFiles(1, 2, root));
+  expect(cli.stdout.trim().split("\n")).toEqual(shardFiles(1, 2, root));
 });
 
 it("enables internal and locked independently, including for explicit quick specs", () => {

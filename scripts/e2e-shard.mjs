@@ -9,7 +9,7 @@
 //   node scripts/e2e-shard.mjs --update <dir>
 //
 // Usage:
-//   node scripts/e2e-shard.mjs <current> <total>       the shard's spec files, for `playwright test <files>`
+//   node scripts/e2e-shard.mjs <current> <total>       the shard's spec files, one per line, for `playwright test <files>`
 //   node scripts/e2e-shard.mjs --plan <total>          every shard's files and projected test time
 //   node scripts/e2e-shard.mjs --update <report.json>  rewrite the timings from Playwright JSON reports
 // E2E_TIMINGS selects a different measured profile for planning and updates (the default stays Linux's).
@@ -25,6 +25,9 @@ const TIMINGS = "tests/e2e-timings.json";
 const timingFile = (root) => path.join(root, process.env.E2E_TIMINGS || TIMINGS);
 // Playwright's default testMatch.
 const SPEC = /\.(spec|test)\.[cm]?[jt]sx?$/;
+// Names go through shells, and Playwright reads them as patterns: a space or a leading dash could turn part of a name
+// into an option (`a --list b.spec.ts` would list tests, run none and pass).
+const SAFE = /^\w[\w.-]*(?:\/\w[\w.-]*)*$/;
 
 const fail = (message) => {
   console.error(`e2e-shard: ${message}`);
@@ -33,11 +36,17 @@ const fail = (message) => {
 
 /** Spec files relative to the test dir, with forward slashes (as Playwright's reports name them). */
 function specFiles(root = process.cwd()) {
-  return fs
+  const files = fs
     .readdirSync(path.join(root, TEST_DIR), { recursive: true })
     .map((f) => String(f).replaceAll("\\", "/"))
     .filter((f) => SPEC.test(f))
     .sort();
+  const unsafe = files.filter((f) => !SAFE.test(f));
+  if (unsafe.length)
+    throw new Error(
+      `Spec file names may hold only letters, digits, "_", "." and "-": ${unsafe.map((f) => JSON.stringify(f)).join(", ")}`,
+    );
+  return files;
 }
 
 function readTimings(root = process.cwd(), allowMissing = false) {
@@ -163,7 +172,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const total = Number(b);
       if (!Number.isInteger(total) || total < 1 || !Number.isInteger(current) || current < 1 || current > total)
         fail("usage: <current> <total> (one-based)");
-      console.log(shardFiles(current, total).join(" "));
+      console.log(shardFiles(current, total).join("\n"));
     }
   } catch (error) {
     fail(error.message);
