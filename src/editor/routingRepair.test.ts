@@ -920,6 +920,8 @@ describe("an accepted repair", () => {
 });
 
 describe("when the offer can't be loaded", () => {
+  // The modules load afresh: on a busy machine the real ones, after the failed download, take over a second.
+  const LOADED = { timeout: 4_000 };
   const offline = async () => {
     vi.resetModules();
     vi.doMock("./routingRepair", () => {
@@ -933,7 +935,7 @@ describe("when the offer can't be loaded", () => {
   it("still says why", async () => {
     const { notify, h } = await offline();
     h.api.deleteElements({ edgeIds: ["kong-orders"] });
-    await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce(), LOADED);
     expect(notify.mock.calls[0]).toEqual([expect.stringContaining("kong-orders"), { kind: "error" }]);
     expect(h.edges().some((e) => e.id === "kong-orders")).toBe(true);
   });
@@ -943,7 +945,7 @@ describe("when the offer can't be loaded", () => {
     h.api.deleteElements({ edgeIds: ["kong-orders"] });
     // Only the first download fails.
     h.api.deleteElements({ edgeIds: ["kong-search"] });
-    await vi.waitFor(() => expect(notify).toHaveBeenCalled());
+    await vi.waitFor(() => expect(notify).toHaveBeenCalled(), LOADED);
     await settled();
     expect(notify.mock.calls.map(([text]) => text)).toEqual([
       t("routing.targetsGone", { routers: "Gateway", rules: 1 }),
