@@ -59,6 +59,7 @@ export function OnCallLab() {
             watching={id === "found"}
             onWatch={nothing}
             onCopyLink={nothing}
+            allFound={false}
             onNext={nothing}
           />
         </div>

@@ -3,12 +3,12 @@ import { Icon } from "../components/Icon";
 import { t } from "../i18n";
 import { tutorialRoute } from "../tutorials/route";
 import { challenges } from "./catalog";
-import { incidents } from "./incidents";
+import { incidentCards } from "./incidents/cards";
 import { challengesSnapshot, lastOpened, solvedChallenges, subscribeChallenges } from "./progress";
 import { CHALLENGE } from "./route";
-import type { Challenge, Incident } from "./types";
+import type { Challenge, IncidentCard } from "./types";
 
-const ALL = [...challenges, ...incidents];
+const ALL = [...challenges, ...incidentCards];
 
 /**
  * The last section of Tutorials, in the look of a chapter (src/tutorials/tutorials.css): systems to fix, and then
@@ -65,7 +65,7 @@ export function ChallengeList({ open, onToggle }: { open: boolean; onToggle(): v
           <b id="challenges-on-call">{t("challenge.onCall.section")}</b>
           <span>{t("challenge.onCall.sectionIntro")}</span>
         </p>
-        <Rows items={incidents} solved={solved} labelledBy="challenges-on-call" />
+        <Rows items={incidentCards} solved={solved} labelledBy="challenges-on-call" />
       </div>
     </section>
   );
@@ -76,7 +76,7 @@ function Rows({
   solved,
   labelledBy,
 }: {
-  items: readonly (Challenge | Incident)[];
+  items: readonly (Challenge | IncidentCard)[];
   solved: ReadonlySet<string>;
   labelledBy?: string;
 }) {

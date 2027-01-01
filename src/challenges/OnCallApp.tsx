@@ -19,7 +19,7 @@ import { OnCallReadings } from "./OnCallReadings";
 import { lastOpened, readTrail, recordSolved, saveTrail, solvedChallenges } from "./progress";
 import { CHALLENGE } from "./route";
 import { playIncident, type Played } from "./sealed";
-import type { Incident } from "./types";
+import type { IncidentId } from "./types";
 import "./onCall.css";
 
 const noop = () => {};
@@ -33,7 +33,8 @@ const breathe = async () => {
  * An incident: the challenges' shell around a system that runs, with something wrong in it. It can be looked at and
  * not changed, so there's no editor, no Live switch and nothing to save (docs/research/on-call-practice.md).
  */
-export function OnCallApp({ incident }: { incident: Incident }) {
+export function OnCallApp({ id }: { id: IncidentId }) {
+  const incident = incidents.find((i) => i.id === id)!;
   useLocale();
   const panelId = useId();
   const [folded, setFolded] = useState(false);
@@ -101,12 +102,16 @@ export function OnCallApp({ incident }: { incident: Incident }) {
     [played, diagram],
   );
 
-  const next = () => {
+  /** The next one to find, or whether that was the last. Being shown the end of one isn't finding it. */
+  const ahead = () => {
     const found = solvedChallenges();
     const at = incidents.indexOf(incident);
-    return [...incidents.slice(at + 1), ...incidents.slice(0, at)].find((i) => !found.has(i.id));
+    return {
+      following: [...incidents.slice(at + 1), ...incidents.slice(0, at)].find((i) => !found.has(i.id)),
+      allFound: incidents.every((i) => found.has(i.id)),
+    };
   };
-  const following = open ? next() : undefined;
+  const { following, allFound = false } = open ? ahead() : {};
   const copyLink = async () => {
     const url = `${window.location.origin}${window.location.pathname}?tutorial=${CHALLENGE}${incident.id}`;
     if (await copyText(url)) toast.success(t("challenge.linkCopied"));
@@ -176,6 +181,7 @@ export function OnCallApp({ incident }: { incident: Incident }) {
           watching={reveal}
           onWatch={() => setWatched(watched + 1)}
           onCopyLink={() => void copyLink()}
+          allFound={allFound}
           onNext={following && (() => tutorialRoute.open(`${CHALLENGE}${following.id}`, true))}
         />
         <div className="app-main tutorial-practice" aria-busy={!played}>

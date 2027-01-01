@@ -77,7 +77,10 @@ cut (they count as lost at Rooms) are over before a person comes in, and there i
 - **Numbers change once a second**, not eight times, so they can be read. They aren't announced as they change.
 - **Ten minutes, then again.** That's the longest run there is. It starts again by itself, at the same place.
 - **Nothing leaves the device.** A link opens an incident from the start.
-- It's downloaded when an incident opens, not with Live or the other challenges, and isn't in the exported viewer.
+- It's downloaded when an incident opens, not with Live or the other challenges, and isn't in the exported viewer. The
+  list knows an incident's title and problem (`incidents/cards.ts`); its system and answer come with the page that plays
+  it. The build counts that page among the views over the canvas (`vite.config.ts`), so what it takes from Live and the
+  canvas doesn't move into what the gallery, the palette and Tutorials download (`bundleSplit.build.heavy.test.ts`).
 
 ## Left out
 

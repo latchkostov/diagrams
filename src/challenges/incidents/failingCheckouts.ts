@@ -1,14 +1,11 @@
 import { msg, t } from "../../i18n";
 import { part, request, system } from "../catalog/parts";
 import type { Incident } from "../types";
+import { cards } from "./cards";
 
 /** 20 checkouts a second. A new version of Fraud check fails one request in five, and everyone who asks it fails too. */
 export const failingCheckouts: Incident = {
-  id: "failing-checkouts",
-  version: 1,
-  level: "medium",
-  title: msg("challenge.failingCheckouts.title"),
-  problem: msg("challenge.failingCheckouts.problem"),
+  ...cards["failing-checkouts"],
   start: () =>
     system(
       t("challenge.failingCheckouts.title"),

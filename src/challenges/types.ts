@@ -15,13 +15,16 @@ export type ChallengeId =
 /** On call (docs/research/on-call-practice.md). It's in the address, so it names what users see and never the cause. */
 export type IncidentId = "slow-pages" | "failing-checkouts" | "stuck-bookings";
 
-/** What both kinds have: a system with a problem, which starts a run. */
-interface Puzzle {
+/** What the list shows of one. */
+interface Card {
   /** A new version of the problem forgets old attempts, and keeps what was solved. */
   version: number;
   level: "easy" | "medium" | "hard";
   title(): string;
   problem(): string;
+}
+/** What both kinds have: a system with a problem, which starts a run. */
+interface Puzzle extends Card {
   /** The starting diagram, without its simulation. */
   start(): DiagramFile;
   hints: readonly (() => string)[];
@@ -83,12 +86,16 @@ export interface Challenge extends Puzzle {
 export const TROUBLES = ["slow", "errors", "cut"] as const;
 export type Trouble = (typeof TROUBLES)[number];
 
+/** What the list knows of an incident (./incidents/cards.ts). */
+export interface IncidentCard extends Card {
+  id: IncidentId;
+}
+
 /**
  * An incident on call: the system runs, something in it is wrong, and the task is to find what. Nothing a person can
  * reach before they've answered may hold `cause`, `fault` or a clue (./sealed.ts, ./sealed.test.ts).
  */
-export interface Incident extends Puzzle {
-  id: IncidentId;
+export interface Incident extends Puzzle, IncidentCard {
   /** How many requests a second each source sends. */
   traffic: Readonly<Record<string, number>>;
   /** What is done to the system, out of sight. */

@@ -112,6 +112,19 @@ function Running({ controller }: { controller: LiveController }) {
   );
 }
 
+/**
+ * The connection whose line is here. A canvas that's only read has lines that take no clicks, and if they did, a drag
+ * from one wouldn't move the view. The line itself first, and then as far around it as the editor allows.
+ */
+function lineAt(frame: HTMLElement, { clientX, clientY }: MouseEvent): string | undefined {
+  for (const line of [".fe-halo", ".react-flow__edge-interaction"])
+    for (const path of frame.querySelectorAll<SVGPathElement>(`.react-flow__edge ${line}`)) {
+      const toPath = path.getScreenCTM()?.inverse();
+      if (toPath && path.isPointInStroke(new DOMPoint(clientX, clientY).matrixTransform(toPath)))
+        return path.closest<SVGElement>(".react-flow__edge")?.dataset.id;
+    }
+}
+
 /** Choosing a component or connection by clicking it, and a ring around the one that's chosen. */
 function Picking({ investigation }: { investigation: Investigation }) {
   const domNode = useStore((s) => s.domNode);
@@ -128,10 +141,8 @@ function Picking({ investigation }: { investigation: Investigation }) {
       // The end of a drag moved the view.
       if (e.button !== 0 || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
       if (!(e.target instanceof Element)) return;
-      const at = e.target.closest<HTMLElement>(
-        "[data-call-edge], .fe-label[data-edge], .react-flow__node-diagram[data-id], .react-flow__edge[data-id]",
-      )?.dataset;
-      const id = at?.callEdge ?? at?.edge ?? at?.id;
+      const at = e.target.closest<HTMLElement>("[data-call-edge], .react-flow__node-diagram[data-id]")?.dataset;
+      const id = at?.callEdge ?? at?.id ?? (e.target.closest(".react-flow__pane") && lineAt(frame, e));
       if (id) investigation.look(id);
     };
     frame.addEventListener("pointerdown", press, true);

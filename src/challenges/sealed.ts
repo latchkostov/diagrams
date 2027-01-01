@@ -11,11 +11,18 @@ import type { Incident } from "./types";
 
 const sealedAlready = new WeakSet<SimSnapshot>();
 
+/** Measured, without the part that is counted from the fault on. A copy: the engine may share what it hands out. */
+function unmarked<T extends { sinceFault?: unknown }>({ sinceFault: _, ...measured }: T) {
+  return measured;
+}
+
 function sealNode(node: NodeSimState): NodeSimState {
-  const { rollout: _, latency, ...kept } = node;
-  if (!latency) return kept;
-  const { sinceFault: __, ...measured } = latency;
-  return { ...kept, latency: measured };
+  const { rollout: _, latency, cacheDetails, ...kept } = node;
+  return {
+    ...kept,
+    ...(latency && { latency: unmarked(latency) }),
+    ...(cacheDetails && { cacheDetails: unmarked(cacheDetails) }),
+  };
 }
 
 /** In place: Live knows a snapshot by its identity (src/live/snapshotContinuity.ts), and the engine hands out a copy. */

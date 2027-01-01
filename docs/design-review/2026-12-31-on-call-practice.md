@@ -20,4 +20,7 @@ A second group under Challenges: a system runs, and you find what's wrong with i
   in the numbers at first; each value now finds its own direction.
 - **Phone.** The panel is a sheet under the diagram, and each answer scrolls its clue into view. Every control is at least
   44 px high.
-- **Reduced motion.** The dots stand still, as in Live. Everything needed to find the cause is in the numbers.
+- **Reduced motion.** As in Live, there are fewer dots, without trails or halos, and lines don't march. Everything needed
+  to find the cause is in the numbers.
+- **Clicking a line.** A connection can be chosen by its line as well as by its count, and a drag that begins on a line
+  still moves the view.

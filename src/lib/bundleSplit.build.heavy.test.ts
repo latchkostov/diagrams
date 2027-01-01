@@ -260,18 +260,14 @@ it("minifies private Live controller and renderer member names", () => {
   ])
     expect(code, member).not.toContain(member);
   const live = liveChunk();
-  // An incident on call draws a run without the session, so the frame loop is in what the two share.
-  const loop = chunks.find((c) =>
-    Object.keys(c.modules).some((id) => id.endsWith("/src/live/session/RendererLoop.tsx")),
-  );
   expect(live).toBeDefined();
-  expect(loop).toBeDefined();
+  expect(live!.code).not.toContain(".getImageData(");
   // The ordinary production sub-path smoke reads these counters, without VITE_E2E.
-  expect(loop!.code).toContain(".dataset.particles");
-  expect(loop!.code).toContain(".dataset.frames");
-  for (const { code } of [live!, loop!])
-    for (const hook of [".getImageData(", "__liveProbe", "__liveBench", ".dataset.traceLabels=JSON.stringify("])
-      expect(code).not.toContain(hook);
+  expect(live!.code).toContain(".dataset.particles");
+  expect(live!.code).toContain(".dataset.frames");
+  expect(live!.code).not.toContain("__liveProbe");
+  expect(live!.code).not.toContain("__liveBench");
+  expect(live!.code).not.toContain(".dataset.traceLabels=JSON.stringify(");
 });
 
 const chunkIn = (b: Build, fileName: string) => {
@@ -411,6 +407,40 @@ describe("production bundle split", () => {
       // An image can be exported while Live's download is held.
       const image = build.chunks.find((chunk) => chunk.name === "image")!;
       expect([...closure([image], build)].map((chunk) => chunk.name)).not.toContain("live-shared");
+    }
+  });
+  it("leaves what only a running canvas needs out of what opens without one, whoever else uses it", () => {
+    // By module and not by chunk name: one more view that imports Live or the canvas moves their code into the shared
+    // chunks without a new name anywhere, and everything that loads those downloads it (canvasChunks, vite.config.ts).
+    const running: [string, RegExp][] = [
+      ["Live's controller", /[/\\]src[/\\]live[/\\]controller\.ts$/],
+      ["Live's frame loop", /[/\\]src[/\\]live[/\\]session[/\\](?:RendererLoop|useFrameLoop)\.tsx$/],
+      ["Live's badges", /[/\\]src[/\\]live[/\\]NodeBadges\.tsx$/],
+    ];
+    const engine: [string, RegExp] = ["the simulation engine", /[/\\]src[/\\]sim[/\\]engine\.ts$/];
+    const camera: [string, RegExp] = [
+      "the open canvas's camera",
+      /[/\\]src[/\\]canvas[/\\]camera[/\\](?:useModeFit|useMoveHandlers|usePaneCamera|useReveal)\.ts$/,
+    ];
+    const incident: [string, RegExp] = [
+      "an incident and its answer",
+      /[/\\]src[/\\]challenges[/\\](?:sealed|investigation|incidents[/\\](?!cards\.ts$)\w+)\.ts$/,
+    ];
+    for (const b of [plain(), rooms]) {
+      const loads = (file: string) => {
+        const home = b.chunks.filter((chunk) => bundled([chunk]).some((id) => id.replaceAll("\\", "/").endsWith(file)));
+        expect(home, file).toHaveLength(1);
+        return bundled(closure(home, b));
+      };
+      // React Flow's one module is in the shared part, with the routing that a gallery card's picture needs.
+      expect(found(loads("/palette/PaletteDialog.tsx"), [...running, camera, engine, incident])).toEqual([]);
+      for (const view of ["/GalleryView.tsx", "/tutorials/TutorialsView.tsx", "/challenges/ChallengeApp.tsx"])
+        expect(found(loads(view), [...running, camera, incident]), view).toEqual([]);
+      // Edit and the checks: the canvas itself, what runs the checks, and the panels that say what a setting does.
+      expect(found(bundled(closure([canvasChunk(b)], b)), [...running, engine, incident])).toEqual([]);
+      expect(found(loads("/canvas/checks/runner.ts"), [...running, engine])).toEqual([]);
+      for (const panel of ["/NodeSettings.tsx", "/inspector/MultiPanel.tsx", "/ai/ui/AiPanel.tsx"])
+        expect(found(loads(panel), running), panel).toEqual([]);
     }
   });
   it("opens Edit settings without downloading the LiveSession implementation", () => {

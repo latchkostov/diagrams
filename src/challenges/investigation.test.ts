@@ -91,6 +91,30 @@ it("starts over, and Undo brings it back", () => {
   expect(isOpen(again().getSnapshot())).toBe(true);
 });
 
+it("puts back exactly what Start over took, whatever you did since", () => {
+  const { investigation, again } = setup();
+  investigation.look("shop");
+  investigation.hint();
+  const before = investigation.getSnapshot();
+  const stored = again().getSnapshot();
+  const undo = investigation.startOver();
+  investigation.look("search");
+  investigation.say("errors");
+  investigation.answer();
+  undo();
+  // Nothing of the newer attempt stays: no answer, no clue about it, no choice you hadn't made.
+  expect(investigation.getSnapshot()).toEqual(before);
+  expect(again().getSnapshot()).toEqual(stored);
+
+  // Undo of starting over from nothing keeps nothing.
+  const fresh = setup(incidents[1]).investigation;
+  const back = fresh.startOver();
+  fresh.look("payments");
+  back();
+  expect(fresh.getSnapshot()).toEqual({ opened: [], hints: 0 });
+  expect(readTrail(incidents[1])).toBeUndefined();
+});
+
 it.each([
   '{"trails":7}',
   '{"trails":{"slow-pages":3}}',

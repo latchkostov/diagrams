@@ -1,5 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { cacheFixture } from "../lab/cacheFixture";
+import { LiveController } from "../live/controller";
 import { eventWords } from "../live/eventWords";
+import type { Simulation } from "../model/types";
+import "../sim/cache/cacheRuntime";
 import { loadScaling } from "../sim/scalingBridge";
 import { incidentRun, suspects } from "./incident";
 import { incidents } from "./incidents";
@@ -99,4 +103,28 @@ describe.each(cases)("%s", (_, incident) => {
     for (const id of Object.keys(clues.at)) expect(ids).toContain(id);
     expect(Object.keys(clues.at)).not.toContain(cause.at);
   });
+});
+
+it("keeps a fault out of a cache's numbers too, for a case that has one", () => {
+  const diagram = cacheFixture();
+  const run: Simulation = {
+    id: "cache",
+    title: "Cache",
+    seed: 1,
+    durationMs: 60_000,
+    traffic: [{ id: "readers", node: "source", shape: { kind: "constant", ratePerSec: 200, durationMs: 60_000 } }],
+    timeline: [{ atMs: 2_000, action: { do: "fault", fault: { kind: "slow", node: "origin", factor: 5 } } }],
+  };
+  const play = (controller: LiveController) => {
+    controller.selectSimulation(run);
+    controller.setPlaying(true);
+    for (let i = 0; i < 5; i++) controller.advance(1_000);
+    controller.publish();
+    return controller.getState().snapshot.nodes.cache.cacheDetails;
+  };
+  // The engine does say it, so this can fail.
+  expect(play(new LiveController(diagram))?.sinceFault).toBeDefined();
+  const sealed = play(new SealedController(diagram));
+  expect(sealed).toBeDefined();
+  expect([...keys(sealed)].filter((key) => TELLS.test(key))).toEqual([]);
 });

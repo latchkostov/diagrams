@@ -24,8 +24,8 @@ import { ChallengePanel } from "./ChallengePanel";
 import { CHALLENGE } from "./route";
 import { lastOpened, readDraft, recordSolved, saveDraft, solvedChallenges } from "./progress";
 import { challengeStart } from "./rules";
-import { incidents } from "./incidents";
-import type { Challenge, Incident } from "./types";
+import { incidentCards } from "./incidents/cards";
+import type { Challenge, IncidentId } from "./types";
 import "../tutorials/tutorials.css";
 import "./challenges.css";
 
@@ -43,15 +43,15 @@ export function ChallengeApp({ id }: { id: string }) {
   const name = id.slice(CHALLENGE.length);
   const challenge = challenges.find((c) => c.id === name);
   if (challenge) return <Playing key={challenge.id} challenge={challenge} />;
-  const incident = incidents.find((i) => i.id === name);
-  return incident ? <OnCall key={incident.id} incident={incident} /> : <Unknown id={name} />;
+  const incident = incidentCards.find((i) => i.id === name);
+  return incident ? <OnCall key={incident.id} id={incident.id} /> : <Unknown id={name} />;
 }
 
 /**
  * It draws a running system, so it comes with a part of Live, which the other challenges only need once they play. Not
  * a registered surface (src/lib/lazySurfaces.ts): exported pages hold that list, and no challenge.
  */
-const OnCall = lazyComponent<{ incident: Incident }>(
+const OnCall = lazyComponent<{ id: IncidentId }>(
   () => import("./OnCallApp").then((m) => m.onCallWhenReady()),
   (_props, { failed }) => (
     <div className="app tutorial-app" data-testid="on-call-loading" aria-busy={!failed}>

@@ -1,17 +1,14 @@
 import { msg, t } from "../../i18n";
 import { part, request, system } from "../catalog/parts";
 import type { Incident } from "../types";
+import { cards } from "./cards";
 
 /**
  * 15 bookings a second from guests and 8 from the front desk; both need Rooms. Nothing gets from Booking to Rooms, and
  * Booking has no timeout: its 40 threads wait for ever and its line grows, while Rooms has little to do.
  */
 export const stuckBookings: Incident = {
-  id: "stuck-bookings",
-  version: 1,
-  level: "hard",
-  title: msg("challenge.stuckBookings.title"),
-  problem: msg("challenge.stuckBookings.problem"),
+  ...cards["stuck-bookings"],
   start: () =>
     system(
       t("challenge.stuckBookings.title"),

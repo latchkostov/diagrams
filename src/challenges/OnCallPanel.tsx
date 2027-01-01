@@ -23,6 +23,7 @@ export function OnCallPanel({
   watching,
   onWatch,
   onCopyLink,
+  allFound,
   onNext,
 }: {
   id: string;
@@ -36,7 +37,9 @@ export function OnCallPanel({
   watching: boolean;
   onWatch(): void;
   onCopyLink(): void;
-  /** Absent once every cause is found. */
+  /** Every cause was found, this one too. */
+  allFound: boolean;
+  /** Absent when there's no other one left to find. */
   onNext?(): void;
 }) {
   const state = useSyncExternalStore(investigation.subscribe, investigation.getSnapshot);
@@ -94,13 +97,12 @@ export function OnCallPanel({
               {t("challenge.onCall.opened", { count: state.opened.length })}
             </p>
             <div className="challenge-row">
-              {onNext ? (
+              {onNext && (
                 <button className="btn btn-primary" data-testid="on-call-next" onClick={onNext}>
                   {t("challenge.onCall.next")}
                 </button>
-              ) : (
-                <p data-testid="on-call-all-found">{t("challenge.onCall.allFound")}</p>
               )}
+              {allFound && <p data-testid="on-call-all-found">{t("challenge.onCall.allFound")}</p>}
               <button className="btn" data-testid="on-call-watch" onClick={onWatch}>
                 {t("challenge.onCall.watch")}
               </button>

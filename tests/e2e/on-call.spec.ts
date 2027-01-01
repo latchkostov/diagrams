@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, pageLoadTimeout, test } from "./fixtures";
+import { animationFrames, expect, livePaint, pageLoadTimeout, test, waitForCameraIdle } from "./fixtures";
 import { expectNoViolations } from "./a11y-helpers";
 import { chunk } from "./chunk";
 
@@ -17,6 +17,18 @@ const answer = async (page: Page, trouble: string) => {
   await page.getByTestId("on-call-answer").click();
 };
 const reading = (page: Page, key: string) => page.getByTestId(`on-call-reading-${key}`);
+/** On a connection's own line, clear of its count and of every component. */
+const linePoint = (page: Page, id: string) =>
+  page.getByTestId(`edge-${id}`).evaluate((edge) => {
+    const path = edge.querySelector<SVGPathElement>("path.fe-path")!;
+    for (const part of [0.5, 0.35, 0.65, 0.25, 0.75, 0.15, 0.85]) {
+      const at = path.getPointAtLength(path.getTotalLength() * part);
+      const { x, y } = new DOMPoint(at.x, at.y).matrixTransform(path.getScreenCTM()!);
+      const top = document.elementFromPoint(x, y);
+      if (top && (edge.contains(top) || top.matches('[data-testid="canvas-pane"]'))) return { x, y };
+    }
+    throw new Error(`The whole of ${edge.getAttribute("data-testid")} is covered`);
+  });
 
 test("follow the evidence from the list to the cause, and find it solved", async ({ page }) => {
   await page.goto("./?view=tutorials");
@@ -86,28 +98,50 @@ test("a wrong answer leads on, without a score, and is there when you come back"
   await expect(page.getByTestId("on-call-cause")).toContainText("Booking → Rooms");
 
   // Start over hides it again, and Undo brings it back.
-  const cut = page.locator('[data-live-cut="1"]');
-  await expect(cut).toHaveCount(0);
+  const line = page.getByTestId("relationship-wrapper-booking-rooms");
+  await expect(line).not.toHaveAttribute("data-live-cut");
   await page.getByTestId("on-call-watch").click();
-  await expect(cut).toHaveAttribute("data-id", "booking-rooms", { timeout: 30_000 });
+  await expect(line).toHaveAttribute("data-live-cut", "1", { timeout: 30_000 });
   await page.getByTestId("challenge-start-over").click();
-  await expect(cut).toHaveCount(0);
+  await expect(line).not.toHaveAttribute("data-live-cut");
   await expect(page.getByTestId("on-call-end")).toHaveCount(0);
   await expect(page.getByTestId("on-call-look")).toHaveValue("");
   await expect(page.getByTestId("on-call-ring")).toHaveCount(0);
+  // Also after you've begun again: nothing of that is left in what comes back.
+  await page.getByTestId("on-call-look").selectOption("office");
+  await answer(page, "slow");
+  await expect(page.getByTestId("on-call-wrong")).toContainText("Front desk");
   await page.getByTestId("challenge-start-over-undo").click();
   await expect(page.getByTestId("on-call-end")).toBeVisible();
+  await expect(page.getByTestId("on-call-look")).toHaveValue("booking-rooms");
 });
 
-test("a click on a connection, its line or its label, chooses it", async ({ page }) => {
+test("a click on a connection, its line or its count, chooses it, and a drag doesn't", async ({ page }) => {
   await open(page, "stuck-bookings");
+  const look = page.getByTestId("on-call-look");
   await page.getByTestId("call-pill-booking-rooms").click();
-  await expect(page.getByTestId("on-call-look")).toHaveValue("booking-rooms");
+  await expect(look).toHaveValue("booking-rooms");
   await expect(reading(page, "out")).toHaveText("40");
   await expect(reading(page, "across")).toHaveText("0");
   // The first seconds of the run were counted too: this one is never at 0.
   await page.getByTestId("call-pill-office-rooms").click();
   await expect(reading(page, "across")).toHaveText(/^\d\d$/);
+
+  await waitForCameraIdle(page);
+  const line = await linePoint(page, "booking-prices");
+  await page.mouse.click(line.x, line.y);
+  await expect(look).toHaveValue("booking-prices");
+  await expect(page.getByTestId("on-call-ring")).toHaveAttribute("data-at", "booking-prices");
+  // Pressed on another line, and let go after the view moved with the pointer.
+  const other = await linePoint(page, "rooms-calendar");
+  const node = page.getByTestId("node-rooms");
+  const before = (await node.boundingBox())!.x;
+  await page.mouse.move(other.x, other.y);
+  await page.mouse.down();
+  await page.mouse.move(other.x + 40, other.y + 30, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await node.boundingBox())!.x).toBeGreaterThan(before + 20);
+  await expect(look).toHaveValue("booking-prices");
 });
 
 for (const [id, cause] of [
@@ -168,15 +202,19 @@ for (const [id, cause] of [
     for (const where of ["title", "address", "stored", "heard"] as const)
       expect(places[where], where).not.toContain(cause);
 
-    // The palette offers no simulation, fault, check or export of it.
+    // The palette has the tutorials and challenges, and nothing else: no component, simulation, fault, check or export.
     await page.keyboard.press("ControlOrMeta+k");
-    for (const words of ["simulation", "fault", "what breaks", "export", "share", "copy as", "on-call"]) {
+    const commands = page.getByTestId(/^command-item-/);
+    await expect(commands).not.toHaveCount(0);
+    const offered = new Set<string>();
+    for (const words of ["", ">", "@", "+", cause, "simulation", "fault", "what breaks", "export", "share", "live"]) {
       await page.getByTestId("command-input").fill(words);
-      await expect(
-        page.getByTestId(/^command-item-(sim:|action:(sim|live|export|fault|checks|ai)|node:|edge:)/),
-        words,
-      ).toHaveCount(0);
+      await animationFrames(page);
+      for (const command of await commands.all()) offered.add((await command.getAttribute("data-testid")) ?? "");
     }
+    expect(
+      [...offered].filter((c) => !/^command-item-(tutorial:[\w-]+|view:tutorials|view:language)$/.test(c)),
+    ).toEqual([]);
   });
 
 test("everything works from the keyboard, and after the last hint it's shown", async ({ page }) => {
@@ -225,8 +263,24 @@ test("the run can be paused, and its view moved with buttons", async ({ page }) 
   await open(page, "slow-pages");
   const play = page.getByTestId("on-call-play");
   await expect(play).toHaveAccessibleName("Pause");
+  await page.getByTestId("on-call-look").selectOption("shop");
+  /** Every number there is: on the canvas, and of what you look at. */
+  const numbers = async () =>
+    (await page.getByTestId(/^(node-badge-|call-pill-|on-call-reading-)/).allTextContents()).join("|");
+  const running = await numbers();
+  expect(running).toMatch(/\d/);
+  await expect.poll(numbers).not.toBe(running);
   await play.click();
   await expect(play).toHaveAccessibleName("Play");
+  await animationFrames(page);
+  const paused = await numbers();
+  for (let i = 0; i < 6; i++) {
+    await animationFrames(page, 30);
+    expect(await numbers()).toBe(paused);
+  }
+  await play.click();
+  await expect.poll(numbers).not.toBe(paused);
+  await play.click();
   const node = page.getByTestId("node-shop");
   const width = async () => (await node.boundingBox())?.width ?? 0;
   const before = await width();
@@ -237,6 +291,38 @@ test("the run can be paused, and its view moved with buttons", async ({ page }) 
   await expect.poll(width).toBeLessThan(before * 0.95);
   await page.getByTestId("on-call-fit").click();
   await expect.poll(async () => Math.abs((await width()) - before)).toBeLessThan(2);
+});
+
+test("with reduced motion the dots are fewer, without trails, and the view jumps", async ({ page }) => {
+  await open(page, "slow-pages");
+  await page.getByTestId("on-call-play").click();
+  await waitForCameraIdle(page);
+  const moving = await livePaint(page, "base");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => livePaint(page, "base")).toBeLessThan(moving * 0.7);
+  expect(await livePaint(page, "base")).toBeGreaterThan(0);
+});
+
+test("only who found every cause is told so", async ({ page }) => {
+  await page.addInitScript(() => {
+    const found = { version: 1, at: 1 };
+    localStorage.setItem(
+      "diagrams.challenges.v1",
+      JSON.stringify({ solved: { "slow-pages": found, "failing-checkouts": found } }),
+    );
+  });
+  await open(page, "stuck-bookings");
+  for (let i = 0; i < 4; i++) await page.getByTestId("on-call-hint").click();
+  // Shown, not found: there's no next one, and nothing to congratulate.
+  await expect(page.getByTestId("on-call-end")).toBeVisible();
+  await expect(page.getByTestId("on-call-next")).toHaveCount(0);
+  await expect(page.getByTestId("on-call-all-found")).toHaveCount(0);
+
+  await page.getByTestId("challenge-start-over").click();
+  await page.getByTestId("on-call-look").selectOption("booking-rooms");
+  await answer(page, "cut");
+  await expect(page.getByTestId("on-call-all-found")).toBeVisible();
+  await expect(page.getByTestId("on-call-next")).toHaveCount(0);
 });
 
 for (const locale of ["en", "ar"])
@@ -278,7 +364,7 @@ for (const colorScheme of ["light", "dark"] as const)
     await expectNoViolations(page, "tutorial-app");
   });
 
-test("a link opens an incident from the start", async ({ page, context }) => {
+test("a link opens an incident from the start", async ({ page, context, browser }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await open(page, "slow-pages");
   await page.getByTestId("on-call-look").selectOption("shop");
@@ -286,6 +372,19 @@ test("a link opens an incident from the start", async ({ page, context }) => {
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toMatch(/\?tutorial=challenge-slow-pages$/);
+  // Somebody else's browser: nothing of what you did is in the link.
+  const other = await browser.newContext();
+  try {
+    const theirs = await other.newPage();
+    await theirs.goto(await page.evaluate(() => navigator.clipboard.readText()));
+    await running(theirs);
+    await expect(theirs.getByTestId("tutorial-app")).toHaveAttribute("data-challenge", "slow-pages");
+    await expect(theirs.getByTestId("on-call-look")).toHaveValue("");
+    await expect(theirs.getByTestId("on-call-answer")).toBeVisible();
+    await expect(theirs.getByTestId("node-badge-shop")).toBeVisible();
+  } finally {
+    await other.close();
+  }
 });
 
 test("a download that fails says so, and Retry brings the incident", async ({ page }) => {

@@ -56,7 +56,8 @@ export function createInvestigation(
   const keep = (patch: Partial<InvestigationState>) => {
     set(patch);
     const { opened, hints, answer, shown } = state;
-    save({ opened, hints, ...(answer && { answer }), ...(shown && { shown }) });
+    const begun = opened.length || hints || answer || shown;
+    save(begun ? { opened, hints, ...(answer && { answer }), ...(shown && { shown }) } : null);
   };
   return {
     getSnapshot: () => state,
@@ -85,13 +86,15 @@ export function createInvestigation(
       if (state.hints < incident.hints.length) keep({ hints: state.hints + 1 });
       else keep({ shown: true, looking: incident.cause.at, missing: undefined });
     },
-    /** What it returns brings back where you were. */
+    /** What it returns brings back exactly where you were: nothing of what you did since stays. */
     startOver(): () => void {
       const before = state;
-      state = begin();
-      save(null);
-      set({});
-      return () => keep(before);
+      const replace = (by: InvestigationState) => {
+        state = by;
+        keep({});
+      };
+      replace(begin());
+      return () => replace(before);
     },
   };
 }

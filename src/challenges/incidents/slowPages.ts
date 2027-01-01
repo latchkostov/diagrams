@@ -1,14 +1,11 @@
 import { msg, t } from "../../i18n";
 import { part, request, system } from "../catalog/parts";
 import type { Incident } from "../types";
+import { cards } from "./cards";
 
 /** 20 pages a second. Stock takes 1.2 s instead of 0.12 s, so Shop and Catalogue fill up with requests that wait. */
 export const slowPages: Incident = {
-  id: "slow-pages",
-  version: 1,
-  level: "easy",
-  title: msg("challenge.slowPages.title"),
-  problem: msg("challenge.slowPages.problem"),
+  ...cards["slow-pages"],
   start: () =>
     system(
       t("challenge.slowPages.title"),
