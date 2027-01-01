@@ -1,5 +1,5 @@
 import { eventPipeline } from "../../src/bench/workloads/pipeline";
-import { test, expect, gotoCanvas, gotoLive, pauseClock, waitForCameraIdle, goToNode } from "./fixtures";
+import { test, expect, gotoCanvas, gotoLive, pauseClock, waitForCameraIdle, waitForDetail, goToNode } from "./fixtures";
 import { expectFittedIdentity, zoomIdentity } from "./node-identity";
 
 for (const live of [false, true])
@@ -14,7 +14,8 @@ for (const live of [false, true])
     if (live) await gotoLive(page, "./?view=canvas&example=imported&live=1&sim=incident&paused=1");
     else await gotoCanvas(page, "imported");
     await zoomIdentity(page, 0.8);
-    await waitForCameraIdle(page);
+    // The zoomed-out map hides its cards from the tree: stop the clock only once the pass for 80% has brought them back.
+    await waitForDetail(page);
     await pauseClock(page);
     const root = page.getByTestId("canvas-wrap");
     // DOM and the accessible names remain complete, including parts several screens away.
