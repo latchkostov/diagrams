@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import release from "../examples/bad-release.json";
 import azure from "../examples/azure-service-bus-integration.json";
 import quotas from "../examples/shared-api-quotas.json";
 import type { DiagramFile } from "../model/types";
@@ -26,6 +27,7 @@ import {
   savedBreaker,
   shortPeak,
   slowAtLast,
+  slowAtTheEnd,
   twoClients,
 } from "../test/drillCases";
 import { drillSource, replayOf } from "../test/drillSource";
@@ -58,6 +60,7 @@ const cases = {
   queueDown,
   shortPeak,
   slowAtLast,
+  slowAtTheEnd,
   fewCalls,
   atTheEnd,
   savedBreaker,
@@ -197,10 +200,21 @@ it("says the most that waits at any moment, beside an expectation that fails bec
   expect(sheet).toContain("| Expectation: Few wait | no longer met |");
 });
 
+it("leaves out the few that waited for a moment, beside many more somewhere else", () => {
+  const d = release as unknown as DiagramFile;
+  const cut = { kind: "connection", id: "reserve" } as const;
+  expect(disagreements(d, cut)).toEqual([]);
+  const { queues } = replayOf(d, cut).moments;
+  expect(queues.map((q) => q.node)).toEqual(["checkout"]);
+  expect(queues[0].most).toBeGreaterThan(100);
+});
+
 it("goes by every answer in the outage, also those in its last half second", () => {
   const { answers } = replayOf(slowAtLast, component("db"), "s").moments;
   expect(answers!.before).toBeLessThan(50);
   expect(answers!.during).toBeGreaterThanOrEqual(200);
+  // And those in the step in which it ends, which the engine has forgotten after it.
+  expect(replayOf(slowAtTheEnd, component("db"), "s").moments.answers!.during).toBeGreaterThanOrEqual(400);
   // Of several, whose are slowest then.
   expect(replayOf(twoClients, component("log"), "s").moments.answers!.node).toBe("slow");
 });

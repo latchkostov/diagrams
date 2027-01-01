@@ -321,3 +321,21 @@ export const twoClients = file(
   [edge("quick", "api"), edge("slow", "other"), edge("quick", "log", "async")],
   { planning: { revision: "p4-w4" }, ...playing({ quick: constant(10), slow: constant(10) }) },
 );
+
+/** Slow answers that all come in the very step in which the outage ends. */
+export const slowAtTheEnd = file(
+  [client("web", 10), service("api", { concurrency: 200, jitter: 0 }), node("db", "postgres")],
+  [edge("web", "api"), edge("web", "db", "async")],
+  {
+    planning: { revision: "p4-w4" },
+    ...playing(
+      { web: constant(10) },
+      {
+        timeline: [
+          { atMs: 14_500, action: { do: "props", node: "api", props: { latencyMs: 400 } } },
+          { atMs: 14_590, action: { do: "inject", node: "web", count: 20 } },
+        ],
+      },
+    ),
+  },
+);

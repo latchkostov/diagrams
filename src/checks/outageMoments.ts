@@ -1,8 +1,10 @@
 import { STEP } from "../sim/timing";
-import type { SimulationRun } from "../sim/types";
+import type { Simulation } from "../model/types";
+import { createSimulationRun } from "../sim/simulation";
+import { createLuck } from "./commonLuck";
 import type { CheckContext } from "./context";
-import type { Account } from "./outageDamage";
-import { OUTAGE_MS, toTenth, type OutageMoments } from "./outagePlan";
+import { SAMPLE_MS, seedOf, type Account } from "./outageDamage";
+import { OUTAGE_MS, outageSimulation, toTenth, type OutageMoments, type OutagePlan } from "./outagePlan";
 import { keepsWaiting, waitsMore, type Trouble } from "./outageTrouble";
 
 // When things happen in one outage, for the drill sheet (docs/research/drill-sheet.md). What breaks first? itself needs
@@ -12,36 +14,43 @@ import { keepsWaiting, waitsMore, type Trouble } from "./outageTrouble";
 const ENOUGH = 20;
 
 /**
- * Keeps how long answers take, which a run doesn't tell afterwards: call the result after every STEP. A run starts
- * counting them again at each fault, in the step that gets to it. So the last step before it has all there are: those
- * before the outage, and those in it.
+ * How long answers took to the source with the slowest in the outage: all there were before it, and all in it. A run starts
+ * counting them again at each fault, in the same step that gets to it, so nobody can read the last ones there. These are
+ * runs of their own: one with nothing down until the outage would start, and one in which it doesn't end, until it would.
+ * Undefined: none had enough to tell, or the clock ran out.
  */
-export function recordAnswers(ctx: CheckContext, startMs: number) {
-  const sources = [...ctx.nodes.keys()].filter((id) => ctx.role(id) === "source");
-  const times = [startMs - STEP, startMs + OUTAGE_MS - STEP];
-  type Answers = Record<string, { samples: number; p95: number } | undefined>;
-  let kept: Answers[] = [];
-  return {
-    /** Of the run that is played now: the outage's is the last one. */
-    record(run: SimulationRun) {
-      kept = [];
-      return (at: number) => {
-        if (!times.includes(at)) return;
-        const { nodes } = run.engine.snapshot();
-        kept.push(Object.fromEntries(sources.map((id) => [id, nodes[id]?.latency])));
-      };
-    },
-    slowest(): OutageMoments["answers"] {
-      const [before, during] = kept;
-      const told = sources.flatMap((node) => {
-        const [was, is] = [before[node], during[node]];
-        return was && is && was.samples >= ENOUGH && is.samples >= ENOUGH
-          ? [{ node, before: was.p95, during: is.p95 }]
-          : [];
-      });
-      return told.sort((a, b) => b.during - a.during)[0];
-    },
-  };
+export function* slowestAnswers(
+  ctx: CheckContext,
+  plan: Pick<OutagePlan, "simulation" | "startMs">,
+  outage: Parameters<typeof outageSimulation>[1],
+  outOfTime: () => boolean,
+): Generator<{ kind: "slice" }, OutageMoments["answers"], void> {
+  const endMs = plan.startMs + OUTAGE_MS;
+  const down = outageSimulation(plan, outage);
+  const timeline = down.timeline?.filter(({ atMs, action }) => action.do !== "fault" || atMs < endMs);
+  const runs: [Simulation, until: number][] = [
+    [plan.simulation, plan.startMs],
+    [{ ...down, timeline }, endMs],
+  ];
+  const all = [];
+  for (const [simulation, until] of runs) {
+    const seed = seedOf(simulation);
+    const run = createSimulationRun(ctx.diagram, simulation, { seed, luck: createLuck(seed) });
+    for (let at = 0; at < until; at += SAMPLE_MS) {
+      if (outOfTime()) return undefined;
+      run.step(SAMPLE_MS);
+      yield { kind: "slice" };
+    }
+    all.push(run.engine.snapshot().nodes);
+  }
+  const [before, during] = all;
+  const told = [...ctx.nodes.keys()].flatMap((node) => {
+    const [was, is] = [before[node]?.latency, during[node]?.latency];
+    return ctx.role(node) === "source" && was && is && was.samples >= ENOUGH && is.samples >= ENOUGH
+      ? [{ node, before: was.p95, during: is.p95 }]
+      : [];
+  });
+  return told.sort((a, b) => b.during - a.during)[0];
 }
 
 /** `callers`: those next to what went down. */
@@ -60,7 +69,13 @@ export function noticedBy(
   };
 }
 
-/** Where more waited at its fullest than with nothing down, most first. */
+/** Beside a hundred more that wait in one place, five more in another for a moment are nobody's concern. */
+const TIMES = 10;
+
+/**
+ * Where more waited at its fullest than with nothing down, most first. Not where that was under a tenth of the most,
+ * unless more still wait there at the end.
+ */
 export function queuesOf(
   ctx: CheckContext,
   startMs: number,
@@ -79,10 +94,15 @@ export function queuesOf(
         node,
         usual: real(usual),
         most: real(most),
+        more: most - usual,
         mostMs: toTenth((all.indexOf(most, first) - first + 1) * STEP),
         left: waitsMore(all.at(-1)!, before.at(-1)!),
       },
     ];
   });
-  return queues.sort((a, b) => b.most - b.usual - (a.most - a.usual));
+  const longest = Math.max(...queues.map(({ more }) => more));
+  return queues
+    .filter(({ more, left }) => left || more * TIMES >= longest)
+    .sort((a, b) => b.more - a.more)
+    .map(({ more: _, ...queue }) => queue);
 }

@@ -71,20 +71,21 @@ recovery. It needs nothing from the engine but its counters and what it reports 
 
 ## How each number is measured
 
-| On the sheet                                       | Measured                                                                                                                                                                       |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| First trouble, last trouble, back to normal        | At the engine's step, and rounded up to a tenth of a second: by then it has happened                                                                                           |
-| Lost, set aside, turned away, and the usual number | The engine's own totals at the end of both runs, and the difference                                                                                                            |
-| Messages still on their way at the end             | Counted one by one in both runs. Only when it isn't back to normal, as some always are                                                                                         |
-| Most waiting at a component, and when              | The most after any step since the outage began                                                                                                                                 |
-| How long 95 of 100 answers took                    | All answers in the outage, and all before it, in the engine's own classes of up to 12% wide: so "at most". Not when there are fewer than 20                                    |
-| Who answers from a fallback, and how many          | The engine's own totals                                                                                                                                                        |
-| Messages a simulation starts by itself             | Counted from its timeline, up to and with the last moment simulated                                                                                                            |
-| Traffic that didn't arrive                         | **An estimate**, the ranking's own. Each message is compared with itself, but what those still on their way would deliver is worked out from others of their kind (`damage()`) |
+| On the sheet                                       | Measured                                                                                                                                                                                |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First trouble, last trouble, back to normal        | At the engine's step, and rounded up to a tenth of a second: by then it has happened                                                                                                    |
+| Lost, set aside, turned away, and the usual number | The engine's own totals at the end of both runs, and the difference                                                                                                                     |
+| Messages still on their way at the end             | Counted one by one in both runs. Only when it isn't back to normal, as some always are                                                                                                  |
+| Most waiting at a component, and when              | The most after any step since the outage began                                                                                                                                          |
+| How long 95 of 100 answers took                    | All answers up to and with the step in which the outage ends, and the same for before it, in the engine's own classes of up to 12% wide: so "at most". Not when there are fewer than 20 |
+| Who answers from a fallback, and how many          | The engine's own totals                                                                                                                                                                 |
+| Messages a simulation starts by itself             | Counted from its timeline, up to and with the last moment simulated                                                                                                                     |
+| Traffic that didn't arrive                         | **An estimate**, the ranking's own. Each message is compared with itself, but what those still on their way would deliver is worked out from others of their kind (`damage()`)          |
 
 Nothing on the sheet comes from a sample taken now and then.
 
-What can't be told is left out: when a single queue was normal again, and a share to stop at when nearly all of the traffic is
+A queue that was a little longer for a moment is left out when another got over ten times as much longer, unless it still is
+at the end. What can't be told is left out too: when a single queue was normal again, and a share to stop at when nearly all of the traffic is
 missing already.
 
 A second count checks all of this but the share, which `outageSweep.heavy.test.ts` compares with ordinary runs

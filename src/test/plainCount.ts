@@ -23,7 +23,6 @@ const SAME = 100;
 /** The sheet says tenths of a second: by then it has happened. */
 const shown = (ticks: number) => Math.ceil(ticks / 10) * 10;
 const ROUNDING = 1e-5;
-const NONE = { samples: 0, p95: 0 };
 
 /** Something lost: when, by which tick it was told, and whether it had got there or met something down. */
 interface Drop {
@@ -41,8 +40,6 @@ interface Seen {
   /** By component: everything that went wrong there so far. */
   wrong: Record<string, number[]>;
   waiting: Record<string, number[]>;
-  /** By source: what it says of its answers when it has the most of them before the outage, and in it. */
-  answers: Record<string, { samples: number; p95: number }[]>;
   /** By message: the tick at which nothing of it was on its way any more. */
   done: number[];
   /** By component: requests that a fallback completed, and calls it answered. */
@@ -90,7 +87,6 @@ function play(
   const seen: Seen = {
     wrong: each(() => [0]),
     waiting: each(() => [0]),
-    answers: each(() => [NONE, NONE]),
     done: [],
     stoodIn: {},
     messages: luck.messages,
@@ -104,11 +100,6 @@ function play(
   for (let tick = 1; tick <= ticks; tick++) {
     now = tick;
     run.step(TICK);
-    // Each fault starts the count of answers again: what there is before that is all of them.
-    for (const [i, until] of out ? [out.from, out.from + OUTAGE].entries() : [])
-      if (tick <= until && tick > until - 5)
-        for (const [id, { latency }] of Object.entries(run.engine.snapshot().nodes))
-          if (latency && latency.samples >= seen.answers[id][i].samples) seen.answers[id][i] = latency;
     for (const id of ids) {
       seen.wrong[id].push(
         read(id, "rejected") +
@@ -148,6 +139,28 @@ function play(
   const all = (field: "rejected" | "deadLettered") => ids.reduce((sum, id) => sum + read(id, field), 0);
   seen.totals = { lost, deadLettered: all("deadLettered"), refused: all("rejected") - answered };
   return seen;
+}
+
+/**
+ * What each source says of its answers by a tick, with those of that tick. A fault starts the count again in the very tick
+ * it happens in: so one that is due then is put off by a tick.
+ */
+function answersBy(d: DiagramFile, simulation: Simulation, tick: number) {
+  const at = tick * TICK;
+  const seed = simulation.seed ?? 1;
+  const run = createSimulationRun(
+    d,
+    {
+      ...simulation,
+      timeline: simulation.timeline?.map((step) =>
+        step.action.do === "fault" && step.atMs === at ? { ...step, atMs: at + TICK } : step,
+      ),
+    },
+    { seed, luck: createLuck(seed) },
+  );
+  for (let i = 0; i < tick; i++) run.step(TICK);
+  const { nodes } = run.engine.snapshot();
+  return (id: string) => nodes[id]?.latency ?? { samples: 0, p95: 0 };
 }
 
 /** A dead-letter queue, or another that nobody reads: it keeps what it gets, which is no backlog. */
@@ -269,7 +282,8 @@ export function disagreements(diagram: DiagramFile, target: OutageTarget, simula
   const start = plan.startMs / TICK;
   const back = start + OUTAGE;
   const usual = play(d, plan.simulation);
-  const now = play(d, outageSimulation(plan, outcome), {
+  const out = outageSimulation(plan, outcome);
+  const now = play(d, out, {
     down: outcome.boundary?.down ?? (outcome.connection ? [] : [outcome.node]),
     cut: outcome.connection && outcome.node,
     from: start,
@@ -394,20 +408,30 @@ export function disagreements(diagram: DiagramFile, target: OutageTarget, simula
     const all = now.waiting[d.nodes[sheet.components(says)[0]].id].slice(start + 1);
     same(`when most wait: ${says}`, tick, shown(all.indexOf(Math.max(...all)) + 1));
   }
+  /** How many more wait at their fullest. What is under a tenth of the most isn't on the sheet, unless it's still there. */
+  const extra = d.nodes.map((node) => {
+    const [most, normally] = [now, usual].map((of) => Math.max(...of.waiting[node.id].slice(start + 1)));
+    return keeps(d, node) || most - normally <= Math.max(3, normally / 10) ? 0 : most - normally;
+  });
+  const isLeft = (id: string) => {
+    const [most, normally] = [now, usual].map((of) => of.waiting[id].at(-1)!);
+    return most - normally > Math.max(3, normally / 10);
+  };
   const piles = d.nodes.filter((_, i) => sheet.value(`Messages waiting at Q${i}Q`) !== undefined);
   same("moments when most wait", fullest.length, Math.min(4, piles.length));
   d.nodes.forEach((node, i) => {
     const { id } = node;
     const says = sheet.value(`Messages waiting at Q${i}Q`);
     const [most, normally] = [now, usual].map((of) => Math.max(...of.waiting[id].slice(start + 1)));
-    if (keeps(d, node) || most - normally <= Math.max(3, normally / 10)) same(`waiting at ${id}`, says, undefined);
+    if (!extra[i] || (extra[i] * 10 < Math.max(...extra) && !isLeft(id))) same(`waiting at ${id}`, says, undefined);
     else same(`waiting at ${id}`, sheet.numbers(says), normally ? [real(most), real(normally)] : [real(most)]);
   });
 
   // How long answers take, before and during.
   const label = sheet.rows.find(([first]) => /^95 of 100/.test(first));
+  const answers = [answersBy(d, out, start), answersBy(d, out, back)];
   const told = d.nodes.flatMap(({ id, stencil }, i) => {
-    const [before, during] = now.answers[id];
+    const [before, during] = answers.map((of) => of(id));
     const enough = before.samples >= 20 && during.samples >= 20 && stencilRole(stencil) === "source";
     return enough ? [{ i, before: Math.round(before.p95), during: Math.round(during.p95) }] : [];
   });

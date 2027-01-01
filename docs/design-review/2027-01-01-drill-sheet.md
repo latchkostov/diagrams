@@ -48,6 +48,10 @@ After a third one:
 - "Back to normal" came seven seconds before "First trouble". The moments are now always in order, and a sheet on which they
   weren't would give no times.
 - "Up to 25" waited beside an expectation that failed at 50. Everything is now measured at every step of the simulation.
+  That also finds five messages that waited for a moment beside a hundred somewhere else, which ran the sheet onto a second
+  page. What is under a tenth of the longest wait is left out, unless it is still there at the end.
+- Answers that came just as the outage ended were missing from "95 of 100". They are measured in a run of their own, as the
+  simulation forgets them in the step in which it comes back.
 - "Not back to normal" was also said where nothing went wrong any more, only too little happened to be sure. There are three
   answers now: back to normal at a time, not back to normal, and the simulation can't tell. The last asks for a time of your
   own, as the second does. In the ranking it is not among the outages that "caught up by the end".

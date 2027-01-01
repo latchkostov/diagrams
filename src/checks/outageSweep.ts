@@ -16,7 +16,7 @@ import { buildContext, isBroker, type CheckContext } from "./context";
 import { startWork } from "./evidence";
 import { EVIDENCE_LIMITS } from "./evidenceLimits";
 import { damage, SAMPLE_MS, SOME, watch, type Account } from "./outageDamage";
-import { noticedBy, queuesOf, recordAnswers } from "./outageMoments";
+import { noticedBy, queuesOf, slowestAnswers } from "./outageMoments";
 import { troubleOf } from "./outageTrouble";
 import {
   AFTER_MS,
@@ -231,9 +231,6 @@ export interface Normal {
   pilesUp: boolean;
 }
 
-/** Keeps more of a run than its account: what it returns is called after every step. */
-type Recorder = (run: SimulationRun) => (at: number) => void;
-
 /** Plays the run with nothing down. What it gives back holds nothing of the run itself, which a worker needn't keep. */
 export function* playNormal(
   ctx: CheckContext,
@@ -327,7 +324,6 @@ export function* playOutage(
   normal: Normal,
   outage: Down,
   outOfTime: () => boolean,
-  record?: Recorder,
 ): Generator<
   Slice,
   { outcome: OutageOutcome; measure: OutageMeasure; moments: Omit<OutageMoments, "answers"> } | undefined,
@@ -337,7 +333,7 @@ export function* playOutage(
   const { node, boundary, connection } = outage;
   const watched = watch(ctx, ends, outageSimulation(plan, outage));
   const { run } = watched;
-  if (!(yield* playThrough(watched, endMs, outOfTime, record?.(run)))) return undefined;
+  if (!(yield* playThrough(watched, endMs, outOfTime))) return undefined;
   const account = watched.account();
   const usually = normal.account;
   const down = boundary?.down ?? (connection ? [] : [node]);
@@ -426,7 +422,6 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
   try {
     const ends = arrivalsOf(ctx, traffic.simulation);
     const connections = opts.componentsOnly ? [] : cuttable(ctx);
-    const kept = opts.only && opts.moments ? recordAnswers(ctx, traffic.startMs) : undefined;
     const normal = yield* playNormal(ctx, ends, traffic, connections, outOfTime);
     if (!normal) return "time";
     const { totals, answering } = normal.account;
@@ -487,11 +482,16 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
     const targets = only ? [only] : targetsOf(plan).filter((target) => !done.has(targetKey(target)));
     for (const [i, outage] of targets.flatMap(outageOf).entries()) {
       if (i % of !== part) continue;
-      const played = yield* playOutage(ctx, ends, plan, normal, outage, outOfTime, kept?.record);
+      const played = yield* playOutage(ctx, ends, plan, normal, outage, outOfTime);
       if (!played) return "time";
       const { outcome, moments } = played;
-      const answers = kept?.slowest();
-      yield { kind: "outcome", outcome, ...(kept && { moments: { ...moments, ...(answers && { answers }) } }) };
+      if (!only || !opts.moments) {
+        yield { kind: "outcome", outcome };
+        continue;
+      }
+      const answers = yield* slowestAnswers(ctx, plan, outage, outOfTime);
+      if (outOfTime()) return "time";
+      yield { kind: "outcome", outcome, moments: { ...moments, ...(answers && { answers }) } };
     }
     return "complete";
   } catch (error) {

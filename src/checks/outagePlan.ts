@@ -129,7 +129,7 @@ export interface OutageMoments {
   /** What the run with nothing down loses, sets aside and turns away all the same. */
   usual: { lost: number; deadLettered: number; refused: number };
   /**
-   * Where more waited at its fullest than with nothing down, most first: the most that waits normally and in the outage,
+   * Where much more waited at its fullest than with nothing down, most first: the most that waits normally and in the outage,
    * when that was, and whether more than normally still waits when the run ends.
    */
   queues: { node: string; usual: number; most: number; mostMs: number; left: boolean }[];
