@@ -29,11 +29,19 @@ decides what has to work first: the first reader, not a further one.
 - **Undo says no time**, as Free play has no clock on the bar: "The run is back where it was just before the addition."
 - **Three sentences say why the run restarted**, not one: in a saved simulation or a shared run, "only what reads can join"
   would be wrong, as nothing can.
-- **A second reader in one group is compared only when there are enough partitions.** A reader that is down keeps its
-  partitions, so with too few of them the comparison isn't fair. That case is covered by counting messages.
 - **100,000 kept messages:** 42 to 50 ms to add, 138 to 151 ms for the state that Undo needs (30 MiB).
 - **Size:** Live +1.6 kB (126.2 of 126.3 kB, so it is full), Canvas +0, skill zip +0.5 kB with the build constant (`JOINS`,
   `src/sim/joins.ts`) and +1.6 kB without.
+
+The review made it smaller. Where a case isn't surely right, the run restarts:
+
+- **Only the first reader joins.** On a queue, whose turn it is when a message is already on its way decided between a
+  delivery that works and a dead letter. The turn-taking below is gone.
+- **Renaming a topic, queue or store restarts**, also one that joined: the name can make it a dead-letter queue.
+- **Redo restarts** when the Inputs say something of the component, and Undo when the state was too big to copy. That is
+  estimated first, as copying 180,000 messages took up to half a second.
+- **One helper has the whole diagram** of a run that is played again (`src/sim/playedDiagram.ts`): messages sent by hand,
+  reports, comparisons, slow calls, the story, fixes and size limits read it. A fix is never tried on what joined.
 
 ## The engine
 
