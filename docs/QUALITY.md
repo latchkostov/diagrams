@@ -306,31 +306,37 @@ build that bundles the test storage provider, so `pnpm build` on CI proves produ
 `.github/workflows/ci.yml` (all jobs start together unless noted):
 
 - Runs on master pushes, `ci/**` pushes (platform trials without opening a PR), and pull requests.
-- **Detect changes:** reads the changed files through the GitHub API (no checkout). It skips the e2e
-  matrix when a pull request or push touches only `docs/**`, `*.md` or `LICENSE`, and on a push to
-  `master` whose tree a pull request run already passed (a squash merge of a PR tested against the current
-  `master`). If `master` moved in between, the tree differs and everything runs.
+  A newer push to a pull request or trial branch cancels the running one. On `master` every merge gets its own full
+  run: later ones wait their turn (up to 100), and none is cancelled or replaced.
+- **Detect changes:** skips the browser tests when a pull request, or a push to `master`, changes only documentation:
+  `docs/**` except `docs/tutorials/` (browser tests upload its samples), and Markdown in the root. Markdown elsewhere
+  can ship with the product and counts as code (`scripts/ci/docs-only.mjs`). In doubt, everything runs.
 - **Types, lint, unit, build:** `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:coverage`, `pnpm build`
   (with the test-hook and private-example guards), then `pnpm size`. Runs on every event, beside e2e.
-- **E2E 1/6 … 6/6** (after Detect changes): the Playwright suite in six shards of whole spec files, three
-  workers each (the runners have 4 vCPUs). The local action `.github/actions/e2e` (shared with the nightly
-  workflow, so both test the same setup) builds the e2e and production bundles while apt installs Chromium's
-  system libraries (on cache hits and misses), then runs the shard with `E2E_PREBUILT=1`. The pnpm store
-  is cached by lockfile and workspace policy, Chromium by Playwright version, OS and architecture through
-  `.github/actions/chromium-cache` (also used by self-host smoke tests). Each shard writes its slowest tests, slowest spec files and any test that
+  Unit tests run in seven jobs: five shards of whole files, and two for cache agreement. Heavy tests run in four, and
+  the no-cache replay and skill ZIP beside the build. Files are dealt out by `tests/unit-timings.json`
+  (`scripts/ci/balanced-sequencer.mjs`, which says how to refresh it); a file missing there counts as a quick one, and
+  without the timings each job gets about as many files. **Merged unit coverage** joins the seven reports and fails if
+  one is missing.
+- **Build E2E variants:** builds every served bundle once, for all shards. It starts at once, without waiting for
+  Detect changes, so a documentation change builds them in vain.
+- **E2E 1/18 … 18/18** (after Detect changes and the build; `1/8 … 8/8` on `master` and `ci/**`): the Playwright
+  suite in shards of whole spec files, three workers each (the runners have 4 vCPUs), in Playwright's container image
+  through the local action `.github/actions/e2e` (shared with the nightly workflow). A shard passes only when its
+  report shows that every planned spec file ran a test; files that skip all their tests on purpose are listed in
+  `scripts/ci/e2e-complete.mjs`. The pnpm store
+  is cached by lockfile and workspace policy. Each shard writes its slowest tests, slowest spec files and any test that
   needed a retry to the job summary, and uploads the JSON report (`e2e-durations-<n>`, 30 days) for
   timing analysis. On failure it uploads its HTML report and traces (`playwright-output-<n>`), and
   **Merged E2E report** merges every shard's blob report into one (`playwright-report-merged`).
-- **Output parity:** `pnpm parity` (docs/PARITY.md) on every event: what the app produces from a diagram
+- **Output parity (node)** and **(browser):** `pnpm parity` (docs/PARITY.md) on every event: what the app produces from a diagram
   (simulations, checks, exports, imports, agent tools, layout, languages, the canvas, images, Interactive HTML)
   against committed goldens. The browser tier runs in Playwright's Linux image through Docker, as it does locally.
   Update the goldens with `pnpm parity:update` when a change means to alter output.
 - **Self-host image and chart:** the root and subpath Docker smoke tests, Caddy validation, `helm lint`
   and an ingress/TLS chart render. Uses the same cached Chromium as the e2e shards.
-- **CI:** the one check to require for merging. It passes when every job that had to run passed; a
-  skipped e2e matrix counts as passed. On a passing pull request run it uploads a
-  `ci-tested-tree-<tree>` marker. A later run on exactly the same tree looks it up and skips the matrix: the
-  merge's push run, or a stacked branch that already contained the pull request below it. Everything else still runs.
+- **CI:** the one check to require for merging. It fails when any job above failed, was cancelled or didn't run. The
+  browser tests alone may be skipped, and only when Detect changes succeeded and found documentation alone.
 
 Shards are balanced by measured time, not by test count. `scripts/e2e-shard.mjs` deals the spec files out
 longest first, each to the least loaded shard, using the seconds per file in `tests/e2e-timings.json`.
@@ -345,7 +351,7 @@ since got faster or slower.
 ```sh
 gh run download <run-id> -p 'nightly-results-repeat-*' -D /tmp/durations
 node scripts/e2e-shard.mjs --update /tmp/durations
-node scripts/e2e-shard.mjs --plan 6   # each shard's files and projected seconds
+node scripts/e2e-shard.mjs --plan 18   # each shard's files and projected seconds
 ```
 
 Every shard's duration summary includes the timing profile's source dates, observed/baseline ratios,
@@ -388,10 +394,10 @@ and show mean/max against the budget. The latest complete successful shard set a
 comparison, searching earlier attempts when a later rerun is partial and naming the selected attempt.
 Measurements from different attempts are never combined into a complete set. Historical means can
 hide drift after infrastructure changes. If a shard exceeds 125% of
-that run's mean, refresh the existing duration map from **that one run's** six `e2e-durations-*` artifacts
+that run's mean, refresh the existing duration map from **that one run's** `e2e-durations-*` artifacts
 using the updater above. Review the projected plan, then measure actual CI wall time after pushing.
 
-A newer push to the same branch cancels the running workflow. `CI=true` selects three Playwright
+`CI=true` selects three Playwright
 workers, `E2E_TARGET=build` and longer Vitest hang backstops. Playwright defaults to zero retries
 locally and in PR CI, as in the full gate and Nightly. Fix a failure instead of relying on a retry.
 

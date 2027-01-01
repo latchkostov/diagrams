@@ -1,11 +1,10 @@
 # E2E CI setup and measurements
 
-The required checks keep their names: `E2E 1/6` through `E2E 6/6`,
-`Types, lint, unit, build`, and `CI`. No merge-tool configuration change is needed.
-`Build E2E variants` is an additional prerequisite covered by the existing `CI` aggregate.
+`CI` is the check to require. It covers every other job, among them `Types, lint, unit, build`,
+`Build E2E variants` and the browser shards: `E2E 1/18` through `E2E 18/18` on a pull request,
+`E2E 1/8` through `E2E 8/8` on `master` and `ci/**`. Shard names change with their number, so require none of them.
 
-CI builds the e2e and preview variants once, plus the internal/locked variants when
-their spec files are selected. The same-run `e2e-builds` artifact contains only those
+CI builds all four variants (e2e, preview, internal, locked) once, starting with the run. The same-run `e2e-builds` artifact contains only those
 dist directories. Every shard downloads it into `tests/.output`, checks the variants
 it needs, and serves them with `E2E_PREBUILT=1`. A missing artifact fails the run;
 shards never rebuild to hide a missing producer output. Each shard still serves only
@@ -25,24 +24,28 @@ the local CI builder and prebuilt verification share `requiredProfiles` from
 `check dev <specs...>` requires. Without `E2E_PREBUILT=1`, Playwright builds each
 production artifact before starting its preview server.
 
+A shard whose Playwright passes is then checked against its plan (`scripts/ci/e2e-complete.mjs`): every planned
+spec file must have run a test, unless it is listed there as skipping on purpose. Spec file names may hold only
+letters, digits, `_`, `.` and `-`; the planner refuses others, which a shell or Playwright could misread.
+
 ## Refresh duration estimates
 
-Download all six `e2e-durations-*` artifacts from a successful, representative CI run
+Download all `e2e-durations-*` artifacts from a successful, representative CI run
 of the current suite. Refresh explicitly and review the committed map:
 
 ```sh
 gh run download <run-id> -p 'e2e-durations-*' -D tests/.output/durations
 node scripts/e2e-shard.mjs --update tests/.output/durations
-node scripts/e2e-shard.mjs --plan 6
+node scripts/e2e-shard.mjs --plan 18
 ```
 
 Use a fresh download directory per run. The directory argument works in PowerShell
 without shell glob expansion. The updater averages each test's successful first
 attempt, excludes retries and failed/skipped attempts, preserves previous values
 for uncovered files, and drops deleted specs. Do not mix runs from different suite
-revisions. When any current spec lacks a valid estimate, the planner falls back to
-a deterministic file-count split and prints a warning. A complete map enables
-longest-first greedy bin-packing; each whole spec belongs to exactly one shard.
+revisions. A spec without a valid estimate counts as the mean of the others, with a warning;
+without any estimates the split is by file count. Files are dealt out longest first, each to the
+least loaded shard; each whole spec belongs to exactly one shard.
 
 ## Compare runs
 
@@ -55,8 +58,8 @@ gh api repos/latchkostov/diagrams/actions/runs/<after-id>/jobs > tests/.output/a
 node scripts/ci/e2e-timings.mjs tests/.output/before-jobs.json tests/.output/after-jobs.json
 ```
 
-The table reports all six shard job durations, the elapsed E2E path after change
-detection (including the producer and runner queues), and the overall path from
+The table reports the longest shard job, the elapsed E2E path after change
+detection (including what is left of the build, which starts beside it, and runner queues), and the overall path from
 the first job start to completion of the `CI` aggregate. It refuses incomplete or
 failed runs. Include both run links and any observed queue delay when reporting
 results; shorter shard jobs alone do not prove a faster critical path.
