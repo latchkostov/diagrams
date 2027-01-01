@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useCommentsPanel } from "../../canvas/comments/panel";
 import type { EditorApi } from "../../editor/types";
 import { t, useLocale } from "../../i18n";
@@ -158,11 +158,16 @@ export function HelpList({ editor, outcome, traffic, stale, isStale, name, stopR
   const view = useSyncExternalStore(helpRuns.subscribe, () => helpRuns.get(outcome));
   // Who may edit here: false for somebody who may only view the room (src/canvas/comments/CommentsHost.tsx).
   const canEdit = useCommentsPanel().write;
-  const run = () => !isStale() && helpRuns.start(outcome, editor.getDiagram(), traffic);
-  const first = useRef(run);
+  /** False: the diagram isn't the ranking's just now, so there's nothing to play. */
+  const run = () => {
+    if (isStale()) return false;
+    helpRuns.start(outcome, editor.getDiagram(), traffic);
+    return true;
+  };
+  const latest = useRef(run);
+  useEffect(() => void (latest.current = run));
+  const [refused, setRefused] = useState(false);
   useEffect(() => {
-    const before = helpRuns.get(outcome);
-    if (!before || before.early === "closed") first.current();
     stopRef.current = () => helpRuns.stop();
     return () => {
       stopRef.current = null;
@@ -170,12 +175,15 @@ export function HelpList({ editor, outcome, traffic, stale, isStale, name, stopR
       helpRuns.stop("closed");
     };
   }, [outcome, stopRef]);
+  // It starts by itself when it's opened, or once an Undo makes the ranking current again.
   useEffect(() => {
-    if (stale) helpRuns.stop("edit");
-  }, [stale]);
+    if (stale) return void helpRuns.stop("edit");
+    const before = helpRuns.get(outcome);
+    if (!before || before.early === "closed") setRefused(!latest.current());
+  }, [outcome, stale]);
   return (
     <HelpListView
-      view={view ?? { running: !stale }}
+      view={view ?? (stale || refused ? { running: false, early: "closed" } : { running: true })}
       stale={stale}
       caller={(id) => name(editor.getDiagram().edges.find((e) => e.id === id)?.from ?? id)}
       onRun={run}

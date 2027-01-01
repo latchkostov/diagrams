@@ -8,9 +8,8 @@ import { whatHelpsCallers, whatHelpsViews } from "../../lab/whatHelpsFixture";
 import type { DiagramFile } from "../../model/types";
 import { edge, node } from "../../test/outages";
 import type { HelpEvents } from "../helpClient";
-import type { OutageOutcome } from "../outagePlan";
+import type { OutageMeasure, OutageOutcome } from "../outagePlan";
 import { HelpList, HelpListView, type HelpListProps, type HelpListViewProps } from "./HelpList";
-import { tryHelp } from "./tryHelp";
 import { WhatHelps } from "./WhatHelps";
 
 const asked = vi.hoisted(() => ({ on: [] as unknown[], stop: vi.fn(), edited: vi.fn() }));
@@ -69,9 +68,9 @@ it("shows every result in the fixed order, the ones that made it worse too, with
   expect(text("runs-retry")).toBe("The two runs: 33% → 20%, and 31% → 15%");
   for (const kind of order) expect(text(`gives-${kind}`)).not.toBe("");
   expect(text("gives-retry")).toContain("the same one can arrive twice");
-  expect(text("on-retry")).toBe("Only on the calls from Checkout");
+  expect(text("left-set-retry")).toBe("Not on the calls from Admin: set already");
   // On all of them, which the row above names.
-  expect(find("checks-help-on-breaker")).toBeNull();
+  expect(find("checks-help-left-set-breaker")).toBeNull();
   expect(text("untried")).toContain("Queue limit: set already");
 });
 
@@ -79,7 +78,7 @@ it("always says apart how many answers were stand-ins", async () => {
   await show("complete");
   expect(text("result-fallback")).toBe("33% → 0%");
   expect(text("stand-ins-fallback")).toBe("240 answers were stand-ins");
-  expect(text("met-0-fallback")).toBe("Expectation met again: Every order is confirmed");
+  expect(text("met-0-fallback")).toBe("Expectation met with this change: Every order is confirmed");
   expect(find("checks-help-stand-ins-retry")).toBeNull();
 });
 
@@ -136,6 +135,7 @@ it("hands the focus on when Stop goes because everything was tried", async () =>
 
 const row = (over: Partial<OutageOutcome> = {}) =>
   ({ node: "db", missing: 33, fallback: [], failed: [], recoveredMs: 0, ...over }) as unknown as OutageOutcome;
+const measured: OutageMeasure = { share: 33, recoveredMs: 0, standIns: 0, expectations: [] };
 const diagram: DiagramFile = {
   format: "diagrams/v2",
   title: "T",
@@ -181,9 +181,9 @@ it("an edit stops it, and only somebody who may edit gets Try it", async () => {
   const change = { kind: "breaker" as const, edits: [{ id: "api-db", props: { caller: { breaker: {} } } }] };
   const on = asked.on[0] as HelpEvents;
   await act(() => {
-    on.step({ kind: "choice", choice: { changes: [change], skipped: [] } });
-    for (const run of [0, 1]) on.step({ kind: "before", run, outcome: row() });
-    for (const run of [0, 1]) on.step({ kind: "after", change: "breaker", run, outcome: row() });
+    on.step({ kind: "choice", choice: { changes: [change], skipped: [] }, watchedMs: 15_000 });
+    for (const run of [0, 1]) on.step({ kind: "before", run, outcome: measured });
+    for (const run of [0, 1]) on.step({ kind: "after", change: "breaker", run, outcome: measured });
   });
   expect(find("checks-help-try-breaker")).toBeNull();
   await act(() => commentsPanel.sync(true, "d", true));
@@ -193,13 +193,38 @@ it("an edit stops it, and only somebody who may edit gets Try it", async () => {
   expect(asked.stop).toHaveBeenCalled();
 });
 
-it("makes one undo step of its own for each change", () => {
-  asked.edited.mockClear();
-  const change = { kind: "fallback" as const, edits: [{ id: "api-db", props: { caller: { fallback: {} } } }] };
-  tryHelp(editor, change);
-  tryHelp(editor, change);
-  const tags = asked.edited.mock.calls.map(([, opts]) => opts.merge);
-  expect(new Set(tags).size).toBe(2);
+it("opened while the ranking is out of date, it starts once an Undo makes that current again", async () => {
+  const p = host({ stale: true, isStale: () => true });
+  await act(() => root.render(<HelpList {...p} />));
+  expect(asked.on).toHaveLength(0);
+  expect(text("status")).toContain("From before your last edit");
+  expect(find("checks-help-stop")).toBeNull();
+  await act(() => root.render(<HelpList {...p} stale={false} isStale={() => false} />));
+  expect(asked.on).toHaveLength(1);
+  expect(text("status")).toBe("Replaying this outage…");
+  await act(async () => at("stop").click());
+  expect(asked.stop).toHaveBeenCalledTimes(1);
+  expect(text("status")).toBe("Stopped before anything was tried.");
+});
+
+it("opened just after an edit, before the ranking knows, it doesn't say it's playing, and can be started", async () => {
+  let edited = true;
+  const p = host({ isStale: () => edited });
+  await act(() => root.render(<HelpList {...p} />));
+  expect(asked.on).toHaveLength(0);
+  expect(at("status").textContent).not.toContain("Replaying");
+  edited = false;
+  await act(async () => at("rest").click());
+  expect(asked.on).toHaveLength(1);
+  expect(text("status")).toBe("Replaying this outage…");
+});
+
+it("says that a share couldn't be measured, and what runs when the simulation has another capacity", async () => {
+  await show("unmeasured");
+  expect(text("result-fallback")).toBe("the share couldn't be measured");
+  expect(at("row-fallback").querySelector(".sr-only")!.textContent).toBe(": the share couldn't be measured");
+  expect(text("stand-ins-fallback")).toBe("240 answers were stand-ins");
+  expect(text("row-replicas")).toContain("Replicas set to 3 (2 run in this simulation)");
 });
 
 it("is offered for a component with a share of the traffic to win back, and for nothing else", async () => {

@@ -1,19 +1,13 @@
 import type { HelpChange, HelpKind, HelpTried } from "../checks/helpPlan";
 import type { HelpView } from "../checks/helpRuns";
-import type { OutageOutcome } from "../checks/outagePlan";
+import type { OutageMeasure } from "../checks/outagePlan";
 
 /** Fixed numbers: each state of What would help?, and each thing a line can say. */
-const o = (missing: number, over: Partial<OutageOutcome> = {}): OutageOutcome => ({
-  node: "orders",
-  missing,
-  lost: 0,
-  deadLettered: 0,
-  refused: 0,
-  waiting: 0,
-  callers: ["checkout"],
-  fallback: [],
+const o = (share: number | null, over: Partial<OutageMeasure> = {}): OutageMeasure => ({
+  share,
   recoveredMs: 0,
-  failed: [],
+  standIns: 0,
+  expectations: [{ id: "confirmed", label: "Every order is confirmed", met: false }],
   ...over,
 });
 const on = (kind: HelpKind, over: Partial<HelpChange> = {}): HelpChange => ({
@@ -26,25 +20,29 @@ const on = (kind: HelpKind, over: Partial<HelpChange> = {}): HelpChange => ({
 });
 export const whatHelpsCallers: Record<string, string> = { "checkout-orders": "Checkout", "admin-orders": "Admin" };
 
-const stood = (requests: number) => ({ fallback: [{ node: "checkout", requests }] });
-const expectation = "Every order is confirmed";
+const met = [{ id: "confirmed", label: "Every order is confirmed", met: true }];
 const all: HelpTried = {
   choice: {
     changes: [
-      on("timeout", { value: 1000 }),
-      on("retry", { repeats: true, some: true, edits: [{ id: "checkout-orders", props: {} }] }),
+      on("timeout", { value: 20 }),
+      on("retry", {
+        repeats: true,
+        edits: [{ id: "checkout-orders", props: {} }],
+        left: [{ why: "set", edges: ["admin-orders"] }],
+      }),
       on("breaker"),
       on("fallback"),
       on("replicas", { edits: [{ id: "orders", props: {} }], value: 3 }),
     ],
     skipped: [{ kind: "queue", why: "set" }],
   },
-  before: [o(33, { failed: [expectation] }), o(31, { failed: [expectation] })],
+  watchedMs: 45_000,
+  before: [o(33.2), o(31.4)],
   after: {
-    timeout: [o(33, { failed: [expectation] }), o(31, { failed: [expectation] })],
-    retry: [o(20, { failed: [expectation] }), o(15, { failed: [expectation] })],
-    breaker: [o(36, { recoveredMs: 5000, failed: [expectation] }), o(35, { recoveredMs: 5500, failed: [expectation] })],
-    fallback: [o(0, stood(240)), o(0, stood(236))],
+    timeout: [o(33.2), o(31.4)],
+    retry: [o(20.1), o(15.3)],
+    breaker: [o(36, { recoveredMs: 5000 }), o(35, { recoveredMs: null })],
+    fallback: [o(0, { standIns: 240, expectations: met }), o(0, { standIns: 236, expectations: met })],
     replicas: [null, null],
   },
 };
@@ -61,7 +59,23 @@ export const whatHelpsViews: Record<string, { title: string; view: HelpView; sta
     title: "Nothing to try",
     view: {
       running: false,
-      tried: { choice: { changes: [], skipped: [{ kind: "retry", why: "model" }] }, before: [], after: {} },
+      tried: {
+        choice: { changes: [], skipped: [{ kind: "retry", why: "model" }] },
+        watchedMs: 15_000,
+        before: [],
+        after: {},
+      },
+    },
+  },
+  unmeasured: {
+    title: "No percentage with a change",
+    view: {
+      running: false,
+      tried: {
+        ...all,
+        choice: { changes: [on("fallback"), on("replicas", { value: 2, setTo: 3 })], skipped: [] },
+        after: { fallback: [o(null, { standIns: 240 }), o(null, { standIns: 236 })], replicas: [o(33.2), o(31.4)] },
+      },
     },
   },
   stale: { title: "Out of date", view: { running: false, tried: all }, stale: true },

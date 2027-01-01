@@ -65,6 +65,9 @@ export interface Account {
   totals: ReadonlyMap<string, Readonly<Record<Field | "lost" | "fallback", number>>>;
 }
 
+/** The seed a simulation is played with here: its own, or the engine's for one that has none. */
+export const seedOf = ({ seed }: Pick<Simulation, "seed">) => seed ?? 1;
+
 /** A run that keeps an account of its messages. Call `read` every SAMPLE_MS, and `account` at the end. */
 export function watch(
   ctx: CheckContext,
@@ -101,7 +104,8 @@ export function watch(
     of.first[origin] ||= of.last[origin];
     return of;
   };
-  const luck = createLuck(simulation.seed ?? 1, {
+  const seed = seedOf(simulation);
+  const luck = createLuck(seed, {
     arrived({ family: { origin } }, node, at, via) {
       if (origin === undefined || startMs === undefined) return;
       const { met } = seenAt(visits, node, origin, at);
@@ -117,6 +121,7 @@ export function watch(
     answered: (node, dots) => refusedThenAnswered.set(node, (refusedThenAnswered.get(node) ?? 0) + dots),
   });
   const run = createSimulationRun(ctx.diagram, simulation, {
+    seed,
     luck,
     onHandled(h) {
       if (h.answers) answering.add(h.node);

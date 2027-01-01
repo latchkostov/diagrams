@@ -1,22 +1,18 @@
 import { expect, it } from "vitest";
 import { helpDifference, pairsOf, runsDiffer, type HelpPair } from "./helpPlan";
-import type { OutageOutcome } from "./outagePlan";
+import type { OutageMeasure } from "./outagePlan";
 
-const o = (missing: number | null, over: Partial<OutageOutcome> = {}): OutageOutcome => ({
-  node: "db",
-  missing,
-  lost: 0,
-  deadLettered: 0,
-  refused: 0,
-  waiting: 0,
-  callers: [],
-  fallback: [],
+const o = (share: number | null, over: Partial<OutageMeasure> = {}): OutageMeasure => ({
+  share,
   recoveredMs: 0,
-  failed: [],
+  standIns: 0,
+  expectations: [],
   ...over,
 });
-const pair = (before: OutageOutcome, after: OutageOutcome): HelpPair => ({ before, after });
-const shares = (...runs: [number, number][]) => helpDifference(runs.map(([a, b]) => pair(o(a), o(b)))).share;
+const nothing = { choice: { changes: [], skipped: [] }, watchedMs: 15_000 };
+const pair = (before: OutageMeasure, after: OutageMeasure): HelpPair => ({ before, after });
+const shares = (...runs: [number | null, number | null][]) =>
+  helpDifference(runs.map(([a, b]) => pair(o(a), o(b)))).share;
 
 it("claims less or more only when both runs move that way by 2 points", () => {
   expect(shares([33, 20], [30, 21])).toBe(-1);
@@ -27,14 +23,23 @@ it("claims less or more only when both runs move that way by 2 points", () => {
   expect(shares([33, 10], [30, 60])).toBe(0);
   expect(shares([33, 31], [30, 28])).toBe(-1);
   expect(shares([33, 31.1], [30, 28])).toBe(0);
+  // By the exact shares: 2% → 0% can be less than 2 points, and 3% → 1% can be 2.
+  expect(shares([1.667, 0], [1.667, 0])).toBe(0);
+  expect(shares([2.6, 0.6], [2.6, 0.6])).toBe(-1);
+  expect(shares([33.1, 31.1], [33.1, 31.1])).toBe(-1);
 });
 
-it("claims nothing without a second run to confirm it, or without a percentage", () => {
-  expect(helpDifference([])).toMatchObject({ share: 0, recovery: 0, standIns: 0 });
-  expect(
-    pairsOf({ choice: { changes: [], skipped: [] }, before: [o(33), o(33)], after: { retry: [o(0)] } }, "retry"),
-  ).toBe(undefined);
-  expect(helpDifference([pair(o(null), o(null)), pair(o(null), o(null))]).share).toBe(0);
+it("claims nothing without a second run to confirm it", () => {
+  expect(helpDifference([])).toMatchObject({ recovery: 0, standIns: 0, met: [], broken: [] });
+  expect(pairsOf({ ...nothing, before: [o(33), o(33)], after: { retry: [o(0)] } }, "retry")).toBe(undefined);
+});
+
+it("a run without a percentage is no measurement of the share, whichever one it is", () => {
+  expect(shares([100, null], [100, null])).toBeNull();
+  expect(shares([null, 50], [null, 50])).toBeNull();
+  expect(shares([100, 0], [100, null])).toBeNull();
+  expect(shares([null, null], [null, null])).toBeNull();
+  expect(runsDiffer([pair(o(100), o(0)), pair(o(100), o(null))])).toBe(false);
 });
 
 it("compares getting back to normal, with never as later than any time", () => {
@@ -48,22 +53,29 @@ it("compares getting back to normal, with never as later than any time", () => {
   expect(back([null, null], [null, 3000])).toBe(0);
 });
 
-it("names an expectation only when both runs agree on it, and counts the first run's stand-ins", () => {
-  const before = (...failed: string[]) => o(50, { failed });
+const saved = (...met: [id: string, met: boolean][]) => ({
+  expectations: met.map(([id, met]) => ({ id, label: "Orders arrive", met })),
+});
+it("names an expectation only when both runs agree on it, by its id", () => {
   const d = helpDifference([
     pair(
-      before("a", "b"),
-      o(0, {
-        failed: ["c", "d"],
-        fallback: [
-          { node: "x", requests: 200 },
-          { node: "y", requests: 40 },
-        ],
-      }),
+      o(50, saved(["a", false], ["b", false], ["c", true], ["d", true], ["e", false])),
+      o(0, saved(["a", true], ["b", true], ["c", false], ["d", false], ["e", false])),
     ),
-    pair(before("a"), o(0, { failed: ["d"], fallback: [{ node: "x", requests: 10 }] })),
+    pair(
+      o(50, saved(["a", false], ["b", true], ["c", true], ["d", true], ["e", false])),
+      o(0, saved(["a", true], ["b", true], ["c", true], ["d", false], ["e", false])),
+    ),
   ]);
-  expect(d).toMatchObject({ met: ["a"], broken: ["d"], standIns: 240 });
+  // All of them have the same words.
+  expect(d.met).toEqual([{ id: "a", label: "Orders arrive" }]);
+  expect(d.broken).toEqual([{ id: "d", label: "Orders arrive" }]);
+});
+
+it("counts the first run's stand-ins", () => {
+  expect(helpDifference([pair(o(50), o(0, { standIns: 240 })), pair(o(50), o(0, { standIns: 10 }))]).standIns).toBe(
+    240,
+  );
 });
 
 it("shows the second run's numbers only when they are 2 points away", () => {
@@ -72,7 +84,6 @@ it("shows the second run's numbers only when they are 2 points away", () => {
 });
 
 it("a run that was too big answers for the change", () => {
-  const choice = { changes: [], skipped: [] };
-  expect(pairsOf({ choice, before: [o(1), o(1)], after: { retry: [null] } }, "retry")).toBeNull();
-  expect(pairsOf({ choice, before: [o(1), o(1)], after: { retry: [o(2), o(3)] } }, "retry")).toHaveLength(2);
+  expect(pairsOf({ ...nothing, before: [o(1), o(1)], after: { retry: [null] } }, "retry")).toBeNull();
+  expect(pairsOf({ ...nothing, before: [o(1), o(1)], after: { retry: [o(2), o(3)] } }, "retry")).toHaveLength(2);
 });

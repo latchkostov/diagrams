@@ -5193,13 +5193,17 @@ const en = {
   // When only something else changed, which the lines below say.
   "whatHelps.sameShare": "about the same",
   "whatHelps.tooBigOne": "too big to play",
-  // The changes, as titles in the list. {seconds}: a number.
-  "whatHelps.timeout": "Timeout of {seconds} s",
+  // In place of "33% → 20%", when one of the runs has no percentage.
+  "whatHelps.noShare": "the share couldn't be measured",
+  // The changes, as titles in the list. {time}: "20 ms", "1.5 s".
+  "whatHelps.timeout": "Timeout of {time}",
   "whatHelps.retry": "Retries with a limit",
   "whatHelps.retryLimit": "A limit on the retries",
   "whatHelps.fallback": "Answers from a fallback",
   "whatHelps.replicas": "One more replica ({count} in all)",
-  "whatHelps.queue": "Limited queue, {seconds} s at most",
+  // {count}: what the diagram is set to. {running}: how many of them the simulation runs, when its capacity isn't × 1.
+  "whatHelps.replicasSet": "Replicas set to {count} ({running} run in this simulation)",
+  "whatHelps.queue": "Limited queue, {time} at most",
   // What each gives up.
   "whatHelps.timeoutGives":
     "Gives up on answers that are only slow. A component that is down refuses calls at once, so here there is little to cut short.",
@@ -5209,19 +5213,19 @@ const en = {
   "whatHelps.retryLimitGives": "Some requests are given up after fewer attempts.",
   "whatHelps.breakerGives": "Turns calls away for a while, also just after the component is back.",
   "whatHelps.fallbackGives": "Callers get a stand-in, such as an old or an empty answer, and not the real one.",
-  "whatHelps.replicasGives": "One more to run and pay for. This outage takes all replicas down together.",
+  "whatHelps.replicasGives": "More to run and pay for. This outage takes all replicas down together.",
   "whatHelps.queueGives": "Turns work away when the queue is full. That matters while the component is up.",
-  // {names}: the components whose calls get the setting, when it isn't all of them.
-  "whatHelps.callsFrom": "Only on the calls from {names}",
+  // {names}: the components whose calls don't get the setting. {reason}: one of those below, as "set already".
+  "whatHelps.left": "Not on the calls from {names}: {reason}",
   // Answers from a fallback while it was down. {before}: how many there were without the change.
   "whatHelps.standIns":
     "{count, plural, one {# answer was a stand-in} other {# answers were stand-ins}}{before, plural, =0 {} other { (# before)}}",
   // {before}, {after}: one of the three below. In a right-to-left language the arrow points left.
   "whatHelps.back": "Back to normal: {before} → {after}",
   "whatHelps.backAtOnce": "at once",
-  "whatHelps.backAfter": "after {seconds} s",
-  "whatHelps.backNot": "not within {seconds} s",
-  "whatHelps.met": "Expectation met again: {label}",
+  "whatHelps.backAfter": "after {time}",
+  "whatHelps.backNot": "not within {time}",
+  "whatHelps.met": "Expectation met with this change: {label}",
   // {first}, {second}: "33% → 20%".
   "whatHelps.runs": "The two runs: {first}, and {second}",
   "whatHelps.try": "Try it",
@@ -5229,7 +5233,9 @@ const en = {
   "whatHelps.tryHint": "Changes the diagram, as one step you can undo",
   // After Try it. {change}: one of the titles above.
   "whatHelps.tried": "Changed: {change}",
-  // Under "Not tried:". {reason}: one of the five below the names.
+  "whatHelps.refused":
+    "Nothing was changed: this room doesn't take the edit. It may be full, or open only for viewing.",
+  // Under "Not tried:". {reason}: one of those below the names.
   "whatHelps.skip": "{setting}: {reason}",
   "whatHelps.nameRetry": "Retries",
   "whatHelps.nameFallback": "Fallback",
@@ -5239,6 +5245,10 @@ const en = {
   "whatHelps.skipModel": "this diagram uses an older simulation model without it",
   "whatHelps.skipUnsafe": "these requests aren't safe to repeat",
   "whatHelps.skipScales": "it adds replicas by itself",
+  // No number of replicas the file can hold runs one more in this simulation.
+  "whatHelps.skipMost": "no room for one more",
+  // Why a call keeps its own, when only a limit on retries is tried.
+  "whatHelps.skipBare": "no retries to limit",
   "whatHelps.about": "How to read this",
   "whatHelps.aboutNotAdvice":
     "These are measurements of this simulation, not advice. The order is always the same, and not a ranking. Whether a change is worth what it gives up is for you to decide.",

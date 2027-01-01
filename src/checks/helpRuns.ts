@@ -54,7 +54,8 @@ export class HelpRuns {
       diagram,
       {
         step: (step) => {
-          if (step.kind === "choice") tried ??= { choice: step.choice, before: [], after: {} };
+          if (step.kind === "choice")
+            tried ??= { choice: step.choice, watchedMs: step.watchedMs, before: [], after: {} };
           else if (tried && step.kind === "before")
             tried = { ...tried, before: put(tried.before, step.run, step.outcome) };
           else if (tried && step.kind === "after")

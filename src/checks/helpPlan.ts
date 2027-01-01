@@ -1,4 +1,5 @@
-import { SWEEP_LIMITS, shownShare, type OutageOutcome } from "./outagePlan";
+import type { DiagramFile } from "../model/types";
+import { SWEEP_LIMITS, type OutageMeasure } from "./outagePlan";
 
 // What would help?, the parts both sides need: the changes there are to try, and how two outages compare. No engine
 // import: the Checks card reads this on the main thread. docs/research/what-would-help.md has the reasons.
@@ -12,18 +13,33 @@ export interface HelpChange {
   kind: HelpKind;
   /** The connections, or the component, and the props each gets. What Try it edits is exactly what was played. */
   edits: { id: string; props: Record<string, unknown> }[];
-  /** The timeout or the longest wait in a queue (ms), or how many replicas there would be. */
+  /** The timeout or the longest wait in a queue (ms), or how many replicas run with it. */
   value?: number;
+  /** The diagram's number of replicas, where the simulation runs another (its Capacity ×). */
+  setTo?: number;
   /** Retries that were there already, and only get a limit. */
   limitOnly?: boolean;
-  /** Only some of the calls into the component: the others have the setting, or can't get it. */
-  some?: boolean;
+  /** The calls into the component that stay as they are, by why. */
+  left?: { why: HelpLeft; edges: string[] }[];
   /** Retries that take for granted that requests are safe to repeat: the diagram doesn't say. */
   repeats?: boolean;
 }
 
-/** Why not: it's on already, the simulation sets its own, the model is too old, unsafe to repeat, or it scales itself. */
-export type HelpSkip = "set" | "simulation" | "model" | "unsafe" | "scales";
+/** The diagram with a change made: what is played, and what Try it makes of it. */
+export function withChange(diagram: DiagramFile, { edits }: Pick<HelpChange, "edits">): DiagramFile {
+  const props = new Map(edits.map((e) => [e.id, e.props]));
+  const changed = <T extends { id: string; props?: Record<string, unknown> }>(item: T): T =>
+    props.has(item.id) ? { ...item, props: { ...item.props, ...props.get(item.id) } } : item;
+  return { ...diagram, nodes: diagram.nodes.map(changed), edges: diagram.edges.map(changed) };
+}
+
+/**
+ * Why not: it's on already, the simulation sets its own, the model is too old, unsafe to repeat, it scales itself, or
+ * no number of replicas the file can hold runs one more.
+ */
+export type HelpSkip = "set" | "simulation" | "model" | "unsafe" | "scales" | "most";
+/** Why a call keeps its own. `bare`: it has no retries, and only a limit on retries is tried. */
+export type HelpLeft = Extract<HelpSkip, "set" | "simulation" | "unsafe"> | "bare";
 
 export interface HelpChoice {
   changes: HelpChange[];
@@ -33,9 +49,11 @@ export interface HelpChoice {
 /** What's measured so far for one outage, by run. */
 export interface HelpTried {
   choice: HelpChoice;
-  before: readonly (OutageOutcome | undefined)[];
+  /** How long each run goes on after the component is back. */
+  watchedMs: number;
+  before: readonly (OutageMeasure | undefined)[];
   /** null: that run got too big to play. */
-  after: Partial<Record<HelpKind, readonly (OutageOutcome | null | undefined)[]>>;
+  after: Partial<Record<HelpKind, readonly (OutageMeasure | null | undefined)[]>>;
 }
 /** A change whose every run has played: compared, or null when it was too big. Undefined: not tried yet. */
 export function pairsOf({ before, after }: HelpTried, kind: HelpKind): HelpPair[] | null | undefined {
@@ -50,56 +68,73 @@ export const HELP_LIMITS = { wallMs: SWEEP_LIMITS.wallMs } as const;
 
 /** The same outage before and after one change, with the same luck. */
 export interface HelpPair {
-  before: OutageOutcome;
-  after: OutageOutcome;
+  before: OutageMeasure;
+  after: OutageMeasure;
 }
 
-/** Percentage points, at least, that both runs must show. */
+/** Percentage points, at least, that both runs must show: of the exact shares, which are rounded only to be shown. */
 export const CLEAR_POINTS = 2;
 /** How much sooner or later, at least, it's back to normal in both runs. */
 export const CLEAR_MS = 1000;
 
 export interface HelpDifference {
-  /** Traffic that didn't arrive: -1 is less of it, 1 more, 0 no clear difference. */
-  share: -1 | 0 | 1;
+  /** Traffic that didn't arrive: -1 is less of it, 1 more, 0 no clear difference. Null: a run has no percentage. */
+  share: -1 | 0 | 1 | null;
   /** Back to normal: -1 is sooner, 1 later. */
   recovery: -1 | 0 | 1;
   /** Saved expectations that only hold with the change, and only without it. */
-  met: string[];
-  broken: string[];
+  met: Expectation[];
+  broken: Expectation[];
   /** Answers that were stand-ins from a fallback, in the first run. */
   standIns: number;
 }
+type Expectation = Pick<OutageMeasure["expectations"][number], "id" | "label">;
 
-const recovery = (o: OutageOutcome) => o.recoveredMs ?? Infinity;
-const standIns = (o: OutageOutcome) => o.fallback.reduce((sum, f) => sum + f.requests, 0);
+const recovery = (o: OutageMeasure) => o.recoveredMs ?? Infinity;
+/** What adding and taking away leaves of two equal numbers. */
+const SAME = 1e-9;
 
 /** -1 or 1 when every run moves that way by at least `least`. Infinity against itself is no difference. */
-function agreed(pairs: readonly HelpPair[], of: (o: OutageOutcome) => number, least: number): -1 | 0 | 1 {
-  const steps = pairs.map(({ before, after }) => (of(before) === of(after) ? 0 : of(after) - of(before)));
+function agreed(pairs: readonly [before: number, after: number][], least: number): -1 | 0 | 1 {
+  const steps = pairs.map(([before, after]) => (before === after ? 0 : after - before));
   if (!steps.length) return 0;
-  return steps.every((step) => step <= -least) ? -1 : steps.every((step) => step >= least) ? 1 : 0;
+  return steps.every((step) => step <= SAME - least) ? -1 : steps.every((step) => step >= least - SAME) ? 1 : 0;
+}
+
+/** Every run's two shares. Null when one of them is missing: no number stands for that, least of all 0. */
+function sharesOf(pairs: readonly HelpPair[]): [before: number, after: number][] | null {
+  const shares = pairs.map(({ before, after }) => [before.share, after.share]);
+  return shares.every((pair): pair is [number, number] => !pair.includes(null)) ? shares : null;
 }
 
 /** What one change did. Nothing is claimed that one of the runs doesn't show. */
 export function helpDifference(pairs: readonly HelpPair[]): HelpDifference {
-  const always = (pick: (pair: HelpPair) => string[]) =>
-    pairs.map(pick).reduce((all, some) => all.filter((label) => some.includes(label)), pairs[0] ? pick(pairs[0]) : []);
-  const only = (a: OutageOutcome, b: OutageOutcome) => [...new Set(a.failed)].filter((l) => !b.failed.includes(l));
+  const shares = sharesOf(pairs);
+  /** The expectations that end as `met` with the change and the other way without it, in every run. By id: two can have the same words. */
+  const turned = (met: boolean): Expectation[] => {
+    const inRun = ({ before, after }: HelpPair) => {
+      const was = new Map(before.expectations.map((e) => [e.id, e.met]));
+      return after.expectations.filter((e) => e.met === met && was.get(e.id) === !met);
+    };
+    const [first = [], ...rest] = pairs.map(inRun);
+    return first
+      .filter(({ id }) => rest.every((run) => run.some((e) => e.id === id)))
+      .map(({ id, label }) => ({ id, label }));
+  };
   return {
-    share: agreed(pairs, shownShare, CLEAR_POINTS),
-    recovery: agreed(pairs, recovery, CLEAR_MS),
-    met: always(({ before, after }) => only(before, after)),
-    broken: always(({ before, after }) => only(after, before)),
-    standIns: pairs[0] ? standIns(pairs[0].after) : 0,
+    share: shares && agreed(shares, CLEAR_POINTS),
+    recovery: agreed(
+      pairs.map(({ before, after }) => [recovery(before), recovery(after)]),
+      CLEAR_MS,
+    ),
+    met: turned(true),
+    broken: turned(false),
+    standIns: pairs[0]?.after.standIns ?? 0,
   };
 }
 
-/** Whether the second run's percentages differ enough from the first's to be named beside them. */
-export const runsDiffer = (pairs: readonly HelpPair[]) =>
-  pairs.some(({ before, after }) =>
-    [
-      [before, pairs[0].before],
-      [after, pairs[0].after],
-    ].some(([a, b]) => Math.abs(shownShare(a) - shownShare(b)) >= CLEAR_POINTS),
-  );
+/** Whether another run's percentages differ enough from the first's to be named beside them. */
+export function runsDiffer(pairs: readonly HelpPair[]): boolean {
+  const shares = sharesOf(pairs);
+  return !!shares?.some((run) => run.some((share, side) => Math.abs(share - shares[0][side]) >= CLEAR_POINTS - SAME));
+}

@@ -16,7 +16,8 @@ The plan, with the rules and their reasons, is in [the research note](../researc
 
 Tried at 1440×900 and 390×800, light and dark, and in Arabic at 390×800, with keyboard and axe in the browser tests.
 
-- Each line named the callers, which the row above already does. Now only a change that is for some of the calls says which.
+- Each line named the callers, which the row above already does. Now a change that isn't for
+  all of the calls says which it leaves out, and why.
 - "33% → 20%" could swap sides in a right-to-left language while the arrow stayed, and read as a change for the worse. It is
   now shown from left to right in every language.
 - **Stop** goes away when everything has been tried. Focus that was on it moves to the sentence that says so.

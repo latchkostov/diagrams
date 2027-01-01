@@ -24,6 +24,8 @@ import {
   targetKey,
   targetsOf,
   type BoundaryMembers,
+  wholeShare,
+  type OutageMeasure,
   type OutageOutcome,
   type OutagePlan,
   type OutageTarget,
@@ -246,9 +248,6 @@ export function* playNormal(
   };
 }
 
-/** A whole percentage, or what there is below 1. */
-const whole = (percent: number) => (percent >= 1 ? Math.round(percent) : percent);
-
 /** Components that aren't taken down: sources and clients are where traffic comes from, and the rest isn't simulated. */
 const sends = (ctx: CheckContext, id: string) => ["source", "none"].includes(ctx.role(id));
 /** Somebody else's service: it doesn't stop because a zone of yours does. */
@@ -314,7 +313,7 @@ export function* playOutage(
   normal: Normal,
   outage: Down,
   outOfTime: () => boolean,
-): Generator<Slice, OutageOutcome | undefined, void> {
+): Generator<Slice, { outcome: OutageOutcome; measure: OutageMeasure } | undefined, void> {
   const endMs = plan.simulation.durationMs!;
   const { node, boundary, connection } = outage;
   const watched = watch(ctx, ends, outageSimulation(plan, outage));
@@ -354,9 +353,11 @@ export function* playOutage(
     ? [ctx.edges.get(node)!.kind === "sync" && usually.answering.has(connection.to) ? connection.from : connection.to]
     : down;
   const onTheWay = by.some((id) => ends.onTheWay(id, usually.answering.has(id)));
-  return {
+  const share = !missing && !onTheWay ? null : missing;
+  const { expectations } = run.state();
+  const outcome: OutageOutcome = {
     ...outage,
-    missing: !missing && !onTheWay ? null : missing && whole(missing),
+    missing: share && wholeShare(share),
     lost: real(extra("lost")),
     deadLettered: real(extra("deadLettered")),
     refused: real(extra("rejected")),
@@ -368,11 +369,17 @@ export function* playOutage(
     fallback: ctx.diagram.nodes.flatMap(({ id }) =>
       worse(id, "fallback") ? [{ node: id, requests: real(more(id, "degraded")) }] : [],
     ),
-    failed: run
-      .state()
-      .expectations.filter((e) => e.status === "fail" && normal.passed.has(e.id))
-      .map((e) => e.label),
+    failed: expectations.filter((e) => e.status === "fail" && normal.passed.has(e.id)).map((e) => e.label),
   };
+  const measure: OutageMeasure = {
+    share,
+    recoveredMs,
+    standIns: real(extra("fallback")),
+    expectations: expectations.flatMap(({ id, label, status }) =>
+      status === "pass" || status === "fail" ? [{ id, label, met: status === "pass" }] : [],
+    ),
+  };
+  return { outcome, measure };
 }
 
 /**
@@ -450,9 +457,9 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
     const targets = only ? [only] : targetsOf(plan).filter((target) => !done.has(targetKey(target)));
     for (const [i, outage] of targets.flatMap(outageOf).entries()) {
       if (i % of !== part) continue;
-      const outcome = yield* playOutage(ctx, ends, plan, normal, outage, outOfTime);
-      if (!outcome) return "time";
-      yield { kind: "outcome", outcome };
+      const played = yield* playOutage(ctx, ends, plan, normal, outage, outOfTime);
+      if (!played) return "time";
+      yield { kind: "outcome", outcome: played.outcome };
     }
     return "complete";
   } catch (error) {

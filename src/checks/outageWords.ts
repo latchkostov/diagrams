@@ -10,6 +10,7 @@ import {
   shownShare,
   SMALL_SHARE,
   targetOf,
+  watchedMs,
   type OutageKind,
   type OutageOutcome,
   type OutagePlan,
@@ -154,7 +155,7 @@ export function outageWords(o: OutageOutcome, name: (id: string) => string): { k
 export function outageRecovery(o: OutageOutcome, plan: Pick<OutagePlan, "simulation" | "startMs">): string {
   if (o.recoveredMs === null)
     return t("whatBreaks.notRecovered", {
-      seconds: seconds((plan.simulation.durationMs ?? 0) - plan.startMs - OUTAGE_MS),
+      seconds: seconds(watchedMs(plan)),
     });
   return o.recoveredMs === 0
     ? t("whatBreaks.recoveredAtOnce")

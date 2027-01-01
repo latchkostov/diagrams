@@ -3,10 +3,11 @@ import type { DiagramFile } from "../model/types";
 import { askHelp, type HelpEvents } from "./helpClient";
 import type { HelpChange, HelpKind } from "./helpPlan";
 import { helpDone, HelpRuns } from "./helpRuns";
-import type { OutageOutcome } from "./outagePlan";
+import type { OutageMeasure, OutageOutcome } from "./outagePlan";
 import type { HelpMessage, HelpRequest } from "./outageWorker";
 
 const row = { node: "db", missing: 33, fallback: [], failed: [], recoveredMs: 0 } as unknown as OutageOutcome;
+const measured: OutageMeasure = { share: 33, recoveredMs: 0, standIns: 0, expectations: [] };
 const changes: HelpChange[] = (["retry", "fallback"] as HelpKind[]).map((kind) => ({ kind, edits: [] }));
 const diagram = { nodes: [], edges: [] } as unknown as DiagramFile;
 
@@ -18,10 +19,11 @@ function runs() {
     asked.push({ on, done, stop });
     return stop;
   });
-  const choice = (at: number) => asked[at].on.step({ kind: "choice", choice: { changes, skipped: [] } });
+  const choice = (at: number) =>
+    asked[at].on.step({ kind: "choice", choice: { changes, skipped: [] }, watchedMs: 45_000 });
   const after = (at: number, change: HelpKind, run: number) =>
-    asked[at].on.step({ kind: "after", change, run, outcome: row });
-  const before = (at: number) => [0, 1].forEach((run) => asked[at].on.step({ kind: "before", run, outcome: row }));
+    asked[at].on.step({ kind: "after", change, run, outcome: measured });
+  const before = (at: number) => [0, 1].forEach((run) => asked[at].on.step({ kind: "before", run, outcome: measured }));
   return { all, asked, choice, after, before };
 }
 

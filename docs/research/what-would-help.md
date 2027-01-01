@@ -12,8 +12,8 @@ In the open row of a component, under **Play this outage**: **What would help?**
 > Answers from a fallback: 33% → 0%. 240 answers were stand-ins.
 > One more replica: no clear difference
 
-(Invented numbers.) Each line also says what the change gives up, and which calls it is on when it isn't all of them. **Try it** makes the change as
-one Undo step. Results that made things worse stay in the list, and the list is never sorted by result: best first would
+(Invented numbers.) Each line also says what the change gives up, and which calls it isn't on, with why. **Try it** makes
+exactly the change that was played, and nothing else, as one Undo step. Results that made things worse stay in the list, and the list is never sorted by result: best first would
 read as a recommendation.
 
 ## Which changes
@@ -27,8 +27,13 @@ itself. The values are the ones the inspector and the checks already suggest.
 | Retries       | calls into it | `RECOMMENDED_RETRY`, always with its budget     | a call has none, or has retries without a limit (then only that)   |
 | Breaker       | calls into it | the engine's defaults                           | a call has none                                                    |
 | Fallback      | calls into it | the engine's defaults                           | a call has none                                                    |
-| Replicas      | the component | one more                                        | it is something you deploy, and nothing else decides the number    |
+| Replicas      | the component | the fewest with which one more runs             | it is something you deploy, and nothing else decides the number    |
 | Limited queue | the component | `recommendedQueue`                              | it is something you deploy, work is pushed to it, and no limit yet |
+
+Settings are read as this simulation plays them: with its own overrides, the method of the endpoint that is called, and the
+number of replicas that run. With a saved simulation's **Capacity ×** of a half, one more replica in the diagram can run none
+more, so the change sets as many as it takes, and its name gives both numbers. Where the file can't hold that many, it isn't
+tried. A queue keeps the order a person chose: only its limits are new.
 
 A change is only offered when the engine plays it: timeouts need the file's revision `p3-w1`, retries, breakers, fallbacks
 and queue limits `p3-w2` (`docs/SIMULATION.md`). A setting that isn't tried is named with the reason: it is set already,
@@ -37,18 +42,21 @@ requests isn't safe, or the component adds replicas by itself. A setting a perso
 
 **Retries.** The preset repeats only refusals when it can't tell whether a request is safe to repeat, and in an outage
 nothing is refused. So for those calls the change also repeats failures, and the line says that it takes for granted that
-they are safe to repeat. Calls known to be unsafe (a POST, or marked so) are left out.
+they are safe to repeat. Calls known to be unsafe (a POST, by the endpoint that is called or else by the request's route, or marked so) are left out.
 
 ## How a difference is decided
 
 - **The same measure as the ranking.** Every outage is compared, message by message, with the unchanged diagram's own run
   with nothing down. So what a change costs while nothing is down counts against it.
 - **Two runs.** The first has the ranking's seed, so "before" is the number in the row. The second has the next seed.
-- **The share** moved when both runs move the same way by at least 2 percentage points.
+  Both take the seed from the sweep, also for a saved simulation that has none.
+- **The share** moved when both runs move the same way by at least 2 percentage points, by the exact shares: they are rounded
+  only to be shown. When one of the four has no percentage, the line says that the share couldn't be measured.
 - **Back to normal** moved when both runs move the same way by at least 1 s. Never back to normal counts as later than any.
-- **A saved expectation** is met again, or newly missed, when both runs say so.
+- **A saved expectation** is met with the change, or newly missed, when both runs say so. It counts also when the run with
+  nothing down misses it already.
 - Otherwise: "no clear difference". If the second run's percentages are 2 points or more from the first's, both are shown.
-- **Stand-ins** are always a line of their own. A fallback counts as an answer, so without that line "33% → 0%" would hide
+- **Stand-ins** are always a line of their own: every answer a fallback gave, also in a caller that had another one. A fallback counts as an answer, so without that line "33% → 0%" would hide
   what people got.
 
 ## Budget

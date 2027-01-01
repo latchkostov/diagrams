@@ -1,14 +1,14 @@
 import "../sim/cache/cacheRuntime";
-import { DEFAULT_SEED } from "../live/storm";
-import type { DiagramFile, Simulation } from "../model/types";
+import type { DiagramFile } from "../model/types";
 import { WorkBudgetError } from "../sim/engine";
 import { arrivalsOf } from "./arrivals";
 import { buildContext, type CheckContext } from "./context";
 import { startWork } from "./evidence";
 import { EVIDENCE_LIMITS } from "./evidenceLimits";
-import { helpChanges, withChange } from "./helpChanges";
-import { HELP_LIMITS, HELP_RUNS, type HelpChoice, type HelpKind } from "./helpPlan";
-import type { OutageOutcome } from "./outagePlan";
+import { helpChanges } from "./helpChanges";
+import { HELP_LIMITS, HELP_RUNS, withChange, type HelpChoice, type HelpKind } from "./helpPlan";
+import { seedOf } from "./outageDamage";
+import { watchedMs, type OutageMeasure } from "./outagePlan";
 import { baseline, playNormal, playOutage, type Normal } from "./outageSweep";
 
 // What would help? (docs/research/what-would-help.md): plays one component's outage again as the diagram is, then with
@@ -29,18 +29,16 @@ export interface HelpOptions {
 }
 
 export type HelpStep =
-  | { kind: "choice"; choice: HelpChoice }
+  /** What there is to try, and for how long each run goes on after the component is back. */
+  | { kind: "choice"; choice: HelpChoice; watchedMs: number }
   /** The outage with nothing changed. */
-  | { kind: "before"; run: number; outcome: OutageOutcome }
+  | { kind: "before"; run: number; outcome: OutageMeasure }
   /** The same with one change; null: that run got too big to play. */
-  | { kind: "after"; run: number; change: HelpKind; outcome: OutageOutcome | null }
+  | { kind: "after"; run: number; change: HelpKind; outcome: OutageMeasure | null }
   | { kind: "slice" };
 
 /** How it ended. `traffic`: no message reaches the component in this run. */
 export type HelpEnd = "complete" | "time" | "tooBig" | "traffic";
-
-/** The first run is the one What breaks first played, so its percentage is the one in the ranking. */
-const seedOf = (simulation: Simulation, run: number) => (simulation.seed ?? DEFAULT_SEED) + run;
 
 /** Pure and deterministic, as the sweep is: the clock only decides how far it gets. */
 export function* playHelp(diagram: DiagramFile, opts: HelpOptions): Generator<HelpStep, HelpEnd, void> {
@@ -52,7 +50,7 @@ export function* playHelp(diagram: DiagramFile, opts: HelpOptions): Generator<He
   const ctx = buildContext(diagram);
   if (startWork(traffic.simulation, ctx) > EVIDENCE_LIMITS.startWork) return "tooBig";
   const choice = helpChanges(ctx, opts.node, traffic.simulation);
-  yield { kind: "choice", choice };
+  yield { kind: "choice", choice, watchedMs: watchedMs(traffic) };
   const done = new Set(opts.done);
   const changes = choice.changes.filter((c) => !done.has(c.kind));
   if (!changes.length) return "complete";
@@ -65,14 +63,15 @@ export function* playHelp(diagram: DiagramFile, opts: HelpOptions): Generator<He
   };
   try {
     for (const run of runs) {
-      const plan = { ...traffic, simulation: { ...traffic.simulation, seed: seedOf(traffic.simulation, run) } };
+      // The first run is the one What breaks first played, so its percentage is the one in the ranking.
+      const plan = { ...traffic, simulation: { ...traffic.simulation, seed: seedOf(traffic.simulation) + run } };
       const normal = yield* playNormal(ctx, ends, plan, [], outOfTime);
       if (!normal) return "time";
       if (!normal.account.visits.has(opts.node)) return "traffic";
       known.set(run, { plan, normal });
-      const outcome = yield* outage(run, ctx);
-      if (!outcome) return "time";
-      yield { kind: "before", run, outcome };
+      const played = yield* outage(run, ctx);
+      if (!played) return "time";
+      yield { kind: "before", run, outcome: played.measure };
     }
   } catch (error) {
     if (error instanceof WorkBudgetError) return "tooBig";
@@ -82,9 +81,9 @@ export function* playHelp(diagram: DiagramFile, opts: HelpOptions): Generator<He
   for (const change of changes) {
     const changed = buildContext(withChange(diagram, change));
     for (const run of runs) {
-      let outcome: OutageOutcome | null | undefined;
+      let outcome: OutageMeasure | null | undefined;
       try {
-        outcome = yield* outage(run, changed);
+        outcome = (yield* outage(run, changed))?.measure;
       } catch (error) {
         // Retries can multiply the messages past what fits: that is about this change, not the others.
         if (!(error instanceof WorkBudgetError)) throw error;

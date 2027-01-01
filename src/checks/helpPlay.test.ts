@@ -1,11 +1,12 @@
 import { expect, it } from "vitest";
-import { applyOps } from "../ai/ops";
 import type { DiagramFile, Simulation } from "../model/types";
 import { autoscalingFixture } from "../lab/autoscalingFixture";
-import { edge, fast, node } from "../test/outages";
+import { edge, fast, node, sweep } from "../test/outages";
+import stampede from "../examples/cache-stampede.json";
 import { buildContext } from "./context";
-import { helpChanges, withChange } from "./helpChanges";
-import { helpDifference, pairsOf, type HelpKind, type HelpTried } from "./helpPlan";
+import { helpChanges } from "./helpChanges";
+import { HELP_KINDS, helpDifference, pairsOf, type HelpKind, type HelpTried } from "./helpPlan";
+import { wholeShare } from "./outagePlan";
 import { playHelp, type HelpEnd, type HelpOptions } from "./helpPlay";
 
 const SIM: Simulation = { id: "own", title: "", traffic: [] };
@@ -35,7 +36,8 @@ const skipped = (d: DiagramFile, sim = SIM) =>
 
 function play(d: DiagramFile, opts: Partial<HelpOptions> = {}) {
   const it = playHelp(d, { node: "stock", wallMs: Infinity, ...opts });
-  const tried = { choice: { changes: [], skipped: [] }, before: [], after: {} } as unknown as {
+  const tried = { choice: { changes: [], skipped: [] }, watchedMs: 0, before: [], after: {} } as unknown as {
+    watchedMs: number;
     choice: HelpTried["choice"];
     before: NonNullable<HelpTried["before"][number]>[];
     after: Partial<Record<HelpKind, NonNullable<HelpTried["before"][number]>[]>>;
@@ -48,7 +50,7 @@ function play(d: DiagramFile, opts: Partial<HelpOptions> = {}) {
       break;
     }
     const step = next.value;
-    if (step.kind === "choice") tried.choice = step.choice;
+    if (step.kind === "choice") Object.assign(tried, { choice: step.choice, watchedMs: step.watchedMs });
     if (step.kind === "before") tried.before[step.run] = step.outcome;
     if (step.kind === "after") (tried.after[step.change] ??= [])[step.run] = step.outcome!;
   }
@@ -78,9 +80,9 @@ it("says when a change is only for some of the calls", () => {
   d.nodes.push(node("admin", "service.node", fast));
   d.edges.push(edge("admin", "stock"));
   const by = Object.fromEntries(choose(d).changes.map((c) => [c.kind, c]));
-  expect(by.breaker).toMatchObject({ some: true, edits: [{ id: "admin-stock" }] });
+  expect(by.breaker).toMatchObject({ edits: [{ id: "admin-stock" }], left: [{ why: "set", edges: ["shop-stock"] }] });
   expect(by.fallback.edits).toHaveLength(2);
-  expect(by.fallback).not.toHaveProperty("some");
+  expect(by.fallback).not.toHaveProperty("left");
 });
 
 it("puts a limit on retries that have none, and changes nothing else about them", () => {
@@ -119,28 +121,14 @@ it("changes a database's calls, but doesn't run one more of a hosted one, and ha
   expect(choose(topic)).toEqual({ changes: [], skipped: [] });
 });
 
-it("plays exactly what Try it makes of the diagram", () => {
-  const d = shop({ deadlineMs: 700 });
-  for (const change of choose(d).changes) {
-    const made = applyOps(
-      d,
-      change.edits.map(({ id, props }) => ({ op: "update", target: id, props })),
-    );
-    expect(made.ok, change.kind).toBe(true);
-    if (!made.ok) continue;
-    const props = (f: DiagramFile) => [...f.nodes, ...f.edges].map((x) => [x.id, x.props ?? {}]);
-    expect(props(made.diagram), change.kind).toEqual(props(withChange(d, change)));
-  }
-});
-
 // Ten requests a second for the ten seconds the stock service is down: 100 of them, each asked once and refused at once.
 // Only a fallback can answer them: a retry waits at most a few hundred milliseconds, and nothing else answers anything.
 it("gets the answer that is known in advance", { timeout: 30_000 }, () => {
   const { before, did, after, end } = play(shop());
   expect(end).toBe("complete");
-  expect(before.map((o) => o.missing)).toEqual([100, 100]);
+  expect(before.map((o) => o.share)).toEqual([100, 100]);
   expect(did("fallback")).toMatchObject({ share: -1, recovery: 0 });
-  expect(after.fallback!.map((o) => o.missing)).toEqual([0, 0]);
+  expect(after.fallback!.map((o) => o.share)).toEqual([0, 0]);
   expect(Math.abs(did("fallback").standIns - 100)).toBeLessThanOrEqual(1);
   for (const kind of ["timeout", "retry", "replicas", "queue"] as const)
     expect(did(kind), kind).toMatchObject({ share: 0, recovery: 0, standIns: 0 });
@@ -154,7 +142,7 @@ it("shows a change that makes it worse: a limit on retries that would have outla
   d.nodes[0].props = { ratePerSec: 40 };
   d.nodes[1].props = { latencyMs: 10, concurrency: 2000 };
   const { before, did } = play(d, { done: ["timeout", "breaker", "fallback", "replicas", "queue"] });
-  expect(before[0].missing).toBeLessThan(10);
+  expect(before[0].share).toBeLessThan(10);
   expect(did("retry").share).toBe(1);
 });
 
@@ -173,4 +161,157 @@ it("goes on with what wasn't tried, and says when nothing reaches the component"
   idle.nodes.push(node("batch", "service.node", fast));
   idle.edges.push(edge("batch", "spare"));
   expect(play(idle, { node: "spare" }).end).toBe("traffic");
+});
+
+const only = (kind: HelpKind) => HELP_KINDS.filter((k) => k !== kind);
+
+it("the first run is the ranking's own, and the second has other luck", { timeout: 30_000 }, () => {
+  const d = stampede as unknown as DiagramFile;
+  const row = sweep(d, { only: { kind: "component", id: "db" } }).by("db");
+  const { before } = play(d, { node: "db", done: only("breaker") });
+  expect([before[0].share === null ? null : wholeShare(before[0].share), before[0].recoveredMs]).toEqual([
+    row.missing,
+    row.recoveredMs,
+  ]);
+  // Only other luck can tell the two apart: the traffic and the diagram are the same.
+  expect(Math.abs(before[0].share! - before[1].share!)).toBeGreaterThan(5);
+});
+
+it("plays a saved simulation without a seed as the ranking does", { timeout: 30_000 }, () => {
+  const d = structuredClone(stampede) as unknown as DiagramFile;
+  const [{ seed: _seed, ...sim }] = d.simulations!;
+  d.simulations = [sim];
+  const row = sweep(d, { simulation: sim.id, only: { kind: "component", id: "db" } }).by("db");
+  const first = (seed?: number) => {
+    const own = { ...d, simulations: [seed === undefined ? sim : { ...sim, seed }] };
+    return play(own, { node: "db", simulation: sim.id, runs: [0], done: only("breaker") }).before[0].share!;
+  };
+  expect(wholeShare(first())).toBe(row.missing);
+  expect(wholeShare(first(7))).not.toBe(row.missing);
+});
+
+it("claims no improvement when the share can't be measured any more", { timeout: 30_000 }, () => {
+  const d = shop();
+  d.edges.push(edge("stock", "shop", "sync", { share: 0.1 }));
+  const { before, after, did } = play(d, { done: only("fallback") });
+  expect(before.map((o) => o.share)).toEqual([100, 100]);
+  expect(after.fallback!.map((o) => o.share)).toEqual([null, null]);
+  expect(did("fallback").share).toBeNull();
+});
+
+it("counts the stand-ins of a caller that answers from another fallback already", { timeout: 30_000 }, () => {
+  const d = shop();
+  d.nodes.push(node("reviews", "service.node", { ...fast, failureRate: 1 }));
+  d.edges.push(edge("shop", "reviews", "sync", { caller: { fallback: {} } }));
+  const { after, did } = play(d, { done: only("fallback") });
+  expect(after.fallback!.map((o) => o.share)).toEqual([0, 0]);
+  expect(Math.abs(did("fallback").standIns - 100)).toBeLessThanOrEqual(1);
+});
+
+it("names an expectation that is met with a change though the normal run misses it too", { timeout: 30_000 }, () => {
+  const d = shop(undefined, { ...fast, failureRate: 0.2 });
+  d.simulations = [
+    {
+      id: "s",
+      title: "S",
+      seed: 7,
+      durationMs: 30_000,
+      traffic: [{ id: "t", node: "shoppers", shape: { kind: "constant", ratePerSec: 10, durationMs: 30_000 } }],
+      expectations: [
+        { id: "served", label: "Orders", metric: { node: "shop", field: "processed" }, op: ">=", value: 290 },
+      ],
+    },
+  ];
+  const { before, did } = play(d, { simulation: "s", done: only("fallback") });
+  expect(before[0].expectations).toEqual([{ id: "served", label: "Orders", met: false }]);
+  expect(did("fallback").met).toEqual([{ id: "served", label: "Orders" }]);
+  // The ranking is about what the outage breaks, so there it isn't one.
+  expect(sweep(d, { simulation: "s" }).by("stock").failed).toEqual([]);
+});
+
+const endpoint = (method: string) => ({
+  ...fast,
+  api: {},
+  endpoints: [{ id: "buy", method, path: "/orders" }],
+});
+const calling = (method: string, route?: string) => {
+  const d = shop(undefined, endpoint(method));
+  d.edges[1].props = { endpointId: "buy", ...(route && { requestRouteId: "r" }) };
+  if (route) d.planning!.requestRoutes = [{ id: "r", address: { method: route, path: "/orders" } }] as never;
+  return d;
+};
+it("takes the method from the endpoint that is called, with or without a request route", () => {
+  expect(skipped(calling("POST")).retry).toBe("unsafe");
+  expect(skipped(calling("POST", "GET")).retry).toBe("unsafe");
+  const safe = choose(calling("GET")).changes.find((c) => c.kind === "retry")!;
+  expect(safe).not.toHaveProperty("repeats");
+  expect(safe.edits[0].props.caller).toMatchObject({ retry: { retryOn: ["throttled", "transient", "timeout"] } });
+  // The simulation's own list of endpoints decides what the id means in its run.
+  const sim = { ...SIM, setup: { props: { stock: { endpoints: endpoint("POST").endpoints } } } } as Simulation;
+  expect(choose(calling("GET"), sim).skipped).toContainEqual({ kind: "retry", why: "unsafe" });
+});
+
+it("adds as many replicas as it takes for one more to run, within what a file can hold", () => {
+  const replicas = (own: number, capacity?: number, over: Record<string, unknown> = {}) => {
+    const sim = { ...SIM, ...(capacity !== undefined && { multipliers: { capacity } }) };
+    const choice = choose(shop(undefined, { ...fast, replicas: own, ...over }), sim);
+    return choice.changes.find((c) => c.kind === "replicas") ?? choice.skipped.find((c) => c.kind === "replicas");
+  };
+  const edits = (n: number) => [{ id: "stock", props: { replicas: n } }];
+  expect(replicas(1)).toEqual({ kind: "replicas", edits: edits(2), value: 2 });
+  // At half the capacity one of two runs, so it takes three for a second one.
+  expect(replicas(1, 0.5)).toEqual({ kind: "replicas", edits: edits(3), value: 2, setTo: 3 });
+  expect(replicas(2, 2)).toEqual({ kind: "replicas", edits: edits(3), value: 6, setTo: 3 });
+  for (let m = 0.1; m < 3; m += 0.1) expect(replicas(3, m), String(m)).toHaveProperty("value");
+  expect(replicas(9_999)).toMatchObject({ value: 10_000 });
+  expect(replicas(10_000)).toEqual({ kind: "replicas", why: "most" });
+  expect(replicas(1, 0)).toEqual({ kind: "replicas", why: "most" });
+});
+
+it("keeps the order a person chose for a queue", () => {
+  const order = (queue?: Record<string, unknown>) =>
+    choose(shop(undefined, { ...fast, ...(queue && { queue }) })).changes.find((c) => c.kind === "queue")!.edits[0]
+      .props.queue;
+  expect(order({ order: "fifo" })).toMatchObject({ order: "fifo", limit: expect.any(Number) });
+  expect(order()).toMatchObject({ order: "lifo" });
+});
+
+it("changes every call, however many, and leaves out only what it says", () => {
+  const d = shop();
+  for (let i = 0; i < 100; i++) {
+    d.nodes.push(node(`c${i}`, "service.node", fast));
+    d.edges.push(edge(`c${i}`, "stock"));
+  }
+  const all = choose(d).changes.find((c) => c.kind === "breaker")!;
+  expect(all.edits).toHaveLength(101);
+  expect(all).not.toHaveProperty("left");
+});
+
+it("retries the simulation sets itself don't keep the other calls from getting some", () => {
+  const retry = { maxAttempts: 5, backoffMs: 50, retryOn: ["transient"] };
+  const d = shop({ retry });
+  d.nodes.push(node("admin", "service.node", fast));
+  d.edges.push(edge("admin", "stock"));
+  const of = (sim?: Simulation) => choose(d, sim).changes.find((c) => c.kind === "retry");
+  expect(of()).toMatchObject({
+    limitOnly: true,
+    edits: [{ id: "shop-stock" }],
+    left: [{ why: "bare", edges: ["admin-stock"] }],
+  });
+  const sim = { ...SIM, setup: { edges: { "shop-stock": { caller: { retry: null } } } } } as unknown as Simulation;
+  expect(of(sim)).toMatchObject({
+    repeats: true,
+    edits: [{ id: "admin-stock" }],
+    left: [{ why: "simulation", edges: ["shop-stock"] }],
+  });
+  expect(of(sim)).not.toHaveProperty("limitOnly");
+});
+
+it("limits a queue by the timeout this simulation plays", () => {
+  const deadline = (deadlineMs: number) =>
+    ({ ...SIM, setup: { edges: { "shop-stock": { caller: { deadlineMs } } } } }) as unknown as Simulation;
+  const wait = (sim: Simulation) =>
+    choose(shop({ deadlineMs: 5000 }), sim).changes.find((c) => c.kind === "queue")!.value!;
+  expect(wait(deadline(100))).toBeLessThan(100);
+  expect(wait(SIM)).toBeGreaterThan(1000);
 });

@@ -1,19 +1,36 @@
-import { t } from "../i18n";
+import { getLocale, t } from "../i18n";
+import { formatDuration } from "../i18n/format";
 import { formatList } from "../i18n/list";
 import { formatNumber } from "../i18n/number";
 import { isolate } from "../live/bidi";
-import { AFTER_MS, SMALL_SHARE, shownShare, type OutageOutcome } from "./outagePlan";
-import { NAMES, percent, seconds } from "./outageWords";
+import { SMALL_SHARE, wholeShare, type OutageMeasure } from "./outagePlan";
+import { NAMES, percent } from "./outageWords";
 import { helpDone, type HelpView } from "./helpRuns";
-import { helpDifference, pairsOf, runsDiffer, type HelpChange, type HelpKind, type HelpSkip } from "./helpPlan";
+import {
+  helpDifference,
+  pairsOf,
+  runsDiffer,
+  type HelpChange,
+  type HelpKind,
+  type HelpLeft,
+  type HelpSkip,
+} from "./helpPlan";
 
 // What would help?, in words. It says what was measured and what each change gives up, never which one to take.
 
+/** "20 ms", "1.5 s": below a second, in milliseconds, as 20 ms isn't 0 s. */
+const time = (ms: number) =>
+  isolate(
+    ms >= 1000 && getLocale() === "en"
+      ? `${formatNumber(ms / 1000, { maximumFractionDigits: 1 })} s`
+      : formatDuration(ms),
+  );
+
 /** A change in a few words, with its value: "Timeout of 1 s". */
-export function helpTitle({ kind, value = 0, limitOnly }: HelpChange): string {
+export function helpTitle({ kind, value = 0, setTo, limitOnly }: HelpChange): string {
   switch (kind) {
     case "timeout":
-      return t("whatHelps.timeout", { seconds: seconds(value) });
+      return t("whatHelps.timeout", { time: time(value) });
     case "retry":
       return limitOnly ? t("whatHelps.retryLimit") : t("whatHelps.retry");
     case "breaker":
@@ -21,9 +38,11 @@ export function helpTitle({ kind, value = 0, limitOnly }: HelpChange): string {
     case "fallback":
       return t("whatHelps.fallback");
     case "replicas":
-      return t("whatHelps.replicas", { count: isolate(formatNumber(value)) });
+      return setTo === undefined
+        ? t("whatHelps.replicas", { count: isolate(formatNumber(value)) })
+        : t("whatHelps.replicasSet", { count: isolate(formatNumber(setTo)), running: isolate(formatNumber(value)) });
     case "queue":
-      return t("whatHelps.queue", { seconds: seconds(value) });
+      return t("whatHelps.queue", { time: time(value) });
   }
 }
 
@@ -49,18 +68,26 @@ function gives({ kind, limitOnly, repeats }: HelpChange): string {
   }
 }
 
-const share = (o: OutageOutcome) =>
-  o.missing === null
+const share = ({ share }: OutageMeasure) =>
+  share === null
     ? t("whatBreaks.shareNone")
-    : o.missing === 0 || shownShare(o)
-      ? percent(o.missing)
+    : share === 0 || share >= SMALL_SHARE
+      ? percent(wholeShare(share))
       : t("whatBreaks.shareSmall", { percent: percent(SMALL_SHARE) });
-const back = ({ recoveredMs }: OutageOutcome) =>
+const back = ({ recoveredMs }: OutageMeasure, watchedMs: number) =>
   recoveredMs === null
-    ? t("whatHelps.backNot", { seconds: seconds(AFTER_MS) })
+    ? t("whatHelps.backNot", { time: time(watchedMs) })
     : recoveredMs === 0
       ? t("whatHelps.backAtOnce")
-      : t("whatHelps.backAfter", { seconds: seconds(recoveredMs) });
+      : t("whatHelps.backAfter", { time: time(recoveredMs) });
+/** "Web, Admin and 4 more": what the callers at these connections are called. */
+function callers(edges: readonly string[], caller: (edge: string) => string): string {
+  const names = [...new Set(edges.map(caller))];
+  return formatList([
+    ...names.slice(0, NAMES).map(isolate),
+    ...(names.length > NAMES ? [t("whatBreaks.callersRest", { count: names.length - NAMES })] : []),
+  ]);
+}
 
 /** Always left to right: in a right-to-left sentence the two percentages would swap sides, and the arrow wouldn't. */
 const change = (before: string, after: string) => isolate(t("whatHelps.change", { before, after }));
@@ -82,22 +109,12 @@ export function helpLine(
 ): HelpLine | undefined {
   const pairs = pairsOf(view, asked.kind);
   if (pairs === undefined) return;
-  const callers = [...new Set(asked.edits.map((e) => caller(e.id)))];
   const notes = [
-    // All of them is the rule, and the row above names the callers.
-    ...(asked.some
-      ? [
-          {
-            key: "on",
-            text: t("whatHelps.callsFrom", {
-              names: formatList([
-                ...callers.slice(0, NAMES).map(isolate),
-                ...(callers.length > NAMES ? [t("whatBreaks.callersRest", { count: callers.length - NAMES })] : []),
-              ]),
-            }),
-          },
-        ]
-      : []),
+    // All of them is the rule, and the row above names the callers: only what was left out is said, and why.
+    ...(asked.left ?? []).map(({ why, edges }) => ({
+      key: `left-${why}`,
+      text: t("whatHelps.left", { names: callers(edges, caller), reason: reason(why) }),
+    })),
     { key: "gives", text: gives(asked) },
   ];
   if (pairs === null) return { result: t("whatHelps.tooBigOne"), spoken: t("whatHelps.tooBigOne"), details: notes };
@@ -105,17 +122,25 @@ export function helpLine(
   const [{ before, after }, second] = pairs;
   const words = { before: share(before), after: share(after) };
   const other = d.recovery || d.met.length || d.broken.length;
-  const same = other ? t("whatHelps.sameShare") : t("whatHelps.noDifference");
+  const same =
+    d.share === null ? t("whatHelps.noShare") : other ? t("whatHelps.sameShare") : t("whatHelps.noDifference");
   return {
     result: d.share ? change(words.before, words.after) : same,
     spoken: d.share ? (d.share < 0 ? t("whatHelps.less", words) : t("whatHelps.more", words)) : same,
     details: [
       ...(d.standIns
-        ? [{ key: "stand-ins", text: t("whatHelps.standIns", { count: d.standIns, before: standInsBefore(before) }) }]
+        ? [{ key: "stand-ins", text: t("whatHelps.standIns", { count: d.standIns, before: before.standIns }) }]
         : []),
-      ...(d.recovery ? [{ key: "back", text: t("whatHelps.back", { before: back(before), after: back(after) }) }] : []),
-      ...d.met.map((label, i) => ({ key: `met-${i}`, text: t("whatHelps.met", { label: isolate(label) }) })),
-      ...d.broken.map((label, i) => ({
+      ...(d.recovery
+        ? [
+            {
+              key: "back",
+              text: t("whatHelps.back", { before: back(before, view.watchedMs), after: back(after, view.watchedMs) }),
+            },
+          ]
+        : []),
+      ...d.met.map(({ label }, i) => ({ key: `met-${i}`, text: t("whatHelps.met", { label: isolate(label) }) })),
+      ...d.broken.map(({ label }, i) => ({
         key: `broken-${i}`,
         text: t("whatBreaks.failedExpectation", { label: isolate(label) }),
       })),
@@ -135,7 +160,6 @@ export function helpLine(
     ],
   };
 }
-const standInsBefore = (o: OutageOutcome) => o.fallback.reduce((sum, f) => sum + f.requests, 0);
 
 /** What a screen reader hears as it goes, and what is left when it ends early. */
 export function helpStatus({ running, tried, early }: HelpView): string {
@@ -171,13 +195,15 @@ const settingName = (kind: HelpKind) =>
     replicas: t("whatHelps.nameReplicas"),
     queue: t("resilience.queueLimit"),
   })[kind];
-const reason = (why: HelpSkip) =>
+const reason = (why: HelpSkip | HelpLeft) =>
   ({
     set: t("whatHelps.skipSet"),
     simulation: t("whatHelps.skipSimulation"),
     model: t("whatHelps.skipModel"),
     unsafe: t("whatHelps.skipUnsafe"),
     scales: t("whatHelps.skipScales"),
+    most: t("whatHelps.skipMost"),
+    bare: t("whatHelps.skipBare"),
   })[why];
 /** "Timeout: set already". */
 export const helpSkipped = ({ kind, why }: { kind: HelpKind; why: HelpSkip }) =>
