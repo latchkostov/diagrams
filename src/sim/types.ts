@@ -663,7 +663,7 @@ export interface MessageLuck {
   /** A copy got to a component, along a connection unless it started there. */
   arrived(who: Lucky, node: string, at: number, via?: string): void;
   /** Something went wrong with it at a component, other than being dropped, which onLoss tells. */
-  hurt(who: Lucky, node: string, what: Hurt, dots: number, at: number): void;
+  hurt(who: Lucky, node: string, what: Hurt, dots: number): void;
   /** What a component's limit had turned away was answered from a caller's fallback after all. */
   answered(who: Lucky, node: string, dots: number): void;
 }

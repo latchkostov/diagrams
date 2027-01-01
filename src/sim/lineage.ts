@@ -3,7 +3,7 @@
 // plain data (no randomness, no clocks of its own), so recording never changes a run and the whole
 // state is captured by engine checkpoints. Semantics: docs/SIMULATION.md, "Message trace".
 
-import type { MessageTrace, MessageTracer, TraceRequest, TraceStep, TraceSummary } from "./types";
+import type { MessageLuck, MessageTrace, MessageTracer, TraceRequest, TraceStep, TraceSummary } from "./types";
 
 /** Steps kept per message family. A longer journey (a retry storm, a feedback cycle) is truncated. */
 export const MAX_STEPS = 600;
@@ -20,6 +20,8 @@ export interface Family {
   root: number;
   /** Which message this is in every run of the same traffic (EngineOptions.luck). */
   origin?: number;
+  /** EngineOptions.luck, where a part of the engine has only the message: an argument for it would stay in every build. */
+  luck?: MessageLuck;
   /** Copies travelling, queued or in process (parked ones included). */
   alive: number;
   /** Copies kept by a broker with no consumers (a dead-letter queue): their journey is over. */

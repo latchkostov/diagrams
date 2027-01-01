@@ -3,7 +3,7 @@ import { removeDue } from "../dueHeap";
 import { fallbackCovers, fallbackDelay } from "../fallback";
 import { recordRetryWindow, type OutcomeKind } from "../retryPolicy";
 import { LUCK } from "../luck";
-import type { MessageLuck, SimEventKind, TraceStep, TraceStepKind } from "../types";
+import type { SimEventKind, TraceStep, TraceStepKind } from "../types";
 import type { Cover } from "../covers";
 import type { Call, Edge, Logical, Message, Node, Work } from "./model";
 
@@ -36,7 +36,6 @@ export function createFallbacks(
   settleAside: (call: Call, edge: Edge, ok: boolean, cause: OutcomeKind) => void,
   log: (kind: SimEventKind, node: Node, message?: Message, detail?: string) => void,
   step: (message: Message, kind: TraceStepKind, node: string, extra?: Partial<TraceStep>) => void,
-  luck?: MessageLuck,
 ) {
   /** The requests a branch started with: one for a fetch its whole cohort shares, else its caller's cohort. */
   function branchBase(call: Call, edge: Edge): number {
@@ -92,7 +91,7 @@ export function createFallbacks(
     for (const { edge, message, cause, dots } of call.refused?.splice(0) ?? [])
       if (completes) {
         count(edge, dots, sizeOf(message));
-        if (LUCK) luck?.hurt(message, edge.from.id, "fallback", dots, time());
+        if (LUCK) message.family.luck?.hurt(message, edge.from.id, "fallback", dots);
         degrade(call, call.branches.get(edge.id)!, sizeOf(message) / branchBase(call, edge));
         report(edge, message, cause);
       } else unanswered(edge, dots, cause);
@@ -139,12 +138,11 @@ export function createFallbacks(
     function answerFallback(call: Call, edge: Edge, cause: OutcomeKind): void {
       const branch = call.branches.get(edge.id)!;
       if (LUCK)
-        luck?.hurt(
+        call.work.message.family.luck?.hurt(
           call.work.message,
           edge.from.id,
           "fallback",
           branch.fallbackDots ?? dotsOf(call.work.message),
-          time(),
         );
       // A reader sharing another caller's fetch made no call here to count, but its caller did answer it.
       if (branch.fallbackDots === undefined) answered(edge, dotsOf(call.work.message));

@@ -1607,7 +1607,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   /** Reclassify a logical attempt (or its refused part) as a local short circuit. */
   function shortCircuited(edge: Edge, branch: LogicalBranch, message: Message): void {
     edge.calls.shortCircuited! += dotsOf(message);
-    if (LUCK) opts.luck?.hurt(message, edge.from.id, "gaveUp", dotsOf(message), time);
+    if (LUCK) opts.luck?.hurt(message, edge.from.id, "gaveUp", dotsOf(message));
     edge.calls.attempts! -= dotsOf(message);
     const bucket = edge.retry!.window.buckets[Math.floor(branch.countedAt! / 1000) % 10];
     if (bucket?.second === Math.floor(branch.countedAt! / 1000)) bucket.attempts -= sizeOf(message);
@@ -1936,7 +1936,6 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       settleAside,
       log,
       step,
-      ...(LUCK ? [opts.luck] : []),
     );
 
   /** A decided attempt's cause; pre-w2 (and w2 without retry policies) records none, only `ok`. */
@@ -2219,7 +2218,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         if (!event.ok && !call.aside?.get(edge!.id)?.waiting) {
           const dots = (event.failedDots = dotsOf(event));
           if (event.timeout) edge!.calls.timedOut += dots;
-          if (LUCK && event.timeout) opts.luck?.hurt(call.work.message, edge!.from.id, "gaveUp", dots, time);
+          if (LUCK && event.timeout) opts.luck?.hurt(call.work.message, edge!.from.id, "gaveUp", dots);
           edge!.calls.failed += dots;
         }
         receive(call, event);
@@ -2754,7 +2753,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     endWork(work, false);
     const units = dotsOf(work.message);
     node.rejected += units;
-    if (LUCK) opts.luck?.hurt(work.message, node.id, "refused", units, time);
+    if (LUCK) opts.luck?.hurt(work.message, node.id, "refused", units);
     node.rejectionReasons[reason] = (node.rejectionReasons[reason] ?? 0) + units;
     log("reject", node, work.message, reason);
     if (handBack(node, work, reason)) return;
@@ -3350,7 +3349,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     const message = work.message;
     const units = dotsOf(message);
     node.rejected += units;
-    if (LUCK) opts.luck?.hurt(message, node.id, "refused", units, time);
+    if (LUCK) opts.luck?.hurt(message, node.id, "refused", units);
     node.rejectionReasons[reason] = (node.rejectionReasons[reason] ?? 0) + units;
     const key = message.request?.id ?? "";
     node.routeRejections[key] = (node.routeRejections[key] ?? 0) + units;
@@ -3395,7 +3394,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       countRoute(route).sent += dotsOf(message);
     }
     inSystem++;
-    if (LUCK && opts.luck) message.family.origin = opts.luck.born(message.family, node.id, type, time, route?.id);
+    if (LUCK && opts.luck) {
+      message.family.luck = opts.luck;
+      message.family.origin = opts.luck.born(message.family, node.id, type, time, route?.id);
+    }
     lineage.born(message.family, type, node.id, route?.id);
     if (injected) log("inject", node, message);
     arrive(node, createWork(message, latency(node, message), undefined, undefined, injected));
@@ -4086,7 +4088,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     deliver,
     drop,
     travel,
-    ...((LUCK ? [opts.luck, getTime] : []) as [luck?: EngineOptions["luck"], time?: () => number]),
+    ...(LUCK ? [opts.luck] : []),
   );
   const [
     initializeFleet,

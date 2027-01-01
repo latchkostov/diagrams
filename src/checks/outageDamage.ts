@@ -127,7 +127,8 @@ export function watch(
       const { met } = seenAt(ways, way, origin, at);
       if (isDown(at)) met[origin] ||= 1;
     },
-    hurt({ family: { origin } }, node, what, dots, at) {
+    hurt({ family: { origin } }, node, what, dots) {
+      const at = run.engine.metrics().time;
       if (origin !== undefined) (hurt[origin] ??= []).push({ at, dots, node, what });
     },
     answered({ family: { origin } }, node, dots) {
