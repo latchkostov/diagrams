@@ -300,5 +300,7 @@ function tail({ diagram, simulation }: RandomTraffic, next: () => number): Rando
     for (const { shape } of simulation.traffic) if (shape.kind === "constant") shape.durationMs *= longer;
     if (simulation.durationMs) simulation.durationMs *= longer;
   }
+  // The saved expectations don't ask about it.
+  if (next() < 0.8) delete simulation.expectations;
   return { diagram, simulation };
 }

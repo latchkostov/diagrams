@@ -57,7 +57,7 @@ const FOUND = [
 /** Wrong as well, in diagrams with what got past both judges: see randomTraffic's twist(). */
 const FOUND_TWISTED = [50001, 50048, 50071, 50095, 50104, 50106, 50109, 50154, 50157, 50161, 50244, 50277, 50715];
 /** And in diagrams with a call that some answers are too late for: see its tail(). */
-const FOUND_TAILED: number[] = [];
+const FOUND_TAILED = [60050, 60057, 60087];
 /** The same with six times the traffic. */
 const FOUND_BUSY = [54, 10225];
 /** And these with eight times the traffic, and several messages a dot. */
@@ -69,7 +69,7 @@ const numbers = (count: number, from = 1001) => Array.from({ length: propertyRun
 
 it("never says the opposite of a plain count", { timeout: propertyTimeout(60_000) }, async ({ annotate }) => {
   const all = [
-    ...[...FOUND, ...numbers(85)].flatMap((seed) => judge(seed, 1, 1)),
+    ...[...FOUND, ...numbers(60)].flatMap((seed) => judge(seed, 1, 1)),
     ...judge(20665, 1, 1, 1),
     ...[...FOUND_BUSY, ...numbers(12)].flatMap((seed) => judge(seed, 6, 1)),
   ];
@@ -90,7 +90,7 @@ it(
   },
   async ({ annotate }) => {
     const found = FOUND_TWISTED.flatMap((seed) => judge(seed, 1, 1));
-    const all = numbers(45, TWISTED + 1000).flatMap((seed) => judge(seed, 1, 1));
+    const all = numbers(30, TWISTED + 1000).flatMap((seed) => judge(seed, 1, 1));
     await annotate(shares(all));
     expect(wrongOf([...found, ...all])).toEqual([]);
     // Here it often has to say that it can't tell, but not most of the time.

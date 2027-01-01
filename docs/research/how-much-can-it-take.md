@@ -108,13 +108,14 @@ broker, or several of these at once; batches planned after a quiet time or beyon
 `p2`. A third kind has a call that some answers are too late for by chance, for a short or a long time. **Not one single run may say the opposite of the plain judge.** "Couldn't tell" is counted too: how often it's said, and how
 often although the plain judge has no doubt. Both have a limit, and the test report shows them.
 
-Against the judge as it was at its fourth review, the second kind finds a wrong verdict in 9 of 298 single runs. With the rules above, no single run was wrong over 3,000 small diagrams of the
-first kind, 3,260 of the second, and 600 with more traffic or coarser dots. In four of them the plain judge itself had been too
-strict about a pile-up, and now leaves those open. It could follow 98 in 100 of the small ones, and has no doubt about two in
-three.
+Against the judge as it was at its fourth review, the second kind finds a wrong verdict in 9 of 298 single runs. Against the one
+at the fifth, the third kind finds three in 150: one of each mistake that review was about. With the rules above, no single run
+was wrong over 1,000 small diagrams of the three kinds. Under the rules before, which were less strict, it was none of 6,800
+of the first two and of those with more traffic or coarser dots; in four of them the plain judge itself had been too strict
+about a pile-up, and now leaves those open. It could follow 96 in 100 of the small ones.
 
-"Couldn't tell" was the answer for 20% of the first kind (12% without those that take something down and have no expectations)
-and for 30% of the second, where it's mostly because something fails by itself.
+"Couldn't tell" was the answer for 23% of the first kind (15% without those that take something down and have no expectations),
+for 34% of the second, and for 38% of the third, mostly because something fails by itself.
 
 Of the built-in examples' 155 workloads with traffic, 12 get no answer at all: nine have a tiny source beside a big one, one a
 small rate limit, and two take something down. Of their single runs, 8 in 100 couldn't be told.

@@ -370,11 +370,11 @@ export function* playLevel(
       });
     }
   const playedMs = overMs;
-  // Which was first is known to a step. Of those in the same one, one that called another only followed it: trouble travels
-  // back to the caller. What is left gave way together.
+  // Which was first is known to a step, but when a pile-up began isn't that sharp. Of those at the same moment, one that
+  // called another only followed it: trouble travels back to the caller. What is left gave way together.
   const earliest = Math.min(...signs.map((s) => s.atMs));
   const brokerIds = new Set(nodes.flatMap((n) => (n.broker ? [n.id] : [])));
-  const same = signs.filter((s) => s.atMs - earliest < 10);
+  const same = signs.filter((s) => s.atMs - earliest < (s.what === "waiting" ? every : 10));
   const firsts = same.filter(
     (s) => !same.some((o) => o.node !== s.node && !brokerIds.has(s.node) && books.dependsOn(s.node).has(o.node)),
   );

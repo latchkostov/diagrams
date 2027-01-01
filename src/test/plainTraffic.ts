@@ -272,7 +272,7 @@ export function plainly(diagram: DiagramFile, simulation: Simulation, says?: str
       );
       if (hidden) wrong.holds = `${hidden[0]} loses ${hidden[1].count} of ${hidden[1].all} one at a time`;
     }
-    if (wrong.fails && !wrong.holds) reading.sure = "holds";
+    if (wrong.fails && !wrong.holds && (!chance || says === "holds")) reading.sure = "holds";
     return reading;
   }
   if (says === "holds" || says === "alone") return reading;
