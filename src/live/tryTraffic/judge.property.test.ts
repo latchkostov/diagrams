@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { validateDiagram } from "../../interop/native";
 import type { DiagramFile, Simulation } from "../../model/types";
 import { propertyRuns } from "../../test/fastCheck";
-import { judge, wrongOf } from "../../test/judgedTraffic";
+import { judge, miscountedOf, wrongOf } from "../../test/judgedTraffic";
 import { plainly, type Claim } from "../../test/plainTraffic";
 import { random } from "../../test/randomSystems";
 import { randomTraffic, TAILED, TWISTED } from "../../test/randomTraffic";
@@ -46,6 +46,13 @@ it("nor where some answers are late by chance", SLOW, () => {
 
 it("nor where a dot is several messages", SLOW, () => {
   expect(wrongOf(FOUND_COARSE.flatMap((seed) => [...judge(seed, 8, 6), ...judge(seed, 8, 2, 1)]))).toEqual([]);
+});
+
+it("never counts more lost than there was, nor another total than was sent", SLOW, () => {
+  // All of these did, where a component gets its messages in several ways.
+  const all = [10, 39, 40, 50001, 50048, 50071].flatMap((seed) => judge(seed, 1, 1));
+  expect(miscountedOf(all)).toEqual([]);
+  expect(all.filter((j) => j.reading.unsure).length).toBeGreaterThan(3);
 });
 
 it("has a plain judge that contradicts the wrong answers of two reviews", () => {

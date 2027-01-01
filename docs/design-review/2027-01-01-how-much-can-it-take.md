@@ -15,8 +15,8 @@ pipeline examples. The Lab has every state (How much can it take?).
   it's about. Where a level held and a higher one didn't, it goes with the details; otherwise it's part of the answer.
 - **It doesn't hide what it saw.** Where a run can't decide but something did go wrong in it, the answer gives the reason first
   and then what went wrong. "Holds at all traffic played" is only said when every setting that was played held.
-- **What fails anyway is said to fail anyway.** When as much is lost with one message at a time, the answer names the component
-  that fails by itself instead of blaming the traffic.
+- **What fails anyway is said to fail anyway.** When as much is lost with one message at a time, the answer says so instead of
+  blaming the traffic. It doesn't say whose fault it is, since that can't always be told.
 - **Numbers that were told apart read apart.** 1.001× isn't called 1×, and there is no "0×". Something seen after the traffic is
   "0.5 s after the traffic ended", not "10.5 s into a 10 s run".
 - **Nothing unfinished reads as finished.** After Stop, or when time ran out, the headline starts with "So far", not with

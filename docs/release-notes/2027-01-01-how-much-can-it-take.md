@@ -12,7 +12,7 @@ gave way first, and that what waited there kept growing.
   hardly shows beside a lot of traffic, an expectation had nothing to measure or is too close to its limit, or too few messages were lost to put it down to
   the traffic. If something did go wrong in such a run, it says what.
 - **What fails anyway isn't the traffic's doing.** An API that always fails, or a deadline that some answers miss by chance,
-  loses as much with one message at a time. It tries that with up to 400, and then says which component fails by itself. It
+  loses as much with one message at a time. It tries that with up to 400, and then says that some are lost anyway. It
   only says that it holds if enough messages were sent to show such a loss.
 - **A simulation that takes something down itself** needs an expectation that says what should still work. Without one, what
   goes wrong may not be the traffic's doing, so all it can say is that everything still got done.

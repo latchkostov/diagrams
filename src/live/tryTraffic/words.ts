@@ -26,7 +26,7 @@ export type NameOf = (id: string) => string;
 /** What is shorter than a tenth of one isn't rounded to it: the engine's steps are 10 ms. */
 const seconds = (ms: number) => isolate(formatNumber(ms / 1000, { maximumFractionDigits: ms < 100 ? 2 : 1 }));
 /** Never rounded up to all of it, and small ones with a decimal. */
-const percent = (share: number) =>
+const percent = (share = 0) =>
   isolate(
     formatNumber(share < 1 ? Math.min(share, 0.999) : 1, {
       style: "percent",
@@ -47,7 +47,7 @@ const firstTogether = (names: string, { atMs, afterMs }: Sign) =>
     : t("tryTraffic.firstTogether", { names, seconds: seconds(atMs) });
 
 /** How one component gave way. */
-function how({ what, count, share = 0, because, failed }: Sign, name: NameOf): string {
+function how({ what, count, share, because, failed }: Sign, name: NameOf): string {
   const others = because?.length ? formatList(because.map((id) => isolate(name(id)))) : undefined;
   switch (what) {
     case "waiting":
@@ -60,7 +60,9 @@ function how({ what, count, share = 0, because, failed }: Sign, name: NameOf): s
         ? t("tryTraffic.lostFor", { percent: percent(share), names: others })
         : t("tryTraffic.lost", { percent: percent(share) });
     case "dead":
-      return t("tryTraffic.dead", { percent: percent(share) });
+      return share === undefined
+        ? t("tryTraffic.deadCount", { count })
+        : t("tryTraffic.dead", { percent: percent(share) });
   }
 }
 
@@ -98,13 +100,14 @@ function doubt(unsure: Unsure, traffic: string, name: NameOf): string {
       return t("tryTraffic.unsure.close", { traffic, label: isolate(unsure.label) });
     case "lost":
     case "anyway": {
-      const { node, count, total } = unsure;
-      const what = { traffic, name: isolate(name(node)), count, total };
-      if (unsure.why === "anyway" && unsure.itself)
-        return t("tryTraffic.unsure.anyway", { ...what, itself: isolate(name(unsure.itself)) });
-      return unsure.why === "lost" && unsure.few
-        ? t("tryTraffic.unsure.lostFew", what)
-        : t("tryTraffic.unsure.lost", what);
+      const { why, node, of } = unsure;
+      const where = { traffic, name: isolate(name(node)) };
+      if (why === "anyway")
+        return of ? t("tryTraffic.unsure.anyway", { ...where, ...of }) : t("tryTraffic.unsure.anywaySome", where);
+      if (!of) return t("tryTraffic.unsure.lostSome", where);
+      return unsure.few
+        ? t("tryTraffic.unsure.lostFew", { ...where, ...of })
+        : t("tryTraffic.unsure.lost", { ...where, ...of });
     }
     case "lucky":
       return t("tryTraffic.unsure.lucky", { traffic, name: isolate(name(unsure.node)) });

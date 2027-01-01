@@ -168,7 +168,7 @@ const alone = new WeakMap<TryPlan, Alone>();
 const PLENTY = 20;
 
 const LOSSES: readonly Loss[] = ["refused", "lost", "dead"];
-const NONE: Alone = [{ counts: new Map(), by: new Map() }];
+const NONE: Alone = [new Map()];
 const NOTHING: Counts = { arrived: 0, refused: 0, lost: 0, dead: 0, gone: 0, sure: 0, blamed: 0, turned: 0 };
 
 /**
@@ -305,7 +305,8 @@ export function* playLevel(
   const judged = (id: string, what: keyof Counts) => {
     const [now, before] = [counts.get(id) ?? NOTHING, base.get(id) ?? NOTHING];
     const count = now[what] - before[what];
-    return { count, share: count / Math.max(now.arrived - before.arrived, count, 1e-9) };
+    // What is lost while traffic is steady may have got there before.
+    return { count, share: count / Math.max(now.arrived - before.arrived, base.size ? count : 0, 1e-9) };
   };
   const enough = ({ count, share }: { count: number; share: number }) => count >= FEW && share > LOST_SHARE;
   let blamed = nodes.filter((n) => enough(judged(n.id, "blamed")));
@@ -316,9 +317,9 @@ export function* playLevel(
   }
   /** Of what gets there when messages are sent one at a time, the share that is lost: what it may really be, at worst. */
   const usually = (id: string, what: "blamed" | "gone") => {
-    const each = (usual ?? NONE).map(({ counts, by }) => {
+    const each = (usual ?? NONE).map((counts) => {
       const { [what]: lost, arrived } = counts.get(id) ?? NOTHING;
-      return { lost, arrived, by: by.get(id), ...shareRange(lost, arrived) };
+      return { lost, arrived, ...shareRange(lost, arrived) };
     });
     return each.reduce((most, one) => (one.high > most.high ? one : most));
   };
@@ -355,7 +356,7 @@ export function* playLevel(
       ...(brief && { brief }),
     });
   }
-  for (const { id, brief } of nodes)
+  for (const { id, broker, inMessages, brief } of nodes)
     for (const what of causes.has(id) ? LOSSES : []) {
       const lost = judged(id, what);
       const atMs = pressure.since(what, id);
@@ -367,7 +368,7 @@ export function* playLevel(
         what,
         atMs,
         count: Math.round(lost.count * scale),
-        share: lost.share,
+        ...((!broker || inMessages) && { share: lost.share }),
         ...(what === "lost" && worst && failed(worst) && { because: [worst.to] }),
         ...(what === "lost" &&
           (engine.timeoutLosses(callIds)[id] ?? 0) < counts.get(id)!.lost / 2 && { failed: true as const }),
@@ -419,18 +420,9 @@ export function* playLevel(
       if (outage) return { why: "outage" };
       const [node, { gone, arrived }] = most;
       const real = { count: Math.max(1, Math.round(gone * scale)), total: Math.round(arrived * scale) };
-      // Only where some were lost one at a time too, something is said to fail by itself.
-      const { lost, by } = usually(node, "gone");
-      if (lost > 1e-6) {
-        const [first] = [...(by ?? [])].sort(([, a], [, b]) => b - a);
-        return { why: "anyway", node, ...real, ...(first && { itself: first[0] }) };
-      }
-      return {
-        why: "lost",
-        node,
-        ...real,
-        ...((gone < FEW || gone <= LOST_SHARE * arrived) && { few: true as const }),
-      };
+      const lost = { node, ...(nodes.find((n) => n.id === node)!.inMessages && { of: real }) };
+      if (usually(node, "gone").lost > 1e-6) return { why: "anyway", ...lost };
+      return { why: "lost", ...lost, ...((gone < FEW || gone <= LOST_SHARE * arrived) && { few: true as const }) };
     }
     const spared = nodes.find(({ id }) => engine.fallbackCalls(id) > 1e-6);
     if (spared) return { why: "fallback", node: spared.id };

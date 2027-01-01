@@ -5,7 +5,7 @@ import { cacheEnabled } from "../../model/caching";
 import { revisionAtLeast } from "../../model/revisions";
 import { resolveNodeProps } from "../../sim/defaults";
 import { brokerRole, compileTopology } from "../../sim/topology";
-import type { EdgeSimState, SimEngine, SimSnapshot } from "../../sim/types";
+import type { EdgeSimState, SimEngine } from "../../sim/types";
 import { stencilRole } from "../../stencils/roles";
 
 // What became of the messages in one run, for Try it in the simulation. Who answers for a message decides what is known:
@@ -85,6 +85,11 @@ export function createBooks(diagram: DiagramFile, { setup }: Simulation, put: Re
         caches: cacheEnabled(diagram.planning, n.stencil, role, { ...n.props, ...setup?.props?.[n.id] }.cache),
         brief: role === "processor" && props.latencyMs > 0 && props.latencyMs < BRIEF_MS,
         into,
+        /**
+         * Whether what is lost there counts messages, as what arrives does. Behind a topic each group of readers loses its
+         * own copies, and what is tried again can fail more than once.
+         */
+        inMessages: brokerRole(role) ? (topology.groups.get(n.id)?.length ?? 0) < 2 : kinds === 1 && given,
         gets: kinds > 1 ? "mixed" : given ? "given" : called ? "called" : "read",
       } as const,
     ];
@@ -175,55 +180,6 @@ export function createBooks(diagram: DiagramFile, { setup }: Simulation, put: Re
       }
     return found;
   };
-  /**
-   * Which steps surely made one message get lost, going by what changed while it was the only one: what a step failed or
-   * turned away itself, or gave up waiting for. None where it may have been another.
-   */
-  const culprits = (lost: string, was: SimSnapshot, now: SimSnapshot) => {
-    const found = new Set<string>();
-    const seen = new Set<string>();
-    const call = (edge: string) => {
-      const of = ({ edges }: SimSnapshot) => {
-        const e = edges[edge];
-        return [
-          failedCalls(e) - (e?.calls?.fallback ?? 0),
-          e?.calls?.timedOut ?? 0,
-          e?.calls?.failed ?? 0,
-          e?.calls?.shortCircuited ?? 0,
-        ];
-      };
-      const before = of(was);
-      const [vain, late, failed, cancelled] = of(now).map((n, i) => n - before[i]);
-      // Every attempt may have ended in its own way.
-      return { vain, late: vain - (failed - late), answered: vain - late - cancelled };
-    };
-    const failures = (id: string) => {
-      const of = (n?: SimSnapshot["nodes"][string]) => (n ? (n.rejected ?? 0) + Math.max(n.dropped, n.failed) : 0);
-      return of(now.nodes[id]) - of(was.nodes[id]);
-    };
-    const visit = (id: string) => {
-      if (seen.has(id)) return;
-      seen.add(id);
-      if (brokerRole(roles.get(id)!)) {
-        const readers = new Set(
-          topology.edges.filter((e) => e.from === id && !e.dlq && failures(e.to) > 1e-6).map((e) => e.to),
-        );
-        if (!readers.size) found.add(id);
-        else if (readers.size === 1) visit([...readers][0]);
-        return;
-      }
-      let own = failures(id);
-      for (const e of waits ? calls.filter((c) => c.from === id) : []) {
-        const { vain, late, answered } = call(e.id);
-        own -= vain;
-        if (late > 1e-6) found.add(id);
-        if (answered > 1e-6) visit(e.to);
-      }
-      if (own > 1e-6) found.add(id);
-    };
-    visit(lost);
-    return found;
-  };
-  return { engine, topology, nodes, calls, callIds, read, underWay, behind, dependsOn, culprits };
+  return { engine, topology, nodes, calls, callIds, read, underWay, behind, dependsOn };
 }
 export type Books = ReturnType<typeof createBooks>;

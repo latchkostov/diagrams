@@ -791,7 +791,7 @@ it("says that too few were lost to tell, and not that it held", () => {
   const d = diagram([source("in"), worker("api", 1, 100, { queue: { limit: 2 } })], [["in", "api"]]);
   const five = saved([["in", { kind: "burst", count: 5 }]], { durationMs: 5000 });
   const reading = playOnce(d, five);
-  expect(reading).toMatchObject({ signs: [], unsure: { why: "lost", node: "api", count: 2, total: 5 } });
+  expect(reading).toMatchObject({ signs: [], unsure: { why: "lost", node: "api", of: { count: 2, total: 5 } } });
   const plan = planTry(d, five, false)!;
   const view = { status: "done" as const, plan, played: new Map([[plan.start, [reading, reading]]]) };
   const words = tryWords(
@@ -891,7 +891,7 @@ it.each([
     revision,
   );
   const sim = saved([["in", { kind: "burst", count: 20 }]], { durationMs: 10_000 });
-  expect(playOnce(d, sim)).toMatchObject({ unsure: { why: "lost", node: "api", count: 19 } });
+  expect(playOnce(d, sim)).toMatchObject({ unsure: { why: "lost", node: "api" } });
   expect(search(d, sim)).toMatchObject({ holds: undefined });
 });
 
@@ -905,27 +905,32 @@ it("wants all of it done, whichever way it got there", () => {
     [both, saved([["push", constant(2, 10_000)]], { durationMs: 10_000 })],
   ];
   for (const [d, sim] of sims) {
-    expect(playOnce(d, sim)).toMatchObject({ signs: [], unsure: { why: "anyway", node: "api", itself: "api" } });
+    expect(playOnce(d, sim)).toMatchObject({ signs: [], unsure: { why: "anyway", node: "api" } });
     expect(search(d, sim)).toMatchObject({ holds: undefined, fails: undefined });
   }
 });
+
+/** What the answer says, in the words on the screen. */
+const says = (d: DiagramFile, sim: Simulation) =>
+  tryWords(
+    { status: "done", ...search(d, sim) },
+    (id) => id,
+    () => false,
+    undefined,
+  )
+    .lines.join(" ")
+    .replace(/[\u2066-\u2069]/g, "");
 
 it.each<[string, DiagramNode, Props?]>([
   ["an API that always fails", outside({ errorRate: 1 })],
   ["a deadline that is shorter than the work", worker("api", 50, 500), { caller: { deadlineMs: 300 } }],
 ])("doesn't blame the traffic for %s", (_, api, props) => {
   const d = diagram([source("in"), api], [["in", "api", props]], true);
-  const found = search(d, saved([["in", constant(2, 10_000)]], { durationMs: 10_000 }));
+  const sim = saved([["in", constant(2, 10_000)]], { durationMs: 10_000 });
+  const found = search(d, sim);
   expect(found).toMatchObject({ holds: undefined, fails: undefined });
   for (const level of found.played.values()) expect(level[0]).toMatchObject({ signs: [], unsure: { why: "anyway" } });
-  expect(
-    tryWords(
-      { status: "done", ...found },
-      (id) => id,
-      () => false,
-      undefined,
-    ).lines.join(" "),
-  ).toMatch(/fails some messages by itself, with any traffic/);
+  expect(says(d, sim)).toContain("lost 200 of 200 messages. Some are lost even when they're sent one at a time");
 });
 
 it("tries one at a time with the kind of message that is sent", () => {
@@ -1038,7 +1043,7 @@ it("doesn't take ordinary variation for too much traffic, nor its absence in a f
   const found = search(late(), sim);
   expect(found).toMatchObject({ holds: undefined, fails: undefined });
   const why = (traffic: number) => found.level(traffic).map((r) => r?.unsure);
-  for (const traffic of [1, 10]) expect(why(traffic)[0]).toMatchObject({ why: "anyway", node: "in", itself: "in" });
+  for (const traffic of [1, 10]) expect(why(traffic)[0]).toMatchObject({ why: "anyway", node: "in" });
   // Twenty messages: none may be late.
   const few = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => playOnce(late(), { ...sim, seed, multipliers: { traffic: 0.1 } }));
   for (const { signs, unsure } of few) {
@@ -1150,7 +1155,7 @@ it("rounds no number to what it isn't", () => {
   expect(says({}, { scale: 2.2 })).toContain("up to 3 messages");
 });
 
-it("says that something fails by itself only when it does, and looks lower when it's just not clear", () => {
+it("says that some are lost anyway only when they are, and looks lower when it's just not clear", () => {
   // Ten at a time in 100 ms, and room for ten more: 100/s and no more.
   const d = (more: Props = {}) =>
     diagram(
@@ -1168,7 +1173,7 @@ it("says that something fails by itself only when it does, and looks lower when 
   }
   // And when it fails one in twenty as well, that is said of it.
   const failing = playOnce(d({ failureRate: 0.05 }), { ...sim, multipliers: { traffic: 0.5 } });
-  expect(failing.unsure).toMatchObject({ why: "anyway", node: "in", itself: "api" });
+  expect(failing.unsure).toMatchObject({ why: "anyway", node: "in" });
 });
 
 it("doesn't take a cache that is empty by the next request for too much traffic", () => {
@@ -1232,59 +1237,57 @@ it("says that nothing is sent when all of it is due after the end", () => {
   expect(little.level(10)[0]!.unsure).toBeUndefined();
 });
 
-it("names only the step that lost some one at a time, and none where that isn't sure", () => {
-  const two = (fast: Props, slow: Props = {}) => {
+it("says that some are lost one at a time too, and not whose fault that is", () => {
+  // Fast fails one in twenty. Slow takes 500 ms, and is waited for or answered for.
+  const slow = ["api", "slow", { caller: { deadlineMs: 2000, fallback: { latencyMs: 5 } } }] as [string, string, Props];
+  const fast = ["api", "fast"] as [string, string];
+  const sim = saved([["in", constant(20, 10_000)]], { seed: 86291, durationMs: 10_000 });
+  for (const calls of [
+    [slow, fast],
+    [fast, slow],
+  ]) {
     const d = diagram(
-      [source("in"), worker("api", 50, 10), worker("fast", 100, 20, fast), worker("slow", 100, 500)],
-      [
-        ["in", "api", { travelMs: 10 }],
-        ["api", "fast", { travelMs: 10 }],
-        ["api", "slow", { travelMs: 10, caller: { deadlineMs: 150, ...slow } }],
-      ],
+      [source("in"), worker("api", 50, 10), worker("fast", 100, 20, { failureRate: 0.05 }), worker("slow", 100, 500)],
+      [["in", "api"], ...calls],
       true,
     );
-    return from(d, "p4-w4");
-  };
-  const sim = saved([["in", constant(2, 10_000)]], { seed: 86291, durationMs: 10_000 });
-  // The API waits only 150 ms for an answer that takes 500. What could fail one in 10,000 never did.
-  expect(playOnce(two({ failureRate: 0.0001 }), sim).unsure).toMatchObject({
-    why: "anyway",
-    node: "in",
-    itself: "api",
-  });
-  // Nor does one that fails now and then lose the most.
-  expect(playOnce(two({ failureRate: 0.05 }), sim).unsure).toMatchObject({ itself: "api" });
-  // Where the slow one isn't late, it does.
-  expect(playOnce(two({ failureRate: 0.3 }, { deadlineMs: 2000 }), sim).unsure).toMatchObject({ itself: "fast" });
+    const { unsure } = playOnce(from(d, "p4-w4"), sim);
+    expect(unsure).toEqual({ why: "anyway", node: "in", of: { count: expect.any(Number), total: 200 } });
+    const lines = says(from(d, "p4-w4"), saved([["in", constant(2, 10_000)]], { seed: 86291, durationMs: 10_000 }));
+    expect(lines).toMatch(/in lost \d+ of [\d,]+ messages\. Some are lost even when they're sent one at a time/);
+    expect(lines).not.toMatch(/api|fast|slow/);
+  }
+});
 
-  // Two groups fail all they read. Which of them had the queue give up a message isn't known.
-  const groups = from(
-    diagram(
-      [
-        source("in"),
-        node("bus", "azure.service-bus.topic"),
-        ...["a", "b"].map((id) => worker(id, 9, 10, { failureRate: 1 })),
-      ],
-      [
-        ["in", "bus"],
-        ["bus", "a", { group: "a" }],
-        ["bus", "b", { group: "b" }],
-      ],
-    ),
-    "p4-w4",
-  );
-  const { unsure } = playOnce(groups, sim);
-  expect(unsure).toMatchObject({ why: "anyway", node: "bus" });
-  expect(unsure).not.toHaveProperty("itself");
-  const found = search(groups, sim);
-  const { lines } = tryWords(
-    { status: "done", ...found },
-    (id) => id,
-    () => false,
-    undefined,
-  );
-  expect(lines.join(" ")).toMatch(/lost/);
-  expect(lines.join(" ")).not.toMatch(/by itself/);
+it("counts no more lost than there were, where several groups read the same messages", () => {
+  const topic = (...rates: number[]) =>
+    from(
+      diagram(
+        [
+          source("in"),
+          node("bus", "azure.service-bus.topic"),
+          ...rates.map((failureRate, i) => worker(`r${i}`, 9, 10, { failureRate })),
+        ],
+        [["in", "bus"], ...rates.map((_, i): [string, string, Props] => ["bus", `r${i}`, { group: `g${i}` }])],
+      ),
+      "p4-w4",
+    );
+  const sim = saved([["in", constant(20, 10_000)]], { durationMs: 10_000 });
+  // One group: each message is lost once.
+  expect(playOnce(topic(1), sim).unsure).toEqual({ why: "anyway", node: "bus", of: { count: 200, total: 200 } });
+  // Two that fail everything lose each message twice.
+  expect(playOnce(topic(1, 1), sim).unsure).toEqual({ why: "anyway", node: "bus" });
+  expect(says(topic(1, 1), sim)).toContain("some messages failed at bus. Some do even when they're sent one at a time");
+
+  // Both take too long to keep up with a limit that turns most away: 400 deliveries of 200 messages, and no share.
+  const limited = topic(0, 0);
+  for (const n of limited.nodes)
+    if (n.id.startsWith("r"))
+      Object.assign(n, { stencil: "generic.external-api", props: { latencyMs: 50, api: perMinute(10) } });
+  const [sign] = playOnce(limited, sim).signs.filter((s) => s.what === "dead");
+  expect(sign).toMatchObject({ node: "bus" });
+  expect(sign.count).toBeGreaterThan(200);
+  expect(sign.share).toBeUndefined();
 });
 
 it("takes only what a limit turned away for proof, not what a breaker then cancelled", () => {
@@ -1301,7 +1304,7 @@ it("takes only what a limit turned away for proof, not what a breaker then cance
   });
   // Two of 614 are turned away, and the breaker cancels twelve: over 1%, but that isn't a full queue's doing.
   const few = playOnce(from(d, "p4-w4"), sim(14));
-  expect(few).toMatchObject({ signs: [], unsure: { why: "lost", node: "in", count: 14, total: 614 } });
+  expect(few).toMatchObject({ signs: [], unsure: { why: "lost", node: "in", of: { count: 14, total: 614 } } });
   // Eight turned away are proof, whatever the breaker does.
   const many = playOnce(from(d, "p4-w4"), sim(20));
   expect(many.signs).toMatchObject([

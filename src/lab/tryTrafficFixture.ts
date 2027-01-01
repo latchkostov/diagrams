@@ -187,11 +187,11 @@ export const tryTrafficStates: Record<string, TryTrafficState> = {
   },
   lost: {
     title: "A few were lost",
-    view: unsure({ why: "lost", node: "payments", count: 2, total: 5, few: true }),
+    view: unsure({ why: "lost", node: "payments", of: { count: 2, total: 5 }, few: true }),
   },
   anyway: {
     title: "Something fails at any traffic",
-    view: unsure({ why: "anyway", node: "payments", count: 14, total: 1200, itself: "orders" }),
+    view: unsure({ why: "anyway", node: "payments", of: { count: 14, total: 1200 } }),
   },
   fallback: {
     title: "Answered with a fallback",

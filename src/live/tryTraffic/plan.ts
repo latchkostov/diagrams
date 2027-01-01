@@ -40,10 +40,13 @@ export type Unsure =
   | { why: "unmeasured"; label: string }
   /** One so close to its limit that the size of the dots decides it. */
   | { why: "close"; label: string }
-  /** Some were lost there, but it isn't plain that it was too much traffic. `few`: because it's only so few. */
-  | { why: "lost"; node: string; count: number; total: number; few?: true }
-  /** Some were, and some are when they are sent one at a time too. `itself`: the step that lost most of those, if that's sure. */
-  | { why: "anyway"; node: string; count: number; total: number; itself?: string }
+  /**
+   * Some were lost there, but it isn't plain that it was too much traffic. `few`: because it's only so few. `of`: how many,
+   * of how many messages, where that's known.
+   */
+  | { why: "lost"; node: string; of?: { count: number; total: number }; few?: true }
+  /** Some were, and some are when they are sent one at a time too. */
+  | { why: "anyway"; node: string; of?: { count: number; total: number } }
   /** Nothing was lost, but some of what gets there is at any traffic, and too little was played to show it. */
   | { why: "lucky"; node: string }
   /** Nothing was lost, but some were answered with a fallback there. */
@@ -67,7 +70,10 @@ export interface Sign {
   atMs: number;
   /** Real messages: waiting at the end, or lost or turned away. */
   count: number;
-  /** Of what reached it meanwhile, unfinished work included, 0 to 1. Not for waiting. */
+  /**
+   * Of what reached it meanwhile, unfinished work included, 0 to 1. Not for waiting, nor for what several groups of readers
+   * lost of the same messages.
+   */
   share?: number;
   /** For a queue, the readers that don't keep up; for a caller, the one it mostly waited for, or that failed it. */
   because?: string[];

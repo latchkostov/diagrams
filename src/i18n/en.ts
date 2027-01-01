@@ -8923,7 +8923,12 @@ const en = {
   "tryTraffic.unsure.lost":
     "At {traffic}, {name} lost {count, number} of {total, number} messages. That doesn't prove that there was too much traffic, but it isn't holding either.",
   "tryTraffic.unsure.anyway":
-    "At {traffic}, {name} lost {count, number} of {total, number} messages. {itself} fails some messages by itself, with any traffic, so that may not be the traffic's doing.",
+    "At {traffic}, {name} lost {count, number} of {total, number} messages. Some are lost even when they're sent one at a time, so that may not be the traffic's doing.",
+  // The same two, where it isn't known how many messages: one can fail more than once.
+  "tryTraffic.unsure.lostSome":
+    "At {traffic}, some messages failed at {name}. That doesn't prove that there was too much traffic, but it isn't holding either.",
+  "tryTraffic.unsure.anywaySome":
+    "At {traffic}, some messages failed at {name}. Some do even when they're sent one at a time, so that may not be the traffic's doing.",
   "tryTraffic.unsure.lucky":
     "At {traffic}, nothing was lost, but {name} loses some messages at any traffic, and too few were sent to show it.",
   // A fallback is the answer that a caller gives when its own call failed.
@@ -8957,6 +8962,8 @@ const en = {
     "It gave up on {percent} of its work, because answers came too late. It mostly waited for {names}.",
   "tryTraffic.failed": "It gave up on {percent} of its work, because its calls to {names} failed.",
   "tryTraffic.dead": "{percent} of its messages ran out of deliveries.",
+  // A topic, which delivers each message to several groups of readers.
+  "tryTraffic.deadCount": "It gave up on {count, number} deliveries to its readers.",
   // After tryTraffic.waiting. {names} take work from a queue.
   "tryTraffic.readers": "Not keeping up: {names}.",
   "tryTraffic.waitsFor": "It mostly waited for {names}.",

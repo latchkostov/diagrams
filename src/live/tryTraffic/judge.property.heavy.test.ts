@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { propertyRuns, propertyTimeout } from "../../test/fastCheck";
-import { judge, overlooked, share, shares, unclear, wrongOf } from "../../test/judgedTraffic";
+import { judge, miscountedOf, overlooked, share, shares, unclear, wrongOf } from "../../test/judgedTraffic";
 import { TAILED, TWISTED } from "../../test/randomTraffic";
 
 // The judge of Try it in the simulation against a plain one (src/test/judgedTraffic.ts), over many random diagrams: the
@@ -18,7 +18,7 @@ it("never says the opposite of a plain count", { timeout: propertyTimeout(60_000
     ...numbers(12).flatMap((seed) => judge(seed, 6, 1)),
   ];
   await annotate(shares(all));
-  expect(wrongOf(all)).toEqual([]);
+  expect([...wrongOf(all), ...miscountedOf(all)]).toEqual([]);
   // It has to say something, too, and the plain one has to have followed it. An outage's own damage can't be told apart.
   expect(share(all, (j) => j.plain)).toBeGreaterThan(0.85);
   for (const says of ["holds", "fails"]) expect(share(all, (j) => j.says === says)).toBeGreaterThan(0.25);
@@ -35,7 +35,7 @@ it(
   async ({ annotate }) => {
     const all = numbers(30, TWISTED + 1000).flatMap((seed) => judge(seed, 1, 1));
     await annotate(shares(all));
-    expect(wrongOf(all)).toEqual([]);
+    expect([...wrongOf(all), ...miscountedOf(all)]).toEqual([]);
     // Here it often has to say that it can't tell, but not most of the time.
     const usual = all.filter((j) => !j.outage);
     expect(share(usual, unclear), shares(usual)).toBeLessThan(0.4);
@@ -46,12 +46,12 @@ it(
 it("nor where some answers are late by chance", { timeout: propertyTimeout(60_000) }, async ({ annotate }) => {
   const all = numbers(10, TAILED + 1000).flatMap((seed) => judge(seed, 1, 1));
   await annotate(shares(all));
-  expect(wrongOf(all)).toEqual([]);
+  expect([...wrongOf(all), ...miscountedOf(all)]).toEqual([]);
 });
 
 it("nor where a dot is several messages", { timeout: propertyTimeout(60_000) }, async ({ annotate }) => {
   const all = FOLLOWED.flatMap((seed) => [...judge(seed, 8, 6), ...judge(seed, 8, 2, 1)]);
   await annotate(shares(all));
-  expect(wrongOf(all)).toEqual([]);
+  expect([...wrongOf(all), ...miscountedOf(all)]).toEqual([]);
   expect(all.filter((j) => j.plain && !unclear(j)).length).toBeGreaterThan(20);
 });

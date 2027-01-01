@@ -100,7 +100,9 @@ it("says why it can't tell, where that is the answer and where it lies between",
     "Something did go wrong in what was played:First to give way: Payments",
   );
   expect(show("lost").text("result")).toContain("Payments lost 2 of 5 messages: too few to tell");
-  expect(show("anyway").text("result")).toContain("Orders fails some messages by itself, with any traffic");
+  expect(show("anyway").text("result")).toContain(
+    "Payments lost 14 of 1,200 messages. Some are lost even when they're sent one at a time",
+  );
   expect(show("fallback").text("result")).toContain("Checkout answered some requests with a fallback");
   expect(show("few").text("result")).toBe(
     "Measured: holds at 0.25×. Above that isn't certain." +
