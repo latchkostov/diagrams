@@ -1,0 +1,339 @@
+// @vitest-environment happy-dom
+import { ReactFlowProvider } from "@xyflow/react";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import retryStorm from "../examples/retry-storm.json";
+import slowPayment from "../examples/slow-payment-provider.json";
+import cacheStampede from "../examples/cache-stampede.json";
+import { faultDrillFixture } from "../lab/faultDrillFixture";
+import { waitingFixture } from "../lab/waitingFixture";
+import type { Fault } from "../model/faults";
+import type { DiagramFile, Simulation } from "../model/types";
+import { loadScaling } from "../sim/scalingBridge";
+import { LiveContext, type LiveUi } from "./context";
+import { LiveController } from "./controller";
+import { NoteCallout } from "./NoteCallout";
+import { tellStory, type StoryMoment, type StoryRequest } from "./storyFacts";
+import { storyRequest } from "./storyRequest";
+import { storyWords } from "./storyWords";
+
+// Every finding of the review of the first version, as the reviewer described it: on the real engine, in the real
+// note, with runs that end by playing.
+
+type Answer = (moments?: StoryMoment[]) => void;
+vi.mock("./followCallsClient", () => ({
+  followSlowCalls: () => () => {},
+  findStory: (request: StoryRequest, answer: Answer) => {
+    const moments = tellStory(structuredClone(request));
+    const timer = setTimeout(() => answer(moments), 0);
+    return () => clearTimeout(timer);
+  },
+}));
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const stops: (() => void)[] = [];
+// With what the note loads for a story, so that no test waits for it.
+beforeAll(() => Promise.all([loadScaling(), import("./RunStory")]));
+afterEach(() => stops.splice(0).forEach((stop) => stop()));
+
+const steady = (node: string, ratePerSec: number, durationMs: number): Simulation["traffic"][number] => ({
+  id: node,
+  node,
+  shape: { kind: "constant", ratePerSec, durationMs },
+});
+const fault = (atMs: number, f: Fault) => ({ atMs, action: { do: "fault" as const, fault: f } });
+const sim = (durationMs: number | undefined, extra: Partial<Simulation>): Simulation => ({
+  id: "run",
+  title: "Run",
+  seed: 7,
+  scale: 1,
+  durationMs,
+  traffic: [],
+  ...extra,
+});
+
+/** Plays on until `ms`, or the end. */
+function play(c: LiveController, ms = Infinity) {
+  if (c.getState().run!.done) return;
+  c.setSpeed(8);
+  c.setPlaying(true);
+  for (let i = 0; i < 20_000; i++) {
+    const run = c.getState().run!;
+    const { time } = c.snapshot();
+    if (run.done || time >= ms) break;
+    if (run.waiting) c.resume();
+    c.advance(Math.min(20, (ms - time) / 8));
+    if (i % 20 === 0) c.publish();
+  }
+  c.setPlaying(false);
+  c.publish();
+}
+
+async function live(diagram: DiagramFile, simulation: Simulation) {
+  const controller = new LiveController(diagram, { replayDelayMs: 0 });
+  controller.selectSimulation(simulation);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  stops.push(() => {
+    act(() => root.unmount());
+    host.remove();
+    controller.dispose();
+  });
+  const show = async () => {
+    act(() =>
+      root.render(
+        <ReactFlowProvider>
+          <LiveContext value={{ controller } as unknown as LiveUi}>
+            <input name="live-timeline" />
+            <NoteCallout state={controller.getState()} docked />
+          </LiveContext>
+        </ReactFlowProvider>,
+      ),
+    );
+    // The replay itself happens at once here (above): its answer and the first look at the note are all that is awaited.
+    for (let i = 0; i < 40 && !host.querySelector("[data-testid^='live-run-story']"); i++)
+      await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+  };
+  const lines = () =>
+    [...host.querySelectorAll<HTMLElement>("[data-testid^='live-run-story-'][data-at]")].map((el) => ({
+      el,
+      at: Number(el.dataset.at),
+      jumps: el.tagName === "BUTTON",
+      text: el.textContent.replace(/[\u2066-\u2069]/g, ""),
+    }));
+  await show();
+  return { controller, show, lines, host };
+}
+/** As the End key does it (./RunStrip.tsx). */
+const end = (c: LiveController) => {
+  const run = c.getState().run!;
+  c.seek(Math.round(Math.max(run.totalMs, run.time) / 10) * 10);
+};
+const counts = (c: LiveController) => JSON.stringify(c.realSnapshot().nodes);
+
+/** Every line that is a button shows its moment as the run had it, and End gives the same end and the same story. */
+async function jumpsAreTrue(ui: Awaited<ReturnType<typeof live>>, again: () => LiveController) {
+  const { controller, lines, show } = ui;
+  const first = lines().map(({ at, text, jumps }) => ({ at, text, jumps }));
+  const last = counts(controller);
+  for (const [i, { at, jumps }] of first.entries()) {
+    if (!jumps) continue;
+    act(() => lines()[i].el.click());
+    const same = again();
+    play(same, at);
+    expect(controller.snapshot().time).toBe(at);
+    expect(counts(controller)).toBe(counts(same));
+    same.dispose();
+    end(controller);
+    expect(controller.getState().run!.done).toBe(true);
+    expect(counts(controller)).toBe(last);
+    await show();
+    expect(lines().map(({ at, text, jumps }) => ({ at, text, jumps }))).toEqual(first);
+  }
+  return first;
+}
+const facts = (diagram: DiagramFile, simulation: Simulation) => {
+  const c = new LiveController(diagram, { replayDelayMs: 0 });
+  c.selectSimulation(simulation);
+  play(c);
+  return { c, moments: storyOf(c) };
+};
+const storyOf = (c: LiveController) => tellStory(storyRequest(c));
+const words = (moments: StoryMoment[] | undefined, d: DiagramFile) =>
+  moments?.map((m) => `${m.atMs} ${storyWords(m, d).replace(/[\u2066-\u2069]/g, "")}`);
+
+it("1. a jump never drops what was done by hand later", async () => {
+  const simulation = sim(6000, { traffic: [steady("caller", 5, 5000)] });
+  const ui = await live(faultDrillFixture(), simulation);
+  play(ui.controller, 1100);
+  ui.controller.setNodeStatus("worker", "down");
+  play(ui.controller, 3200);
+  ui.controller.setNodeStatus("worker", "up");
+  play(ui.controller);
+  await ui.show();
+  const again = () => {
+    const c = new LiveController(faultDrillFixture(), { replayDelayMs: 0 });
+    c.selectSimulation(simulation);
+    play(c, 1100);
+    c.setNodeStatus("worker", "down");
+    play(c, 3200);
+    c.setNodeStatus("worker", "up");
+    return c;
+  };
+  const told = await jumpsAreTrue(ui, again);
+  expect(told.map((l) => l.text)).toEqual([expect.stringMatching(/goes down$/), expect.stringMatching(/is up again$/)]);
+  // The last action can be jumped to: nothing by hand came after it.
+  expect(told.map((l) => l.jumps)).toEqual([false, true]);
+});
+
+it("2. a jump never shows a diagram the run didn't have", async () => {
+  const ui = await live(waitingFixture(), sim(16_000, { traffic: [steady("source", 20, 16_000)] }));
+  play(ui.controller, 8500);
+  const more = waitingFixture();
+  more.nodes[1].props!.concurrency = 100;
+  ui.controller.updateDiagram(more);
+  play(ui.controller);
+  await ui.show();
+  expect(ui.lines().length).toBeGreaterThan(0);
+  expect(ui.lines().every((l) => !l.jumps)).toBe(true);
+});
+
+it("3. tells how things are after every change of a moment", () => {
+  const d = faultDrillFixture();
+  const { moments } = facts(
+    d,
+    sim(5000, {
+      timeline: [
+        fault(1000, { kind: "node", node: "worker", down: true }),
+        fault(2000, { kind: "node", node: "worker", down: false }),
+        fault(2000, { kind: "boundary", boundary: "zone-b", down: true }),
+      ],
+    }),
+  );
+  expect(words(moments, d)).toEqual(["1000 Worker goes down", "2000 Zone b goes down"]);
+});
+
+const storm = (retry: object, extra: Partial<Simulation>) => {
+  const d = structuredClone(retryStorm) as unknown as DiagramFile;
+  const pay = d.edges.find((e) => e.id === "pay")!;
+  const caller = pay.props!.caller as { retry: object };
+  caller.retry = { ...caller.retry, ...retry };
+  const base = d.simulations!.find((s) => s.id === "three-quick-retries")!;
+  return facts(d, { ...base, setup: undefined, expectations: [], seed: 7, ...extra }).moments!.filter(
+    (m) => m.kind === "retries",
+  );
+};
+it.each([
+  [1, 21_000],
+  [5, 9000],
+])("4. late retries never claim to double the calls, at scale %i with %i ms between tries", (scale, backoffMs) => {
+  const d = retryStorm as unknown as DiagramFile;
+  const node = d.simulations!.find((s) => s.id === "three-quick-retries")!.traffic[0].node;
+  const told = storm(
+    { backoffMs, maxAttempts: 2 },
+    {
+      scale,
+      durationMs: 30_000,
+      traffic: [steady(node, 60, 2000)],
+      timeline: [fault(0, { kind: "fail", node: "payments", rate: 0.5 })],
+    },
+  );
+  expect(told).toEqual([]);
+});
+
+it.each([
+  [retryStorm, "three-quick-retries", 6840],
+  [slowPayment, "three-retries-hold-threads", 10_000],
+])("5. retries are told when they have doubled the calls, and not before", (file, id, soonest) => {
+  const d = file as unknown as DiagramFile;
+  const simulation = { ...d.simulations!.find((s) => s.id === id)!, expectations: [], durationMs: 12_000 };
+  const { moments } = facts(d, simulation);
+  expect(moments!.find((m) => m.kind === "retries")!.atMs).toBeGreaterThanOrEqual(soonest);
+});
+
+it("6. full threads are told from the first moment it is true", () => {
+  const d = waitingFixture();
+  d.nodes[1].props = { replicas: 1, concurrency: 2, latencyMs: 100, jitter: 0.4 };
+  d.nodes[2].props = { latencyMs: 200, api: { latencyMs: 200 }, jitter: 0.2 };
+  d.edges[1].props = { travelMs: 25 };
+  const { moments } = facts(
+    d,
+    sim(12_000, {
+      seed: 8,
+      traffic: [steady("source", 20, 12_000)],
+      timeline: [fault(1600, { kind: "slow", node: "partner", factor: 5 })],
+    }),
+  );
+  expect(moments!.find((m) => m.kind === "threads")!.atMs).toBe(850);
+});
+
+it("7. a fault that lowers the failures isn't told as failures that start, nor as failures that end", () => {
+  const d = faultDrillFixture();
+  d.nodes[2].props!.failureRate = 1;
+  const { moments } = facts(
+    d,
+    sim(5000, {
+      traffic: [steady("caller", 5, 4000)],
+      timeline: [
+        fault(1000, { kind: "fail", node: "worker", rate: 0.1 }),
+        fault(2000, { kind: "fail", node: "worker", rate: 0 }),
+      ],
+    }),
+  );
+  expect(moments).toEqual([]);
+});
+
+it("10. tells the first and the last moment", () => {
+  const d = structuredClone(cacheStampede) as unknown as DiagramFile;
+  const purge = d.simulations!.find((s) => s.id === "hard-purge")!;
+  const step = purge.timeline!.find((s) => s.action.do === "fault")!;
+  const first = facts(d, { ...purge, expectations: [], durationMs: 3000, timeline: [{ ...step, atMs: 0 }] });
+  expect(words(first.moments, d)![0]).toMatch(/^0 The cache of Edge CDN is purged$/);
+
+  const drill = faultDrillFixture();
+  drill.nodes[2].props!.status = "down";
+  const zone = facts(drill, sim(2000, { timeline: [fault(0, { kind: "boundary", boundary: "zone-b", down: true })] }));
+  expect(words(zone.moments, drill)!.sort()).toEqual(["0 Worker is down from the start", "0 Zone b goes down"]);
+
+  const last = facts(
+    faultDrillFixture(),
+    sim(4000, {
+      timeline: [
+        fault(1000, { kind: "node", node: "worker", down: true }),
+        fault(4000, { kind: "node", node: "worker", down: false }),
+      ],
+    }),
+  );
+  expect(words(last.moments, drill)).toEqual(["1000 Worker goes down", "4000 Worker is up again"]);
+});
+
+it("11. End brings back the story of a run that outlasts its estimate, and a jump shows the very moment", async () => {
+  // Work that drains slowly: the estimate is ten seconds after the traffic.
+  const d = waitingFixture();
+  d.nodes[1].props = { replicas: 1, concurrency: 1, latencyMs: 10, jitter: 0 };
+  const late = sim(undefined, { traffic: [steady("source", 40, 1000)] });
+  const ui = await live(d, late);
+  play(ui.controller);
+  await ui.show();
+  const { run } = ui.controller.getState();
+  expect(run!.time).toBeGreaterThan(run!.totalMs);
+  expect(ui.lines().length).toBeGreaterThan(0);
+  const replay = (diagram: DiagramFile, simulation: Simulation) => () => {
+    const c = new LiveController(diagram, { replayDelayMs: 0 });
+    c.selectSimulation(simulation);
+    return c;
+  };
+  await jumpsAreTrue(ui, replay(d, late));
+
+  const brief = sim(4000, {
+    timeline: [
+      fault(1000, { kind: "node", node: "worker", down: true }),
+      fault(1010, { kind: "node", node: "worker", down: false }),
+    ],
+  });
+  const short = await live(faultDrillFixture(), brief);
+  play(short.controller);
+  await short.show();
+  const told = await jumpsAreTrue(short, replay(faultDrillFixture(), brief));
+  expect(told.map((l) => [l.at, l.jumps])).toEqual([
+    [1000, true],
+    [1010, true],
+  ]);
+});
+
+it("12. tells nothing of a run whose actions or setup the replay doesn't have", () => {
+  const c = new LiveController(faultDrillFixture(), { replayDelayMs: 0 });
+  c.selectSimulation(sim(4000, {}));
+  play(c, 1000);
+  c.setNodeStatus("worker", "down");
+  play(c, 2000);
+  c.setNodeStatus("worker", "up");
+  play(c);
+  const asked = storyRequest(c);
+  expect(tellStory(asked)).toHaveLength(2);
+  expect(tellStory({ ...asked, context: { ...asked.context, controls: [] } })).toBeUndefined();
+  const origin = structuredClone(asked.context.origin);
+  origin.diagram.nodes[2].props!.latencyMs = 200;
+  expect(tellStory({ ...asked, context: { ...asked.context, origin } })).toBeUndefined();
+});

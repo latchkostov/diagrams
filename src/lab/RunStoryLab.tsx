@@ -11,12 +11,17 @@ const longNames = (d: DiagramFile): DiagramFile => ({
 });
 
 export function RunStoryLab({ state }: { state: string }) {
-  const { moments, long } = runStoryViews[state];
+  const { moments, long, words } = runStoryViews[state];
   const [at, setAt] = useState<number>();
   const diagram = long ? longNames(waitingFixture()) : waitingFixture();
   return (
     <div className="lv-note" style={{ position: "static", width: 320 }} data-testid="lab-run-story">
-      <StoryList moments={moments} diagram={diagram} onSeek={setAt} />
+      <StoryList
+        moments={moments}
+        diagram={diagram}
+        jumpable={({ kind }) => !words || kind === "queue"}
+        onJump={({ atMs }) => setAt(atMs)}
+      />
       {at !== undefined && <p data-testid="lab-run-story-at">{formatClock(at)}</p>}
     </div>
   );

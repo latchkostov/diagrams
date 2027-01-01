@@ -4320,6 +4320,8 @@ const en = {
   "runStory.cut": "The connection from {from} to {to} is cut",
   "runStory.reconnected": "The connection from {from} to {to} is back",
   "runStory.purge": "The cache of {name} is purged",
+  // Only what one of its caching rules keeps.
+  "runStory.purgePart": "Part of the cache of {name} is purged",
   "runStory.release": "A new version of {name} starts going out",
   "runStory.threads": "All threads of {name} are waiting for calls they made",
   // More and more messages or requests wait at {name}, which can be a queue, a topic or a service.

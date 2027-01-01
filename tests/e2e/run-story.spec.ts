@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expectNoViolations } from "./a11y-helpers";
-import { expect, gotoLive, pageLoadTimeout, test } from "./fixtures";
+import { faultDrillFixture } from "../../src/lab/faultDrillFixture";
+import { expect, gotoLive, pageLoadTimeout, STORAGE_KEYS, test } from "./fixtures";
 
 const open = (page: Page, example: string, sim: string) =>
   gotoLive(page, `./?view=canvas&example=${example}&live=1&paused=1&sim=${sim}`);
@@ -34,10 +35,9 @@ test("the end of a run tells what happened in order, and a line goes back to its
   // By keyboard: the focus goes on to the timeline, from where End leads back to the story.
   await line(page, 1).focus();
   await page.keyboard.press("Enter");
-  const input = page.getByTestId("live-timeline-input");
-  await expect(input).toBeFocused();
-  // One step past 3.97 s, in thousandths of the 20 s run.
-  await expect(input).toHaveValue("199");
+  await expect(page.getByTestId("live-timeline-input")).toBeFocused();
+  // The engine's own clock, to the step: the scrubber only knows thousandths of the run.
+  await expect(page.getByTestId("live-clock")).toHaveAttribute("data-ms", "3970");
   await expect(page.getByTestId("live-run-story")).toHaveCount(0);
   await page.keyboard.press("End");
   await says(page, 1, "All threads of Checkout are waiting");
@@ -63,7 +63,8 @@ test.describe("on a phone", () => {
     await expect(line(page, 0)).toBeVisible();
     await expectNoViolations(page, "live-run-story");
     await line(page, 0).click();
-    await expect(page.getByTestId("live-timeline-input")).toHaveValue("151");
+    // A phone has no clock: 3 s of the 20 s, in thousandths.
+    await expect(page.getByTestId("live-timeline-input")).toHaveValue("150");
     await expect(page.getByTestId("live-run-story")).toHaveCount(0);
   });
 });
@@ -72,11 +73,41 @@ test("a challenge never tells its story, which would give the puzzle away", asyn
   await page.goto("./?tutorial=challenge-after-the-sale");
   await page.getByTestId("challenge-watch").click({ timeout: pageLoadTimeout() });
   await expect(page.getByTestId("live-toggle")).toHaveAttribute("aria-pressed", "true");
+  // Only the story's own code counts: a latency budget of the run may use the same worker file.
   const asked: string[] = [];
-  page.on("request", (r) => void (/\/RunStory|followCallsWorker/.test(r.url()) && asked.push(r.url())));
+  page.on("request", (r) => void (/\/RunStory[.-]/.test(r.url()) && asked.push(r.url())));
   await toEnd(page);
   // What the end of a run does load has arrived by then, and this wasn't part of it.
   await page.waitForLoadState("networkidle");
   await expect(page.getByTestId("live-run-story")).toHaveCount(0);
   expect(asked).toEqual([]);
+});
+
+test.describe("with very long names, on a laptop", () => {
+  test.use({ viewport: { width: 1366, height: 768 } });
+  test("the story scrolls in its place, by keyboard too, and the diagram stays in view", async ({ page }) => {
+    const diagram = faultDrillFixture();
+    for (const n of diagram.nodes.slice(0, 3))
+      n.label = `${n.label} ${"of the northern and western regions ".repeat(6)}`.slice(0, 200);
+    const [drill] = diagram.simulations ?? [];
+    drill.timeline = [1000, 1500, 2000, 2500, 3000, 3500].map((atMs, i) => ({
+      atMs,
+      action: { do: "fault", fault: { kind: "link", edge: "request", cut: i % 2 === 0 } },
+    }));
+    await page.addInitScript(({ key, diagram }) => localStorage.setItem(key, JSON.stringify(diagram)), {
+      key: STORAGE_KEYS.autosavePrefix + "blocking-call",
+      diagram,
+    });
+    await open(page, "blocking-call", "drill");
+    await toEnd(page);
+    await says(page, 5, "is back");
+    const story = page.getByTestId("live-run-story");
+    await expect(story).toHaveAttribute("tabindex", "0");
+    expect((await story.boundingBox())?.height).toBeLessThanOrEqual(240);
+    // The note begins well below the canvas's top: the diagram is above it.
+    expect((await page.getByTestId("live-run-result").boundingBox())?.y).toBeGreaterThan(350);
+    await line(page, 5).focus();
+    await expect(line(page, 5)).toBeInViewport();
+    await expectNoViolations(page, "live-run-story");
+  });
 });

@@ -566,9 +566,9 @@ export function RunningLiveSession({
         {slow.state.status !== "on" &&
           (state.run?.note || state.run?.done) &&
           (caption && !presenting ? (
-            createPortal(<NoteCallout state={state} docked subject={noteSubject} />, caption)
+            createPortal(<NoteCallout state={state} docked capturing={capturing} subject={noteSubject} />, caption)
           ) : (
-            <NoteCallout state={state} />
+            <NoteCallout state={state} capturing={capturing} />
           ))}
         {!state.run &&
           !capturing &&

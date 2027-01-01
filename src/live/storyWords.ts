@@ -35,7 +35,9 @@ export function storyWords(event: StoryEvent, diagram: DiagramFile): string {
       return event.cut ? t("runStory.cut", params) : t("runStory.reconnected", params);
     }
     case "purge":
-      return t("runStory.purge", { name: named(event.node) });
+      return event.part
+        ? t("runStory.purgePart", { name: named(event.node) })
+        : t("runStory.purge", { name: named(event.node) });
     case "release":
       return t("runStory.release", { name: named(event.node) });
     case "threads":

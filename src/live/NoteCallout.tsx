@@ -31,11 +31,14 @@ const BOTTOM_RESERVE = 170;
 export function NoteCallout({
   state,
   docked = false,
+  capturing = false,
   subject: troubleSubject,
   report,
 }: {
   state: LiveState;
   docked?: boolean;
+  /** A recording is being made: what loads only once the run has ended stays out of it. */
+  capturing?: boolean;
   subject?: string;
   /** A deployment's report in Free play, which has no end of a run to tell it at (./deploy/HandReport.tsx). */
   report?: { text: string; context(): VerificationContext; close(): void };
@@ -275,7 +278,7 @@ export function NoteCallout({
           {note.text}
         </p>
         {/* A puzzle's run never says what went wrong, nor when (src/challenges/sealed.ts). */}
-        {result && !report && !inChallenge() && (
+        {result && !report && !capturing && !inChallenge() && (
           <RunStory controller={ui.controller} state={state} onJump={() => setExpanded(false)} />
         )}
         {result && ended.run?.drills && (

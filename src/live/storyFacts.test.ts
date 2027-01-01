@@ -8,7 +8,7 @@ import type { DiagramFile, Simulation } from "../model/types";
 import { loadScaling } from "../sim/scalingBridge";
 import { LiveController } from "./controller";
 import { tellStory } from "./storyFacts";
-import { endMark } from "./storyMark";
+import { storyRequest } from "./storyRequest";
 import { storyWords } from "./storyWords";
 
 // Each sentence is tried on a run with its fact, a run without it, and runs that come close: a wrong line is worse
@@ -39,16 +39,23 @@ function start(diagram: DiagramFile, simulation: Simulation) {
   c.selectSimulation(simulation);
   return c;
 }
-const request = (c: LiveController) => ({
-  context: c.verificationContext(),
-  untilMs: c.getState().run!.time,
-  mark: endMark(c.realSnapshot()),
-});
+/** Plays on to the end, as somebody who watches does. */
+function playOut(c: LiveController) {
+  // Play on a run that has ended starts it again.
+  if (c.getState().run!.done) return;
+  c.setSpeed(8);
+  c.setPlaying(true);
+  for (let i = 0; i < 20_000 && !c.getState().run!.done; i++) {
+    if (c.getState().run!.waiting) c.resume();
+    c.advance(33);
+    if (i % 10 === 0) c.publish();
+  }
+  expect(c.getState().run!.done).toBe(true);
+}
 /** What the run on screen tells at its end, in seconds and words. */
 function told(c: LiveController): string[] {
-  c.seek(600_000);
-  expect(c.getState().run!.done).toBe(true);
-  const moments = tellStory(request(c));
+  playOut(c);
+  const moments = tellStory(storyRequest(c));
   expect(moments).toBeDefined();
   return moments!.map((m) => `${m.atMs / 1000} ${storyWords(m, c.currentDiagram).replace(/[\u2066-\u2069]/g, "")}`);
 }
@@ -282,11 +289,12 @@ describe("extra calls from retries", () => {
     const { timeline: _, ...base } = d.simulations!.find((s) => s.id === "three-quick-retries")!;
     return retries(story(d, { ...base, durationMs: 20_000, expectations: [], ...simulation }));
   };
-  it("aren't told when they are few", () => {
-    expect(checkout({ timeline: [fault(1000, { kind: "fail", node: "payments", rate: 0.1 })] })).toEqual([]);
-    // Every second call fails: three quarters as many retries as first tries.
-    expect(checkout({ timeline: [fault(1000, { kind: "fail", node: "payments", rate: 0.5 })] })).toEqual([]);
-  });
+  // At 0.5 every second call fails: three quarters as many retries as first tries.
+  it.each([0.1, 0.5] as const)("aren't told when they are few: %s of the calls fail", (rate) =>
+    expect(checkout({ durationMs: 13_000, timeline: [fault(1000, { kind: "fail", node: "payments", rate })] })).toEqual(
+      [],
+    ),
+  );
   it("aren't told when only the traffic stopped, and late retries met no first tries", () => {
     const d = structuredClone(retryStorm) as unknown as DiagramFile;
     const sims = d.simulations!.find((s) => s.id === "three-quick-retries")!;
@@ -310,7 +318,7 @@ describe("the same run, however it was watched", () => {
   const storm = slowPayment as unknown as DiagramFile;
   const simulation = storm.simulations!.find((s) => s.id === "three-retries-hold-threads")!;
 
-  // Long enough for the retries, which double at 10 s, and for a queue to have grown for ten.
+  // Long enough for the retries, which double at 10.6 s, and for a queue to have grown for ten.
   const short = { ...simulation, durationMs: 16_000, expectations: [] };
   it.each<[string, (c: LiveController) => void]>([
     [
@@ -342,7 +350,7 @@ describe("the same run, however it was watched", () => {
       "3 Payment provider slows down: its work takes 10 times as long",
       "3.97 All threads of Checkout are waiting for calls they made",
       "4.02 Work starts piling up at Checkout",
-      "10 Retries at least double the calls from Checkout to Payment provider",
+      "10.61 Retries at least double the calls from Checkout to Payment provider",
     ];
     const c = start(storm, short);
     watch(c);
@@ -391,7 +399,7 @@ describe("the same run, however it was watched", () => {
   it("puts what happened first first, and a fault before what was measured in the same moment", () => {
     const c = start(storm, simulation);
     c.seek(600_000);
-    const moments = tellStory(request(c))!;
+    const moments = tellStory(storyRequest(c))!;
     expect(moments.map((m) => m.atMs)).toEqual(moments.map((m) => m.atMs).sort((a, b) => a - b));
     const at = moments.find((m) => m.kind === "threads")!.atMs;
     const together = start(storm, {
@@ -399,14 +407,14 @@ describe("the same run, however it was watched", () => {
       timeline: [...simulation.timeline!, fault(at, { kind: "link", edge: storm.edges[0].id, cut: true })],
     });
     together.seek(600_000);
-    const same = tellStory(request(together))!.filter((m) => m.atMs === at);
+    const same = tellStory(storyRequest(together))!.filter((m) => m.atMs === at);
     expect(same[0].kind).toBe("link");
   });
 
   it("tells nothing of a run that came out otherwise, or is too large to play again", () => {
     const c = start(storm, simulation);
     c.seek(600_000);
-    const asked = request(c);
+    const asked = storyRequest(c);
     expect(tellStory({ ...asked, mark: asked.mark.replace(/\d+/, "1") })).toBeUndefined();
     const context = structuredClone(asked.context);
     Object.assign(context.origin.simulation.traffic[0].shape, { ratePerSec: 1e9 });

@@ -67,10 +67,11 @@ function live() {
   const controller = new LiveController({ ...diagram, simulations: [quiet] });
   controller.selectSimulation(quiet);
   stops.push(() => controller.dispose());
+  let capturing = false;
   const note = () => (
     <ReactFlowProvider>
       <LiveContext value={{ controller } as unknown as LiveUi}>
-        <NoteCallout state={controller.getState()} docked />
+        <NoteCallout state={controller.getState()} docked capturing={capturing} />
       </LiveContext>
     </ReactFlowProvider>
   );
@@ -89,7 +90,12 @@ function live() {
       },
       { timeout: 10_000 },
     );
-  return { ...ui, controller, seek, settle, ready };
+  const record = async (on: boolean) => {
+    capturing = on;
+    ui.show(note());
+    await settle();
+  };
+  return { ...ui, controller, seek, settle, ready, record };
 }
 
 it("asks once the run has ended, lists the moments in order, and a line goes back to its moment", async () => {
@@ -106,9 +112,9 @@ it("asks once the run has ended, lists the moments in order, and a line goes bac
   expect(get("live-run-story-0")!.getAttribute("aria-label")).toMatch(/^Jump to 1\.5s: /);
 
   act(() => get("live-run-story-1")!.click());
-  expect(controller.getState().snapshot.time).toBe(2510);
+  expect(controller.getState().snapshot.time).toBe(2500);
   // Away from the end there is no story, and back at the end it is there again.
-  await seek(2510);
+  await seek(2500);
   expect(get("live-run-story")).toBeNull();
   await seek(6000);
   expect(asked).toHaveLength(2);
@@ -149,6 +155,22 @@ it("never looks for the story in a challenge, whose puzzle it would give away", 
   expect(get("live-run-story")).toBeNull();
 });
 
+it("stays out of a recording, and isn't looked for while one is made", async () => {
+  const { get, seek, ready, record, settle } = live();
+  await record(true);
+  await seek(6000);
+  await settle();
+  expect(get("live-run-result")).toBeTruthy();
+  expect(findStory).not.toHaveBeenCalled();
+  await record(false);
+  await ready();
+  act(() => asked[0].answer(moments));
+  expect(get("live-run-story")).toBeTruthy();
+  await record(true);
+  expect(asked[0].stop).toHaveBeenCalled();
+  expect(get("live-run-story")).toBeNull();
+});
+
 it("has none in free play", async () => {
   const { controller, seek, settle } = live();
   controller.selectSimulation(null);
@@ -159,12 +181,12 @@ it("has none in free play", async () => {
 
 it("shows six lines and counts the rest", () => {
   const many = Array.from({ length: 8 }, (_, i): StoryMoment => ({ atMs: i * 1000, kind: "queue", node: "checkout" }));
-  const { show, get } = mount(<StoryList moments={many} diagram={diagram} onSeek={() => {}} />);
+  const { show, get } = mount(<StoryList moments={many} diagram={diagram} jumpable={() => true} onJump={() => {}} />);
   expect(get("live-run-story-5")).toBeTruthy();
   expect(get("live-run-story-6")).toBeNull();
   expect(get("live-run-story-more")!.textContent).toBe("and 2 later moments");
-  show(<StoryList moments={many.slice(0, 7)} diagram={diagram} onSeek={() => {}} />);
+  show(<StoryList moments={many.slice(0, 7)} diagram={diagram} jumpable={() => true} onJump={() => {}} />);
   expect(get("live-run-story-more")!.textContent).toBe("and 1 later moment");
-  show(<StoryList moments={many.slice(0, 6)} diagram={diagram} onSeek={() => {}} />);
+  show(<StoryList moments={many.slice(0, 6)} diagram={diagram} jumpable={() => true} onJump={() => {}} />);
   expect(get("live-run-story-more")).toBeNull();
 });

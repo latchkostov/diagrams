@@ -14,10 +14,11 @@ const many: StoryMoment[] = [
   ...few,
   { atMs: 65_000, kind: "slow", node: "partner", factor: 1 },
 ];
-export const runStoryViews: Record<string, { title: string; moments?: StoryMoment[]; long?: true }> = {
+export const runStoryViews: Record<string, { title: string; moments?: StoryMoment[]; long?: true; words?: true }> = {
   retries: { title: "Four lines", moments: few },
   many: { title: "More than six", moments: many },
   long: { title: "Long names", moments: few, long: true },
+  words: { title: "Lines that can't be jumped to", moments: few, words: true },
   healthy: { title: "Nothing to tell", moments: [] },
   failed: { title: "Couldn't be played again" },
 };
