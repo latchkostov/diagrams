@@ -210,6 +210,8 @@ describe("interactive viewer template", () => {
     for (const path of [
       "/src/live/liveEdits.ts",
       "/src/live/liveSubmenus.ts",
+      "/src/live/submenus.ts",
+      "/src/live/session/edits.ts",
       "/src/live/addConsumer.ts",
       "/src/live/capacityPersistence.ts",
       "/src/live/stormSimulation.ts",

@@ -511,15 +511,16 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
   },
   // The eager build would carry both downloads, and what only they need: the storm generator and placing new cards.
   {
+    // A file has no context menu and no command palette to ask for them.
     name: "the live submenus",
-    path: "/src/live/liveSubmenus.ts",
-    stub: () => "export const liveSubmenus = () => [];",
+    path: "/src/live/submenus.ts",
+    stub: () => "export const openLivePalette = () => () => {};",
   },
   {
     // A capacity fix still tries out on the run (src/live/capacityFix.ts).
-    name: "live diagram edits",
-    path: "/src/live/liveEdits.ts",
-    stub: (root) => `export * from ${JSON.stringify(normalizePath(resolve(root, "src/export/viewer/liveEdits.ts")))};`,
+    name: "live diagram edits, and waiting for their download",
+    path: "/src/live/session/edits.ts",
+    stub: (root) => `export * from ${JSON.stringify(normalizePath(resolve(root, "src/export/viewer/edits.ts")))};`,
   },
   {
     name: "adding a consumer or a dead-letter queue",
