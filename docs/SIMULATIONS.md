@@ -274,6 +274,39 @@ each hop's added mean latency (`wait + work`, excluding animation travel) so the
 hop. That "most of it is added at …" line is a mean-based estimate along the path, never composed percentiles.
 Requests that wait for a reply have no such fallback.
 
+## The story of a run
+
+When a saved simulation has ended, the run-end callout lists what happened in it, in order of time.
+`src/live/storyFacts.ts` plays the finished run again in the worker that follows calls, from the same seed and with what was
+done by hand, and reads it after every 10 ms step of the engine. So how it was watched can't change the story. The replay has to
+have the run's diagram, settings and actions, and end with the same counts (`src/live/storyMark.ts`). If it doesn't, or the run is
+too large, one line says that the story couldn't be worked out.
+
+**`src/live/storyRules.ts` defines each line, and is the only place that does.** In short:
+
+- **A fault:** how things are after a step against how they were before it. What cancels out within a step, or is hidden by
+  something else, isn't told. An end is told only when its start was. Failures start only where nothing failed before, and nothing is
+  said of a component whose own settings changed in the same step.
+- **All threads are waiting** for calls, for at least two seconds, while work is held up.
+- **Work starts piling up:** a queue whose lowest level rises for ten seconds, which can be the run's first ten.
+- **Retries at least double the calls** from one component to another, over ten seconds. A retry is a call that left before; one that
+  only waited for a connection until its time was up is none.
+
+Threads, queues and retries are told once, at the first step at which the rule holds. A queue that starts to grow in the last ten
+seconds or so isn't told, because it isn't known yet whether it keeps growing. At most six lines show, and the rest are counted. The
+lines give an order and never a cause. Free play, challenges, recordings and exported files have no story.
+
+**Jumping.** A line is a button only in a run that nobody touched (`src/live/storyJump.ts`): then any moment can be played again, and
+End leads back to the same end. After any live change, such as a fault by hand, the traffic switch, an input or an edit of the diagram,
+all lines are words. That file lists every live control and says which ones change a run. Lines are also words where End wouldn't lead
+back: when a note pauses in the last step, when the run took longer than its timeline, and for a line so late that the scrubber
+already shows the end.
+
+**A second judge.** `src/test/storyJudge.ts` writes the engine's state down after every step and decides every line again with plain
+loops. `storyAgrees.test.ts` compares the two on made-up systems. `storyAgrees.heavy.test.ts` does so on more of them, with each jump,
+and on a quarter of the examples. Those are always the same, except in the nightly run, which takes others every night
+(`STORY_ROUND`). The names of its tests say how to run a failing one again.
+
 ## Played headless: Run simulations
 
 The Checks card's **Run simulations** plays every saved simulation without going live (`src/checks/evidence.ts`, in a

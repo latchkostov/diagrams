@@ -184,6 +184,8 @@ it("partitions native coverage and all heavy assertions independently, preservin
     PROJECT: "${{ matrix.project }}",
     SHARD: "${{ matrix.shard }}",
     TOTAL: "${{ matrix.project == 'unit' && 5 || 3 }}",
+    // Only here do the story's made-up systems change (src/live/storyAgrees.heavy.test.ts).
+    STORY_ROUND: "${{ github.run_number }}",
   });
   expect(run.run).toContain('--project="$PROJECT" --shard="$SHARD/$TOTAL"');
   expect(run.run).toContain('--coverage --maxWorkers="$workers"');

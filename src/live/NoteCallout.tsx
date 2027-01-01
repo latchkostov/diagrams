@@ -16,6 +16,7 @@ import type { SummaryStore } from "../canvas/summary/live";
 import { useLive } from "./context";
 import { formatClock } from "./format";
 import { LiveIcon } from "./icons";
+import { RunStory } from "./lazyRunStory";
 import { NOTE_GAP, freeNoteOffset, placeNote, type Box } from "./notePlacement";
 
 /** Keep clear of the control bar at the bottom. */
@@ -272,6 +273,7 @@ export function NoteCallout({
         <p className="lv-note-text" data-testid={result ? "live-run-result" : "live-note-text"}>
           {note.text}
         </p>
+        {result && !report && <RunStory controller={ui.controller} state={state} onJump={() => setExpanded(false)} />}
         {result && ended.run?.drills && (
           <DrillReport
             key={state.generation}

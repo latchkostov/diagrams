@@ -1,5 +1,6 @@
 import type { PathReport } from "../sim/callPath";
 import type { FollowRequest } from "./followCalls";
+import type { StoryMoment, StoryRequest } from "./storyFacts";
 
 /** How long the run may take to play again. */
 const WALL_MS = 20_000;
@@ -8,12 +9,12 @@ const createWorker = () =>
   new Worker(new URL("./followCallsWorker.ts", import.meta.url), { type: "module", name: "slow-calls" });
 
 /**
- * Follows a finished run's calls in a worker; `done` gets one report per budget, or undefined when the run couldn't be
- * played again in time. The returned function stops it, after which `done` isn't called.
+ * Plays a finished run again in a worker; `done` gets what it found, or undefined when the run couldn't be played again
+ * in time. The returned function stops it, after which `done` isn't called.
  */
-export function followSlowCalls(
-  request: FollowRequest,
-  done: (reports: (PathReport | undefined)[] | undefined) => void,
+function playAgain<Found>(
+  request: FollowRequest | StoryRequest,
+  done: (found: Found | undefined) => void,
   create: () => Worker = createWorker,
   wallMs = WALL_MS,
 ): () => void {
@@ -24,10 +25,10 @@ export function followSlowCalls(
     clearTimeout(watchdog);
     worker?.terminate();
   };
-  const finish = (reports?: (PathReport | undefined)[]) => {
+  const finish = (found?: Found) => {
     if (over) return;
     stop();
-    done(reports);
+    done(found);
   };
   const watchdog = setTimeout(finish, wallMs);
   try {
@@ -43,3 +44,19 @@ export function followSlowCalls(
   }
   return stop;
 }
+
+/** Follows the run's slow calls: one report per budget. */
+export const followSlowCalls: (
+  request: FollowRequest,
+  done: (reports: (PathReport | undefined)[] | undefined) => void,
+  create?: () => Worker,
+  wallMs?: number,
+) => () => void = playAgain;
+
+/** What happened in the run, in order of time. */
+export const findStory: (
+  request: StoryRequest,
+  done: (moments: StoryMoment[] | undefined) => void,
+  create?: () => Worker,
+  wallMs?: number,
+) => () => void = playAgain;
