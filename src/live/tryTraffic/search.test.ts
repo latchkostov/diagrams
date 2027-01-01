@@ -87,7 +87,10 @@ it("sees work turned away by a full queue", () => {
 });
 
 it("doesn't blame the traffic for a failure rate, which fails as many of a hundred at any traffic", () => {
-  expect(search(shop({ failureRate: 0.2 }))).toMatchObject({ holds: 2, fails: 2.5 });
+  const found = search(shop({ failureRate: 0.2 }));
+  // That it holds can't be proven, when some are lost either way.
+  expect(found).toMatchObject({ holds: undefined, fails: 2.5 });
+  expect(found.played.get(found.plan.levels.indexOf(2))![0]).toMatchObject({ signs: [], unsure: { why: "anyway" } });
 });
 
 it("raises all sources together, each as it climbs to its own rate", () => {
@@ -156,7 +159,7 @@ it("plays a saved simulation whole, with its stages, and judges it by what it ex
   const d = { ...shop(), simulations: [sale] };
   const found = search(d, sale, { own: false });
   expect(found.end).toBe("complete");
-  expect(found.plan).toMatchObject({ judged: ["quick"], exact: ["Exactly 1200 handled"], fromMs: 0 });
+  expect(found.plan).toMatchObject({ judged: [0], exact: ["Exactly 1200 handled"], fromMs: 0 });
   for (const sim of found.simulations.values()) {
     expect(sim.traffic).toEqual(sale.traffic);
     expect(sim.durationMs).toBe(40_000);

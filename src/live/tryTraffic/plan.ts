@@ -1,5 +1,5 @@
 import type { Expectation, Simulation } from "../../model/types";
-import { TRAFFIC_STOPS } from "../capacityModel";
+import { formatMultiplier, TRAFFIC_STOPS } from "../capacityModel";
 
 // Try it in the simulation (docs/research/how-much-can-it-take.md), the parts both sides need: what one run found, which
 // traffic to play next, and what the runs say together. No engine import: the panel reads this on the main thread.
@@ -40,9 +40,15 @@ export type Unsure =
   | { why: "unmeasured"; label: string }
   /** One so close to its limit that the size of the dots decides it. */
   | { why: "close"; label: string }
-  /** More waited there at the end than before, but it hadn't grown all the time. */
-  | { why: "rising"; node: string }
-  /** The simulation itself takes things down or changes them, and has no expectations: not played. */
+  /** Some were lost there, but it isn't plain that it was too much traffic. `few`: because it's only so few. */
+  | { why: "lost"; node: string; count: number; total: number; few?: true }
+  /** Some were, and something in the diagram fails at any traffic. */
+  | { why: "anyway"; node: string; count: number; total: number }
+  /** Nothing was lost, but some were answered with a fallback there. */
+  | { why: "fallback"; node: string }
+  /** More was under way at the end than in the middle, and it hadn't plainly piled up. */
+  | { why: "rising" }
+  /** Something went wrong in a simulation that takes things down or changes them itself, and has no expectations. */
   | { why: "outage" }
   /** Something gave way while replicas were still being added. */
   | { why: "scaling" };
@@ -51,8 +57,8 @@ export type Unsure =
 export interface Sign {
   node: string;
   /**
-   * waiting: what waits there kept growing. refused: it turned requests away. lost: messages lost because an answer came
-   * too late, or nothing was left to try. dead: its messages ran out of deliveries.
+   * waiting: what waits there kept growing, and was still there after the traffic. refused: it turned requests away.
+   * lost: it gave up on messages. dead: its messages ran out of deliveries.
    */
   what: "waiting" | "refused" | "lost" | "dead";
   /** When it was first seen, simulated ms. */
@@ -61,8 +67,12 @@ export interface Sign {
   count: number;
   /** Of what reached it meanwhile, unfinished work included, 0 to 1. Not for waiting. */
   share?: number;
-  /** For a queue, the readers that don't keep up; for a caller, the one it mostly waited for. */
+  /** For a queue, the readers that don't keep up; for a caller, the one it mostly waited for, or that failed it. */
   because?: string[];
+  /** For what it gave up on: calls failed, and not because answers came too late. */
+  failed?: true;
+  /** Others that gave way at the same moment, as far as the run can tell: on the first sign only. */
+  beside?: string[];
   /** Its work is so short that the engine's 10 ms steps make it noticeably slower than it is. */
   brief?: true;
 }
@@ -102,8 +112,8 @@ export interface TryPlan {
   start: number;
   /** All sources together at 1×, at their busiest, msg/s. 0: it only sends single batches. */
   peak: number;
-  /** What decides: these expectations, or without any, whether anything is lost or piles up. */
-  judged: string[];
+  /** What decides: these expectations, by their place, or without any, whether anything is lost or piles up. */
+  judged: number[];
   /** Labels of expectations about exact amounts, which other traffic changes by itself. */
   exact: string[];
   /** From when a run is judged, simulated ms: steady traffic has settled by then. */
@@ -114,10 +124,12 @@ export interface TryPlan {
 export type Level = readonly (Reading | undefined)[];
 export type Played = ReadonlyMap<number, Level>;
 
-/** Multipliers to try: the one in use, and the Traffic slider's own settings up to 10×. */
+/** Multipliers to try: the one in use, and the Traffic slider's own settings up to 10× that don't read the same. */
 export function levelsFor(current: number): { levels: number[]; start: number } {
-  const levels = [...new Set([...TRAFFIC_STOPS, ...(current > 0 ? [current] : [])])].sort((a, b) => a - b);
-  return { levels, start: levels.indexOf(current > 0 ? current : 1) };
+  const now = current > 0 ? current : 1;
+  const others = TRAFFIC_STOPS.filter((stop) => formatMultiplier(stop) !== formatMultiplier(now));
+  const levels = [...others, now].sort((a, b) => a - b);
+  return { levels, start: levels.indexOf(now) };
 }
 
 /** What grows with the traffic all by itself: work done and things counted from the start, not a state at the end. */
@@ -150,8 +162,9 @@ export const verdictOf = (plan: Pick<TryPlan, "judged">, r: Reading): Verdict =>
 /** Whether it met too little traffic for an expectation. */
 const needsMore = (plan: TryPlan, r: Reading) =>
   !r.unsure && plan.judged.length > 0 && r.missed.length > 0 && r.missed.every((m) => m.more);
-/** Whether a source sent too little to be judged. With smaller dots than these it can't show more: it takes more traffic. */
-const tooLittle = ({ unsure, scale }: Reading) => unsure?.why === "none" || (unsure?.why === "few" && scale === 1);
+/** Whether less traffic would say no more: a source sent too little to be judged, or something fails at any traffic. */
+const tooLittle = ({ unsure, scale }: Reading) =>
+  unsure?.why === "none" || unsure?.why === "anyway" || (unsure?.why === "few" && scale === 1);
 /** Whether nothing at all says that it was too much. */
 const notTooMuch = (plan: TryPlan, r: Reading) => tooLittle(r) || needsMore(plan, r);
 
@@ -241,7 +254,7 @@ export function nextRun(plan: TryPlan, played: Played): Next | undefined {
       if (now !== undefined && now !== want) {
         const doubtful = level!.find((r) => r?.unsure);
         // What is too big to play, or only with dots too big for a small source or limit, still is with more; and what
-        // sends too little still does with less.
+        // says nothing because of too little traffic still does with less.
         const why = doubtful?.unsure?.why;
         if (step > 0 ? why === "tooBig" || why === "few" || why === "coarse" : doubtful && tooLittle(doubtful))
           return undefined;

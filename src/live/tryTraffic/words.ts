@@ -28,7 +28,7 @@ const percent = (share: number) => isolate(formatNumber(share, { style: "percent
 const levelOf = (view: Done, i: number) => isolate(formatMultiplier(view.plan.levels[i]));
 
 /** How one component gave way. */
-function how({ what, count, share = 0, because }: Sign, name: NameOf): string {
+function how({ what, count, share = 0, because, failed }: Sign, name: NameOf): string {
   const others = because?.length ? formatList(because.map((id) => isolate(name(id)))) : undefined;
   switch (what) {
     case "waiting":
@@ -36,6 +36,7 @@ function how({ what, count, share = 0, because }: Sign, name: NameOf): string {
     case "refused":
       return t("tryTraffic.refused", { percent: percent(share) });
     case "lost":
+      if (failed && others) return t("tryTraffic.failed", { percent: percent(share), names: others });
       return others
         ? t("tryTraffic.lostFor", { percent: percent(share), names: others })
         : t("tryTraffic.lost", { percent: percent(share) });
@@ -76,8 +77,17 @@ function doubt(unsure: Unsure, traffic: string, name: NameOf): string {
       return t("tryTraffic.unsure.unmeasured", { traffic, label: isolate(unsure.label) });
     case "close":
       return t("tryTraffic.unsure.close", { traffic, label: isolate(unsure.label) });
+    case "lost":
+    case "anyway": {
+      const { node, count, total } = unsure;
+      const what = { traffic, name: isolate(name(node)), count, total };
+      if (unsure.why === "anyway") return t("tryTraffic.unsure.anyway", what);
+      return unsure.few ? t("tryTraffic.unsure.lostFew", what) : t("tryTraffic.unsure.lost", what);
+    }
+    case "fallback":
+      return t("tryTraffic.unsure.fallback", { traffic, name: isolate(name(unsure.node)) });
     case "rising":
-      return t("tryTraffic.unsure.rising", { traffic, name: isolate(name(unsure.node)) });
+      return t("tryTraffic.unsure.rising", { traffic });
     case "outage":
       return t("tryTraffic.unsure.outage");
     case "scaling":
@@ -151,26 +161,37 @@ export function tryWords(
     // Which one is first can depend on luck too.
     const [first] = played.get(fails!)!;
     const other = first !== broken ? first?.signs[0]?.node : undefined;
-    if (other && broken.signs[0] && other !== broken.signs[0].node)
+    if (other && broken.signs[0] && ![broken.signs[0].node, ...(broken.signs[0].beside ?? [])].includes(other))
       lines.push(t("tryTraffic.otherRun", { name: isolate(name(other)) }));
   }
-  function gaveWay({ signs: [first], missed }: Reading): string[] {
+  function gaveWay({ signs, missed }: Reading): string[] {
+    const [first] = signs;
+    const words = (s: Sign) => [how(s, name), ...waitsFor(s, isQueue, s.node, name)].join(" ");
+    const together = first?.beside && [first, ...first.beside.map((id) => signs.find((s) => s.node === id)!)];
     return [
       ...missed.slice(0, 3).map(({ label }) => t("tryTraffic.missed", { label: isolate(label) })),
-      ...(first
+      ...(together
         ? [
-            first.atMs
-              ? t("tryTraffic.first", { name: isolate(name(first.node)), seconds: seconds(first.atMs) })
-              : t("tryTraffic.firstAtOnce", { name: isolate(name(first.node)) }),
-            [how(first, name), ...waitsFor(first, isQueue, first.node, name)].join(" "),
+            t("tryTraffic.firstTogether", {
+              names: formatList(together.map((s) => isolate(name(s.node)))),
+              seconds: seconds(first.atMs),
+            }),
+            ...together.map((s) => t("tryTraffic.each", { name: isolate(name(s.node)), how: words(s) })),
           ]
-        : missed.length
+        : first
           ? [
-              missed[0].node
-                ? t("tryTraffic.noSignAt", { name: isolate(name(missed[0].node)) })
-                : t("tryTraffic.noSign"),
+              first.atMs
+                ? t("tryTraffic.first", { name: isolate(name(first.node)), seconds: seconds(first.atMs) })
+                : t("tryTraffic.firstAtOnce", { name: isolate(name(first.node)) }),
+              words(first),
             ]
-          : []),
+          : missed.length
+            ? [
+                missed[0].node
+                  ? t("tryTraffic.noSignAt", { name: isolate(name(missed[0].node)) })
+                  : t("tryTraffic.noSign"),
+              ]
+            : []),
     ];
   }
 

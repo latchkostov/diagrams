@@ -96,8 +96,12 @@ it("says why it can't tell, where that is the answer and where it lies between",
   );
   expect(show("scaling").text("result")).toContain("a longer run might hold");
   expect(show("outage").text("result")).toMatch(/^Couldn't tell.*This simulation takes something down or changes it/);
-  expect(show("outage").part("about"), "nothing was played, so there's nothing to say about it").toBeNull();
-  expect(show("outage").host.textContent).not.toMatch(/lasted|[Pp]layed/);
+  expect(show("outage").text("result")).toContain(
+    "Something did go wrong in what was played:First to give way: Payments",
+  );
+  expect(show("lost").text("result")).toContain("Payments lost 2 of 5 messages: too few to tell");
+  expect(show("anyway").text("result")).toContain("Something here also fails with little traffic");
+  expect(show("fallback").text("result")).toContain("Checkout answered some requests with a fallback");
   expect(show("few").text("result")).toBe(
     "Measured: holds at 0.25×. Above that isn't certain." +
       "At 0.3×, too few messages from Checkout were played to be sure." +
@@ -106,9 +110,18 @@ it("says why it can't tell, where that is the answer and where it lies between",
   );
 });
 
+it("names both when two gave way at the same moment", () => {
+  expect(show("together").text("result")).toBe(
+    "Measured: holds at 1×, not at 1.25×" +
+      "First to give way, at the same moment: Orders and Payments, 16.5 s into the run." +
+      "Orders: What waited there kept growing, to 1,240 by the time the traffic ended. Not keeping up: Order worker." +
+      "Payments: It turned away 12% of what reached it.",
+  );
+});
+
 it("says how long the runs really lasted, and only that what was played twice was", () => {
   const { host, text } = show("rising");
-  expect(text("result")).toContain("more waited at Orders at the end than before, but it hadn't kept growing");
+  expect(text("result")).toContain("work had begun to pile up, but not enough to be sure");
   expect(text("notes")).toContain("The runs lasted from 41.2 to 48 s");
   expect(host.textContent).toContain("Each setting that the answer rests on was played again with other luck.");
   expect(show("more").host.textContent).toContain("other luck");

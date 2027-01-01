@@ -21,39 +21,50 @@ top-bar control, and nothing goes in the file.
 
 ## How a run is judged
 
-Each run says one of three things. It **holds** or **doesn't hold** only when it was played to its end with enough of every
-source's messages in it. Anything else is **couldn't tell**, and the answer says why. The first row that fits decides.
+An answer needs proof, and everything else is **couldn't tell**, with the reason. When the traffic is over, the run plays on
+for up to 10 s without any, so that what is still under way can finish.
 
-| What the run shows                                                                                     | It says         |
-| ------------------------------------------------------------------------------------------------------ | --------------- |
-| The simulation takes something down or changes it, and has no expectations. It isn't played.           | Couldn't tell   |
-| It took more than 250,000 messages, as the engine counts them (loops and retries too)                  | Couldn't tell ¹ |
-| A source sent nothing, or under 100 dots where a dot is several messages                               | Couldn't tell   |
-| A rate limit that takes less than three dots at once refused something: it takes whole dots, or none   | Couldn't tell   |
-| **With expectations:** one plainly isn't met                                                           | Doesn't hold    |
-| … one was never decided (what it's about is gone), or there was nothing to measure yet when it was due | Couldn't tell   |
-| … one is within three dots of its limit (12% for times and shares), where a dot is several messages    | Couldn't tell   |
-| … all are met, as the engine judged them                                                               | Holds           |
-| **Without:** a component lost or turned away over 1% of what reached it, or work kept piling up        | Doesn't hold ²  |
-| … more waited somewhere at the end than before, or what waits has grown and isn't being worked off     | Couldn't tell   |
-| … none of this                                                                                         | Holds           |
+- **Holds** is proven when the books balance: every message that was sent got done. That's counted as what each component
+  finished, against all it was given with nobody else to answer for it. (A caller answers for its calls, and a broker for its
+  deliveries: an attempt that failed and was tried again with success is no loss.) So whatever becomes of a message, also in a
+  way this judge has never heard of, it's missing there, and the run doesn't hold. With the diagram's own rates, which go on
+  for ever, some may still be under way, but no more than in the middle of the run, and nothing may be left waiting.
+- **Doesn't hold** is proven by something that happened: an expectation that wasn't met, messages that were lost for good
+  because of the traffic, or work that kept piling up and was still there a second after the traffic, or had begun to shrink
+  and was still there after all 10 s.
+
+The first row that fits decides.
+
+| What the run shows                                                                                           | It says         |
+| ------------------------------------------------------------------------------------------------------------ | --------------- |
+| It took more than 250,000 messages, as the engine counts them (loops and retries too)                        | Couldn't tell ¹ |
+| A source sent nothing, or under 100 dots where a dot is several messages                                     | Couldn't tell ² |
+| A rate limit that takes less than three dots at once refused something: it takes whole dots, or none         | Couldn't tell   |
+| **With expectations:** one plainly isn't met                                                                 | Doesn't hold    |
+| … one couldn't be judged: what it's about is gone, or there was nothing to measure yet when it was due       | Couldn't tell   |
+| … one is within three dots of its limit (12% for times and shares), where a dot is several messages          | Couldn't tell   |
+| … all are met                                                                                                | Holds           |
+| **Without:** over 1% of a component's messages were lost because of the traffic, or work kept piling up      | Doesn't hold ³  |
+| … any other loss: fewer than that, or one that little traffic has too (a failure rate, no route), or unknown | Couldn't tell   |
+| … nothing was lost, but a caller answered with a fallback                                                    | Couldn't tell   |
+| … work piled up for a while, or something was still waiting in the end                                       | Couldn't tell   |
+| … everything got done                                                                                        | Holds           |
 
 ¹ What it had found by then isn't shown. In the other rows, the answer does say what went wrong in the run.
-² Couldn't tell, when replicas were still being added at the end.
+² Unless each dot is one message and something did give way: that happened, however little another source sent.
+³ Couldn't tell, when replicas were still being added at the end, or the simulation takes something down or changes it itself.
 
-- **Turned away** is by one of the component's own limits: a full queue, a quota, no free slot. Not a request without a
-  route, or one it can't read.
-- **Lost** is because an answer came too late, or because deliveries ran out. Where something in the diagram fails at random,
-  deliveries run out at any traffic, so only the first counts.
-- **The share** is of everything that arrived: along its connections, and sent straight to it. It needs at least three dots.
+- **Because of the traffic** is a full queue, a quota, no free slot, an answer that came too late, or a delivery or call that
+  was given up in a diagram where nothing fails by itself. It takes three dots and 1% of what reached that component. Where
+  something has a failure rate, or is refused for what it is, only limits and late answers count, and it can't be proven to hold.
 - **Piling up:** the time that is judged has four parts. The least that waited has to be higher in each than in the one
-  before, by over 2% of what was handled meanwhile, and at the very end more has to wait than ever before. A flat backlog,
-  a peak that is worked off, and a level that goes up and down aren't that. Each group of consumers is judged by itself.
+  before. Each group of consumers is judged by itself. Queues nobody reads, dead-letter queues and monitoring don't count.
+- **Expectations** are read by themselves at every step, each by its own number, by their place in the list. A share or a time
+  that is 0 counts, when there was something to take it from.
+- **First to give way** is measured to the 10 ms step, and for a backlog to the reading. Of components at the same moment, one
+  that called another only followed it. If more than one is left, all are named.
 
 If all expectations are met but something was lost or piled up all the same, the answer says that too.
-
-**What isn't the traffic's doing doesn't count:** failures set on a component (a failure rate fails as many of a hundred at
-any traffic), requests that no route takes, queues nobody reads, dead-letter queues and monitoring.
 
 **Expectations about exact amounts are left out, and named.** "Exactly 300 handled" or "at most 30 failed" is about the
 traffic it was saved with. At twice the traffic it fails though nothing gave way.
@@ -63,31 +74,34 @@ down only when no traffic above meets them.
 
 ### How the judge is checked
 
-Two reviews found wrong answers of the same few kinds, so examples weren't enough. `src/test/plainTraffic.ts` is a second,
-plain judge, for tests only. It plays one message per dot, reads every 10 ms, and counts what arrived, was turned away or was
-lost from the messages' own journeys. For a simulation that takes something down it plays once more without that, to see whose
-fault it was. `judge.property.test.ts` plays random small diagrams with random timelines (batches at the first and the last
-moment, work sent straight to a service, shutdowns, quotas, queues, retries, topics with groups, expectations due at any
-time), and the real judge may never say the opposite of the plain one. "Couldn't tell" always passes, so the test counts it.
+Three reviews found wrong answers, and each rule against one of them left room for the next, until an answer needed proof.
+`src/test/plainTraffic.ts` is a second, plain judge, for tests only. It plays one message per dot, reads every 10 ms, and plays
+on for a minute. It follows each message's own journey and looks for the end it should have come to, and takes no counter of
+losses from the engine. It chooses and judges the expectations by itself. Where a simulation takes something down or has
+failure rates, it plays once more without them, to see whose fault it was.
 
-Run against the judge as it was at its second review, it finds a wrong verdict in 14 of 156 diagrams of one message per dot,
-and in 5 of 19 with coarser dots: batches at the first moment taken for the starting point, response times judged by later
-requests, outages called too much traffic or called fine, and backlogs that only jumped at the end. It also found what no
-review had: backlogs that grow by 1% of the traffic, or that nobody works off, were called fine, and so were counts within a
-dot or two of a limit in coarse runs. All of them can't be told now.
+`judge.property.test.ts` plays random small diagrams with random timelines (batches at the first and the last moment, work sent
+straight to a service, shutdowns, quotas, queues, retries, topics with groups, expectations due at any time). **Not one single
+run may say the opposite of the plain judge.** "Couldn't tell" is counted too: how often it's said, and how often although the
+plain judge has no doubt. Both have a limit, and the test report shows them.
 
-With the rules above, 4,800 random diagrams of one message per dot gave no wrong verdict; the plain judge could follow over
-nine in ten of their runs. Nor did 124 with coarser dots that got the same answer twice and that it could follow, out of 810.
-22% of the first couldn't be told, nearly half of those because they take something down without expectations. Of the built-in
-examples' 155 workloads with traffic, 12 get no answer at all: nine have a tiny source beside a big one, one a small rate
-limit, and two take something down. Of their single runs, 8 in 100 couldn't be told.
+Against the judge as it was at its third review, it finds a wrong verdict in 34 of 452 random diagrams (without those that take
+something down and have no expectations). With the rules above, none of the same 452 is wrong, and fewer can't be told: 57
+instead of 63. Over 2,500 more diagrams of one message per dot, and 680 with coarser dots, no single run was wrong; the plain
+judge could follow nineteen in twenty of the small ones, and two in three of those with more traffic. Of 2,200 small ones 19%
+couldn't be told. Without the outages it's 12%, and nearly half of those have a failure rate.
+
+Of the built-in examples' 155 workloads with traffic, 12 get no answer at all: nine have a tiny source beside a big one, one a
+small rate limit, and two take something down. Of their single runs, 8 in 100 couldn't be told.
 
 What it can't check: runs of more messages than a thousand at once (it can't follow them all), autoscaling, caches, and
-whether the time that is played is long enough.
+whether the time that is played is long enough. With dots of several messages, a loss of less than three dots and 1% can't
+show; How it was measured says so.
 
 ## The search
 
-The levels are the Traffic slider's own settings up to 10×, and the one in use now.
+The levels are the Traffic slider's own settings up to 10×, and the one in use now. A setting that reads the same as the one
+in use (1× for 1.001×) isn't played.
 
 1. Play today's level. If it holds, double the traffic until it doesn't; if it doesn't hold, halve it until it does.
 2. Play the settings in between, always the middle one, until the two are neighbours.
@@ -97,7 +111,8 @@ The levels are the Traffic slider's own settings up to 10×, and the one in use 
    The answer names what lies between: settings the runs disagreed about, or why one couldn't be judged.
 
 A level that couldn't be judged counts as too much while searching: less traffic means smaller dots and shorter queues, so that
-can often be told. Only where a source sent next to nothing although each dot is one message, more traffic is tried.
+can often be told. Only where a source sent next to nothing although each dot is one message, or something fails at any
+traffic, more traffic is tried.
 
 Until the search has got to its end, the headline says "So far", and the answer that not everything was played twice. That
 goes for Stop, for running out of time, and for anything else that ends it early.
@@ -120,20 +135,20 @@ stops at it, since no estimate sees how often a loop goes round. Such a run is t
 
 ## What could fool it
 
-| What                | How it's handled                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Warm-up             | The diagram's own rates climb from today's level for 10 s and settle for 5 s. Only the 45 s after that are judged. A saved simulation is judged from its first message, as its expectations are.                                                                                                                                                                                                                                                                        |
-| Autoscaling         | It scales as in Live. With it, traffic climbs for 60 s, settles for 30 s and is judged for 60 s. If something gave way while replicas were still being added at the end, that level couldn't be told: a longer run might hold.                                                                                                                                                                                                                                          |
-| Sampling            | Small limits only count right when a dot is one message, so most runs are played that way. Above the budget a dot is several messages, which can fill a small queue at once, or hide a small pile-up. The second run has smaller dots than the first, so what only the size decides shows as a range. An expectation within three dots of its limit can't be told. Beside 1,000,000/s a source of 5/s can't show at any size that fits the budget: the answer names it. |
-| Saved stages        | Traffic is multiplied as the Traffic slider does it: every stage and peak keeps its time and length. A simulation is always played whole, with its timeline, until the last message has arrived or its own length is over. One that doesn't fit in the time gives no answer, rather than an answer without its peak. Whether work piles up is judged in the last half of the time in which something is sent.                                                           |
-| The same seed twice | The second seed is counted in the 32 bits that the engine takes of one, so the largest differ as well.                                                                                                                                                                                                                                                                                                                                                                  |
-| Several sources     | One multiplier for all of them, so they keep their proportions.                                                                                                                                                                                                                                                                                                                                                                                                         |
-| A slow pile-up      | 60 s can be too short for it. What grows by less than 2% of the traffic, but is still growing at the end, can't be told. Every answer says how long the runs lasted.                                                                                                                                                                                                                                                                                                    |
-| Very short work     | The engine moves in steps of 10 ms. Work shorter than 50 ms loses more than a tenth of its pace to them, up to a third. When the first to give way does such work, the answer says that it may really hold more.                                                                                                                                                                                                                                                        |
-| Nothing finishes    | A response time without a single finished request reads as 0 ms, and so do cache shares without a request. What counts is the moment the expectation was due: one about a response time at 0.5 s can't be judged by requests that finished later.                                                                                                                                                                                                                       |
-| Already broken      | If no setting that was played holds, the answer says so, with the lowest and the highest of them. Less traffic than that may still hold.                                                                                                                                                                                                                                                                                                                                |
-| Down by hand        | Every run starts fresh: what someone took down in Live is up again. A simulation that itself takes something down needs an expectation that says what should still work; without one there's no telling the traffic's doing from its own.                                                                                                                                                                                                                               |
-| The first to fail   | The component where trouble was first seen, read every half second. Of two at the same moment, the one the other calls. It's where it shows first, which isn't always the cause: for one that mostly waits for another, and for a queue, the answer names who it waits for.                                                                                                                                                                                             |
+| What                | How it's handled                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Warm-up             | The diagram's own rates climb from today's level for 10 s and settle for 5 s. Nothing in that time counts as too much traffic; what gave way is judged in the 45 s after it. What is lost for good then is still missing from the books. A saved simulation is judged from its first message, as its expectations are.                                                                                                                                                                                                          |
+| Autoscaling         | It scales as in Live. With it, traffic climbs for 60 s, settles for 30 s and is judged for 60 s. If something gave way while replicas were still being added at the end, that level couldn't be told: a longer run might hold.                                                                                                                                                                                                                                                                                                  |
+| Sampling            | Small limits only count right when a dot is one message, so most runs are played that way. Above the budget a dot is several messages, which can fill a small queue at once, or hide a small pile-up. The second run has smaller dots than the first, so what only the size decides shows as a range. An expectation within three dots of its limit can't be told. Beside 1,000,000/s a source of 5/s can't show at any size that fits the budget: the answer names it.                                                         |
+| Saved stages        | Traffic is multiplied as the Traffic slider does it: every stage and peak keeps its time and length. A simulation is always played whole, with its timeline, until the last message has arrived or its own length is over, and then for up to 10 s more without traffic. What was sent at the very end gets there before anything is judged. One that doesn't fit in the time gives no answer, rather than an answer without its peak. Whether work piles up is judged in the last half of the time in which something is sent. |
+| The same seed twice | The second seed is counted in the 32 bits that the engine takes of one, so the largest differ as well.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Several sources     | One multiplier for all of them, so they keep their proportions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| A slow pile-up      | 60 s can be too short for it. What grew all the time, but so little that a second without traffic is enough to work it off, can't be told. Every answer says how long the runs lasted.                                                                                                                                                                                                                                                                                                                                          |
+| Very short work     | The engine moves in steps of 10 ms. Work shorter than 50 ms loses more than a tenth of its pace to them, up to a third. When the first to give way does such work, the answer says that it may really hold more.                                                                                                                                                                                                                                                                                                                |
+| Nothing finishes    | A response time without a single finished request reads as 0 ms, and so do cache shares without a request. Then it can't be judged. What counts is the moment the expectation was due: one about a response time at 0.5 s isn't judged by requests that finished later.                                                                                                                                                                                                                                                         |
+| Already broken      | If no setting that was played holds, the answer says so, with the lowest and the highest of them. Less traffic than that may still hold.                                                                                                                                                                                                                                                                                                                                                                                        |
+| Down by hand        | Every run starts fresh: what someone took down in Live is up again. A simulation that itself takes something down is played. If everything still gets done, it holds. Otherwise it needs an expectation that says what should still work; without one there's no telling the traffic's doing from its own.                                                                                                                                                                                                                      |
+| The first to fail   | The component where trouble was first measured, to the 10 ms step. Of those at the same moment, the one the others call; if that leaves more than one, all of them. It's where it shows first, which isn't always the cause: for one that mostly waits for another, and for a queue, the answer names who it waits for.                                                                                                                                                                                                         |
 
 ## When the two answers differ
 

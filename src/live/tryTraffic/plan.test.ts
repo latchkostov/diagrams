@@ -113,7 +113,7 @@ it("claims nothing for a level whose second run can't tell", () => {
 });
 
 it("looks below and above what can't be told", () => {
-  const found = play(plan(), (x) => (x > 2 && x <= 3 ? unsure({ why: "rising", node: "api" }) : x <= 2));
+  const found = play(plan(), (x) => (x > 2 && x <= 3 ? unsure({ why: "rising" }) : x <= 2));
   expect(found).toMatchObject({ holds: 2, fails: 4, unsure: 2.5 });
 });
 
@@ -128,12 +128,12 @@ it("looks for a slow source with more traffic, and for one lost in big dots with
 });
 
 it("goes up for an expectation that needs more traffic, and down only when nothing above meets it", () => {
-  const p = plan(1, { judged: ["enough"] });
+  const p = plan(1, { judged: [0] });
   const missed: Reading = { ...good, missed: [{ label: "quick", atMs: 1 }] };
   const more = play(p, (x) => (x < 1.5 ? little : x <= 3 ? true : missed));
   expect(more).toMatchObject({ holds: 3, fails: 4 });
   // Above 2.5× so much is lost that too little is handled again.
-  const collapse = play(plan(4, { judged: ["enough"] }), (x) => (x <= 2.5 ? true : little));
+  const collapse = play(plan(4, { judged: [0] }), (x) => (x <= 2.5 ? true : little));
   expect(collapse).toMatchObject({ holds: 2.5, fails: 3 });
   expect(play(p, () => little)).toMatchObject({ holds: undefined, fails: 0.1 });
 });
@@ -162,10 +162,10 @@ it("keeps what was found when it ends early, and says it isn't sure", () => {
 it("judges by the expectations when there are any, and by lost or waiting work when there aren't", () => {
   const met = { ...bad };
   const missed = { ...good, missed: [{ label: "p95 < 1 s", atMs: 5 }] };
-  const one = (r: Reading, judged: string[]) =>
+  const one = (r: Reading, judged: number[]) =>
     answerOf(plan(1, { judged }), new Map([[levelsFor(1).start, [r, undefined]]]));
-  expect(one(met, ["e"]).holds).toBeDefined();
-  expect(one(missed, ["e"]).fails).toBeDefined();
+  expect(one(met, [0]).holds).toBeDefined();
+  expect(one(missed, [0]).fails).toBeDefined();
   expect(one(met, []).fails).toBeDefined();
 });
 

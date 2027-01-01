@@ -194,6 +194,9 @@ export function randomTraffic(seed: number, busy = 1): RandomTraffic {
         ...(when === "at" && { atMs: pick([500, 1005, endMs / 2, endMs]) }),
       });
     }
+  // Some also count exactly what today's traffic makes, by an id another one has too.
+  if (seed % 7 === 0 && expectations.length)
+    expectations.unshift({ ...expectations[0], metric: { node: "front", field: "processed" }, op: "==", value: 7 });
   return {
     diagram: {
       format: "diagrams/v2",

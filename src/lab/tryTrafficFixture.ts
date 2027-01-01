@@ -1,5 +1,5 @@
 import type { Simulation } from "../model/types";
-import { levelsFor, type Level, type Reading, type TryPlan } from "../live/tryTraffic/plan";
+import { levelsFor, type Level, type Reading, type TryPlan, type Unsure } from "../live/tryTraffic/plan";
 import type { TryView } from "../live/tryTraffic/tryRuns";
 
 /** Fixed numbers: each state of Try it in the simulation, and each thing its answer can say. */
@@ -41,7 +41,13 @@ const little: Reading = {
 const played = (levels: Record<number, Level>) =>
   new Map(Object.entries(levels).map(([traffic, level]) => [plan.levels.indexOf(+traffic), level]));
 const found = { 1: [held, undefined], 2: [held, undefined], 3: [held, held], 4: [queue, queue] } as const;
-const sale = { own: false, judged: ["quick", "none"], exact: ["Exactly 300 orders arrive"], fromMs: 0 };
+/** Nothing but one run, which can't tell. */
+const unsure = (why: Unsure): TryView => ({
+  status: "done",
+  plan,
+  played: played({ 1: [{ ...held, unsure: why }, undefined] }),
+});
+const sale = { own: false, judged: [0], exact: ["Exactly 300 orders arrive"], fromMs: 0 };
 const missed = [{ label: "Checkout p95 stays under 300 ms", node: "checkout", atMs: 20_000 }];
 
 export interface TryTrafficState {
@@ -145,7 +151,7 @@ export const tryTrafficStates: Record<string, TryTrafficState> = {
       status: "done",
       plan: { ...plan, own: false, fromMs: 0 },
       played: played({
-        1: [{ ...held, unsure: { why: "outage" }, playedMs: 0 }, undefined],
+        1: [{ ...refused, unsure: { why: "outage" }, playedMs: 48_000 }, undefined],
       }),
     },
   },
@@ -175,11 +181,40 @@ export const tryTrafficStates: Record<string, TryTrafficState> = {
           { ...held, playedMs: 43_600 },
         ],
         ...Object.fromEntries(
-          [2.5, 3, 4, 5].map((x) => [
-            x,
-            [{ ...held, unsure: { why: "rising", node: "orders" }, playedMs: 48_000 }, undefined],
-          ]),
+          [2.5, 3, 4, 5].map((x) => [x, [{ ...held, unsure: { why: "rising" }, playedMs: 48_000 }, undefined]]),
         ),
+      }),
+    },
+  },
+  lost: {
+    title: "A few were lost",
+    view: unsure({ why: "lost", node: "payments", count: 2, total: 5, few: true }),
+  },
+  anyway: {
+    title: "Something fails at any traffic",
+    view: unsure({ why: "anyway", node: "payments", count: 14, total: 1200 }),
+  },
+  fallback: {
+    title: "Answered with a fallback",
+    view: unsure({ why: "fallback", node: "checkout" }),
+  },
+  together: {
+    title: "Two give way at the same moment",
+    view: {
+      status: "done",
+      plan,
+      played: played({
+        1: [held, held],
+        1.25: [
+          queue,
+          {
+            ...queue,
+            signs: [
+              { ...queue.signs[0], beside: ["payments"] },
+              { ...refused.signs[0], atMs: 16_500 },
+            ],
+          },
+        ],
       }),
     },
   },

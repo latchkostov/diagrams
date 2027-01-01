@@ -11,5 +11,7 @@
 - **Small sources beside big ones.** A scheduler that sends three messages a minute beside 1,000/s can't be judged, so some big
   examples have an answer only for less traffic than today's, or none. The same goes for a rate limit that takes only a few
   messages at once: the engine lets a whole dot through or none. Dots of their own size per source would solve both.
-- **Simulations that take something down, without expectations,** aren't tried. What breaks first? compares such a run with one
-  where nothing is down; the same could tell the traffic's doing from the outage's here.
+- **Simulations that take something down, without expectations,** only get an answer when nothing was lost. What breaks first?
+  compares such a run with one where nothing is down; the same could tell the traffic's doing from the outage's here.
+- **Diagrams with a failure rate** can be found not to hold, but never to hold, since some messages are lost at any traffic. A
+  run at little traffic to compare with could say "no worse than that".

@@ -18,6 +18,8 @@ pipeline examples. The Lab has every state (How much can it take?).
 - **Nothing unfinished reads as finished.** After Stop, or when time ran out, the headline starts with "So far", not with
   "Measured".
 - **Calculated and measured can differ.** Only then does one sentence name the calculated setting and say why.
+- **Two can give way at the same moment.** Then both are named, each with one line of its own, instead of the one that
+  happens to come first in the file.
 - **No culprit is made up.** When an expectation isn't met and no component lost work or fell behind, the answer says where
   that expectation is measured, and that nothing stood out as the first to give way.
 - **Met expectations can hide trouble.** If something gave way at the highest setting that holds, the answer says so.

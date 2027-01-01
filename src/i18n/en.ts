@@ -8918,8 +8918,17 @@ const en = {
     "At {traffic}, “{label}” couldn't be judged: there was nothing to measure yet when it was due.",
   "tryTraffic.unsure.close":
     "At {traffic}, “{label}” is too close to its limit to tell: with this much traffic, each dot stands for several messages.",
+  "tryTraffic.unsure.lostFew":
+    "At {traffic}, {name} lost {count, number} of {total, number} messages: too few to tell whether there was too much traffic.",
+  "tryTraffic.unsure.lost":
+    "At {traffic}, {name} lost {count, number} of {total, number} messages. That doesn't prove that there was too much traffic, but it isn't holding either.",
+  "tryTraffic.unsure.anyway":
+    "At {traffic}, {name} lost {count, number} of {total, number} messages. Something here also fails with little traffic, so that may not be the traffic's doing.",
+  // A fallback is the answer that a caller gives when its own call failed.
+  "tryTraffic.unsure.fallback":
+    "At {traffic}, nothing was lost, but {name} answered some requests with a fallback. Add an expectation that says whether that's good enough.",
   "tryTraffic.unsure.rising":
-    "At {traffic}, more waited at {name} at the end than before, but it hadn't kept growing. A longer run might tell.",
+    "At {traffic}, work had begun to pile up, but not enough to be sure. A longer run might tell.",
   "tryTraffic.unsure.outage":
     "This simulation takes something down or changes it, so what goes wrong may not be the traffic's doing. Add an expectation that says what should still work, and it can be tried.",
   "tryTraffic.unsure.scaling":
@@ -8931,11 +8940,16 @@ const en = {
   // {name} is a component. Another sentence follows that says how it gave way.
   "tryTraffic.first": "First to give way: {name}, {seconds} s into the run.",
   "tryTraffic.firstAtOnce": "First to give way: {name}, from the start of the run.",
+  // {names} are two components or more, and nobody can tell which one was first.
+  "tryTraffic.firstTogether": "First to give way, at the same moment: {names}, {seconds} s into the run.",
+  // One of them, and a sentence like "It turned away 5% of what reached it."
+  "tryTraffic.each": "{name}: {how}",
   "tryTraffic.waiting": "What waited there kept growing, to {count, number} by the time the traffic ended.",
   "tryTraffic.refused": "It turned away {percent} of what reached it.",
   "tryTraffic.lost": "It gave up on {percent} of its work, because answers came too late.",
   "tryTraffic.lostFor":
     "It gave up on {percent} of its work, because answers came too late. It mostly waited for {names}.",
+  "tryTraffic.failed": "It gave up on {percent} of its work, because its calls to {names} failed.",
   "tryTraffic.dead": "{percent} of its messages ran out of deliveries.",
   // After tryTraffic.waiting. {names} take work from a queue.
   "tryTraffic.readers": "Not keeping up: {names}.",
@@ -8987,11 +9001,12 @@ const en = {
   "tryTraffic.about.peak": "1× is {rate} messages/s at its busiest.",
   "tryTraffic.about.peaks":
     "At 1×, the sources' own peaks add up to {rate} messages/s. They needn't be at the same time.",
-  "tryTraffic.about.warm": "The first {seconds} s of each run, while traffic climbs and settles, don't count.",
+  "tryTraffic.about.warm":
+    "The first {seconds} s of each run, while traffic climbs and settles, don't count against it.",
   "tryTraffic.about.warmScaling":
-    "The first {seconds} s of each run, while traffic climbs and replicas are added, don't count.",
+    "The first {seconds} s of each run, while traffic climbs and replicas are added, don't count against it.",
   "tryTraffic.about.losses":
-    "It holds if no component loses or turns away more than 1% of its work, and nothing keeps piling up.",
+    "It holds if every message finishes, and no more is under way at the end than halfway. It doesn't if a component loses over 1% because of the traffic, or if work keeps piling up.",
   "tryTraffic.about.expectations":
     "{count, plural, one {It holds if the saved expectation is met.} other {It holds if the # saved expectations are met.}}",
   // {labels} are expectations like “Exactly 300 orders arrive”.
@@ -8999,7 +9014,7 @@ const en = {
   "tryTraffic.about.luck": "Each setting that the answer rests on was played again with other luck.",
   "tryTraffic.about.between": "Traffic between these settings, or beyond them, can do differently.",
   "tryTraffic.about.dots":
-    "{count, plural, one {A dot stood for up to # message.} other {A dot stood for up to # messages.}}",
+    "{count, plural, one {A dot stood for up to # message, so a smaller loss can't show.} other {A dot stood for up to # messages, so a smaller loss can't show.}}",
   "tryTraffic.about.fresh": "Every run starts fresh: what you took down in Live is up.",
   "tryTraffic.none.traffic": "Nothing sends traffic, so there's nothing to raise. Add traffic first.",
   "tryTraffic.none.time": "Time ran out before anything was measured: this diagram is too big to try here.",
