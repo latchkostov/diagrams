@@ -224,7 +224,7 @@ run a relay server for them. A self-hosted copy can configure its own (a TURN se
   that introduce the browsers also see it: on livediagrams.dev, the public WebTorrent trackers
   `tracker.openwebtorrent.com` and `tracker.webtorrent.dev`, and Cloudflare's STUN server. They are run by other
   people, and the join and start dialogs list them every time.
-- **Nothing is sent to us.** There is no server of ours in a room, no account and no analytics.
+- **Nothing is sent to us.** There is no server of ours in a room and no account, and nothing about a room is counted.
 - **Private diagrams can't be shared in a room.** The row explains why. A diagram that turns private while it's in a
   room leaves the room, and its copy stays on this device.
 - **On this device.** While you're in a room, the app keeps an encrypted copy of the room's diagram in this

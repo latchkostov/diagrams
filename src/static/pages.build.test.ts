@@ -63,8 +63,8 @@ describe("standalone page builds", () => {
     // Reviewed full-plugin install command: 2026-11-07 plugin-lite fix release fragment.
     ["skill/index.html", "b06834bc9f6f33f4220b528b825abab777b975e7a1a5720f6740f2542b6f8a2f"],
     // Reviewed Confluence documentation and privacy section (2026-10-20), the Claude skill section (2026-10-22), version
-    // history (2026-12-24) and comments (2026-12-25).
-    ["privacy.html", "6305c05ba6461d1f0b53ef6353fd9fd621a430b04effcf60021abef0d75f197e"],
+    // history (2026-12-24), comments (2026-12-25) and visitor counts (2026-12-31).
+    ["privacy.html", "2376725d44d6c80cb7c00a10a074311822ac99276dacb6ec2636c0802ac15d25"],
     ["terms.html", "cb89aa1a41a51dff21c05569e5304008c00178b285d956c16e699a3c37842a3b"],
     ["confluence.html", "a55920dda125d6c080dfde1e9fb46eb5b15fe26b300b345a013bc4c861acbba8"],
   ])("preserves reviewed markup apart from stable binding attributes: %s", (file, hash) => {

@@ -1,0 +1,45 @@
+/* The one-time line about visitor counts (VisitNotice.tsx): quieter than a toast, and placed like one. */
+.visit-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 6;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding-block: 6px;
+  padding-inline: 12px 34px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: var(--shadow-1);
+}
+
+.visit-notice a:not(:hover) {
+  text-decoration: none;
+}
+
+.visit-notice-close {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+}
+
+.visit-notice-close:hover {
+  background: var(--hover);
+}

@@ -717,6 +717,8 @@ are generated in the browser and downloaded. Interactive HTML is self-contained 
 private embeds keep diagrams in memory only.
 
 There are no requests to livediagrams.dev, analytics or CDN fonts/icons in a self-hosted, provider-free build.
+livediagrams.dev counts its visits ([how](research/visitor-analytics.md)); a self-hosted build leaves that code out,
+on Vercel too, and a build that contained it would fail.
 In public collaboration mode, a room contacts its trackers and STUN/TURN servers (the public ones unless you name
 your own), and the people in it connect to each other directly. Server mode contacts only your relay. While
 someone is in a room, an encrypted copy of it is

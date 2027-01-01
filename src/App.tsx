@@ -56,6 +56,7 @@ import { AI_PANEL } from "./lib/deployment";
 import { t, useLocale } from "./i18n";
 import { withCatalogs } from "./i18n/surfaces";
 import { tutorialRoute } from "./tutorials/route";
+import { VisitsMount } from "./visits/VisitsMount";
 import "./styles/interop.css";
 
 // Views are code-split: the gallery and canvas each pull in their own weight (React Flow lives
@@ -81,6 +82,7 @@ const LabView =
  * would still see this import, and the code the room shares with the canvas would leave the canvas's own chunk.
  */
 declare const __DEPLOYMENT_COLLAB__: boolean;
+declare const __VISITOR_COUNTS__: boolean;
 type RoomsModule = typeof import("./collab/room");
 const loadRooms =
   import.meta.env.DEV || import.meta.env.VITE_E2E === "1" || __DEPLOYMENT_COLLAB__
@@ -727,6 +729,8 @@ function MainApp() {
         onTutorials={() => goTo("tutorials")}
         onOpenTutorial={tutorialRoute.open}
       />
+      {/* livediagrams.dev only: false, and gone, in every other build (scripts/visitor-counts.ts). */}
+      {__VISITOR_COUNTS__ && !presenting && <VisitsMount slug={slug} />}
     </div>
   );
 }

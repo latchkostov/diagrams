@@ -1862,6 +1862,18 @@ const en = {
   "privacy.newDiagrams": "New diagrams are private",
   "privacy.newDiagramsDesc": "Diagrams you start or bring in from this device",
   "privacy.note": "To share a private diagram, export Interactive HTML.",
+  // A checkbox, on livediagrams.dev only: the site counts visits (how many, from which countries) until it's off.
+  "privacy.visits": "Count my visits",
+  "privacy.visitsDesc": "No cookies, and nothing from your diagrams",
+  // The checkbox is off and can't be turned on: the browser sends Do Not Track or Global Privacy Control.
+  "privacy.visitsSignal": "Off: your browser asks sites not to track you",
+  // One line, shown once to a new visitor, followed by the links Privacy and Turn off.
+  "visits.notice":
+    "Live Diagrams counts visits, with rough location, browser and device type. No cookies, and nothing from your diagrams.",
+  // A button: stops counting this browser's visits.
+  "visits.off": "Turn off",
+  // Said after Turn off.
+  "visits.isOff": "Your visits won't be counted.",
   "privacy.clear": "Clear everything on this device…",
   "export.file": "Diagram file",
   "export.image": "Image…",

@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { asksNotToTrack, COUNT_SCRIPT, COUNTED_URL, isCountedPath, onlyTheVisit, SITE_HOSTS } from "./rules";
+import { countsHere, VISITOR_COUNTS } from "./site";
+
+// The browser half (what is requested, and when) is tests/e2e/visitor-counts.spec.ts.
+
+describe("what a count may say", () => {
+  it("only the app's own address is counted; every other path isn't", () => {
+    expect(["/", "/index.html"].every(isCountedPath)).toBe(true);
+    for (const path of [
+      "",
+      "/privacy.html",
+      "/visit-count.html",
+      "/payroll",
+      "//",
+      "/index.html/secret",
+      "/?d=1",
+      "/#d=x",
+    ])
+      expect(isCountedPath(path), path).toBe(false);
+  });
+
+  it("whatever address the script offers, one fixed address goes out, with nothing added", () => {
+    for (const url of [
+      "https://www.livediagrams.dev/?view=canvas&example=my-payroll&sim=storm-payroll#d=payload",
+      "https://www.livediagrams.dev/#room=v1.0.secret",
+      "https://elsewhere.example/Payroll.diagram.json",
+      "not a url",
+    ]) {
+      const offered = { type: "pageview", url, payload: { title: "Payroll" }, referrer: url };
+      expect(onlyTheVisit(offered)).toEqual({ type: "pageview", url: "https://www.livediagrams.dev/" });
+    }
+    const { search, hash, pathname } = new URL(COUNTED_URL);
+    expect([pathname, search, hash]).toEqual(["/", "", ""]);
+  });
+
+  it("custom events never go out", () => {
+    for (const type of ["event", "identify", "group", "flags", ""])
+      expect(onlyTheVisit({ type, url: COUNTED_URL })).toBeNull();
+  });
+
+  it("the script comes from this site's own origin", () => {
+    expect(new URL(COUNT_SCRIPT, COUNTED_URL).origin).toBe(new URL(COUNTED_URL).origin);
+    expect(SITE_HOSTS).toContain(new URL(COUNTED_URL).hostname);
+  });
+});
+
+describe("where nothing is counted", () => {
+  it("under Do Not Track or Global Privacy Control, in every form browsers send them", () => {
+    const none = { doNotTrack: null };
+    expect(asksNotToTrack(none, none)).toBe(false);
+    expect(asksNotToTrack({ doNotTrack: "0" }, none)).toBe(false);
+    expect(asksNotToTrack({ doNotTrack: "unspecified" }, none)).toBe(false);
+    expect(asksNotToTrack({ globalPrivacyControl: false }, none)).toBe(false);
+    expect(asksNotToTrack({ doNotTrack: "1" }, none)).toBe(true);
+    expect(asksNotToTrack({ doNotTrack: "yes" }, none)).toBe(true);
+    expect(asksNotToTrack({}, { doNotTrack: "1" })).toBe(true); // Safari's old place
+    expect(asksNotToTrack({ doNotTrack: null, globalPrivacyControl: true }, none)).toBe(true);
+  });
+
+  it("in unit tests, even at the site's own address", () => {
+    expect(VISITOR_COUNTS).toBe(false);
+    expect(countsHere(new URL(COUNTED_URL) as unknown as Location, false)).toBe(false);
+  });
+});
