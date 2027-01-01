@@ -326,6 +326,8 @@ export function createGraph(
     for (const node of nodes.values()) {
       node.latency = undefined;
       node.responseLatency = undefined;
+      delete node.keys;
+      delete node.lanes;
       node.streams = new Map();
       node.mixCredit.fill(0);
       node.mixDeficit.fill(0);
@@ -380,7 +382,8 @@ export function createGraph(
       node.trafficCredit = 0;
       node.serviceCredit = 0;
       for (const group of node.groups) {
-        group.pending.clear();
+        group.pending = new Deque();
+        delete group.keyed;
         group.pendingUnits = 0;
         group.active = 0;
         group.offThread = 0;

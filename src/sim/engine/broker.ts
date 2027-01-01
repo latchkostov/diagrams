@@ -8,6 +8,18 @@ import { deliveryLimit } from "../retryPolicy";
 import { deliveryGroup, type ResourceWork } from "../resourceWork";
 import { sampledOwners } from "../sampledResources";
 import { allocateGroupReplicas, laneWidth } from "../topology";
+import { allocationWeight } from "../ledger";
+import {
+  adopt,
+  arrangeLines,
+  dealPartitions,
+  nextPlace,
+  partitionFor,
+  readerFor,
+  stagedLines,
+  type Lines,
+  type Reader,
+} from "./keyed";
 import type { BrokerMetric, ScalerTrigger } from "../keda";
 import type { Lineage } from "../lineage";
 import type { MessageLuck, ParticleKind, SimEventKind, TraceStep, TraceStepKind } from "../types";
@@ -74,6 +86,9 @@ export function createBroker(
     code?: number,
     extra?: Partial<TraceStep>,
   ) => void,
+  seed: () => number,
+  /** Whether a thread is still taken. */
+  working: (thread: number | undefined) => boolean,
   luck?: MessageLuck,
 ) {
   const place = (broker: Node, group: Group) => JSON.stringify([broker.id, group.name]);
@@ -81,7 +96,7 @@ export function createBroker(
   /** A delivery waits at the node for one of its group's slots there. */
   function stage(group: Group, node: Node, work: Work, first = false): void {
     let queue = group.staged.get(node.id);
-    if (!queue) group.staged.set(node.id, (queue = new Deque()));
+    if (!queue) group.staged.set(node.id, (queue = group.keyed ? stagedLines() : new Deque()));
     if (first) queue.unshift(work);
     else queue.push(work);
     node.staged++;
@@ -275,6 +290,8 @@ export function createBroker(
    * reassignment can leave a group no slots at a node while deliveries are on their way to it.
    */
   function hold(group: Group, node: Node, work: Work): boolean {
+    if (group.keyed) return holdLane(group, node, work);
+    if (work.delivery!.reader) work.delivery!.reader = undefined;
     if (node.fleet && groupUnits(group, node) <= 0) return false;
     const held = group.heldByNode.get(node.id) ?? 0;
     if (node.props.admission?.holds && groupUnits(group, node) < Infinity) {
@@ -294,11 +311,57 @@ export function createBroker(
     return true;
   }
 
+  /**
+   * A partition's reader works on no more real messages than it has slots, whatever the dot size. A dot that doesn't
+   * fit runs on the slots that are free (or is cut there, by a managed component), and keeps them until all of it is done.
+   */
+  function holdLane(group: Group, node: Node, work: Work): boolean {
+    adopt(group, node, work, seat(group.edges[0].from));
+    const reader = work.delivery!.reader!;
+    const holds = node.props.admission?.holds;
+    const real = holds || node.role === "processor";
+    const size = real ? sizeOf(work.message) : 1;
+    const least = Math.min(1, size);
+    const room = Math.max(least, laneWidth(node.role, node.props) - reader.held);
+    if (reader.held > 0 && laneWidth(node.role, node.props) - reader.held + 1e-9 < least) return false;
+    work.lane = holds ? Math.min(size, room) : allocationWeight(size, room);
+    reader.held += work.lane;
+    group.heldByNode.set(node.id, (group.heldByNode.get(node.id) ?? 0) + (holds ? work.lane : 1));
+    work.held = true;
+    return true;
+  }
+
+  /** The reader's slots are free again: its next delivery takes them. */
+  function freeLane(group: Group, reader: Reader, weight: number): void {
+    reader.held = settled(reader.held - weight);
+    if (group.keyed) unstageLine(group, reader.node, reader.index);
+    else unstage(group, reader.node);
+  }
+
+  /** The last request of a sampled dot left its thread (release). */
+  function laneDone(node: Node, thread: number): void {
+    const lane = node.lanes!.get(thread);
+    if (!lane) return;
+    node.lanes!.delete(thread);
+    freeLane(lane.group, lane.reader, lane.weight);
+  }
+
   /** The work leaves the node (done, or failed back to its broker): its group slot goes to the next staged one. */
   function release(work: Work): void {
     if (!work.held) return;
     work.held = false;
-    const { group, edge } = work.delivery!;
+    const { group, edge, reader } = work.delivery!;
+    if (reader) {
+      const weight = work.lane!,
+        count = edge.to.props.admission?.holds ? weight : 1;
+      work.lane = undefined;
+      group.heldByNode.set(edge.to.id, settled((group.heldByNode.get(edge.to.id) ?? count) - count));
+      // A sampled dot's answer comes before its last request is done: its thread says when that is.
+      const thread = [work.thread, work.localThread].find(working);
+      if (thread !== undefined) (edge.to.lanes ??= new Map()).set(thread, { group, reader, weight });
+      else freeLane(group, reader, weight);
+      return;
+    }
     const lane = work.lane ?? 1;
     work.lane = undefined;
     group.heldByNode.set(edge.to.id, settled((group.heldByNode.get(edge.to.id) ?? lane) - lane));
@@ -307,11 +370,24 @@ export function createBroker(
 
   /** Staged deliveries of `group` at `node` join its queue, in arrival order, while the group has slots there. */
   function unstage(group: Group, node: Node): void {
-    const waiting = group.staged.get(node.id);
+    if (group.keyed) {
+      for (const reader of (group.staged.get(node.id) as Lines<Work> | undefined)?.numbers() ?? [])
+        unstageLine(group, node, reader);
+      return;
+    }
+    const waiting = group.staged.get(node.id) as Deque<Work> | undefined;
     while (waiting?.length && hold(group, node, waiting.peek()!)) {
       const work = waiting.shift()!;
       node.stagedUnits = --node.staged ? node.stagedUnits - work.queuedUnits! : 0;
       enqueue(node, work);
+    }
+  }
+
+  function unstageLine(group: Group, node: Node, reader: number): void {
+    const waiting = group.staged.get(node.id) as Lines<Work> | undefined;
+    for (let work; (work = waiting?.line(reader)?.peek()) && hold(group, node, work); enqueue(node, work)) {
+      waiting!.take(reader);
+      node.stagedUnits = --node.staged ? node.stagedUnits - work.queuedUnits! : 0;
     }
   }
 
@@ -326,6 +402,7 @@ export function createBroker(
     d.offThread = true;
     d.group.offThread += d.units;
     d.group.offByNode.set(d.edge.to.id, (d.group.offByNode.get(d.edge.to.id) ?? 0) + d.units);
+    if (d.reader) d.reader.off += d.units;
   }
 
   function wakeDelivery(work: Work): void {
@@ -334,12 +411,34 @@ export function createBroker(
     d.offThread = false;
     d.group.offThread = settled(d.group.offThread - d.units);
     d.group.offByNode.set(d.edge.to.id, settled((d.group.offByNode.get(d.edge.to.id) ?? d.units) - d.units));
+    if (d.reader) d.reader.off = settled(d.reader.off - d.units);
   }
 
   /** A delivery left its consumer (acknowledged, or on its way back): its dots leave the group's counters. */
   function settleDelivery(d: Delivery): void {
+    if (d.reader) d.reader.active = settled(d.reader.active - d.units);
     d.group.active = settled(d.group.active - d.units);
     d.group.activeByNode[d.edge.to.id] = settled((d.group.activeByNode[d.edge.to.id] ?? d.units) - d.units);
+  }
+
+  /** Which partition a message of a topic with a hot key goes to. */
+  function partition(topic: Node, message: Message): number {
+    const { hotKeyShare, partitions } = topic.props;
+    return partitionFor(
+      LUCK && luck ? luck.draw(message, topic.id, "key", 0) : nextPlace(topic, seed()),
+      hotKeyShare!,
+      partitions,
+    );
+  }
+
+  const seat = (topic: Node) => (message: Message) => {
+    message.partition = partition(topic, message);
+  };
+
+  /** The topic's lines follow its settings: on load, on reset and after an edit, never for a message. */
+  function arrange(topic: Node): void {
+    if (topic.props.hotKeyShare || topic.groups.some((group) => group.keyed))
+      arrangeLines(topic, nodes, seat(topic), drainStaged);
   }
 
   function publish(node: Node, message: Message): void {
@@ -359,6 +458,8 @@ export function createBroker(
       gone(node, message, "end", "no subscription accepts it");
       return;
     }
+    // Every group sees the same partition.
+    if (node.props.hotKeyShare) message.partition = partition(node, message);
     const copies = fanOut(node, message, accepting.length);
     node.brokerPending += accepting.length;
     accepting.forEach((group, i) => {
@@ -403,14 +504,16 @@ export function createBroker(
         );
       else drop(broker, trip.message, "delivery limit; no DLQ edge");
     } else {
+      if (group.keyed && !trip.delivery!.reader) seat(broker)(trip.message);
+      else if (group.keyed) trip.message.partition! %= broker.props.partitions;
       group.pending.push(trip.message);
       broker.brokerPending++;
       group.pendingUnits += dotsOf(trip.message);
     }
   }
 
-  /** Real requests `edge`'s consumer can still take from `group`: its prefetch window, and its partitions'. */
-  function consumerRoom(broker: Node, group: Group, edge: Edge): number {
+  /** Real requests `edge`'s consumer can still take from `group`: its prefetch window, and its partitions' (or `reader`'s). */
+  function consumerRoom(broker: Node, group: Group, edge: Edge, reader?: Reader): number {
     const target = edge.to;
     const limit = target.props.admission?.holds ? ceiling(target, edge) : slots(target);
     let room = outstanding(limit, target, edge.travelMs) - outstandingAt(target);
@@ -421,6 +524,13 @@ export function createBroker(
         if (!other.edges.some(({ to, endpointId }) => to === target && endpointId === edge.endpointId))
           room += ((other.activeByNode[target.id] ?? 0) - (other.offByNode.get(target.id) ?? 0)) * scale();
     if (!broker.props.broker?.partitioned) return room;
+    if (reader) {
+      // Each of the component's readers has a dot on its way ahead of time, and one that has nothing always gets some:
+      // a busy one can't keep another waiting.
+      const own = readerRoom(reader, edge);
+      if (reader.active - reader.off <= 1e-9) return own;
+      return Math.min(own, room + (group.allocations.get(target.id) ?? 1) * scale() - 1);
+    }
     const units = (group.allocations.get(target.id) ?? 0) * laneWidth(target.role, target.props);
     return Math.min(
       room,
@@ -428,6 +538,13 @@ export function createBroker(
         ((group.activeByNode[target.id] ?? 0) - (group.offByNode.get(target.id) ?? 0)) * scale(),
     );
   }
+
+  /** As outstanding, with a dot instead of a message on its way ahead of time: a large one can answer all at once. */
+  const readerRoom = (reader: Reader, edge: Edge): number =>
+    scale() -
+    1 +
+    outstanding(laneWidth(edge.to.role, edge.to.props), edge.to, edge.travelMs) -
+    (reader.active - reader.off) * scale();
 
   /**
    * Where the dot at the front of `group` goes now: parts by connection, in real requests. Routes take turns from the
@@ -505,35 +622,100 @@ export function createBroker(
     return picked.filter((p) => p.part > 0);
   }
 
+  /** Sends `part` of a waiting message along `edge`: all of it, or a piece that leaves the rest waiting. */
+  function hand(node: Node, group: Group, message: Message, edge: Edge, part: number, reader?: Reader): void {
+    const whole = part >= sizeOf(message) - 1e-9;
+    const delivered = whole ? message : { ...copy(node, message), attempts: message.attempts, represented: part };
+    if (!whole) message.represented = sizeOf(message) - part;
+    group.pendingUnits = settled(group.pendingUnits - dotsOf(delivered));
+    if (edge.deny) {
+      deliver(edge, delivered, "message");
+      return;
+    }
+    const units = dotsOf(delivered);
+    group.active += units;
+    group.activeByNode[edge.to.id] = (group.activeByNode[edge.to.id] ?? 0) + units;
+    const delivery: Delivery = { broker: node, group, edge, original: delivered, units };
+    if (reader) {
+      reader.active += units;
+      delivery.reader = reader;
+    }
+    travel(edge, delivered, "message", delivery);
+  }
+
+  /** Each reader takes from its own partitions in turn, while it has room. What doesn't fit keeps its place in its line. */
+  function pullKeyed(node: Node, group: Group): void {
+    const keyed = group.keyed!,
+      lines = group.pending as Lines<Message>;
+    if (!lines.length || !dealPartitions(group, nodes, cut)) return;
+    for (const reader of [...keyed.waiting]) {
+      const { ready } = reader;
+      let sent = false;
+      for (let tries = ready.length; tries > 0;) {
+        const way = group.edges.find((edge) => edge.to === reader.node && !edge.deny && !cut(edge))!;
+        if (consumerRoom(node, group, way, reader) <= 1e-9) break;
+        const number = ready.shift()!;
+        const went = handFrom(node, group, number, reader);
+        if (lines.line(number)) ready.push(number);
+        tries = went ? ready.length : tries - 1;
+        sent ||= went;
+      }
+      // Readers of one component share its room: who got some waits behind the others next time.
+      if (!ready.length || sent) keyed.waiting.delete(reader);
+      if (ready.length && sent) keyed.waiting.add(reader);
+    }
+  }
+
+  /** The first message of a partition goes to its reader, or a part of it: false when it has to wait. */
+  function handFrom(node: Node, group: Group, number: number, reader: Reader): boolean {
+    const keyed = group.keyed!,
+      lines = group.pending as Lines<Message>;
+    const message = lines.line(number)!.peek()!;
+    const ways = group.edges.filter((edge) => !cut(edge) && accepts(edge, message));
+    if (!ways.length) return false;
+    const turn = group.cursor % ways.length;
+    let part = 0;
+    let edge: Edge | undefined = ways[turn];
+    if (edge.deny) part = sizeOf(message);
+    else
+      // Its own reader, or, for a type that one doesn't take, a reader of the next member that does.
+      for (let after = 0; after < keyed.members.length && !part; after++) {
+        if (after) reader = readerFor(keyed, number, after);
+        const own = ways.filter((way) => way.to === reader.node && !way.deny);
+        if (!own.length) continue;
+        edge = own[group.cursor % own.length];
+        part = deliverable(sizeOf(message), consumerRoom(node, group, edge, reader));
+        break;
+      }
+    if (!part) return false;
+    group.cursor++;
+    if (part >= sizeOf(message) - 1e-9) {
+      lines.take(number);
+      node.brokerPending--;
+    }
+    hand(node, group, message, edge, part, reader);
+    return true;
+  }
+
   function pull(node: Node): void {
     if (node.status !== "up" || !node.brokerPending) return;
     for (const group of node.groups) {
-      while (group.pending.length) {
-        const message = group.pending.peek()!;
+      if (group.keyed) {
+        pullKeyed(node, group);
+        continue;
+      }
+      const pending = group.pending as Deque<Message>;
+      while (pending.length) {
+        const message = pending.peek()!;
         const size = sizeOf(message);
         const parts = planDelivery(node, group, message);
         if (!parts.length) break;
         const total = parts.reduce((sum, p) => sum + p.part, 0);
         if (total >= size - 1e-9) {
-          group.pending.shift();
+          pending.shift();
           node.brokerPending--;
         }
-        for (const p of parts) {
-          const whole = p.part >= sizeOf(message) - 1e-9;
-          const delivered = whole
-            ? message
-            : { ...copy(node, message), attempts: message.attempts, represented: p.part };
-          if (!whole) message.represented = sizeOf(message) - p.part;
-          group.pendingUnits = settled(group.pendingUnits - dotsOf(delivered));
-          if (p.edge.deny) {
-            deliver(p.edge, delivered, "message");
-            continue;
-          }
-          const units = dotsOf(delivered);
-          group.active += units;
-          group.activeByNode[p.edge.to.id] = (group.activeByNode[p.edge.to.id] ?? 0) + units;
-          travel(p.edge, delivered, "message", { broker: node, group, edge: p.edge, original: delivered, units });
-        }
+        for (const p of parts) hand(node, group, message, p.edge, p.part);
         group.cursor = (parts.at(-1)!.index + 1) % group.edges.length;
         if (total < size - 1e-9) break;
       }
@@ -556,5 +738,7 @@ export function createBroker(
     returned,
     pull,
     drainStaged,
+    arrange,
+    laneDone,
   ] as const;
 }

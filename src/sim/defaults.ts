@@ -20,7 +20,7 @@ import {
   type DevicePreset,
   type DeviceSize,
 } from "../stencils/netDevices";
-import { brokerSpec, type BrokerSpec } from "../model/brokers";
+import { brokerSpec, hasKeys, type BrokerSpec } from "../model/brokers";
 import {
   LESSON_DELIVERY,
   deliveryPolicyEnabled,
@@ -93,12 +93,15 @@ export type ResolvedProps = Required<
     | "routeTable"
     | "deadLetter"
     | "redeliveryMs"
+    | "hotKeyShare"
   >
 > &
   Pick<NodeSimProps, "emits"> & {
     /** P4 delivery policy: present only on brokers in p4 and later documents, so older resolutions are unchanged. */
     deadLetter?: NonNullable<NodeSimProps["deadLetter"]>;
     redeliveryMs?: number;
+    /** Only where the topic can have one and it is above 0. */
+    hotKeyShare?: number;
     /** p4-w4: a Lambda function reads this log's failed records again (VendorDelivery.lambda, deliveryLimit). */
     lambdaDeliveries?: number;
     queue?: NodeSimProps["queue"];
@@ -331,6 +334,9 @@ export function resolveProps(
       ? { lambdaDeliveries: vendor.lambda }
       : {}),
     partitions: Math.floor(number("partitions", 3, 1)),
+    ...(broker && number("hotKeyShare", 0) && hasKeys(stencil, planning)
+      ? { hotKeyShare: number("hotKeyShare", 0, 0, 1) }
+      : {}),
     emits: emitsMapping(props.emits),
     messageType: typeof props.messageType === "string" ? props.messageType : label || "Message",
     healthChecks:

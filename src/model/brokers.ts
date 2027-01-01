@@ -68,6 +68,14 @@ export const BROKERS: Readonly<Record<string, BrokerSpec>> = {
   "mqtt.broker": pubsub,
   "generic.topic": pubsub,
 };
+/**
+ * Logs where a message's key picks its partition, which one reader of each group reads: there, one key can fill one
+ * partition (`hotKeyShare`). Redis Streams has no partitions by key, and a Pulsar subscription has modes the app doesn't
+ * know.
+ */
+const KEYED = ["kafka.topic", "azure.event-hubs", "aws.kinesis", "confluent.cloud", "aws.msk", "generic.event-store"];
+export const hasKeys = (stencil: string | undefined, planning: PlanningModel | undefined): boolean =>
+  !!stencil && revisionAtLeast(planning?.revision, "p4-w3") && KEYED.includes(baseStencilId(stencil));
 /** Old documents keep their original role-based assignment until explicitly upgraded. */
 export function brokerSpec(
   stencil: string | undefined,

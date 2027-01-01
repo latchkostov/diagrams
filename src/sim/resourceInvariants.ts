@@ -29,6 +29,8 @@ export interface LedgerInvariantState {
   admissionInFlight: ReadonlyMap<string, number>;
   partBudget: CpuPartBudget;
   logical: readonly { id: number; end: number }[];
+  /** Everything that travels now. */
+  trips?: Iterable<unknown>;
 }
 export interface OutcomeInvariantState {
   time: number;
