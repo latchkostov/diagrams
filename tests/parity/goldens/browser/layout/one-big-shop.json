@@ -1,0 +1,24 @@
+{
+  "autoLayout": {
+    "viewport": "translate(-7.87768px, 348.232px) scale(0.996942)",
+    "nodes": {
+      "shops": { "kind": "node", "box": "translate(40px, 40px) 220×72", "text": "Web shops 24 orders a second" },
+      "orders": { "kind": "node", "box": "translate(400px, 40px) 220×72", "text": "Orders 6 partitions, by shop" },
+      "packing": { "kind": "node", "box": "translate(760px, 40px) 220×72", "text": "Packing 10 orders a second each" },
+      "parcels": { "kind": "node", "box": "translate(1128px, 40px) 220×72", "text": "Parcels PostgreSQL" }
+    },
+    "edges": { "publish": "M260,76 L400,76", "read": "M620,76 L760,76", "save": "M980,76 L1128,76" },
+    "labels": {}
+  },
+  "tidy": {
+    "viewport": "translate(-150.012px, 348.232px) scale(0.996942)",
+    "nodes": {
+      "shops": { "kind": "node", "box": "translate(0px, 80px) 220×72", "text": "Web shops 24 orders a second" },
+      "orders": { "kind": "node", "box": "translate(360px, 80px) 220×72", "text": "Orders 6 partitions, by shop" },
+      "packing": { "kind": "node", "box": "translate(720px, 80px) 220×72", "text": "Packing 10 orders a second each" },
+      "parcels": { "kind": "node", "box": "translate(1080px, 80px) 220×72", "text": "Parcels PostgreSQL" }
+    },
+    "edges": { "publish": "M220,116 L360,116", "read": "M580,116 L720,116", "save": "M940,116 L1080,116" },
+    "labels": {}
+  }
+}

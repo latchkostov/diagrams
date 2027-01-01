@@ -55,6 +55,7 @@ export function nodeSettings(d: DiagramFile, node: DiagramNode): { text: string;
   if (used.failureRate > 0) add("failureRate", t("inspector.failureRate"), formatPercent(used.failureRate, 1));
   if (role === "stream" || (role === "topic" && typed("partitions")))
     add("partitions", t("inspector.partitions"), count(used.partitions));
+  if (used.hotKeyShare) add("hotKeyShare", t("inspector.hotKeyShare"), formatPercent(used.hotKeyShare, 1));
   if ((role === "queue" || role === "topic" || role === "stream") && typed("maxDeliveryCount"))
     add("maxDeliveryCount", t("inspector.maxDeliveries"), count(used.maxDeliveryCount));
   if (used.device?.gbps) {

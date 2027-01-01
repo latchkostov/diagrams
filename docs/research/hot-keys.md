@@ -27,6 +27,21 @@ The engine and its sums are built ([how it works](../SIMULATION.md#a-hot-key)). 
 - **The skill's download** had 2.2 kB free and the engine takes 3.4 kB. Exported files no longer carry the symbols and logos
   of file menus they don't have (`src/interop/ui/smallGlyphs.tsx`), and the logos have fewer digits (#597).
 
+## What the second step changed (2027-01-01)
+
+The setting, Live, slow motion and the example are built. Where that differs from the plan below:
+
+- **No part of `NodeSimState`.** Live asks the engine (`partitionLag`) whenever it publishes a snapshot, so both are of the
+  same moment, and only for a topic that a card or Properties shows. A run keeps nothing extra, and no snapshot or golden changes.
+- **The partition with the most is named**, not always partition 1. After an edit, or with a slow service for one type,
+  another one can have more.
+- **"5 of 6 readers have room" isn't shown.** A reader has room at one moment and not the next, so the number would jump, and
+  a full reader isn't always the hot one.
+- **The lag callout is as it was.** "More readers don't help" needs the proof that Show capacity has, for the moment
+  that is played. Step 3's check is the place for it.
+- **The setting is a part of its own, Hot key**, not "Advanced" with a choice: one number, and empty is an even spread.
+- **The example has a second run**, with the orders spread evenly. It shows that the key is the cause, as nothing else differs.
+
 ## What a person gets
 
 "We added consumers and the lag still grows." Often one customer's key fills one partition. A topic gets a **Key**

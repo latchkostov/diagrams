@@ -33,6 +33,8 @@ const EXPECTED: Record<string, string[]> = {
   "optional-reviews": [],
   // RabbitMQ without a dead-letter exchange is what the example shows.
   "one-bad-order": ["suggestion dead-letter:rabbit"],
+  // The lag that more readers don't clear is the example.
+  "one-big-shop": ["warning capacity:orders"],
   "bad-release": [],
   "scale-on-busy-threads": [
     "warning blocked-threads:caller",

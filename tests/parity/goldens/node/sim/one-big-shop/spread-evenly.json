@@ -1,0 +1,170 @@
+{
+  "run": {
+    "time": 45000,
+    "totalMs": 45000,
+    "done": true,
+    "scale": 1,
+    "multipliers": { "traffic": 1, "capacity": 1 },
+    "expectations": [{ "id": "kept-up", "label": "Never more than 50 orders waiting", "status": "pass", "value": 0 }],
+    "markers": [
+      { "atMs": 0, "kind": "traffic", "label": "orders" },
+      { "atMs": 1000, "kind": "note", "label": "The same 24 orders a second, spread evenly over the partitions. Each gets 4 a second." },
+      { "atMs": 14000, "kind": "note", "label": "Three readers keep up, and no orders wait." },
+      { "atMs": 28000, "kind": "note", "label": "Giving the big shop's orders several keys would spread them like this. Then nothing keeps them in the order they came." },
+      { "atMs": 45000, "kind": "traffic", "label": "orders ends" }
+    ]
+  },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "shops": { "replicas": [1, 1, 0] },
+        "orders": { "lag": { "packing": 0 }, "replicas": [1, 1, 0] },
+        "packing": { "replicas": [3, 3, 0] },
+        "parcels": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 30,
+      "nodes": {
+        "shops": { "processed": 240, "throughput": 23.71818066107098, "replicas": [1, 1, 0] },
+        "orders": {
+          "processed": 230,
+          "throughput": 24.078836946261106,
+          "lag": { "packing": 0 },
+          "replicas": [1, 1, 0]
+        },
+        "packing": { "processed": 218, "inFlight": 2, "throughput": 24.077761441046754, "replicas": [3, 3, 0] },
+        "parcels": { "processed": 210, "inFlight": 1, "throughput": 24.37450888258513, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 30,
+      "nodes": {
+        "shops": { "processed": 480, "throughput": 23.71930309249506, "replicas": [1, 1, 0] },
+        "orders": {
+          "processed": 470,
+          "throughput": 24.080494755916927,
+          "lag": { "packing": 0 },
+          "replicas": [1, 1, 0]
+        },
+        "packing": { "processed": 458, "inFlight": 2, "throughput": 24.080494707089063, "replicas": [3, 3, 0] },
+        "parcels": { "processed": 450, "inFlight": 1, "throughput": 24.337493830818442, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 30000,
+      "inSystem": 30,
+      "nodes": {
+        "shops": { "processed": 720, "throughput": 23.719303143453377, "replicas": [1, 1, 0] },
+        "orders": {
+          "processed": 710,
+          "throughput": 24.080494831181376,
+          "lag": { "packing": 0 },
+          "replicas": [1, 1, 0]
+        },
+        "packing": { "processed": 698, "inFlight": 2, "throughput": 24.08049483117916, "replicas": [3, 3, 0] },
+        "parcels": { "processed": 690, "inFlight": 1, "throughput": 24.35270154714395, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 40000,
+      "inSystem": 30,
+      "nodes": {
+        "shops": { "processed": 960, "throughput": 23.719303143455715, "replicas": [1, 1, 0] },
+        "orders": { "processed": 950, "throughput": 24.08049483118481, "lag": { "packing": 0 }, "replicas": [1, 1, 0] },
+        "packing": { "processed": 938, "inFlight": 2, "throughput": 24.08049483118481, "replicas": [3, 3, 0] },
+        "parcels": { "processed": 930, "inFlight": 1, "throughput": 24.342877437119117, "replicas": [1, 1, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 45000,
+    "inSystem": 30,
+    "real": {
+      "shops": { "processed": 1080, "throughput": 23.719303143455715, "replicas": [1, 1, 0] },
+      "orders": { "processed": 1070, "throughput": 24.08049483118481, "lag": { "packing": 0 }, "replicas": [1, 1, 0] },
+      "packing": { "processed": 1058, "inFlight": 2, "throughput": 24.08049483118481, "replicas": [3, 3, 0] },
+      "parcels": { "processed": 1050, "inFlight": 1, "throughput": 24.345095946685056, "replicas": [1, 1, 0] }
+    },
+    "edges": { "publish": 1070, "read": 1060, "save": 1051 }
+  },
+  "events": {
+    "total": 8519,
+    "byKind": { "inject": 1080, "process": 4258, "deliver": 3181 },
+    "byNode": {
+      "shops": { "inject": 1080, "process": 1080 },
+      "orders": { "deliver": 1070, "process": 1070 },
+      "packing": { "deliver": 1060, "process": 1058 },
+      "parcels": { "deliver": 1051, "process": 1050 }
+    },
+    "perSecond": [
+      "0d6afbc9c0df",
+      "a87489faf256",
+      "de6228558300",
+      "cfe7884c7493",
+      "1fa01b31a526",
+      "f2977add6e7d",
+      "c5dcea141edf",
+      "8df1a887c3d2",
+      "16ae04dcf588",
+      "b4af68b9ce6b",
+      "d51a9aa40cfc",
+      "765b3b5aa57b",
+      "ed01db2519ec",
+      "ad970396a48f",
+      "8c0b9407593b",
+      "6c3e781038e2",
+      "f30e36e720ae",
+      "16f86d494266",
+      "5d2bf1089470",
+      "717d77a92dc6",
+      "10a71a525953",
+      "7a975ade54bd",
+      "cd252adc0b0c",
+      "23361519e0c7",
+      "a4865ada9fb8",
+      "842cf6636d51",
+      "118a2eb75f61",
+      "b8ed4c8cbdee",
+      "504665990c4b",
+      "a1a3a0778c21",
+      "b82cf4bcc748",
+      "651fc4762a05",
+      "320104cc9ad1",
+      "445ba27da802",
+      "a3ce2e38382e",
+      "91c883dac985",
+      "52a650df34e2",
+      "00c0ccec8765",
+      "0994c93c572a",
+      "9bc61cba8e21",
+      "4ad1665c8c37",
+      "b9524fb1d336",
+      "1e1a7eaa099c",
+      "f9488952cc05",
+      "20d868aaedf3",
+      "9f24bcf38b64"
+    ]
+  },
+  "notes": [
+    { "atMs": 1000, "text": "The same 24 orders a second, spread evenly over the partitions. Each gets 4 a second.", "focus": ["shops", "orders"] },
+    { "atMs": 14000, "text": "Three readers keep up, and no orders wait.", "focus": ["orders", "packing"] },
+    { "atMs": 28000, "text": "Giving the big shop's orders several keys would spread them like this. Then nothing keeps them in the order they came.", "focus": ["orders"] }
+  ],
+  "latency": {
+    "journeys": { "done": 1050, "retried": 0, "deadLettered": 0, "dropped": 0, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 1050, "min": 1240, "mean": 1244.9142857142858, "p50": 1240, "p90": 1250, "max": 1250 },
+    "waitMs": {
+      "packing": { "count": 1050, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "parcels": { "count": 1050, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 }
+    },
+    "processMs": {
+      "packing": { "count": 1050, "min": 100, "mean": 100, "p50": 100, "p90": 100, "max": 100 },
+      "parcels": { "count": 1050, "min": 40, "mean": 44.91428571428571, "p50": 40, "p90": 50, "max": 50 }
+    }
+  }
+}

@@ -15,6 +15,7 @@ import { t, useLocale } from "../i18n";
 import { formatList } from "../i18n/format";
 import { DockedLive } from "../live/DockedLive";
 import { dockedNodeVitals, nodeHealthy, nodeSummary } from "../live/hoverSummary";
+import { hotPartitionText } from "../live/hotPartition";
 import { NodeSections as NodeDetailSections } from "../live/lazyNodeSections";
 import { LiveContext, type LiveUi } from "../live/context";
 import type { LiveState } from "../live/controller";
@@ -207,6 +208,7 @@ export function LiveDetails({
                       })}
                 </p>
               ))}
+              <HotPartition live={live} diagram={d} id={s.id} groups={groups} />
             </div>
           ) : section === "scaling" ? (
             <div className="hover-rail-body" data-testid="autoscaling-plan">
@@ -267,4 +269,11 @@ export function LiveOutcomes({ metrics: s }: { metrics: NodeSimState }) {
       )}
     </>
   );
+}
+
+/** On its own, so that the partitions are only counted while the readers are open. */
+function HotPartition(props: { live: LiveUi; diagram: DiagramFile; id: string; groups: Map<string, string[]> }) {
+  const groups = new Map([...props.groups].map(([group, names]) => [group, formatList(names)]));
+  const text = hotPartitionText(props.live.controller, props.diagram, props.id, groups);
+  return text ? <p data-testid="planning-live-partition">{text}</p> : null;
 }

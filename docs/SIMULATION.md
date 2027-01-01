@@ -471,6 +471,13 @@ full. The sums don't know how far: from 80% (`MAY_LAG`) Show capacity, Monthly u
 keep up. An autoscaled service is measured here at the smallest fleet it may run on, its minimum, unless playback
 knows how many are ready: nobody can promise that it grows in time.
 
+**In the app.** **Hot key** under a topic's Simulation sets it, in percent and from 5% up; 0 or nothing spreads evenly and
+stores nothing. A file may hold a smaller share. Live says where the messages wait now: "Partition 1: 1,191 waiting. The
+other 5: 0." (`src/live/hotPartition.ts`, counted by `SimEngine.partitionLag`). It names the partition with the most,
+whichever that is, and both numbers add up to the lag beside them. With several groups it's about the one with the
+most waiting, and names it. A topic nobody reads has no lag, so nothing is said. Slow motion ends a message that still waits
+with its partition and how many wait there.
+
 What to do about it isn't decided, because the sums can't tell what is enough. Show capacity and the report say what
 they do know (`hotRead`): what the reader of the busiest partition gets from it, what a free reader can take, and
 whether groups share the threads. One thing is certain: a key that alone is more than a free reader can take stays too

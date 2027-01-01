@@ -1,6 +1,8 @@
 import { Deque } from "./deque";
 import { drawStream, streamSeed } from "./routeMatching";
 import type { Group, Message, Node, Work } from "./engine/model";
+import type { PartitionLag } from "./types";
+import { roundDots, unitsOf } from "./units";
 
 /**
  * A topic where one key gets more messages than the others (`hotKeyShare`, docs/SIMULATION.md): each partition is a line
@@ -262,4 +264,45 @@ export function dealPartitions(
   }
   lines.woken = [];
   return true;
+}
+
+/**
+ * SimEngine.partitionLag, counted from the lines as they are now. A topic without readers keeps its messages itself and
+ * has no group, so there is nothing to say of it; groups and members may come and go between two calls.
+ */
+export function readPartitionLag(topic: Node | undefined, scale: number, wanted?: number): PartitionLag | undefined {
+  let found: PartitionLag | undefined;
+  let most = -1;
+  for (const { name: group, keyed, pending } of topic?.groups ?? []) {
+    if (!keyed || keyed.partitions < 2) continue;
+    let all = 0,
+      number = 0,
+      waiting = 0,
+      has = wanted === undefined;
+    const lines = pending as Lines<Message>;
+    for (const at of lines.numbers()) {
+      let dots = 0,
+        here = false;
+      for (const message of lines.line(at)!) {
+        dots += unitsOf(message, scale);
+        here ||= message.id === wanted;
+      }
+      all += dots;
+      if (here || (wanted === undefined && (dots > waiting || (dots === waiting && at < number)))) {
+        number = at;
+        waiting = dots;
+      }
+      has ||= here;
+    }
+    if (!has || all <= most) continue;
+    most = all;
+    found = {
+      group,
+      partitions: keyed.partitions,
+      partition: number + 1,
+      waiting: roundDots(waiting),
+      others: roundDots(all - waiting),
+    };
+  }
+  return found;
 }

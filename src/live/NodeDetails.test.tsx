@@ -11,7 +11,7 @@ import { compileTopology } from "../sim/topology";
 import * as topology from "../sim/topology";
 import type { HoverCardProps } from "./HoverCard";
 
-const controller = vi.hoisted(() => ({ getState: vi.fn(), effectiveProps: vi.fn() }));
+const controller = vi.hoisted(() => ({ getState: vi.fn(), effectiveProps: vi.fn(), partitionLag: vi.fn() }));
 vi.mock("./context", () => ({ useLive: () => ({ presenting: false, controller }) }));
 vi.mock("./lazyNodeSections", () => ({
   NodeSections: ({ concurrency, currentModel, groups }: BadgeProps) => (

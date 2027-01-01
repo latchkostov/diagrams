@@ -13,7 +13,7 @@ import { createMachine } from "../../lib/machine";
 import { slowMachine, slowInitial, type SlowCommand, type SlowEvent } from "./machine";
 import type { MessageTrace } from "../../sim/types";
 import type { LiveController, LookAhead } from "../controller";
-import type { SlowFrame, SlowScript } from "./script";
+import type { ScriptInput, SlowFrame, SlowScript } from "./script";
 import { loadSlowScript, slowScript, type SlowScriptCode } from "./scriptChunk";
 
 /** Which message to watch. */
@@ -56,11 +56,7 @@ export interface SlowEnv {
    * Builds the script for a recorded journey (it needs the screen's geometry). `said`: the script on screen, built
    * again only for its words.
    */
-  build(
-    trace: MessageTrace,
-    waiting?: { lag(nodeId: string): number | undefined },
-    said?: Pick<SlowScript, "reduced">,
-  ): SlowScript;
+  build(trace: MessageTrace, waiting?: ScriptInput["waiting"], said?: Pick<SlowScript, "reduced">): SlowScript;
   /** Yields between look-ahead slices (requestAnimationFrame by default). Returns a cancel. */
   schedule?(work: () => void): () => void;
   /**

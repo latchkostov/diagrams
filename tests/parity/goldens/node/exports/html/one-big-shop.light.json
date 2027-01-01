@@ -1,0 +1,161 @@
+{
+  "file": { "sha256": "e54a4462699b4111285714620836b33b4bfdd1ef596831c9583a7b8fde5ce590", "bytes": 24737 },
+  "payload": {
+    "version": 1,
+    "diagram": {
+      "format": "diagrams/v2",
+      "planning": { "revision": "p4-w4" },
+      "title": "One big shop, and packing falls behind",
+      "description": "One big shop sends 40% of the orders. All orders of a shop have the same key, so they go to the same partition, and one reader packs them. Watch where orders wait when there are 3 readers, then 6, then 12.",
+      "nodes": [
+        {
+          "id": "shops",
+          "stencil": "client.browser",
+          "label": "Web shops",
+          "sublabel": "24 orders a second",
+          "x": 0,
+          "y": 80,
+          "props": { "messageType": "Order", "ratePerSec": 24 }
+        },
+        {
+          "id": "orders",
+          "stencil": "kafka.topic",
+          "label": "Orders",
+          "sublabel": "6 partitions, by shop",
+          "x": 360,
+          "y": 80,
+          "props": { "partitions": 6, "hotKeyShare": 0.4 }
+        },
+        {
+          "id": "packing",
+          "stencil": "service.dotnet",
+          "label": "Packing",
+          "sublabel": "10 orders a second each",
+          "x": 720,
+          "y": 80,
+          "props": { "replicas": 3, "latencyMs": 100, "concurrency": 1, "jitter": 0 }
+        },
+        { "id": "parcels", "stencil": "postgres", "label": "Parcels", "x": 1080, "y": 80 }
+      ],
+      "edges": [
+        { "id": "publish", "from": "shops", "to": "orders", "kind": "async", "props": { "travelMs": 400 } },
+        {
+          "id": "read",
+          "from": "orders",
+          "to": "packing",
+          "kind": "async",
+          "props": { "travelMs": 400, "group": "packing" }
+        },
+        { "id": "save", "from": "packing", "to": "parcels", "kind": "async", "props": { "travelMs": 300 } }
+      ],
+      "simulations": [
+        {
+          "id": "more-readers",
+          "title": "3 readers, then 6, then 12",
+          "description": "Three readers can pack more orders than come in, yet orders pile up. Double the readers, and double them again.",
+          "seed": 7,
+          "scale": 1,
+          "durationMs": 60000,
+          "traffic": [
+            {
+              "id": "orders",
+              "node": "shops",
+              "messageType": "Order",
+              "shape": { "kind": "constant", "ratePerSec": 24, "durationMs": 60000 }
+            }
+          ],
+          "timeline": [
+            {
+              "atMs": 1000,
+              "action": { "do": "note", "text": "24 orders come in every second. One big shop sends 40% of them, and its orders all go to partition 1.", "focus": ["shops", "orders"] }
+            },
+            {
+              "atMs": 8000,
+              "action": { "do": "note", "text": "Three readers can pack 30 orders a second. Still, orders pile up, nearly all of them in partition 1.", "focus": ["orders", "packing"] }
+            },
+            {
+              "atMs": 14000,
+              "action": { "do": "note", "text": "One reader has partitions 1 and 4. They get 14 orders a second, and a reader packs 10. The other two readers have room.", "focus": ["packing"] }
+            },
+            { "atMs": 20000, "action": { "do": "props", "node": "packing", "props": { "replicas": 6 } } },
+            {
+              "atMs": 21500,
+              "action": { "do": "note", "text": "Now there are 6 readers, one for each partition. Partition 1 still gets half of the orders: 12 a second.", "focus": ["orders", "packing"] }
+            },
+            {
+              "atMs": 30000,
+              "action": { "do": "note", "text": "Orders still pile up, but more slowly: about 2 a second, where it was more than 4.", "focus": ["orders"] }
+            },
+            { "atMs": 40000, "action": { "do": "props", "node": "packing", "props": { "replicas": 12 } } },
+            {
+              "atMs": 41500,
+              "action": { "do": "note", "text": "Now there are 12 readers, and 6 partitions. Six readers have nothing to read.", "focus": ["packing"] }
+            },
+            {
+              "atMs": 51000,
+              "action": { "do": "note", "text": "Orders pile up as fast as with 6 readers. Partition 1 has one reader, however many there are.", "focus": ["orders", "packing"] }
+            }
+          ],
+          "expectations": [
+            {
+              "id": "kept-up",
+              "label": "Never more than 50 orders waiting",
+              "metric": { "node": "orders", "field": "lag" },
+              "op": "<=",
+              "value": 50,
+              "when": "always"
+            }
+          ]
+        },
+        {
+          "id": "spread-evenly",
+          "title": "The same orders, spread evenly",
+          "description": "Here no shop has more orders than the others, so every partition gets the same part. Three readers are enough.",
+          "seed": 7,
+          "scale": 1,
+          "durationMs": 45000,
+          "setup": { "props": { "orders": { "hotKeyShare": 0 } } },
+          "traffic": [
+            {
+              "id": "orders",
+              "node": "shops",
+              "messageType": "Order",
+              "shape": { "kind": "constant", "ratePerSec": 24, "durationMs": 45000 }
+            }
+          ],
+          "timeline": [
+            {
+              "atMs": 1000,
+              "action": { "do": "note", "text": "The same 24 orders a second, spread evenly over the partitions. Each gets 4 a second.", "focus": ["shops", "orders"] }
+            },
+            {
+              "atMs": 14000,
+              "action": { "do": "note", "text": "Three readers keep up, and no orders wait.", "focus": ["orders", "packing"] }
+            },
+            {
+              "atMs": 28000,
+              "action": { "do": "note", "text": "Giving the big shop's orders several keys would spread them like this. Then nothing keeps them in the order they came.", "focus": ["orders"] }
+            }
+          ],
+          "expectations": [
+            {
+              "id": "kept-up",
+              "label": "Never more than 50 orders waiting",
+              "metric": { "node": "orders", "field": "lag" },
+              "op": "<=",
+              "value": 50,
+              "when": "always"
+            }
+          ]
+        }
+      ]
+    },
+    "icons": {
+      "client-browser": { "sha256": "c66b629864dc684d451c1c280107fe74cdd69ffb9d17be64673c90c7c92434f7", "bytes": 476 },
+      "dotnet": { "sha256": "993caba10a755f1f3ba9e25ff9fd3d529ed2d04cefe18a76d40aece85c6a7f36", "bytes": 1020 },
+      "kafka": { "sha256": "938a96212aef8da520eca3435f23c1a3304ce25fbfaf0e5712ce548353abc5ef", "bytes": 4092 },
+      "postgresql": { "sha256": "ff764edfa8295e5149af8e20e2a93c03c9ff06326ed1a517c1c673279a0db1b6", "bytes": 5658 }
+    },
+    "options": { "theme": "light", "startSimulation": "more-readers", "exportedOn": "2026-01-01" }
+  }
+}

@@ -1,0 +1,12 @@
+---
+title: One big shop, and packing falls behind
+---
+flowchart LR
+  shops(["Web shops<br/>24 orders a second"])
+  orders["Orders<br/>6 partitions, by shop"]
+  packing["Packing<br/>10 orders a second each"]
+  parcels[("Parcels")]
+  shops -.-> orders
+  orders -.-> packing
+  packing -.-> parcels
+  linkStyle 0,1,2 stroke-dasharray: 6 4

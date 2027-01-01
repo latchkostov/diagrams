@@ -3,7 +3,7 @@
 
 import type { MessageTrace } from "../../sim/types";
 import type { LookAhead } from "../controller";
-import type { SlowScript } from "./script";
+import type { ScriptInput, SlowScript } from "./script";
 
 /** How far ahead to look for the journey's end, in simulated ms. */
 export const LOOK_AHEAD_MS = 30_000;
@@ -26,11 +26,15 @@ export function recordSlice(sandbox: LookAhead, from: number): boolean {
   }
 }
 
-/** The backlog or lag of the node an unfinished journey is waiting at. */
-export function waitingAt(sandbox: LookAhead, trace: MessageTrace): { lag(nodeId: string): number | undefined } {
-  const node = unfinishedAt(trace);
+/** The backlog or lag of the node an unfinished journey is waiting at, and its partition where a topic has a hot key. */
+export function waitingAt(sandbox: LookAhead, trace: MessageTrace): NonNullable<ScriptInput["waiting"]> {
+  const { node, id: message } = unfinishedAt(trace);
   const lag = node ? sandbox.lag(node) : undefined;
-  return { lag: (id) => (id === node ? lag : undefined) };
+  const line = node && message !== undefined ? sandbox.partitionLag(node, message) : undefined;
+  return {
+    lag: (id) => (id === node ? lag : undefined),
+    partition: (id, copy) => (id === node && copy === message ? line : undefined),
+  };
 }
 
 /** `script` in the words of the same journey told again; nothing if that one turned out differently. */
@@ -44,7 +48,7 @@ export function withWordsOf(script: SlowScript, { beats, summary }: SlowScript):
 }
 
 /** Where an unfinished journey is waiting: the last node of a copy that hasn't ended. */
-export function unfinishedAt(trace: MessageTrace): string | undefined {
+export function unfinishedAt(trace: MessageTrace): { node?: string; id?: number } {
   const last = new Map<number, { node?: string; over: boolean }>();
   for (const s of trace.steps) {
     // A copy whose last step is a dead letter stayed in its broker's built-in dead-letter queue (P4).
@@ -58,6 +62,6 @@ export function unfinishedAt(trace: MessageTrace): string | undefined {
     const prev = last.get(s.id);
     last.set(s.id, { node: s.node ?? prev?.node, over });
   }
-  for (const v of last.values()) if (!v.over) return v.node;
-  return trace.steps.at(-1)?.node;
+  for (const [id, { node, over }] of last) if (!over) return { node, id };
+  return { node: trace.steps.at(-1)?.node };
 }

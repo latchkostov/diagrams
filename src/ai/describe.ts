@@ -17,6 +17,7 @@ import { describeResilience } from "./resilience";
 import { cacheEnabled, cacheCapable, type CachePolicy } from "../model/caching";
 import { popularityTable } from "../sim/cache/popularity";
 import { cacheAsideOrigins } from "../model/cacheAside";
+import { partitionShare } from "../sim/hotKeys";
 import { stencilRole } from "../stencils/roles";
 import { deliveryPolicyEnabled } from "../model/deliveryPolicy";
 import { resolveNodeProps } from "../sim/defaults";
@@ -107,6 +108,12 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
       redeliveryMs: props.redeliveryMs,
     };
   };
+  /** The part of a log's messages that one key gets, and what the partition it's in gets with its part of the others. */
+  const hotKey = (node: DiagramFile["nodes"][number]) => {
+    if (!node.props?.hotKeyShare) return undefined;
+    const { hotKeyShare: share, partitions } = resolveNodeProps(d, node);
+    return share ? { share, partition: 1, partitionShare: partitionShare(0, share, partitions) } : undefined;
+  };
   const cache = (node: DiagramFile["nodes"][number]) =>
     cacheEnabled(d.planning, node.stencil, stencilRole(node.stencil), node.props?.cache)
       ? {
@@ -187,6 +194,7 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
         ...(resilience.processor(n.id) ? { queue: resilience.processor(n.id) } : {}),
         ...(cache(n) ? { cache: cache(n) } : {}),
         ...(delivery(n) ? { delivery: delivery(n) } : {}),
+        ...(hotKey(n) ? { hotKey: hotKey(n) } : {}),
       })),
       edges: take(edges).map((edge) => ({
         ...unnoted(edge),
@@ -244,6 +252,7 @@ export function describeDiagram(diagram: DiagramFile, options: DescribeOptions =
     if (resilience.processor(n.id)) lines[lines.length - 1] += ` queue=${JSON.stringify(resilience.processor(n.id))}`;
     if (cache(n)) lines[lines.length - 1] += ` cache=${JSON.stringify(cache(n))}`;
     if (delivery(n)) lines[lines.length - 1] += ` delivery=${JSON.stringify(delivery(n))}`;
+    if (hotKey(n)) lines[lines.length - 1] += ` hotKey=${JSON.stringify(hotKey(n))}`;
   }
   // Past the limit a line is only counted: omitted connections, routes and simulations are never built.
   let skipped = 0;

@@ -1,6 +1,7 @@
 import { costRule } from "../../cost/rules";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { revisionAtLeast } from "../../model/revisions";
+import { hasKeys } from "../../model/brokers";
 import { managedKind } from "../../model/admissionPresets";
 import { defineLazySurface } from "../../lib/lazySurface";
 import { routingIntent } from "../../editor/routingIntent";
@@ -68,7 +69,14 @@ export function NodeSettings({
   const settings = !device ? SIM_KEYS : device.kind === "adc" ? ADC_KEYS : DEVICE_KEYS;
   // Monthly use has the controls for what a component costs to run, where it counts that kind.
   const billed = !!costRule(stencilId);
-  const baseHidden = useMemo(() => (billed ? new Set([...settings, "costInputs"]) : settings), [billed, settings]);
+  const keyed = hasKeys(stencilId, meta.planning);
+  const baseHidden = useMemo(
+    () =>
+      billed || keyed
+        ? new Set([...settings, ...(billed ? ["costInputs"] : []), ...(keyed ? ["hotKeyShare"] : [])])
+        : settings,
+    [billed, keyed, settings],
+  );
   const hidden = useMemo(
     () =>
       role === "processor" &&

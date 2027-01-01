@@ -1,0 +1,22 @@
+{
+  "autoLayout": {
+    "LR": { "shops": [40, 40], "orders": [400, 40], "packing": [760, 40], "parcels": [1128, 40] },
+    "TB": { "shops": [40, 40], "orders": [40, 200], "packing": [40, 360], "parcels": [40, 520] }
+  },
+  "tidy": { "shops": [0, 80], "orders": [360, 80], "packing": [710, 80], "parcels": [1080, 80] },
+  "arrange": {
+    "alignLeft": { "shops": [0, 80], "orders": [0, 80], "packing": [0, 80], "parcels": [0, 80] },
+    "alignMiddle": { "shops": [0, 80], "orders": [360, 80], "packing": [720, 80], "parcels": [1080, 80] },
+    "distributeH": { "shops": [0, 80], "orders": [357, 80], "packing": [715, 80], "parcels": [1080, 80] },
+    "distributeV": { "shops": [0, 80], "orders": [360, 80], "packing": [720, 80], "parcels": [1080, 80] },
+    "spreadH": { "shops": [0, 80], "orders": [360, 80], "packing": [720, 80], "parcels": [1080, 80] },
+    "boundaryAround": { "x": -40, "y": 16, "width": 1380, "height": 176 }
+  },
+  "skillLayout": {
+    "laidOut": true,
+    "fitted": [],
+    "placedNotes": [],
+    "nodes": { "shops": [40, 40], "orders": [400, 40], "packing": [760, 40], "parcels": [1128, 40] },
+    "groups": {}
+  }
+}

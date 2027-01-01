@@ -269,7 +269,7 @@ describe("P4 review follow-ups", () => {
     expect(script.summary).toMatch(/^Dead-lettered · /);
     // A copy that stayed in a built-in dead-letter queue is finished, so another copy's position wins.
     const copy = { ...trace, steps: [...trace.steps, { ...trace.steps[0], id: 99, kind: "send" as const, node: "c" }] };
-    expect(unfinishedAt(copy)).toBe("c");
+    expect(unfinishedAt(copy).node).toBe("c");
   });
 
   it("describe_diagram reports each p4 broker's resolved policy, and nothing before p4", async () => {
