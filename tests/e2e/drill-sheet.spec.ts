@@ -152,9 +152,10 @@ for (const [locale, theme] of [
           .map((e) => e.outerHTML.slice(0, 120)),
       );
       expect(wide).toEqual([]);
+      // Their layout's height: the dialog may still be growing into place.
       const buttons = await dialog
         .getByTestId(/^report-(print|copy|save-)/)
-        .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height));
+        .evaluateAll((all) => all.map((el) => (el as HTMLElement).offsetHeight));
       expect(buttons).toHaveLength(4);
       expect(Math.min(...buttons)).toBeGreaterThanOrEqual(44);
       const sheet = page.getByTestId("report-page").contentFrame().getByRole("main");
