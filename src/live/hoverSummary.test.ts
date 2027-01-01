@@ -40,14 +40,16 @@ function observe(s: NodeSimState, calls: NonNullable<EdgeSimState["calls"]>[] = 
     },
     0,
   );
-  window.observe(
-    {
-      time: 1000,
-      nodes: { api: s },
-      edges: Object.fromEntries(calls.map((c, i) => [i, { id: String(i), active: 0, delivered: 0, calls: c }])),
-    },
-    0,
-  );
+  // Threads that are busy at one look are no trouble yet.
+  for (const time of [1000, 2000, 3000])
+    window.observe(
+      {
+        time,
+        nodes: { api: s },
+        edges: Object.fromEntries(calls.map((c, i) => [i, { id: String(i), active: 0, delivered: 0, calls: c }])),
+      },
+      0,
+    );
 }
 /** The same component after a queue that grew for ten seconds. */
 function grown(patch: Partial<NodeSimState>) {

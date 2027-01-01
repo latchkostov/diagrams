@@ -1152,11 +1152,10 @@ export class LiveController {
         continue;
       }
       const before = s.time;
-      const ms = Math.min(1000, target - s.time, this.#untilNext(pending, cursor));
-      if (!this.#updateRunner(() => this.runner?.step(ms / this.#speed))) return;
-      this.#dirty = true;
-      this.#observeHealth();
-      this.#captureCheckpoint();
+      const ms = Math.min(target, this.#health.due) - s.time;
+      if (!this.#updateRunner(() => this.runner?.step(Math.min(ms, this.#untilNext(pending, cursor)) / this.#speed)))
+        return;
+      this.#stepped();
       if (this.runner.state().time <= before && !this.runner.state().waiting) break;
     }
     this.#recordSeek(target, this.#origin, replayFrom);
@@ -1453,6 +1452,7 @@ export class LiveController {
     // A fresh build starts at seq 0. On a scrub, keep the tweaks already applied up to this point.
     const pending = this.#timedPending(this.#applied, timeTick(target));
     let cursor = 0;
+    this.#observeHealth();
     const chunk = () => {
       this.#replayFrame = undefined;
       const start = performance.now();
@@ -1476,12 +1476,14 @@ export class LiveController {
         if (
           !this.#updateRunner(() => {
             if (s.waiting) this.#mutate({ kind: "resume" });
-            else runner.step(Math.min(100, target - s.time, this.#untilNext(pending, cursor)) / this.#speed);
+            else {
+              const ms = Math.min(target, this.#health.due) - s.time;
+              runner.step(Math.min(100, ms, this.#untilNext(pending, cursor)) / this.#speed);
+            }
           })
         )
           return;
-        this.#dirty = true;
-        this.#captureCheckpoint();
+        this.#stepped();
         if (performance.now() - start >= 6) break;
       }
       // A publish listener can redirect this replay, so make the next slice cancellable first.
@@ -1722,6 +1724,13 @@ export class LiveController {
     }
   }
 
+  /** After each step of a seek or a replay. Both stop where a health sample is due, so either ends in the same verdict. */
+  #stepped(): void {
+    this.#dirty = true;
+    if (this.engine.metrics().time >= this.#health.due) this.#observeHealth();
+    this.#captureCheckpoint();
+  }
+
   #captureCheckpoint(force = false): void {
     if (!this.runner) return;
     const time = this.runner.state().time;
@@ -1736,10 +1745,10 @@ export class LiveController {
       trail: this.#trail.length,
       traffic: this.#traffic,
       health,
-      // Health samples contain ten numbers a node and six an edge.
+      // Health samples contain eleven numbers a node and seven an edge.
       // Count their fixed shapes without cloning the observational history just to size it.
       bytes:
-        cp.bytes + 160 + health.length * (128 + 104 * this.#diagram.nodes.length + 72 * this.#diagram.edges.length),
+        cp.bytes + 160 + health.length * (128 + 128 * this.#diagram.nodes.length + 96 * this.#diagram.edges.length),
     });
     this.checkpoints = trimCheckpoints(this.checkpoints);
   }

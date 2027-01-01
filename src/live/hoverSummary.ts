@@ -43,28 +43,31 @@ export function dockedNodeVitals(s: NodeSimState): HoverFact[] {
       key: "queue",
       label: s.role === "topic" ? t("hover.kept") : t("hover.queue"),
       value: formatCount(s.backlog),
-      bad: s.backlog > 0 && fallsBehind(s),
+      bad: fallsBehind(s) && currentHealth(s).rising,
     },
     { key: "inFlight", label: t("hover.inFlight"), value: formatCount(s.inFlight) },
     { key: "latency", label: t("hover.p95"), value: latency?.samples ? latencyDuration(latency.p95) : "—" },
   ];
 }
 
-/** What each problem says, from its count, and whether it is severe. */
+/** What each problem says, from its count, and whether it is severe. A verdict holds for a moment after what it is about
+ * (healthWindow.ts), so what is said of it is only what the numbers beside it show now, or that it was so a moment ago. */
 const PROBLEMS: Record<ProblemKey, [text: (count: number, s: NodeSimState) => string, severe?: boolean]> = {
   down: [() => t("hover.downVerdict"), true],
   timeout: [(count) => t("hover.timeoutVerdict", { count }), true],
   threads: [
-    (_, { threads: { slots, working, waiting } = { slots: 0, working: 0, waiting: 0 } }) =>
+    (_, { backlog, threads: { slots, working, waiting } = { slots: 0, working: 0, waiting: 0 } }) =>
       working + waiting < slots
-        ? t("hover.threadsLately", { count: formatCount(slots) })
-        : t("hover.threadsVerdict", { count: formatCount(slots) }),
+        ? t("hover.threadsLately")
+        : backlog
+          ? t("hover.threadsVerdict", { count: formatCount(slots) })
+          : t("hover.threadsBusy", { count: formatCount(slots) }),
     true,
   ],
   breaker: [() => t("health.breakerAttention")],
   cold: [(_, s) => cacheReadout(s)!.text],
   retry: [(count) => t("hover.retryVerdict", { ratio: count.toFixed(1) }), true],
-  lag: [(_, s) => (s.backlog ? t("hover.lagVerdict") : t("hover.grewLately"))],
+  lag: [(_, s) => (currentHealth(s).rising ? t("hover.lagVerdict") : t("hover.grewLately"))],
   loss: [(count) => t("hover.lossVerdict", { count }), true],
   failed: [(count) => t("hover.failedVerdict", { count })],
   memory: [() => t("hover.memoryVerdict"), true],
@@ -73,7 +76,7 @@ const PROBLEMS: Record<ProblemKey, [text: (count: number, s: NodeSimState) => st
   unread: [() => t("hover.unreadVerdict")],
   failover: [() => t("hover.failoverVerdict")],
   paused: [() => t("hover.pausedVerdict")],
-  waiting: [(_, s) => (s.backlog ? t("health.queueGrowing") : t("hover.grewLately"))],
+  waiting: [(_, s) => (currentHealth(s).rising ? t("health.queueGrowing") : t("hover.grewLately"))],
 };
 const describe = (s: NodeSimState, problems: readonly Problem[]): HoverProblem[] =>
   problems.map(({ key, count }) => ({ key, text: PROBLEMS[key][0](count, s), severe: PROBLEMS[key][1] }));
@@ -105,7 +108,7 @@ export function nodeSummary(s: NodeSimState, own?: NonNullable<EdgeSimState["cal
     key: "backlog",
     label: broker ? (s.noConsumer ? t("hover.kept") : t("hover.lag")) : t("hover.queue"),
     value: formatCount(s.backlog),
-    bad: s.backlog > 0 && fallsBehind(s),
+    bad: fallsBehind(s) && recent.rising,
   };
   const cpu = s.resources?.cpuRequestPct ?? s.resources?.cpuAllocatedPct;
   const vitals: HoverFact[] = broker
@@ -320,7 +323,7 @@ export function flowSummary(
 }
 
 export function requestHealthy(c: EdgeSimState["calls"], breaker: BreakerView | undefined, blocking: boolean): string {
-  if (allAnswered(c)) return t("fallback.callsVerdict", { count: Math.round(currentHealth(c).answered) });
+  if (allAnswered(c)) return t("fallback.callsLately", { count: Math.round(currentHealth(c).answered) });
   if (breaker?.state === "closed")
     return callsSucceeding(c) ? t("health.callsSucceeding") : t("resilience.closedState");
   return blocking ? t("hover.holds") : t("hover.frees");

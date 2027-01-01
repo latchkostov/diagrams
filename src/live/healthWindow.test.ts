@@ -6,6 +6,8 @@ import { HealthWindow, currentHealth, HEALTH_WINDOW_MS } from "./healthWindow";
 import { nodeSummary, requestSummary, requestHealthy } from "./hoverSummary";
 import { verdictSection } from "./verdictSection";
 import { LiveController } from "./controller";
+import { emptyInputs } from "./capacityModel";
+import { nodeProblems } from "./problems";
 import { healthFixture } from "../lab/resilienceFixture";
 
 const node = (patch: Partial<NodeSimState> = {}): NodeSimState => ({
@@ -211,6 +213,47 @@ it("the controller observes a recovered breaker through playback and seeking", (
     ).toEqual([]);
   } finally {
     c.dispose();
+  }
+});
+
+it.each(["at once", "in slices"])("a seek %s ends in the same verdict as the run itself", (how) => {
+  vi.useFakeTimers();
+  const diagram = healthFixture();
+  const watch = () => {
+    const c = new LiveController(diagram, { replayDelayMs: 0 });
+    expect(c.selectSimulation(diagram.simulations![0])).toBe("selected");
+    return c;
+  };
+  const read = (c: LiveController) => {
+    const { time, nodes, edges } = c.getState().snapshot;
+    const said = (s: object) => ({ ...currentHealth(s), calls: undefined });
+    return {
+      time,
+      nodes: Object.entries(nodes).map(([id, n]) => [id, said(n), nodeProblems(n)]),
+      edges: Object.entries(edges).map(([id, e]) => [id, e.calls && said(e.calls)]),
+    };
+  };
+  const [played, sought] = [watch(), watch()];
+  try {
+    for (const target of [4500, 9000, 11_500, 13_000, 14_500, 17_500]) {
+      while (played.snapshot().time < target) {
+        played.step(Math.min(500, target - played.snapshot().time));
+        played.publish();
+      }
+      if (how === "at once") sought.seek(target);
+      else {
+        // New inputs build the run again, and it catches up a slice at a time.
+        sought.seek(target);
+        sought.setInputs({ ...emptyInputs(), rates: { nobody: target } });
+        expect(sought.snapshot().time).toBeLessThan(target);
+        vi.runAllTimers();
+      }
+      expect(read(sought), `${target} ms`).toEqual(read(played));
+    }
+  } finally {
+    played.dispose();
+    sought.dispose();
+    vi.useRealTimers();
   }
 });
 

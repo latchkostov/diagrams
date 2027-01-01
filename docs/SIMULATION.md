@@ -749,14 +749,16 @@ throttle, a rebuild).
 collapsed boundaries all ask it. It reads the current state and `HealthWindow`: the last ten simulated seconds, or twenty when
 at most three messages finished in them. What has a threshold settles once a simulated second, so no verdict flips at one:
 
-- all threads busy while work waits or a call holds one: starts at half of the window's samples, ends three seconds
-  after they last were;
+- all threads busy while work waits or a call holds one: starts at half of the window's samples (three at least),
+  ends under two fifths of them or three seconds after they last were;
 - retries that add load: start at 1.2 attempts a request and ten retries, end under 1.1;
 - a growing queue: ends three seconds after the growth rule last held.
 
-Busy threads end at once without replicas, retries without requests, and both busy threads and growth when the run ended with
-idle threads or an empty queue. While the run goes on they don't: a pool and a queue are often empty between two messages.
-Meanwhile the words say what was ("All 4 threads were busy for much of the last 10 seconds"). Red means the same things on a
+Busy threads end at once without replicas, retries without requests. When the run ended, busy threads stay only if the pool is
+full and something waits, and growth only if the queue isn't empty. While the run goes on they hold: a pool and a queue are
+often empty between two messages. The words go by the numbers of the moment: "All 4 threads are busy; new work waits" only
+with work in the queue, "Queue is growing" only while it is, and otherwise "All threads were busy a moment ago" and "Work
+piled up until a moment ago". A seek and a sliced replay sample at the same moments, so both end in the same verdict. Red means the same things on a
 tile and on a collapsed boundary: down, timed out, lost, failed or refused. Replays that judge recovery use
 `new HealthWindow(false)`: ten seconds, nothing that settles.
 

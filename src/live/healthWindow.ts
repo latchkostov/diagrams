@@ -13,7 +13,7 @@ type Calls = NonNullable<EdgeSimState["calls"]>;
 type Recent = {
   /** Nodes: their outgoing calls, in the connections' order. */
   calls: Calls[];
-  /** Nodes: every thread was busy for half the window, and lately. Calls: retries add load. */
+  /** Nodes: every thread was busy at half the window's samples, and lately. Calls: retries add load. */
   pressed?: boolean;
   /** Nodes: what they finished, in the same ten seconds as the counts below. */
   processed: number;
@@ -30,7 +30,9 @@ type Recent = {
   unansweredTimeouts: number;
   /** Nodes: requests completed with a fallback's answer. */
   degraded: number;
+  /** Nodes: the queue grew lately. `rising`: it still does, by the latest sample and what it holds now. */
   growing: boolean;
+  rising: boolean;
   breaker: boolean;
   cache?: NodeSimState["cacheDetails"];
 };
@@ -48,6 +50,7 @@ const neutral: Recent = {
   unansweredTimeouts: 0,
   degraded: 0,
   growing: false,
+  rising: false,
   breaker: false,
 };
 const readings = new WeakMap<object, Recent>();
@@ -102,10 +105,11 @@ const HOLD_MS = 3_000;
 /** One bounded history per Live controller, shared by cards, badges, Properties and trouble announcements.
  * Rebuilds start a new interval; checkpoints preserve observations while seeking. Unknown history never invents an incident.
  *
- * What depends on a threshold settles: busy threads need half of the window's samples to start, retries 1.2 attempts a
- * request to start and under 1.1 to end, and threads stop being "busy", and a queue "growing", three seconds after they
- * last were. They end at once without replicas or requests, and when the run ended with idle threads or an empty queue:
- * while it goes on a pool and a queue are often empty for a moment, and ending there made verdicts flicker.
+ * What depends on a threshold settles: busy threads need half of the window's samples (three at least) to start and two fifths to go on,
+ * retries 1.2 attempts a request to start and under 1.1 to end, and threads stop being "busy", and a queue "growing",
+ * three seconds after they last were. They end at once without replicas or requests, and when the run ended with a free
+ * thread, nothing waiting for one, or an empty queue: while it goes on a pool and a queue are often empty for a moment,
+ * and ending there made verdicts flicker. What is said of them goes by the numbers of the moment (hoverSummary.ts).
  *
  * `settles` false: only the ten seconds and the rules themselves, for replays that judge recovery by them. */
 export class HealthWindow {
@@ -114,6 +118,11 @@ export class HealthWindow {
   constructor(private readonly settles = true) {}
   checkpoint(): Sample[] {
     return [...this.#samples];
+  }
+
+  /** When the next sample is due: a replay that stops there samples alike, however small its steps are. */
+  get due(): number {
+    return (this.#samples.at(-1)?.time ?? 0) + HEALTH_SAMPLE_MS;
   }
 
   restore(samples: Sample[], generation: unknown): void {
@@ -174,10 +183,9 @@ export class HealthWindow {
           full++;
           busy = time;
         }
-        pressed = Number(held(busy) && (!!pressed || 2 * delta(full, then?.[7]) >= Math.max(1, size)));
+        pressed = Number(held(busy) && delta(full, then?.[7]) >= (pressed ? 0.4 : 0.5) * Math.max(5, size));
         sample.nodes[id] = nodeCounts(n, full, busy, pressed, grew);
       }
-      const t = n.threads;
       readings.set(n, {
         ...neutral,
         processed: delta(n.processed, start?.[6]),
@@ -187,7 +195,8 @@ export class HealthWindow {
         shed: delta(n.shed ?? 0, start?.[4]),
         degraded: delta(n.degraded ?? 0, start?.[5]),
         growing: held(grew) && !(over && !n.backlog),
-        pressed: !!pressed && !!t?.slots && !(over && !(t.working + t.waiting)),
+        rising: held(grew) && grew >= (sample ?? last)!.time && n.backlog >= (prev?.[3] ?? 0),
+        pressed: !!pressed && !!n.threads?.slots && !(over && !threadsFull(n)),
         ...(n.cacheDetails ? { cache: n.cacheDetails } : {}),
       });
     }
@@ -213,11 +222,11 @@ export class HealthWindow {
         ...neutral,
         failed,
         timedOut,
-        // In the usual ten seconds the call pill's own count, so the two never disagree.
+        // In the usual ten seconds the engine's own counts of them.
         answered: little ? delta(c.fallback ?? 0, far[6]) : (c.windowFallback ?? 0),
         unanswered: covered ? delta(c.unanswered ?? 0, start?.[3]) : failed,
         unansweredTimeouts: covered ? delta(c.unansweredTimeouts ?? 0, start?.[4]) : timedOut,
-        succeeded: delta(c.succeeded ?? 0, start?.[2]),
+        succeeded: (little || !this.settles ? undefined : c.windowSucceeded) ?? delta(c.succeeded ?? 0, start?.[2]),
         breaker: !!breaker && breaker.state !== "closed",
         pressed,
       });

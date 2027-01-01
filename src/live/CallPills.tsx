@@ -144,7 +144,7 @@ export const CallPills = memo(
                       text === label.text && !label.timedOut && !held && !inFlight && !queued
                       ? t("fallback.pillOnly", { percent: fallback })
                       : t("fallback.pill", { calls: text, percent: fallback }),
-                title: t("fallback.pillTitle", { title: pill.title, from, count: answered }),
+                title: t("fallback.pillLately", { title: pill.title, from, count: answered }),
               }
             : pill;
         if (herd)

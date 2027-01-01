@@ -11,7 +11,7 @@ import { decorate } from "./chipInk";
 import { LiveContext, type LiveUi } from "./context";
 import { currentHealth, HealthWindow } from "./healthWindow";
 import { HoverVerdict } from "./HoverReadout";
-import { flowSummary, nodeHealthy, nodeSummary, requestSummary } from "./hoverSummary";
+import { dockedNodeVitals, flowSummary, nodeHealthy, nodeSummary, requestSummary } from "./hoverSummary";
 import { nodeProblems } from "./problems";
 
 type Calls = NonNullable<EdgeSimState["calls"]>;
@@ -81,6 +81,14 @@ describe("a verdict settles", () => {
     expect(flips(looks, 10)).toBe(0);
     expect(looks[39].keys).toEqual([]);
   });
+  it("one look at busy threads is no trouble yet, and a third of the looks doesn't keep it going", () => {
+    const once = play(20, (second) => ({ api: { backlog: 3, threads: threads(second === 1) } }));
+    expect(once.filter(({ keys }) => keys.length)).toEqual([]);
+    const looks = play(60, (second) => ({ api: { backlog: 3, threads: threads(second < 15 || second % 3 === 0) } }));
+    expect(looks[14].keys).toEqual(["threads"]);
+    expect(looks.slice(25).filter(({ keys }) => keys.length)).toEqual([]);
+    expect(flips(looks)).toBe(2);
+  });
   it("holds by the run's time, however far apart the looks are", () => {
     const health = new HealthWindow();
     const at = (time: number, busy: boolean) => {
@@ -103,7 +111,7 @@ describe("a verdict settles", () => {
       "threads",
       (second) => (second < 15 ? full : idle),
       "All 4 threads are busy; new work waits.",
-      "All 4 threads were busy for much of the last 10 seconds.",
+      "All threads were busy a moment ago.",
     ],
     [
       "waiting",
@@ -120,6 +128,59 @@ describe("a verdict settles", () => {
     expect(nodeSummary(then.n, []).vitals.some((v) => v.bad)).toBe(true);
     expect(nodeSummary(held.n, []).vitals.some((v) => v.bad)).toBe(false);
     expect(ends(15)[1].keys).toEqual([]);
+  });
+  it("no sentence contradicts the numbers beside it, whatever they become", () => {
+    const wrong: string[] = [];
+    let said = 0;
+    for (const held of [true, false])
+      for (const later of [500, 1000, 2000])
+        for (const slots of [0, 4, 8])
+          for (const working of [0, 1, 4, 8])
+            for (const waiting of [0, 1, 4])
+              for (const backlog of [0, 20, 559, 560, 700])
+                for (const over of [true, false]) {
+                  if (working + waiting > slots) continue;
+                  const health = new HealthWindow();
+                  const look = (time: number, api: Partial<NodeSimState>, ends = false) => {
+                    const n = node(api);
+                    health.observe({ time, nodes: { api: n }, edges: {} }, 0, [], ends);
+                    return n;
+                  };
+                  // Before: a full pool and a queue that grew to 560, or four free threads and a queue that stood at 900.
+                  for (let s = 0; s <= 14; s++)
+                    look(s * 1000, held ? { backlog: 40 * s, threads: threads(true) } : { ...idle, backlog: 900 });
+                  const pool = { ...threads(true), slots, working, waiting };
+                  const { problems, vitals } = nodeSummary(look(14_000 + later, { backlog, threads: pool }, over), []);
+                  const text = (key: string) => problems.find((p) => p.key === key)?.text;
+                  const [busy, queue] = [text("threads"), text("waiting")];
+                  const full = slots > 0 && working + waiting === slots;
+                  const grows = held && backlog >= 560;
+                  const red = dockedNodeVitals(look(14_000 + later, { backlog, threads: pool }, over));
+                  const checks = {
+                    "busy now, and work waits":
+                      busy === `All ${slots} threads are busy; new work waits.` && !(full && backlog),
+                    "busy now": busy === `All ${slots} threads are busy.` && !(full && !backlog),
+                    "busy before": busy === "All threads were busy a moment ago." && (full || !held || !slots),
+                    "other words":
+                      !!busy &&
+                      !/^All (\d threads are busy(; new work waits)?|threads were busy a moment ago)\.$/.test(busy),
+                    "ended, yet held": !!busy && over && !(full && waiting + backlog),
+                    "red threads": !!vitals.find((v) => v.key === "threads")!.bad !== (!!busy && full),
+                    "growing now": !!queue?.startsWith("Queue is growing") && !grows,
+                    "grew before": !!queue?.startsWith("Work piled up") && !held,
+                    "red queue": [vitals, red].some((all) =>
+                      all.some((v) => /queue|backlog/.test(v.key) && v.bad && !grows),
+                    ),
+                  };
+                  if (busy || queue) said++;
+                  for (const [check, fails] of Object.entries(checks))
+                    if (fails)
+                      wrong.push(
+                        `${check}: ${JSON.stringify({ working, waiting, backlog, slots, held, over, later })}`,
+                      );
+                }
+    expect(wrong).toEqual([]);
+    expect(said).toBeGreaterThan(100);
   });
   it.each([
     ["none are sent again either", 0],

@@ -193,7 +193,7 @@ it("the pill says how much the fallback answers, while calls fail and while the 
     expect(plain()).toBe("↗ Fallback 100%");
     await render({ windowFallback: 5, windowSucceeded: 0, breaker });
     expect(host.querySelector('[data-testid="call-pill-call"]')?.getAttribute("aria-label")).toMatch(
-      /answered 5 calls from a fallback/,
+      /answered 5 calls from a fallback lately\./,
     );
   } finally {
     await act(() => root.unmount());

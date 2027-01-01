@@ -4576,16 +4576,17 @@ const en = {
   // "Open": the circuit breaker on this connection is open, so no calls go through. {seconds} until it tests one.
   "fallback.pillOpen": "● Open · fallback {percent} · {seconds} s",
   // {title} is one or two whole sentences about the calls. {from} is the caller's name.
-  "fallback.pillTitle":
-    "{title} {from} answered {count, plural, one {# call} other {# calls}} from a fallback in the last 10 seconds.",
+  // "Lately" is the last 10 seconds, or 20 when hardly anything happens.
+  "fallback.pillLately":
+    "{title} {from} answered {count, plural, one {# call} other {# calls}} from a fallback lately.",
   // How a request ended, and the label before a count: "Answered from a fallback: 12".
   "fallback.answered": "Answered from a fallback",
   // A request that was answered, but not with the full answer.
   "fallback.degraded": "Degraded",
   // {rate} is requests per second, like "4.1k/s". {count} requests.
   "fallback.verdict": "Handling {rate}; {count, number} so far with an answer from a fallback.",
-  "fallback.callsVerdict":
-    "{count, plural, one {# call} other {# calls}} answered from a fallback in the last 10 seconds; none left unanswered.",
+  "fallback.callsLately":
+    "{count, plural, one {# call} other {# calls}} answered from a fallback lately; none left unanswered.",
   "fallback.metric": "degraded (answered from a fallback)",
   // {reason} is fallback.reason: "Reviews: timed out".
   "fallback.trace": "answered from a fallback ({reason})",
@@ -4744,9 +4745,11 @@ const en = {
   "health.breakerAttention": "A downstream breaker is open or testing recovery.",
   "hover.timeoutVerdict": "{count, plural, one {# request timed out.} other {# requests timed out.}}",
   "hover.threadsVerdict": "All {count} threads are busy; new work waits.",
-  // They are not all busy at this very moment, but were at half of the looks at the last ten seconds.
-  "hover.threadsLately": "All {count} threads were busy for much of the last 10 seconds.",
-  // A queue or a lag that grew and is empty at this very moment.
+  // The same, with nothing waiting in the queue.
+  "hover.threadsBusy": "All {count} threads are busy.",
+  // They were within the last three seconds, and are not now. There may have been fewer or more of them.
+  "hover.threadsLately": "All threads were busy a moment ago.",
+  // A queue or a lag that grew within the last three seconds, and doesn't now.
   "hover.grewLately": "Work piled up until a moment ago.",
   "hover.retryVerdict": "Retries amplify the load to {ratio}× the original requests.",
   "hover.lagVerdict": "Lag is growing: consumers are falling behind.",

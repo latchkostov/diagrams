@@ -18,6 +18,7 @@ vi.mock("../canvas/DiagramContext", () => ({ useDiagram: () => ({ editing: null 
 vi.mock("../canvas/interaction", () => ({ useInteraction: () => null }));
 
 import { HealthWindow } from "./healthWindow";
+import { requestSummary } from "./hoverSummary";
 import { NodeBadges } from "./NodeBadges";
 
 it("never mounts call-pill consumers for idle Request snapshots", () => {
@@ -121,4 +122,34 @@ it("gives a pill to a connection whose calls fail without timing out, with nothi
     expect.objectContaining({ calls: [expect.objectContaining({ id: call, unanswered: 3, timedOut: 0 })] }),
     undefined,
   );
+});
+
+it("with hardly any traffic a pill counts a fallback's answers as long as the cards do", () => {
+  const call = waitingFixture().edges.find((e) => e.kind === "sync")!.id;
+  const health = new HealthWindow();
+  const shown = [5, 15, 25].map((until) => {
+    let snapshot!: Parameters<HealthWindow["observe"]>[0];
+    for (let second = until - 5; second <= until; second++) {
+      const gone = +(second > 0);
+      const windowFallback = +(second > 0 && second < 11);
+      const calls = { held: 0, inFlight: 0, timedOut: 0, late: 0, failed: gone, succeeded: 0, unanswered: 0 };
+      const edge = { id: call, active: 0, delivered: 0, calls: { ...calls, fallback: gone, windowFallback } };
+      snapshot = { time: second * 1000, nodes: {}, edges: { [call]: edge } };
+      health.observe(snapshot, 0);
+    }
+    pills.mockClear();
+    renderToStaticMarkup(
+      <NodeBadges state={{ inputs: {}, configuration: {}, snapshot } as unknown as LiveState} presenting={false} />,
+    );
+    const [given] = pills.mock.calls as unknown as [{ calls: { windowFallback: number; unanswered: number }[] }][];
+    return [
+      given?.[0].calls.map(({ windowFallback, unanswered }) => [windowFallback, unanswered]),
+      requestSummary(snapshot.edges[call].calls, undefined, true, 0).degraded,
+    ];
+  });
+  expect(shown).toEqual([
+    [[[1, 0]], true],
+    [[[1, 0]], true],
+    [undefined, false],
+  ]);
 });
