@@ -195,3 +195,85 @@ it("a held failure denied retry budget and a delayed miss run in arrival order",
     },
   );
 });
+
+it.each(["retry", "fallback"])("reset discards a due %s from the paused caller's inbox", (kind) => {
+  fc.assert(
+    fc.property(scale, fc.integer({ min: 1, max: 4 }), fc.integer({ min: 120, max: 300 }), (at, count, pause) => {
+      const d = fallbackFixture({
+        deadlineMs: 30,
+        fallback: { latencyMs: 100 },
+        ...(kind === "retry"
+          ? { retry: { maxAttempts: 2, backoffMs: 100, strategy: "fixed", retryOn: ["timeout"] } }
+          : {}),
+      });
+      d.nodes[2].props!.latencyMs = 500;
+      const e = start(d, at);
+      e.inject("page", count);
+      e.step(60);
+      expect(e.snapshot().edges.call.calls!.timedOut).toBe(count);
+      e.setNodeStatus("page", "paused");
+      e.step(pause);
+      e.reset();
+      e.step(10);
+      expect(e.snapshot().inSystem).toBe(0);
+    }),
+    runs,
+  );
+});
+
+it("a paused retry keeps the failure's dot size when the scale changes", () => {
+  fc.assert(
+    fc.property(scale, fc.boolean(), fc.integer({ min: 100, max: 200 }), (at, deny, pause) => {
+      const d = shared(300);
+      Object.assign(d.edges[2].props!.caller!, {
+        deadlineMs: 50,
+        fallback: {},
+        retry: {
+          maxAttempts: 2,
+          backoffMs: 100,
+          strategy: "fixed",
+          retryOn: ["timeout"],
+          ...(deny ? { budget: { percent: 0, minPerSec: 0 } } : {}),
+        },
+      });
+      const e = start(d, at);
+      e.setFault({ kind: "purge", node: "cache", mode: "hard" });
+      e.inject("source", 1);
+      e.step(40);
+      e.setNodeStatus("service", "paused");
+      e.step(pause);
+      const dots = 1 / at;
+      expect(e.snapshot().edges.fetch.calls!.timedOut).toBeCloseTo(dots);
+      const next = at === 1 ? 10 : 1;
+      e.setScale(next);
+      const cp = e.checkpoint();
+      e.setNodeStatus("service", "up");
+      e.step(10);
+      const retry = deny ? 0 : dots;
+      expect(e.snapshot().edges.fetch.calls).toMatchObject({
+        attempts: dots + retry,
+        retried: retry,
+        backingOff: retry,
+        ambiguous: retry,
+        budgetDenied: deny ? dots : 0,
+        // The window still measures one real origin request at the current scale.
+        windowRequests: 1 / next,
+        windowAttempts: (deny ? 1 : 2) / next,
+        windowRetried: deny ? 0 : 1 / next,
+      });
+      e.restore(cp);
+      const s = replay(e);
+      expect(s.edges.fetch.calls!.backingOff).toBe(0);
+      expect(s.nodes.service.processed).toBe(1);
+    }),
+    {
+      ...runs,
+      examples: [
+        [10, false, 120],
+        [1, false, 120],
+        [10, true, 120],
+        [1, true, 120],
+      ],
+    },
+  );
+});

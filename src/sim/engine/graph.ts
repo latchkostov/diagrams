@@ -341,6 +341,7 @@ export function createGraph(
       node.working.length = 0;
       node.workingUnits = 0;
       node.calls.clear();
+      node.inbox = undefined;
       node.threadTails.clear();
       node.cpuTail.clear();
       node.sampledExecution = false;

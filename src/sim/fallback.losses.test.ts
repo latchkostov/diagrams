@@ -208,6 +208,28 @@ describe("a fetch several readers share is lost unless every reader was answered
     );
     return d;
   };
+  it("a shared reader releases its thread while a non-blocking sibling is still running", () => {
+    const d = twoReaders({}, {});
+    d.nodes.push({ ...structuredClone(node(d, "database")), id: "slow", props: { latencyMs: 500, jitter: 0 } });
+    d.edges.push({
+      id: "sibling",
+      from: "other",
+      to: "slow",
+      kind: "sync",
+      props: { caller: { wait: "non-blocking" } },
+    });
+    const e = start(d);
+    e.inject("source", 1);
+    e.step(60);
+    expect(e.observeCacheItem("cache", "", 1)?.waiting).toBe(1);
+    e.step(150);
+    expect(e.snapshot().nodes.other.processed).toBe(0);
+    expect(e.threadUsage("other")!.waiting).toBe(0);
+    e.step(1000);
+    expect(read(e).nodes.other.processed).toBe(1);
+    expect(read(e).inSystem).toBe(0);
+  });
+
   it.each([1, 10])("a shared reader times out independently without a second origin call, scale %i", (scale) => {
     const d = twoReaders(
       {},

@@ -264,6 +264,35 @@ describe("time that is easily given to the wrong part", () => {
     expect(calls).toEqual([["queue shop 10", "work shop 10"], ["work shop 10"]]);
   });
 
+  it("a shared reply ends the owner's part of a paused reader's wait", () => {
+    const d = cacheAsideFixture();
+    d.nodes[2].props!.cache = { rules: [], default: { ttlMs: 60000, keys: 1, coalesce: true } };
+    d.nodes.push({ ...structuredClone(d.nodes[1]), id: "reader" });
+    d.edges.push(
+      call("source", "reader"),
+      call("reader", "cache"),
+      call("reader", "database", { onMiss: "reader-cache", wait: "blocking" }),
+    );
+    const calls: Followed[] = [];
+    const e = createEngine({ paths: follow((one) => calls.push(one)) });
+    e.load(d, { cache: { "": { rate: 5000, fetchMs: 100 } } });
+    e.setFault({ kind: "purge", node: "cache", mode: "hard" });
+    e.inject("source", 1);
+    e.step(60);
+    expect(e.observeCacheItem("cache", "", 1)?.waiting).toBe(1);
+    e.setNodeStatus("reader", "paused");
+    // The database is still working for the first 100 ms of the pause.
+    e.step(90);
+    expect(e.snapshot().nodes.service.processed).toBe(0);
+    e.step(10);
+    expect(e.snapshot().nodes.service.processed).toBe(1);
+    e.step(300);
+    e.setNodeStatus("reader", "up");
+    e.step(100);
+    const [only] = of(calls, "source");
+    expect(words(only)).toEqual(["work reader 10", "work cache 20", "work database 100", "other reader 300 paused"]);
+  });
+
   it("a caller that is paused when its answer comes isn't waiting for a turn", () => {
     const d = design(
       [service("shop", 20), service("review", 50)],

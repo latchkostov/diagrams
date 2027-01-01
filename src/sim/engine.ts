@@ -1509,6 +1509,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
             ? fetch.causes?.get(origin.id)
             : fetch.causes?.values().next().value
           : cause;
+        if (LUCK && !failed) opts.paths?.settled(waiter, origin, time);
         shared.push([origin, failed]);
       }
       if (shared.length)
@@ -1541,6 +1542,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     waiter.work.failureCode = event.code;
     waiter.work.timeoutOrigin = event.timeoutOrigin;
     if (failure || !waiter.outstanding.size) settleAttempt(waiter, failure ?? "success");
+    else detachCallThread(waiter);
   }
 
   /** Reuse the caller's selected branches: lookup renames, addresses and later edits cannot reselect them. */
@@ -1739,8 +1741,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     edge: Edge,
     field: "requests" | "attempts" | "retried" | "succeeded",
     message: { represented?: number },
+    dots = dotsOf(message),
   ): void {
-    edge.calls[field] = (edge.calls[field] ?? 0) + dotsOf(message);
+    edge.calls[field] = (edge.calls[field] ?? 0) + dots;
     recordRetryWindow(edge.retry!.window, time, field, sizeOf(message));
   }
 
@@ -1761,7 +1764,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
   }
 
-  function maybeRetry(call: Call, edge: Edge, event: Logical): boolean {
+  function maybeRetry(call: Call, edge: Edge, event: Logical, dots: number): boolean {
     const retry = edge.retry;
     if (!retry || call.attempt.outcome || call.node.status === "down") return false;
     const branch = call.branches.get(edge.id)!;
@@ -1771,9 +1774,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     const message = call.work.message;
     // Only a narrowed probe's own requests failed and may retry: the rest of its cohort short-circuited.
     const sized = branchSized(call, edge);
+    // Match the failure charged on arrival, even across a scale edit. The budget still uses real requests.
     const w = retryWindow(retry.window, time);
     if (!retryBudgetPermits(policy.budget, w.requests, w.retried, sizeOf(sized))) {
-      edge.calls.budgetDenied! += dotsOf(sized);
+      edge.calls.budgetDenied! += dots;
       return false;
     }
     if (TEST_ORACLES && opts.verifyResilience && policy.budget)
@@ -1790,7 +1794,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       u = LUCK && opts.luck ? opts.luck.draw(message, edge.id, "time") : draw.value;
     }
     const delay = backoffDelay(policy, branch.attempt!, u);
-    if (event.timeout && branch.state === "sent") edge.calls.ambiguous! += dotsOf(sized);
+    if (event.timeout && branch.state === "sent") edge.calls.ambiguous! += dots;
     // A deadline can expire while the pool is full. Remove that queued attempt
     // before resetting its deadline for a retry; otherwise it can dispatch again.
     cancelPending(edge, call.id);
@@ -1799,12 +1803,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (!(call.backingOff ?? 0)) call.backoffAt = time;
     call.backingOff = (call.backingOff ?? 0) + 1;
     branch.retryEvent = nextLogical++;
-    retryCount(edge, "retried", sized);
+    retryCount(edge, "retried", sized, dots);
     // A logical attempt includes its scheduled backoff and pool wait, even if a
     // sibling subsequently cancels it. Wire dispatch is tracked by inFlight.
-    retryCount(edge, "attempts", sized);
+    retryCount(edge, "attempts", sized, dots);
     branch.countedAt = time;
-    branch.backoffDots = dotsOf(sized);
+    branch.backoffDots = dots;
     edge.calls.backingOff! += branch.backoffDots;
     scheduleLogical({ id: branch.retryEvent, end: time + delay, edge, call: call.id, retry: true });
     const reason = event.timeout ? "timed out" : String(event.code);
@@ -1888,7 +1892,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   /** The blocking branches finished; logical work leaves the thread immediately. */
   function detachCallThread(call: Call): void {
     const { node, work } = call;
-    if (node.status === "paused") return;
+    if (!call.held || call.blockingRemaining || !call.outstanding.size) return;
     retireThread(node, work, node.status === "down");
     call.held = false;
     node.offThreadCalls++;
@@ -2094,7 +2098,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (!event.fallback) branch.state = event.timeout ? "timedOut" : event.ok ? "replied" : "failed";
     if (edge.policy?.blocking) call.blockingRemaining--;
     call.attempt.call!.blockingRemaining = call.blockingRemaining;
-    if (call.held && call.outstanding.size && call.blockingRemaining === 0) detachCallThread(call);
+    detachCallThread(call);
     call.work.message.visualAt = Math.max(call.work.message.visualAt ?? 0, event.visualAt ?? time);
     if (call.work.outputMessage)
       call.work.outputMessage.visualAt = Math.max(call.work.outputMessage.visualAt ?? 0, event.visualAt ?? time);
@@ -2126,7 +2130,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       call.work.message.backoffMs = Math.max(call.work.message.backoffMs ?? 0, event.backoffMs);
     const cause = event.ok ? "success" : event.timeout ? "deadline" : (event.outcome?.kind ?? "error");
     if (!event.ok) {
-      if (dots !== undefined && maybeRetry(call, edge, event)) return;
+      if (dots !== undefined && maybeRetry(call, edge, event, dots)) return;
       if (startFallback(call, edge, cause, dots)) {
         if (LUCK) opts.paths?.branch(call, edge, "fallback", time);
         return;
