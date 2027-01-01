@@ -11,40 +11,48 @@ import type { LiveController } from "../controller";
  *
  * So an edit can run some time after it was asked for, or later still, from Retry. One rule for all of them
  * (`editsFor`): an edit remembers what it was asked for, and runs only while that holds. If not, it is dropped, and
- * the person is told.
+ * the person is told. Another diagram is another Live session, so leaving this one drops what waits (`forgetEdits`);
+ * an example that becomes the person's own copy keeps its session, and what waits in it.
  */
 type Edits = typeof import("../liveEdits");
 let code: Edits | undefined;
 const load = loadOnce(() => import("../liveEdits").then((m) => (code = m)));
-type Run = (m: Edits) => void;
+/** What to do, and whether it may still happen; if not, that tells the person. */
+type Asked = { edit: (m: Edits, holds: () => boolean) => void; holds: () => boolean };
 /** What waits for the download, by what it does: pressing twice does it once, and different edits all happen. */
-const waiting = new Map<string, Run>();
+const waiting = new Map<string, Asked>();
 /** Those whose download failed, each with its Retry. */
 const offers = new Map<string, ReturnType<typeof retryOffer>>();
 
 /** An edit is on offer. A failure stays silent: asking for the edit says so, with Retry. */
 export const preloadEdits = () => void load().catch(() => {});
 
-function whenHere(id: string, run: Run): void {
+/** Makes the edit once its code is here, if it still holds then. */
+function whenHere(id: string, asked: Asked): void {
+  const make = (m: Edits, { edit, holds }: Asked) => void (holds() && edit(m, holds));
   offers.get(id)?.withdraw();
   offers.delete(id);
-  if (code) return run(code);
-  const asked = waiting.has(id);
-  waiting.set(id, run);
-  if (asked) return;
+  if (code) return make(code, asked);
+  const first = !waiting.has(id);
+  waiting.set(id, asked);
+  if (!first) return;
   const take = () => {
     const last = waiting.get(id);
     waiting.delete(id);
     return last;
   };
   load().then(
-    (m) => take()?.(m),
+    (m) => {
+      const last = take();
+      if (last) make(m, last);
+    },
     () => {
       const last = take();
       if (!last) return;
       const offer = retryOffer();
       offers.set(id, offer);
-      offer.make(() => whenHere(id, last));
+      // What no longer holds isn't worth another download, which may fail too and offer Retry again.
+      offer.make(() => last.holds() && whenHere(id, last));
     },
   );
 }
@@ -73,7 +81,6 @@ export interface EditRequest {
 }
 
 export interface EditHost {
-  document: string | undefined;
   controller: Pick<LiveController, "getState">;
   getDiagram(): DiagramFile;
   /** What the person is doing in Live: an edit asked for before presenting or recording isn't made during it. */
@@ -82,8 +89,8 @@ export interface EditHost {
   locked(): boolean;
 }
 
-/** `holds`: whether it may still happen, for an edit that waits for more; if not, the person is told. */
-export type AskEdit = (request: EditRequest, edit: (m: Edits, holds: () => boolean) => void) => void;
+/** `holds` is for an edit that waits for more than its code. */
+export type AskEdit = (request: EditRequest, edit: Asked["edit"]) => void;
 
 /** The only way to an edit, so that each is held to the rule above. */
 export function editsFor(host: EditHost): AskEdit {
@@ -91,7 +98,6 @@ export function editsFor(host: EditHost): AskEdit {
     const about = () => {
       const { nodes } = host.getDiagram();
       return JSON.stringify([
-        host.document,
         host.controller.getState().simulation?.id ?? null,
         host.view(),
         components.map((c) => nodes.some((n) => n.id === c)),
@@ -105,8 +111,6 @@ export function editsFor(host: EditHost): AskEdit {
       else return true;
       return false;
     };
-    whenHere(id, (m) => {
-      if (holds()) edit(m, holds);
-    });
+    whenHere(id, { edit, holds });
   };
 }

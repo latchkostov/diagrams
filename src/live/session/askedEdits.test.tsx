@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { ReactFlowProvider, useStoreApi } from "@xyflow/react";
 import { readFileSync } from "node:fs";
-import { act } from "react";
+import { act, type SetStateAction } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CameraController } from "../../canvas/camera";
@@ -76,8 +76,8 @@ function live() {
   const h = editorHarness(kafka);
   // Edits of the document (its simulations) are read back, as the canvas does.
   Object.assign(h.deps, {
-    setMeta: (next: typeof h.deps.meta) => {
-      h.deps.meta = next;
+    setMeta: (next: SetStateAction<typeof h.deps.meta>) => {
+      h.deps.meta = typeof next === "function" ? next(h.deps.meta) : next;
       h.commit();
     },
   });
@@ -107,6 +107,7 @@ function live() {
     capacityOpen: false,
   } as unknown as LiveSessionState;
   const spotlight = { slowRef } as unknown as TraceSpotlight;
+  let applyFix!: (fix: CapacityFix) => void;
   let asks!: {
     applyFix(): void;
     saveInputs(): void;
@@ -115,11 +116,11 @@ function live() {
     addDeadLetterQueue(): void;
     startStorm(): void;
   };
-  type Props = { documentId: string; presenting: boolean; capturing: boolean };
-  let props: Props = { documentId: "ours", presenting: false, capturing: false };
-  function Live({ documentId, presenting, capturing }: Props) {
+  type Props = { presenting: boolean; capturing: boolean };
+  let props: Props = { presenting: false, capturing: false };
+  function Live({ presenting, capturing }: Props) {
     const store = useStoreApi<FlowNode, DiagramFlowEdge>();
-    const askEdit = useAskEdit({ session, spotlight, documentId, presenting, capturing });
+    const askEdit = useAskEdit({ session, spotlight, presenting, capturing });
     const setCapacityError = () => {};
     const commands = useLiveCommands({ session, editor: h.api, onSaveDiagram, spotlight, setCapacityError, askEdit });
     const capacity = useCapacityInputs({ session, params: { capacity: false }, locale: "en", editor: h.api, askEdit });
@@ -138,8 +139,9 @@ function live() {
     });
     const interaction = { dispatch: () => {} } as unknown as Parameters<typeof useCapacityEntry>[0]["interaction"];
     const { addEntry } = useCapacityEntry({ editor: h.api, store, session, camera, interaction, askEdit });
+    applyFix = capacity.applyFix;
     asks = {
-      applyFix: () => capacity.applyFix(FIX),
+      applyFix: () => applyFix(FIX),
       saveInputs: fixes.saveInputs,
       addEntry: () => addEntry(NODE),
       addReader: () => fixes.addReader(BROKER),
@@ -172,7 +174,7 @@ function live() {
       [setPanel, flash, onSaveDiagram].map((f) => f.mock.calls.length),
     ]);
   };
-  return { h, controller, sync: session.sync, slowRef, render, leave, world, ask: () => asks };
+  return { h, controller, sync: session.sync, slowRef, render, leave, world, applyFix, ask: () => asks };
 }
 type Live = ReturnType<typeof live>;
 type Action = keyof ReturnType<Live["ask"]>;
@@ -208,12 +210,26 @@ const ENDS: Record<string, { end(l: Live, action: Action): void; says: string }>
   },
   "a presentation started": { end: (l) => l.render({ presenting: true }), says: changed },
   "a recording started": { end: (l) => l.render({ capturing: true }), says: changed },
-  "another diagram opened": { end: (l) => l.render({ documentId: "theirs" }), says: changed },
+  // The run hears of both later (useLiveDiagramChanges).
+  "the document's value changed": {
+    end: (l) => l.h.api.setNodeProps(NODE, { replicas: 3 }),
+    says: changed,
+  },
+  "the simulation's value changed": {
+    end: (l) => {
+      const [first, ...rest] = l.h.api.getDiagram().simulations!;
+      const setup = { ...first.setup, props: { ...first.setup?.props, [NODE]: { replicas: 3 } } };
+      l.h.api.updateMeta({ simulations: [{ ...first, setup }, ...rest] });
+    },
+    says: changed,
+  },
 };
 const applies = (action: Action, end: string) =>
-  end === "the component was deleted"
-    ? !!ACTIONS[action].node
-    : end !== "the inputs changed" || !!ACTIONS[action].readsInputs;
+  end.endsWith("value changed")
+    ? action === "applyFix"
+    : end === "the component was deleted"
+      ? !!ACTIONS[action].node
+      : end !== "the inputs changed" || !!ACTIONS[action].readsInputs;
 const CASES = (Object.keys(ACTIONS) as Action[]).flatMap((action) =>
   Object.keys(ENDS)
     .filter((end) => applies(action, end))
@@ -263,6 +279,18 @@ describe("what still holds happens", () => {
   });
 });
 
+it("applies two fixes of the same name to two components", async () => {
+  const l = live();
+  const fix = (nodeId: string) => ({ label: "Apply", changes: [{ nodeId, key: "replicas", from: 1, to: 7 }] });
+  act(() => {
+    l.applyFix(fix(NODE) as unknown as CapacityFix);
+    l.applyFix(fix("orders") as unknown as CapacityFix);
+  });
+  await settle("arrive");
+  const { simulations } = l.h.api.getDiagram();
+  expect(simulations![0].setup?.props).toMatchObject({ [NODE]: { replicas: 7 }, orders: { replicas: 7 } });
+});
+
 describe("what no longer holds is dropped, and said", () => {
   it.each(CASES)("%s: %s while it downloads", async (action, end) => {
     const l = live();
@@ -283,9 +311,13 @@ describe("what no longer holds is dropped, and said", () => {
     const before = l.world();
     net.said.mockClear();
     act(() => retryFailed());
+    // Said at once: nothing downloads for it, to fail and be offered again.
+    expect(net.pending).toHaveLength(0);
+    expect(texts()).toEqual([ENDS[end].says]);
+    act(() => retryFailed());
     await settle("arrive");
     expect(l.world()).toBe(before);
-    expect(texts()).toEqual([ENDS[end].says]);
+    expect(texts()).toHaveLength(1);
   });
 
   it.each(Object.keys(ACTIONS) as Action[])("%s: Live was left", async (action) => {

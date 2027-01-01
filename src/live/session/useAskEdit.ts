@@ -8,17 +8,16 @@ import type { TraceSpotlight } from "./useTraceSpotlight";
 export function useAskEdit({
   session,
   spotlight,
-  documentId,
   presenting,
   capturing,
-}: Pick<SessionProps, "documentId" | "presenting"> & {
+}: Pick<SessionProps, "presenting"> & {
   session: Pick<LiveSessionState, "controller" | "getDiagram">;
   spotlight: Pick<TraceSpotlight, "slowRef">;
   capturing: boolean;
 }): AskEdit {
-  const now = useRef({ documentId, presenting, capturing, getDiagram: session.getDiagram });
+  const now = useRef({ presenting, capturing, getDiagram: session.getDiagram });
   useLayoutEffect(() => {
-    now.current = { documentId, presenting, capturing, getDiagram: session.getDiagram };
+    now.current = { presenting, capturing, getDiagram: session.getDiagram };
   });
   const { controller } = session;
   const { slowRef } = spotlight;
@@ -26,9 +25,6 @@ export function useAskEdit({
   return useCallback(
     (request, edit) =>
       editsFor({
-        get document() {
-          return now.current.documentId;
-        },
         controller,
         getDiagram: () => now.current.getDiagram(),
         view: () => [now.current.presenting, now.current.capturing],

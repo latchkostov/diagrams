@@ -8,25 +8,19 @@ import type { LiveSessionState } from "./session/useLiveSessionState";
 
 /** Apply a bottleneck fix as one undoable edit: to the saved simulation, or the diagram in free play. */
 export function applyCapacityFix(
-  {
-    controller,
-    simsRef,
-    draftRef,
-    setDraft,
-    flash,
-  }: Pick<LiveSessionState, "controller" | "simsRef" | "draftRef" | "setDraft" | "flash">,
+  { controller, draftRef, setDraft, flash }: Pick<LiveSessionState, "controller" | "draftRef" | "setDraft" | "flash">,
   editor: EditorApi | undefined,
   fix: CapacityFix,
 ): void {
   const st = controller.getState();
   const base = st.simulation;
   const inputs = inputsWithoutFix(st.inputs, fix);
-  const saved = base && simsRef.current.find((x) => x.id === base.id);
+  // As the editor has it now: another fix may have changed it just before.
+  const simulations = editor?.getDiagram().simulations ?? [];
+  const saved = base && simulations.find((x) => x.id === base.id);
   if (editor && base && saved && draftRef.current?.id !== base.id) {
     const next = withFix(saved, fix);
-    editor.updateMeta({
-      simulations: (editor.getDiagram().simulations ?? []).map((x) => (x.id === next.id ? next : x)),
-    });
+    editor.updateMeta({ simulations: simulations.map((x) => (x.id === next.id ? next : x)) });
     controller.setInputs(inputs);
     controller.editBase(next);
   } else if (base) {

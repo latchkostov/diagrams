@@ -23,7 +23,6 @@ vi.mock("../../lib/lazyLoad", async (original) => ({
 const { editsFor, editsWaiting, forgetEdits } = await import("./edits");
 const { retryFailed } = await import("../../lib/lazyLoad");
 const ask = editsFor({
-  document: "ours",
   controller: { getState: () => ({ simulation: null }) },
   getDiagram: () => ({ nodes: [] }),
   view: () => null,

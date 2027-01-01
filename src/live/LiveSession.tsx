@@ -254,7 +254,7 @@ export function RunningLiveSession({
   const { capacityError, setCapacityError, clearCapacityError } = useCapacityError();
 
   const { rec, dispatchRec, capturing } = useLiveRecordingState();
-  const askEdit = useAskEdit({ session, spotlight, documentId, presenting, capturing });
+  const askEdit = useAskEdit({ session, spotlight, presenting, capturing });
   const commands = useLiveCommands({ session, editor, onSaveDiagram, spotlight, setCapacityError, askEdit });
   const { selectSimulation, showSimulation, runDraft, saveSimulation, deleteSimulation, showEvents } = commands;
   // Save follows the document's save callback; the copy offered outside the panel keeps one identity.

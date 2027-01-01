@@ -85,20 +85,29 @@ export function useCapacityInputs({
     (fix: CapacityFix) => {
       askEdit(
         {
-          id: `fix:${fix.label}`,
+          id: `fix:${fix.changes.map((c) => `${c.nodeId} ${c.key}`).join()}`,
           components: fix.changes.map((c) => c.nodeId),
-          // It was worked out from these.
-          state: () => [
-            controller.getState().inputs,
-            fix.changes.map((c) => controller.effectiveProps(c.nodeId)[c.key]),
-          ],
+          // It was worked out from these. The document's own values too: the run hears of an edit to them later.
+          state: () => {
+            const { nodes, simulations } = session.getDiagram();
+            const { inputs, simulation } = controller.getState();
+            const setup = simulations?.find((s) => s.id === simulation?.id)?.setup?.props;
+            return [
+              inputs,
+              fix.changes.map(({ nodeId, key }) => [
+                controller.effectiveProps(nodeId)[key],
+                nodes.find((n) => n.id === nodeId)?.props?.[key],
+                setup?.[nodeId]?.[key],
+              ]),
+            ];
+          },
         },
         (m) => m.applyCapacityFix(session, editor, fix),
       );
     },
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [askEdit, controller, editor, session.flash],
+    [askEdit, controller, editor, session.flash, session.getDiagram],
   );
 
   return { showCapacity, planDiagram, workload, capacity, openCapacity, closeCapacity, applyFix };
