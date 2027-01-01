@@ -55,6 +55,8 @@ export const catalogBuckets = {
   ],
   // The k6 script of a simulation, and its results beside it.
   loadTest: ["loadTest"],
+  // What opening a Mermaid sequence diagram leaves out, and what it can't read.
+  mermaid: ["mermaidImport"],
   shortcuts: ["shortcuts"],
   // Edit together: the room chip, its panels and prompts.
   collab: ["collab", "workspaceRoom"],

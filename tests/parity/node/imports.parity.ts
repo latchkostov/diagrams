@@ -92,6 +92,8 @@ const cases: [string, () => Promise<ImportOutcome>][] = [
   ["mermaid-flowchart", () => importFiles(files("tests/parity/corpus/imports", ["flowchart.mmd"]))],
   ["mermaid-graph-td", () => importFiles(files("tests/parity/corpus/imports", ["graph-td.mmd"]))],
   ["mermaid-sequence", () => importFiles(files("tests/parity/corpus/imports", ["not-a-flowchart.mmd"]))],
+  ["mermaid-sequence-checkout", () => importFiles(files("tests/parity/corpus/imports", ["sequence.mmd"]))],
+  ["mermaid-class", () => importFiles(files("tests/parity/corpus/imports", ["class.mmd"]))],
   ["unknown-text", () => importText("hello, world", "notes.txt")],
 ];
 

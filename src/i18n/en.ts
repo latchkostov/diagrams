@@ -946,6 +946,47 @@ const en = {
   "importDetail.tracesNotJson": "It isn't valid JSON. Export the traces again as JSON.",
   "importDetail.tracesNoSpans": "It has no spans to draw. Export traces that hold at least one request.",
   "importDetail.tracesOnlyHealthChecks": "It holds only health checks, so there's nothing to draw.",
+  // Opening a Mermaid file (src/interop/mermaid). These follow "Couldn't import {file}:". {kind} is Mermaid's own word for
+  // another kind of diagram, such as classDiagram.
+  "mermaidImport.otherKind":
+    "Only Mermaid flowcharts and sequence diagrams can be opened, and this is another kind ({kind}).",
+  "mermaidImport.notMermaid":
+    "A Mermaid flowchart starts with “flowchart LR” (or graph TD, etc.), and a sequence diagram starts with “sequenceDiagram”.",
+  "mermaidImport.empty": "This sequence diagram has no participants.",
+  // {first} is mermaidImport.line.
+  "mermaidImport.nothingRead":
+    "Nothing in this sequence diagram could be read. See {first}. A step looks like “Web->>API: GET /orders”.",
+  "mermaidImport.tooManyParticipants": "This sequence diagram has more than {limit, number} participants.",
+  "mermaidImport.tooManyConnections": "This sequence diagram would need more than {limit, number} connections.",
+  // After "Imported “Checkout” from Mermaid.": sentences about what isn't in the diagram that was made.
+  "mermaidImport.firstOfMany":
+    "The text has {count, plural, one {# Mermaid diagram} other {# Mermaid diagrams}}. This is the first one that can be read.",
+  // {lines} is a list of mermaidImport.line, with mermaidImport.more at its end when there are many.
+  "mermaidImport.unread":
+    "{count, plural, one {# line couldn't be read: {lines}.} other {# lines couldn't be read: {lines}.}}",
+  // {line} is a line number, and {text} is how that line starts.
+  "mermaidImport.line": "line {line} “{text}”",
+  "mermaidImport.more": "{count, plural, one {# more} other {# more}}",
+  // {things} is a list of the messages below it.
+  "mermaidImport.leftOut": "Left out: {things}.",
+  "mermaidImport.order": "the order of the steps",
+  // Arrows that answer a call, or make one again: they have no connection of their own.
+  "mermaidImport.shared": "{count, plural, one {# reply or repeated call} other {# replies or repeated calls}}",
+  "mermaidImport.ownSteps": "{count, plural, one {# step inside one component} other {# steps inside one component}}",
+  "mermaidImport.loops": "{count, plural, one {# loop} other {# loops}}",
+  "mermaidImport.conditions": "{count, plural, one {# condition} other {# conditions}}",
+  // Steps that happen at the same time.
+  "mermaidImport.parallel": "{count, plural, one {# parallel part} other {# parallel parts}}",
+  "mermaidImport.notes": "{count, plural, one {# note} other {# notes}}",
+  // A box drawn around some participants.
+  "mermaidImport.boxes": "{count, plural, one {# box} other {# boxes}}",
+  // A coloured background behind some steps.
+  "mermaidImport.highlights": "{count, plural, one {# highlight} other {# highlights}}",
+  // The bars that show when a participant is busy.
+  "mermaidImport.activations": "activation bars",
+  "mermaidImport.numbers": "step numbers",
+  "mermaidImport.lifetimes": "when participants start and end",
+  "mermaidImport.links": "links",
   "importReport.more": "{count, plural, one {# more} other {# more}}",
   "embedDialog.webComponent": "Web component",
   "library.storageAlmostFullPercentDeleteOrExport":
@@ -960,7 +1001,6 @@ const en = {
   "fileType.open":
     "Live Diagrams, draw.io, Mermaid, docker-compose, Kubernetes, AsyncAPI, Terraform JSON and trace files",
   "fileType.drawioDiagram": "draw.io diagram",
-  "fileType.mermaidFlowchart": "Mermaid flowchart",
   "fileType.dockercomposeFile": "docker-compose file",
   "fileType.asyncAPIDocument": "AsyncAPI document",
   "fileType.kubernetesManifests": "Kubernetes manifests",
@@ -1187,7 +1227,7 @@ const en = {
   "fileDialog.staticDiagram": "Static diagram",
   "fileDialog.pasteADiagram": "Paste a diagram",
   "fileDialog.liveDiagramsJSONDrawioXMLAMermaid":
-    "Live Diagrams JSON, draw.io XML, a Mermaid flowchart, a docker-compose file, Kubernetes manifests, an AsyncAPI document, a Terraform plan (terraform show -json) or a file of traces (OpenTelemetry or Jaeger JSON). The format is detected for you.",
+    "Live Diagrams JSON, draw.io XML, a Mermaid flowchart or sequence diagram, a docker-compose file, Kubernetes manifests, an AsyncAPI document, a Terraform plan (terraform show -json) or a file of traces (OpenTelemetry or Jaeger JSON). The format is detected for you.",
   "fileDialog.readClipboard": "Read clipboard",
   "fileDialog.import": "Import",
   "fileDialog.diagramText": "Diagram text",

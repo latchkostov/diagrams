@@ -1,0 +1,31 @@
+---
+title: Checkout
+---
+%%{init: {
+  "theme": "neutral"
+}}%%
+sequenceDiagram
+  autonumber
+  actor Shopper
+  participant Web as Web app
+  box Aqua Back end
+    participant API as Order API<br/>ASP.NET Core
+    participant Q@{ "type": "queue", "alias": "Orders" }
+    participant DB@{ "type": "database" } as Orders DB
+  end
+  Shopper->>+Web: Press Buy
+  Web->>+API: POST /orders
+  alt in stock
+    API->>DB: INSERT order
+    DB-->>API: ok
+    API-)Q: OrderPlaced
+    API-->>-Web: 201 Created
+  else sold out
+    API-->>Web: 409 Conflict
+  end
+  Web-->>-Shopper: Thanks #9829;
+  loop until it works
+    Worker->>Q: Receive
+    Worker->>Worker: Check the card
+    Worker-xMail: Send a receipt; Note over Worker,Mail: no retry
+  end

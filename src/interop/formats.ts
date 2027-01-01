@@ -28,9 +28,8 @@ export const FORMAT_LABEL: Record<FormatId, string> = {
   get drawio() {
     return t("fileType.drawioDiagram");
   },
-  get mermaid() {
-    return t("fileType.mermaidFlowchart");
-  },
+  // A flowchart or a sequence diagram. The name is the same in every language.
+  mermaid: "Mermaid",
   get compose() {
     return t("fileType.dockercomposeFile");
   },
@@ -50,7 +49,7 @@ export const FORMAT_LABEL: Record<FormatId, string> = {
 
 /** File-picker accept list. */
 export const OPEN_ACCEPT =
-  ".json,.jsonl,.ndjson,.diagram.json,.drawio,.xml,.mmd,.mermaid,.svg,.yaml,.yml,.env,.tf,.csv,.tsv,application/json,application/xml,text/xml,text/plain,application/yaml,text/yaml";
+  ".json,.jsonl,.ndjson,.diagram.json,.drawio,.xml,.mmd,.mermaid,.md,.svg,.yaml,.yml,.env,.tf,.csv,.tsv,application/json,application/xml,text/xml,text/plain,application/yaml,text/yaml";
 
 export type ImportOutcome =
   /** `report`: an infrastructure import's Import report, kept in memory (never in the file). */

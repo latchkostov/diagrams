@@ -260,9 +260,19 @@ flowchart LR
   });
 
   it("explains unsupported or broken input", () => {
-    expect(() => parseMermaid("sequenceDiagram\n A->>B: hi")).toThrow(/Only Mermaid flowcharts/);
+    expect(() => parseMermaid("classDiagram\n A <|-- B")).toThrow(/Only Mermaid flowcharts and sequence.*classDiagram/);
     expect(() => parseMermaid("hello")).toThrow(/starts with/);
     expect(() => parseMermaid("flowchart LR\n A[unclosed")).toThrow(/Line 2/);
+  });
+
+  it("skips directives over several lines, and counts lines from the start of the file", () => {
+    const start = '---\ntitle: "A \\"b\\""\n---\n%%{init: {\n  "theme": "dark"\n}}%%\nflowchart LR\n';
+    expect(parseMermaid(`${start}A --> B`).diagram).toMatchObject({
+      title: 'A "b"',
+      nodes: [{ id: "A" }, { id: "B" }],
+    });
+    expect(() => parseMermaid(`${start}A[unclosed`)).toThrow(/^Line 8/);
+    expect(() => parseMermaid(`# Readme\n\n\`\`\`mermaid\n${start}A[unclosed\n\`\`\``)).toThrow(/^Line 11/);
   });
 
   it("sniffs flowcharts", () => {

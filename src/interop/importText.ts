@@ -1,7 +1,8 @@
 import { t } from "../i18n";
 import { LIMITS, tooLargeMessage } from "./native";
 import { parseOpenedNative } from "./openNative";
-import { looksLikeDrawio, looksLikeMermaid, sniffInfra } from "./sniff";
+import { looksLikeDrawio, looksLikeMermaid, mermaidBlocks, sniffInfra } from "./sniff";
+import { withCatalogs } from "../i18n/surfaces";
 import { loadOnce } from "../lib/lazyLoad";
 import { unexpected, type FormatId, type ImportFile, type ImportOutcome } from "./formats";
 
@@ -10,7 +11,7 @@ import { unexpected, type FormatId, type ImportFile, type ImportOutcome } from "
 // infrastructure importers (docker-compose, Kubernetes, AsyncAPI, Terraform) with their YAML reader.
 
 const drawioReader = loadOnce(() => import("./drawio/import"));
-const mermaidReader = loadOnce(() => import("./mermaid/import"));
+const mermaidReader = loadOnce(() => withCatalogs(["mermaid"], import("./mermaid/import")));
 const infraReader = loadOnce(() => import("./infra/pipeline"));
 const tracesReader = loadOnce(() => import("./traces/import"));
 
@@ -22,6 +23,9 @@ export function preloadReaders() {
 export function detectFormat(text: string, fileName = ""): FormatId | undefined {
   const name = fileName.toLowerCase();
   const head = text.replace(/^\uFEFF/, "").trimStart();
+  // A page of Markdown with a diagram in it, whatever else it shows (a compose file, a manifest). A fence at the very
+  // start of a line says it's Markdown: in YAML and JSON that can't be.
+  if (/^(?:```|~~~|:::)/m.test(head) && !/^[{[]/.test(head) && mermaidBlocks(head).length) return "mermaid";
   const infra = sniffInfra(head);
   if (
     infra === "traces" ||
@@ -33,7 +37,7 @@ export function detectFormat(text: string, fileName = ""): FormatId | undefined 
     return infra;
   if (head.startsWith("{")) return infra ? undefined : "native";
   if (looksLikeDrawio(head)) return "drawio";
-  if (looksLikeMermaid(head)) return "mermaid";
+  if (looksLikeMermaid(head) || mermaidBlocks(head).length) return "mermaid";
   if (/\.(drawio|xml)$/.test(name) && head.startsWith("<")) return "drawio";
   if (/\.(mmd|mermaid)$/.test(name)) return "mermaid";
   if (/\.json$/.test(name)) return "native";
@@ -44,7 +48,7 @@ export function detectFormat(text: string, fileName = ""): FormatId | undefined 
 export function titleFromFileName(name: string): string {
   const base = name
     .replace(/^.*[\\/]/, "")
-    .replace(/(\.diagram)?\.(json|drawio|xml|mmd|mermaid|svg)$/i, "")
+    .replace(/(\.diagram)?\.(json|drawio|xml|mmd|mermaid|svg|md|markdown)$/i, "")
     .replace(/\.drawio$/i, "");
   return base.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim() || "Imported diagram";
 }
@@ -107,7 +111,7 @@ export async function importText(text: string, fileName = ""): Promise<ImportOut
   return {
     ok: false,
     error:
-      "That doesn't look like a diagram we can read. Supported: Live Diagrams files (.diagram.json), draw.io (.drawio / .xml), Mermaid flowcharts (.mmd), docker-compose files, Kubernetes manifests, AsyncAPI documents, Terraform plans (terraform show -json) and exported traces (OpenTelemetry, Jaeger, Tempo or Zipkin JSON).",
+      "That doesn't look like a diagram we can read. Supported: Live Diagrams files (.diagram.json), draw.io (.drawio / .xml), Mermaid flowcharts and sequence diagrams (.mmd, or inside Markdown), docker-compose files, Kubernetes manifests, AsyncAPI documents, Terraform plans (terraform show -json) and exported traces (OpenTelemetry, Jaeger, Tempo or Zipkin JSON).",
   };
 }
 

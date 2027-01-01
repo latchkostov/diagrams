@@ -23,14 +23,79 @@ export function looksLikeDrawio(text: string): boolean {
   return root === "svg" ? /content="[^"]*(mxfile|mxGraphModel)/.test(text.slice(0, 200000)) : root !== undefined;
 }
 
-/** Does this text look like a Mermaid flowchart? */
+/**
+ * Where a Mermaid diagram's first word is, after what may stand before it: front matter (`front`, without its `---`
+ * lines), `%%{init: …}%%` directives (also over several lines), comments and blank lines. Linear in the text.
+ */
+export function mermaidStart(text: string): { at: number; front?: string } {
+  let at = text.startsWith("\uFEFF") ? 1 : 0;
+  let front: string | undefined;
+  const skipSpace = () => {
+    while (at < text.length && /\s/.test(text[at])) at++;
+  };
+  const skipLine = () => {
+    const end = text.indexOf("\n", at);
+    at = end < 0 ? text.length : end + 1;
+  };
+  skipSpace();
+  const open = /---[ \t]*\r?\n/y;
+  open.lastIndex = at;
+  if (open.test(text)) {
+    // From the line break that ends the opening line, so an empty block closes too.
+    const close = /\n[ \t]*---[ \t]*(?=\r?\n|$)/g;
+    close.lastIndex = open.lastIndex - 1;
+    const end = close.exec(text);
+    if (end) {
+      front = text.slice(open.lastIndex, end.index);
+      at = close.lastIndex;
+    }
+  }
+  // Once no directive closes, none after it does: looking again at every line would take forever.
+  let closes = true;
+  for (;;) {
+    skipSpace();
+    if (!text.startsWith("%%", at)) return { at, front };
+    const end = closes && text.startsWith("%%{", at) ? text.indexOf("}%%", at) : -1;
+    if (text.startsWith("%%{", at) && end < 0) closes = false;
+    if (end < 0) skipLine();
+    else at = end + 3;
+  }
+}
+
+/** Does this text look like a Mermaid diagram we can read: a flowchart or a sequence diagram? */
 export function looksLikeMermaid(text: string): boolean {
-  const body = text.replace(/^\uFEFF/, "").replace(/^\s*---\r?\n[\s\S]*?\r?\n---\s*\r?\n/, "");
-  const first = body
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .find((l) => l && !l.startsWith("%%"));
-  return !!first && /^(flowchart|graph)\b/i.test(first);
+  const { at } = mermaidStart(text);
+  return /^(?:flowchart|graph|sequenceDiagram)\b/i.test(text.slice(at, at + 20));
+}
+
+const FENCE = /^([ \t]*)(`{3,}|~{3,}|:{3,})[ \t]*(.*)$/;
+
+/**
+ * The Mermaid diagrams inside Markdown: blocks fenced with ``` or ~~~ (or Azure DevOps' :::) that are marked mermaid, or
+ * marked nothing and hold a diagram we can read. `line` is the line of the text that the diagram starts on.
+ */
+export function mermaidBlocks(text: string): { text: string; line: number }[] {
+  const out: { text: string; line: number }[] = [];
+  // Most text has no fence at all: this runs at every key press in Paste text.
+  if (!/^[ \t]*(?:```|~~~|:::)/m.test(text)) return out;
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const open = FENCE.exec(lines[i]);
+    if (!open) continue;
+    const [, indent, fence, info] = open;
+    const body: string[] = [];
+    const first = i + 1;
+    for (i++; i < lines.length; i++) {
+      const end = lines[i].trim();
+      if (end.length >= fence.length && end.startsWith(fence) && !end.replaceAll(fence[0], "")) break;
+      // A block in a list is indented as a whole.
+      body.push(lines[i].startsWith(indent) ? lines[i].slice(indent.length) : lines[i]);
+    }
+    const block = body.join("\n");
+    if (/^\{?\.?(?:mermaid|mmd)\b/i.test(info) || (!info.trim() && looksLikeMermaid(block)))
+      out.push({ text: block, line: first + 1 });
+  }
+  return out;
 }
 
 /** Zipkin: a list of spans, each with an id beside its trace's. A log line has a traceId, but not both as hex. */
