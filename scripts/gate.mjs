@@ -12,8 +12,23 @@ import { git, cancelCommands } from "./gate/commands.mjs";
 import { doctor, setup } from "./gate/doctor.mjs";
 import { printSummary, runSteps } from "./gate/run.mjs";
 import { linuxRun } from "./gate/linux.mjs";
+import { CORE, isSpec } from "./ci/e2e-select.mjs";
+import { decide, summary as selectionSummary } from "./ci/e2e-select-cli.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+/**
+ * Quick without spec files runs the browser tests a pull request would (scripts/ci/e2e-select.mjs). Where CI would run
+ * the whole suite, hours on one machine, it runs the changed specs and the fixed set, and says so.
+ */
+export function quickSpecs(choice) {
+  if (choice.scope === "partial") return choice.specs.map(({ spec }) => `tests/e2e/${spec}`);
+  if (choice.scope === "none") return [];
+  console.warn(
+    `WARNING: CI will run every browser test (${choice.reason}). Here only the changed specs and the fixed set run.`,
+  );
+  return [...new Set([...choice.changed.filter(isSpec), ...CORE.map((spec) => `tests/e2e/${spec}`)])];
+}
+
 /** Orchestrate the real gate; injectable host/command boundaries keep stamp tests isolated. */
 export async function runGate(config, dependencies = {}, signal) {
   const {
@@ -23,6 +38,7 @@ export async function runGate(config, dependencies = {}, signal) {
     doctor: diagnose = doctor,
     runSteps: run = runSteps,
     linuxRun: linux = linuxRun,
+    decide: chooseTests = decide,
     stampDir,
   } = dependencies;
   let release;
@@ -69,6 +85,12 @@ export async function runGate(config, dependencies = {}, signal) {
       changed = gitFiles(await readGit(["diff", "--name-only", "-z", "--diff-filter=ACMR", base], root));
       changed.push(...gitFiles(await readGit(["ls-files", "--others", "--exclude-standard", "-z"], root)));
       console.log(`Related files: ${changed.join(", ") || "none"}`);
+      if (!config.specs.length && (!config.only.length || config.only.includes("e2e")) && changed.length) {
+        const choice = chooseTests(root, base);
+        console.log(selectionSummary(choice));
+        // A deleted spec is in the change, but can't run.
+        config = { ...config, e2e: quickSpecs({ ...choice, changed }) };
+      }
     }
     const out = join(root, "tests/.output/g");
     mkdirSync(out, { recursive: true });

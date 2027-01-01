@@ -12,6 +12,8 @@
 //   node scripts/e2e-shard.mjs <current> <total>       the shard's spec files, for `playwright test <files>`
 //   node scripts/e2e-shard.mjs --plan <total>          every shard's files and projected test time
 //   node scripts/e2e-shard.mjs --update <report.json>  rewrite the timings from Playwright JSON reports
+// E2E_SPECS (spec files relative to tests/e2e, separated by spaces) limits the plan to a pull request's selection
+// (scripts/ci/e2e-select.mjs); unset or empty means every spec file.
 // E2E_TIMINGS selects a different measured profile for planning and updates (the default stays Linux's).
 import fs from "node:fs";
 import path from "node:path";
@@ -40,6 +42,24 @@ function specFiles(root = process.cwd()) {
     .sort();
 }
 
+/** The pull request's selection, or every spec file. A name that isn't a spec file is an error, never a smaller run. */
+function plannedFiles(root) {
+  const all = specFiles(root);
+  const wanted = new Set((process.env.E2E_SPECS ?? "").split(/\s+/).filter(Boolean));
+  if (!wanted.size) return all;
+  const unknown = [...wanted].filter((f) => !all.includes(f));
+  if (unknown.length) throw new Error(`E2E_SPECS names unknown spec files: ${unknown.join(" ")}`);
+  return all.filter((f) => wanted.has(f));
+}
+
+/** Seconds of test time the plan expects for some spec files. */
+export function expectedSeconds(files, root = process.cwd()) {
+  const timings = readTimings(root);
+  const known = Object.values(timings).filter((s) => Number.isFinite(s) && s > 0);
+  const mean = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 1;
+  return files.reduce((sum, f) => sum + (timings[f] > 0 ? timings[f] : mean), 0);
+}
+
 function readTimings(root = process.cwd(), allowMissing = false) {
   const file = timingFile(root);
   if (!fs.existsSync(file)) {
@@ -59,7 +79,7 @@ function readTimings(root = process.cwd(), allowMissing = false) {
 /** Longest first, each to the least loaded shard (ties to the lower shard), so the result is stable. */
 export function planShards(total, root = process.cwd()) {
   if (!Number.isSafeInteger(total) || total < 1) throw new Error("Shard total must be a positive integer");
-  const files = specFiles(root);
+  const files = plannedFiles(root);
   // Empty shards must never fall back to running the whole Playwright suite.
   if (total > files.length) throw new Error("More shards than spec files; use fewer shards");
   const timings = readTimings(root);

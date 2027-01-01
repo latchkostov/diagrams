@@ -24,7 +24,8 @@ import { browserTemp, prepareBrowserTemp, runSteps } from "../../scripts/gate/ru
 import { linuxRun } from "../../scripts/gate/linux.mjs";
 import { installed } from "../../scripts/gate/doctor.mjs";
 import { command, git, pnpmCommand } from "../../scripts/gate/commands.mjs";
-import { runGate } from "../../scripts/gate.mjs";
+import { CORE } from "../../scripts/ci/e2e-select.mjs";
+import { quickSpecs, runGate } from "../../scripts/gate.mjs";
 import { acquireBudget } from "../../scripts/gate/budget.mjs";
 
 it("passes per-test load repetition to Playwright in a scoped quick gate", () => {
@@ -559,6 +560,21 @@ it.each([false, true])("Linux gates run Docker smoke once on the host and preser
     log.mockRestore();
     rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
+});
+
+it("quick runs the browser tests a pull request would, and says when CI runs more", () => {
+  const changed = ["src/App.tsx", "tests/e2e/mine.spec.ts"];
+  const chosen = [{ spec: "a.spec.ts", why: "src/App.tsx" }];
+  expect(quickSpecs({ scope: "partial", specs: chosen, later: [], seconds: 1, of: 9, changed })).toEqual([
+    "tests/e2e/a.spec.ts",
+  ]);
+  expect(quickSpecs({ scope: "none", reason: "documentation only", changed: ["docs/a.md"] })).toEqual([]);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const specs = quickSpecs({ scope: "full", reason: "the lockfile", changed });
+  expect(specs).toEqual(["tests/e2e/mine.spec.ts", ...CORE.map((spec) => `tests/e2e/${spec}`)]);
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining("the lockfile"));
+  const args = plan({ ...options(["quick"]), e2e: ["tests/e2e/a.spec.ts"] }, changed).flat();
+  expect(args.find((s) => s.name === "e2e-1")?.args).toContain("tests/e2e/a.spec.ts");
 });
 
 it("quick selects only changed or explicit specs", () => {

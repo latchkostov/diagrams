@@ -1,6 +1,8 @@
 export interface Config {
   command: string;
   specs: string[];
+  /** Browser specs chosen for a quick run that named none. */
+  e2e?: string[];
   linux: boolean;
   docker: boolean;
   repeat: number;

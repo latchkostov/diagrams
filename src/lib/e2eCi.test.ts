@@ -5,6 +5,7 @@ import console from "node:console";
 import { afterEach, expect, it, vi } from "vitest";
 import { parse } from "yaml";
 import { buildArtifacts, requiredProfiles, verifyArtifacts } from "../../scripts/ci/e2e-builds.mjs";
+import { balancedShard, timingsFromLog } from "../../scripts/ci/balanced-sequencer.mjs";
 import { E2E_PROFILES } from "../../scripts/e2e-profiles.mjs";
 import { planShards, updateTimings } from "../../scripts/e2e-shard.mjs";
 
@@ -232,7 +233,7 @@ it("ignores interrupted timing reports so incomplete files retain their previous
   expect(() => updateTimings([partial], root)).toThrow("No successful first attempts");
 });
 
-it("wires six unchanged check names to one artifact producer and skips browser installs in the image", () => {
+it("wires the chosen shards to one artifact producer and skips browser installs in the image", () => {
   const { jobs } = parse(readFileSync(".github/workflows/ci.yml", "utf8"));
   const action = parse(readFileSync(".github/actions/e2e/action.yml", "utf8"));
   const steps = action.runs.steps as {
@@ -254,7 +255,8 @@ it("wires six unchanged check names to one artifact producer and skips browser i
   expect(artifact.with.path.trim().split("\n")).toEqual(Object.values(E2E_PROFILES).map((p) => p.outDir));
   expect(jobs.e2e.needs).toContain("e2e-build");
   expect(jobs.e2e.name).toBe("E2E ${{ matrix.shard }}/${{ strategy.job-total }}");
-  expect(jobs.e2e.strategy.matrix.shard).toEqual([1, 2, 3, 4, 5, 6]);
+  expect(jobs.e2e.strategy.matrix.shard).toBe("${{ fromJSON(needs.changes.outputs.shards) }}");
+  expect(jobs.e2e.env.E2E_SPECS).toBe("${{ needs.changes.outputs.specs }}");
   expect(jobs.e2e.container.image).toBe("${{ needs.e2e-build.outputs.playwright-image }}");
   expect(jobs.e2e.container.options).toContain("--ipc=host");
   expect(jobs.e2e.steps.find((s: { uses?: string }) => s.uses === "./.github/actions/e2e").with).toMatchObject({
@@ -289,81 +291,128 @@ it("wires six unchanged check names to one artifact producer and skips browser i
   );
 });
 
-// The step's own script, with `gh` answered from here. Windows' plain `bash` may be WSL's, so there it needs Git Bash.
+// The steps' own scripts, with `gh` and `git` answered from here. Windows' plain `bash` may be WSL's, so there it
+// needs Git Bash.
 const TREE = "a".repeat(40);
-const PASSED = "pull_request .github/workflows/ci.yml success";
-function changes({
-  event = "pull_request",
-  tree = TREE,
-  marker = "",
-  run = PASSED,
-  files = "src/App.tsx",
-}: {
-  event?: string;
-  tree?: string;
-  marker?: string;
-  run?: string;
-  files?: string;
-}) {
-  const { jobs } = parse(readFileSync(".github/workflows/ci.yml", "utf8"));
-  const step = jobs.changes.steps.find((s: { id?: string }) => s.id === "filter");
+const inBash = it.skipIf(process.platform === "win32" && !process.env.MSYSTEM);
+const workflow = () => parse(readFileSync(".github/workflows/ci.yml", "utf8"));
+function tested({ tree = TREE, marker = "77", run = "pull_request .github/workflows/ci.yml success" }) {
+  const step = workflow().jobs.changes.steps.find((s: { id?: string }) => s.id === "tested");
   const out = join(fixture(), "output");
   writeFileSync(out, "");
-  const gh = `gh() {
+  const stubs = `git() { echo "$PR_TREE"; }
+  gh() {
     case "$*" in
       *"artifacts?name=ci-tested-tree-${TREE} "*) echo "$MARKER" ;;
       *"/actions/runs/"*) echo "$RUN" ;;
-      *"/git/commits/"*) echo "$PR_TREE" ;;
-      *"/files"*|*"/compare/"*) echo "$FILES" ;;
     esac
   }
 `;
-  const result = spawnSync("bash", ["-eo", "pipefail", "-c", gh + step.run], {
+  const result = spawnSync("bash", ["-eo", "pipefail", "-c", stubs + step.run], {
     encoding: "utf8",
     env: {
       ...process.env,
       MARKER: marker,
       RUN: run,
-      FILES: files,
       PR_TREE: tree,
-      HEAD_TREE: event === "push" ? tree : "",
-      EVENT: event,
       REPO: "o/r",
       REPO_ID: "1",
-      PR_NUMBER: "2",
-      BEFORE_SHA: "b".repeat(40),
-      GITHUB_SHA: "c".repeat(40),
       GITHUB_OUTPUT: out.replaceAll("\\", "/"),
     },
   });
   expect(result.status, result.stderr).toBe(0);
-  return Object.fromEntries(
-    readFileSync(out, "utf8")
-      .trim()
-      .split("\n")
-      .map((line) => line.split("=")),
-  );
+  return readFileSync(out, "utf8");
 }
-const inBash = it.skipIf(process.platform === "win32" && !process.env.MSYSTEM);
 
-inBash.each(["push", "pull_request"])(
-  "skips the browser matrix on %s for a tree that passed CI, and only then",
-  (event) => {
-    expect(changes({ event, marker: "77" }).e2e).toBe("false");
-    expect(changes({ event }).e2e).toBe("true");
-    // Another tree's marker, a run that didn't pass, or one of another workflow proves nothing.
-    expect(changes({ event, marker: "77", tree: "d".repeat(40) }).e2e).toBe("true");
-    expect(changes({ event, marker: "77", run: "pull_request .github/workflows/ci.yml failure" }).e2e).toBe("true");
-    expect(changes({ event, marker: "77", run: "push .github/workflows/ci.yml success" }).e2e).toBe("true");
-    expect(changes({ event, marker: "77", run: "pull_request .github/workflows/other.yml success" }).e2e).toBe("true");
-    // An answer that isn't a tree can't match by accident.
-    expect(changes({ event, marker: "77", tree: "" }).e2e).toBe("true");
-  },
-);
+inBash("counts a tree as tested only for a passing run of this workflow on exactly that tree", () => {
+  expect(tested({})).toBe(`tree=${TREE}\npassed=true\n`);
+  expect(tested({ run: "push .github/workflows/ci.yml success" })).toContain("passed=true");
+  for (const no of [
+    { marker: "" },
+    { tree: "d".repeat(40) },
+    { tree: "" },
+    { run: "pull_request .github/workflows/ci.yml failure" },
+    { run: "pull_request .github/workflows/other.yml success" },
+    { run: "workflow_dispatch .github/workflows/ci.yml success" },
+  ])
+    expect(tested(no)).not.toContain("passed");
+});
 
-inBash("still records the tree of a pull request it skips, and still skips prose", () => {
-  expect(changes({ marker: "77" })).toEqual({ tree: TREE, e2e: "false" });
-  expect(changes({ files: "docs/PLAN.md\nREADME.md" })).toEqual({ tree: TREE, e2e: "false" });
-  expect(changes({ files: "docs/PLAN.md\nsrc/App.tsx" }).e2e).toBe("true");
-  expect(changes({ files: "" }).e2e).toBe("true");
+/** The gate's verdict for some job results. */
+function gate(results: Record<string, string>) {
+  const step = workflow().jobs.ci.steps.find((s: { name?: string }) => s.name === "Check results");
+  const ok = { CHANGES: "success", CHECKS: "success", SELF_HOST: "success", PARITY: "success" };
+  return spawnSync("bash", ["-eo", "pipefail", "-c", step.run], {
+    encoding: "utf8",
+    env: { ...process.env, ...ok, E2E: "success", E2E_BUILD: "success", SPECS: "", ...results },
+  }).status;
+}
+
+inBash("passes the required check only for a finished decision and the browser tests it asked for", () => {
+  const skipped = { E2E: "skipped", E2E_BUILD: "skipped" };
+  expect(gate({ SCOPE: "full" })).toBe(0);
+  expect(gate({ SCOPE: "partial", SPECS: "a.spec.ts" })).toBe(0);
+  for (const SCOPE of ["none", "tested"]) expect(gate({ SCOPE, ...skipped })).toBe(0);
+  for (const bad of [
+    // The selection failed, was cancelled, was skipped, or finished without an answer.
+    { SCOPE: "", CHANGES: "failure", ...skipped },
+    { SCOPE: "none", CHANGES: "cancelled", ...skipped },
+    { SCOPE: "none", CHANGES: "skipped", ...skipped },
+    { SCOPE: "", ...skipped },
+    { SCOPE: "other", ...skipped },
+    { SCOPE: "partial" },
+    // Tests that had to run and didn't.
+    ...["full", "partial"].flatMap((SCOPE) =>
+      ["failure", "cancelled", "skipped"].flatMap((result) => [
+        { SCOPE, SPECS: "a.spec.ts", E2E: result },
+        { SCOPE, SPECS: "a.spec.ts", E2E_BUILD: result },
+      ]),
+    ),
+    { SCOPE: "full", CHECKS: "failure" },
+    { SCOPE: "full", PARITY: "cancelled" },
+    { SCOPE: "full", SELF_HOST: "failure" },
+  ] as Record<string, string>[])
+    expect(gate(bad), JSON.stringify(bad)).toBe(1);
+});
+
+it("keeps a selection apart from a full pass, and lets master's newest push finish", () => {
+  const { on, concurrency, jobs, permissions } = workflow();
+  for (const step of jobs.ci.steps.slice(1))
+    expect(step.if).toBe("needs.changes.outputs.scope == 'full' || needs.changes.outputs.scope == 'tested'");
+  expect(on.pull_request.types).toEqual(["opened", "synchronize", "reopened", "labeled"]);
+  expect(concurrency["cancel-in-progress"]).toBe("${{ github.ref != 'refs/heads/master' }}");
+  expect(jobs.ci.if).toBe("always()");
+  expect(permissions).toEqual({ contents: "read" });
+  // Only the report on master may write, and only issues.
+  const writers = Object.entries(jobs as Record<string, { permissions?: Record<string, string> }>).filter(([, job]) =>
+    Object.values(job.permissions ?? {}).includes("write"),
+  );
+  expect(writers.map(([name]) => name)).toEqual(["master-failure"]);
+  expect(jobs["master-failure"].permissions).toEqual({ actions: "read", contents: "read", issues: "write" });
+  expect(jobs["master-failure"].if).toContain("github.ref == 'refs/heads/master'");
+});
+
+it("plans only the chosen spec files, and refuses a name that isn't one", () => {
+  const root = fixture();
+  for (const file of ["a.spec.ts", "b.spec.ts", "c.spec.ts"]) writeFileSync(join(root, "tests/e2e", file), "");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.stubEnv("E2E_SPECS", "c.spec.ts a.spec.ts");
+  expect(planShards(1, root)[0].files).toEqual(["a.spec.ts", "c.spec.ts"]);
+  vi.stubEnv("E2E_SPECS", "gone.spec.ts");
+  expect(() => planShards(1, root)).toThrow("unknown spec files");
+  vi.stubEnv("E2E_SPECS", "");
+  expect(planShards(1, root)[0].files).toHaveLength(3);
+});
+
+it("deals unit test files out by measured time, each to exactly one shard", () => {
+  const seconds = { a: 100, b: 60, c: 50 };
+  const files = ["a", "b", "c", "d"];
+  const shards = [1, 2].map((i) => balancedShard(files, i, 2, seconds));
+  expect(shards).toEqual([
+    ["a", "d"],
+    ["b", "c"],
+  ]);
+  expect(
+    timingsFromLog(" ✓  unit  src/a.test.ts (3 tests | 1 skipped) 1600ms\n ✓ heavy src/b.heavy.test.tsx (1 test) 90ms"),
+  ).toEqual({ "src/a.test.ts": 2, "src/b.heavy.test.tsx": 0 });
 });

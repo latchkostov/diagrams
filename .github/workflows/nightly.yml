@@ -395,6 +395,81 @@ jobs:
             tests/.output/results
           retention-days: 14
 
+  # Which browser test runs which function of the app, for scripts/ci/e2e-select.mjs: pull requests run the tests that
+  # reach what they change. A build of its own, in which every function reports the first time it runs, so these runs
+  # prove nothing about the app: a failed test here only marks its spec file as not fully seen. When the map stops
+  # arriving, pull requests go back to running everything after four days.
+  e2e-map-build:
+    name: Browser test map, build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      E2E_MAP: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/toolchain
+      - run: node scripts/ci/e2e-builds.mjs build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nightly-e2e-map-builds
+          path: |
+            tests/.output/e2e-dist
+            tests/.output/preview-dist
+            tests/.output/internal-dist
+            tests/.output/locked-dist
+          retention-days: 1
+
+  e2e-map-collect:
+    name: Browser test map ${{ matrix.shard }}/${{ strategy.job-total }}
+    needs: e2e-map-build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    env:
+      E2E_MAP: "1"
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Playwright shard
+        timeout-minutes: 30
+        continue-on-error: true
+        uses: ./.github/actions/e2e
+        with:
+          builds-artifact: nightly-e2e-map-builds
+          shard: ${{ matrix.shard }}
+          total: ${{ strategy.job-total }}
+          blob-name: report-map-${{ matrix.shard }}.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nightly-e2e-map-${{ matrix.shard }}
+          path: |
+            tests/.output/e2e-map
+            tests/.output/results.json
+          if-no-files-found: error
+          retention-days: 3
+
+  e2e-map:
+    name: Browser test map
+    needs: e2e-map-collect
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/toolchain
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: nightly-e2e-map-*[0-9]
+          path: tests/.output/e2e-map-reports
+      - run: node scripts/e2e-map/build.mjs tests/.output/e2e-map-reports e2e-map.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: e2e-map
+          path: e2e-map.json
+          if-no-files-found: error
+          retention-days: 14
+
   # Informational, never a failure: whether the agent skill's committed viewer (what Claude Code's marketplace
   # installs) still matches a fresh build. Stale shows as a warning on the run and a line in its summary; refresh
   # it with `pnpm skill:release` when users should get the latest viewer.

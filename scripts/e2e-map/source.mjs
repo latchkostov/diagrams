@@ -118,7 +118,7 @@ export function analyse(file, code) {
       return { kind: "import", lines, names: [], from: from ?? "" };
     }
     scan(node, owner);
-    let names = [];
+    let names;
     if (ts.isVariableStatement(node)) names = node.declarationList.declarations.flatMap((d) => bindingNames(d.name));
     else if (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node) || ts.isEnumDeclaration(node))
       names = node.name ? [node.name.text] : [];

@@ -1,13 +1,18 @@
 name: CI
+# A pull request runs the browser tests that reach what it changes (scripts/ci/e2e-select.mjs); everything else runs
+# in full. Every push to master then runs the whole suite, unless the same tree already passed it. docs/QUALITY.md.
 on:
   push:
     branches: [master, "ci/**"]
   pull_request:
+    # "labeled" so that adding `full-ci` starts a full run.
+    types: [opened, synchronize, reopened, labeled]
 
-# A newer push to the same branch or PR supersedes the running checks.
+# A newer push to the same pull request or branch supersedes the running checks. On master a running suite finishes
+# and only the newest push waits behind it (GitHub keeps one waiting run per group), so the newest is always tested.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 permissions:
   contents: read
@@ -18,8 +23,12 @@ env:
   CI: "true"
 
 jobs:
-  # Decides whether the e2e matrix has anything to prove. This runs instead of a `paths-ignore` trigger:
-  # skipping the workflow would leave the `CI` gate check pending on a docs-only pull request.
+  # Decides which browser tests run. This runs instead of a `paths-ignore` trigger: skipping the workflow would leave
+  # the `CI` gate check pending on a docs-only pull request. The `scope` output is what the gate checks:
+  #   tested   the same tree already passed the whole suite: nothing to run
+  #   none     documentation only: nothing to run
+  #   partial  the spec files in `specs`; never counts as a full pass
+  #   full     every spec file
   changes:
     name: Detect changes
     runs-on: ubuntu-26.04
@@ -27,80 +36,55 @@ jobs:
     permissions:
       actions: read
       contents: read
-      pull-requests: read
     outputs:
-      e2e: ${{ steps.filter.outputs.e2e }}
-      tree: ${{ steps.filter.outputs.tree }}
+      tree: ${{ steps.tested.outputs.tree }}
+      scope: ${{ steps.select.outputs.scope }}
+      specs: ${{ steps.select.outputs.specs }}
+      shards: ${{ steps.select.outputs.shards }}
     steps:
-      - name: Classify changed files
-        id: filter
+      - uses: actions/checkout@v7
+        with:
+          # A pull request's merge commit and its parents: the change is the difference from the first one.
+          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Look for a full pass of the same tree
+        id: tested
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           REPO_ID: ${{ github.repository_id }}
-          EVENT: ${{ github.event_name }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          BEFORE_SHA: ${{ github.event.before }}
-          HEAD_TREE: ${{ github.event.head_commit.tree_id }}
         run: |
-          # Prose and licence text can't break the app; the checks job (lint, format) still runs on them.
-          docs_only() {
-            local file any=false
-            while IFS= read -r file; do
-              [ -z "$file" ] && continue
-              any=true
-              case "$file" in
-                docs/*|*.md|LICENSE) ;;
-                *) return 1 ;;
-              esac
-            done <<< "$1"
-            [ "$any" = true ]
-          }
-
-          # The `CI` gate records every tree it passes as a `ci-tested-tree-<tree>` artifact. The same tree has
-          # nothing new to prove in a browser. Only a marker from this workflow's own passing pull_request run on
-          # a branch of this repository counts (a fork can upload an artifact under any name). The tree pins
-          # ci.yml too.
+          # The `CI` gate records every tree that passed the whole suite as a `ci-tested-tree-<tree>` artifact. Only a
+          # marker from this workflow's own passing run on a branch of this repository counts (a fork can upload an
+          # artifact under any name). The tree pins ci.yml too. Runs of a selection never record one.
           already_passed() {
             local tree="$1" run_id
             [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || return 1
             run_id="$(gh api "repos/$REPO/actions/artifacts?name=ci-tested-tree-$tree" \
               --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == $REPO_ID)][0].workflow_run.id // empty")" || return 1
             [ -n "$run_id" ] || return 1
-            [ "$(gh api "repos/$REPO/actions/runs/$run_id" --jq '"\(.event) \(.path) \(.conclusion)"')" \
-              = "pull_request .github/workflows/ci.yml success" ] || return 1
-            echo "Tree $tree already passed CI in run $run_id; skipping the e2e matrix."
+            case "$(gh api "repos/$REPO/actions/runs/$run_id" --jq '"\(.event) \(.path) \(.conclusion)"')" in
+              "pull_request .github/workflows/ci.yml success" | "push .github/workflows/ci.yml success") ;;
+              *) return 1 ;;
+            esac
+            echo "Tree $tree already passed the whole suite in run $run_id."
           }
-
-          if [ "$EVENT" = "push" ]; then
-            # A squash-merged pull request whose CI ran against the current master lands exactly the tree
-            # that run tested. If master moved in between, the tree is new and the matrix runs.
-            tree="$HEAD_TREE"
-            files=""
-            if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
-              files="$(gh api "repos/$REPO/compare/$BEFORE_SHA...$GITHUB_SHA" --jq '.files[].filename' || true)"
-            fi
-          else
-            # The tree this run tests (the PR merged into its base); the gate records it for later runs. It comes
-            # back in stacked work: a branch that contained the one below it is the same tree once that one lands.
-            tree="$(gh api "repos/$REPO/git/commits/$GITHUB_SHA" --jq '.tree.sha' || true)"
-            [[ "$tree" =~ ^[0-9a-f]{40}$ ]] && echo "tree=$tree" >> "$GITHUB_OUTPUT"
-            files="$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename' || true)"
-          fi
-
-          if already_passed "$tree"; then
-            echo "e2e=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          echo "Changed files:"
-          echo "${files:-(unknown)}"
-          if [ -n "$files" ] && docs_only "$files"; then
-            echo "Docs only: skipping the e2e matrix."
-            echo "e2e=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "e2e=true" >> "$GITHUB_OUTPUT"
-          fi
+          # What this run tests: on a pull request, the branch merged into its base. A squash merge onto the same
+          # base lands exactly that tree.
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          if already_passed "$tree"; then echo "passed=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Choose the browser tests
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PASSED: ${{ steps.tested.outputs.passed }}
+          EVENT: ${{ github.event_name }}
+          FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+        run: node scripts/ci/e2e-select-cli.mjs ci
 
   # Keep the former check name as an aggregate, so existing merge tooling stays compatible.
   checks:
@@ -128,21 +112,42 @@ jobs:
       - run: pnpm format:check
 
   unit:
-    name: Unit coverage ${{ matrix.shard }}/4
+    name: Unit coverage ${{ matrix.shard }}/7
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        # Five shards of whole files, balanced by measured time (scripts/ci/balanced-sequencer.mjs). Cache agreement,
+        # nine minutes of tests in one file, has two of its own, split by its seed batches.
+        include:
+          - { shard: 1, args: --shard=1/5 --exclude=src/sim/cacheAgreement.test.ts }
+          - { shard: 2, args: --shard=2/5 --exclude=src/sim/cacheAgreement.test.ts }
+          - { shard: 3, args: --shard=3/5 --exclude=src/sim/cacheAgreement.test.ts }
+          - { shard: 4, args: --shard=4/5 --exclude=src/sim/cacheAgreement.test.ts }
+          - { shard: 5, args: --shard=5/5 --exclude=src/sim/cacheAgreement.test.ts }
+          - { shard: 6, batches: "0" }
+          - { shard: 7, batches: 1 2 3 4 }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/toolchain
       - name: Unit coverage
-        run: >-
-          pnpm test:coverage --shard=${{ matrix.shard }}/4 --maxWorkers=3
-          --reporter=default --reporter=./scripts/ci/vitest-json.mjs
-          --outputFile.json=tests/.output/unit-results.json
+        env:
+          BALANCED_SHARDS: "1"
+          ARGS: ${{ matrix.args }}
+          BATCHES: ${{ matrix.batches }}
+        run: |
+          read -ra args <<< "$ARGS"
+          if [ -n "$BATCHES" ]; then
+            pattern=""
+            for batch in $BATCHES; do
+              pattern+="${pattern:+|}$(node scripts/ci/property-files.mjs "agreement-$batch" --pattern)"
+            done
+            args=(src/sim/cacheAgreement.test.ts "--testNamePattern=$pattern")
+          fi
+          pnpm test:coverage "${args[@]}" --maxWorkers=3 \
+            --reporter=default --reporter=./scripts/ci/vitest-json.mjs \
+            --outputFile.json=tests/.output/unit-results.json
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -169,7 +174,7 @@ jobs:
           pattern: unit-coverage-*
           path: tests/.output/unit-coverages
       - name: Merge coverage
-        run: node scripts/ci/merge-coverage.mjs tests/.output/unit-coverages coverage 4
+        run: node scripts/ci/merge-coverage.mjs tests/.output/unit-coverages coverage 7
       - name: Record tested revision
         run: git rev-parse HEAD > coverage/tested-sha.txt
       - uses: actions/upload-artifact@v7
@@ -213,26 +218,24 @@ jobs:
           retention-days: 14
 
   heavy:
-    name: Heavy tests ${{ matrix.part }}/2
+    name: Heavy tests ${{ matrix.part }}/4
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        # Two parts of about the same length. The second takes whatever the first doesn't name, so no file falls through.
-        include:
-          - part: 1
-            files: src/ai/ src/checks/ src/lib/
-          - part: 2
-            files: --exclude=src/ai/** --exclude=src/checks/** --exclude=src/lib/**
+        # Whole files, balanced by measured time (scripts/ci/balanced-sequencer.mjs).
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/toolchain
       # ZIP determinism and W3 no-cache replay belong to the build lane; all other heavy assertions run here, one file
       # after another in each part.
       - name: Heavy tests
+        env:
+          BALANCED_SHARDS: "1"
         run: >-
-          pnpm test:heavy ${{ matrix.files }} --testNamePattern='^(?!.*zips the skill folder)'
+          pnpm test:heavy --shard=${{ matrix.part }}/4 --testNamePattern='^(?!.*zips the skill folder)'
           --exclude=src/sim/caching.noop.heavy.test.ts
           --reporter=default --reporter=./scripts/ci/vitest-json.mjs --outputFile=tests/.output/heavy-results.json
       - uses: actions/upload-artifact@v7
@@ -248,23 +251,28 @@ jobs:
   # updates goldens (`pnpm parity:update` refuses on CI). Runs on every event: the skill's references are Markdown,
   # so a docs-only change can still move a golden.
   parity:
-    name: Output parity
+    name: Output parity (${{ matrix.tier }})
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [node, browser]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/toolchain
       - name: Type-check the harness
+        if: matrix.tier == 'node'
         run: pnpm exec tsc --noEmit -p tests/parity
       # The Node tier runs here; the browser tier in Playwright's Linux image for the installed version, through
       # Docker (scripts/parity.mjs), exactly as it runs on a laptop, so goldens recorded anywhere match.
       - name: Parity
-        run: pnpm parity
+        run: pnpm parity --tier ${{ matrix.tier }}
       - name: Upload actual outputs and diffs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: parity-output
+          name: parity-output-${{ matrix.tier }}
           path: |
             tests/.output/parity
             tests/.output/parity-results
@@ -273,7 +281,7 @@ jobs:
   e2e-build:
     name: Build E2E variants
     needs: changes
-    if: needs.changes.outputs.e2e == 'true'
+    if: needs.changes.outputs.scope == 'full' || needs.changes.outputs.scope == 'partial'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     outputs:
@@ -302,7 +310,7 @@ jobs:
   e2e:
     name: E2E ${{ matrix.shard }}/${{ strategy.job-total }}
     needs: [changes, e2e-build]
-    if: needs.changes.outputs.e2e == 'true'
+    if: needs.changes.outputs.scope == 'full' || needs.changes.outputs.scope == 'partial'
     runs-on: ubuntu-26.04
     # The pinned image already contains Chromium and its system libraries.
     container:
@@ -310,10 +318,13 @@ jobs:
       options: --ipc=host
     # About twice an even share: runners differ by several minutes, and a cancelled shard loses its report.
     timeout-minutes: 30
+    env:
+      # Empty for the whole suite (scripts/e2e-shard.mjs).
+      E2E_SPECS: ${{ needs.changes.outputs.specs }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: ${{ fromJSON(needs.changes.outputs.shards) }}
     steps:
       - uses: actions/checkout@v7
       # Setup and the run, shared with the nightly workflow. Each shard runs whole spec files,
@@ -381,8 +392,6 @@ jobs:
           path: tests/.output/merged-report
           retention-days: 14
 
-  # The one check to require for merging: passes when every job that had to run passed, and an e2e matrix
-  # that `changes` skipped (docs only, or a tree a pull request run already passed) counts as passed.
   self-host:
     name: Self-host image and chart
     runs-on: ubuntu-26.04
@@ -402,6 +411,8 @@ jobs:
       - name: Assert both chart modes
         run: node scripts/self-host-chart-test.mjs
 
+  # The one check to require for merging. It passes when every job that had to run passed. Skipped browser tests count
+  # only when `changes` itself finished and said why (documentation only, or a tree that already passed in full).
   ci:
     name: CI
     needs: [changes, checks, parity, e2e-build, e2e, self-host]
@@ -417,30 +428,105 @@ jobs:
           PARITY: ${{ needs.parity.result }}
           E2E: ${{ needs.e2e.result }}
           E2E_BUILD: ${{ needs.e2e-build.result }}
-          E2E_WANTED: ${{ needs.changes.outputs.e2e }}
+          SCOPE: ${{ needs.changes.outputs.scope }}
+          SPECS: ${{ needs.changes.outputs.specs }}
         run: |
-          echo "changes=$CHANGES checks=$CHECKS self-host=$SELF_HOST parity=$PARITY e2e=$E2E (wanted: $E2E_WANTED)"
+          echo "changes=$CHANGES checks=$CHECKS self-host=$SELF_HOST parity=$PARITY e2e=$E2E (scope: $SCOPE)"
           [ "$CHANGES" = "success" ] || { echo "::error::change detection $CHANGES"; exit 1; }
           [ "$CHECKS" = "success" ] || { echo "::error::checks $CHECKS"; exit 1; }
           [ "$SELF_HOST" = "success" ] || { echo "::error::self-host $SELF_HOST"; exit 1; }
           [ "$PARITY" = "success" ] || { echo "::error::output parity $PARITY"; exit 1; }
-          if [ "$E2E_WANTED" = "true" ]; then
-            [ "$E2E_BUILD" = "success" ] || { echo "::error::e2e builds $E2E_BUILD"; exit 1; }
-            [ "$E2E" = "success" ] || { echo "::error::e2e $E2E"; exit 1; }
-          else
-            [ "$E2E" = "skipped" ] || [ "$E2E" = "success" ] || { echo "::error::e2e $E2E"; exit 1; }
-          fi
+          case "$SCOPE" in
+            full | partial)
+              [ "$SCOPE" = full ] || [ -n "$SPECS" ] || { echo "::error::a selection without spec files"; exit 1; }
+              [ "$E2E_BUILD" = "success" ] || { echo "::error::e2e builds $E2E_BUILD"; exit 1; }
+              [ "$E2E" = "success" ] || { echo "::error::e2e $E2E"; exit 1; }
+              ;;
+            none | tested)
+              [ "$E2E" = "skipped" ] || { echo "::error::e2e $E2E although nothing was chosen"; exit 1; }
+              ;;
+            *) echo "::error::no valid choice of browser tests: '$SCOPE'"; exit 1 ;;
+          esac
           echo "All required jobs passed."
-      # Only reached when the gate passed. The push that lands this tree on master finds the artifact by
-      # name and skips the e2e matrix (see `changes`).
+      # Only reached when the gate passed, and only for the whole suite: a push that lands this tree on master finds
+      # the artifact by name and skips the browser tests (see `changes`). A selection must never leave this marker.
       - name: Record tested tree
-        if: github.event_name == 'pull_request' && needs.changes.outputs.tree != ''
+        if: needs.changes.outputs.scope == 'full' || needs.changes.outputs.scope == 'tested'
         run: echo "$GITHUB_SHA" > tested-tree.txt
       - name: Upload tested tree marker
-        if: github.event_name == 'pull_request' && needs.changes.outputs.tree != ''
+        if: needs.changes.outputs.scope == 'full' || needs.changes.outputs.scope == 'tested'
         uses: actions/upload-artifact@v7
         with:
           name: ci-tested-tree-${{ needs.changes.outputs.tree }}
           path: tested-tree.txt
           retention-days: 14
           overwrite: true
+
+  # A pull request runs a selection, so master can break. This opens the one issue labelled `master-failure`, or
+  # updates the open one, with the failed tests and the commits since the last green run.
+  master-failure:
+    name: Report a broken master
+    needs: ci
+    if: ${{ !cancelled() && needs.ci.result == 'failure' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: e2e-durations-*
+          path: results
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          green="$(gh run list --workflow ci.yml --branch master --event push --status success --limit 1 --json headSha --jq '.[0].headSha // empty')"
+          args=()
+          for f in results/e2e-durations-*/results.json; do [ -f "$f" ] && args+=("Browser tests=$f"); done
+          failures=""
+          if [ "${#args[@]}" -gt 0 ]; then failures="$(node scripts/e2e-failures.mjs "${args[@]}")"; fi
+          {
+            echo "The full suite failed on master at ${GITHUB_SHA:0:7}: $RUN_URL"
+            echo
+            echo "Failed jobs:"
+            gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "- \(.name)"'
+            echo
+            if [ -n "$green" ]; then
+              echo "Commits since the last green run (${green:0:7}):"
+              echo
+              # A code block: a name in a commit message must not notify anybody.
+              echo '```'
+              gh api "repos/$GH_REPO/compare/$green...$GITHUB_SHA" --jq '.commits[] | "\(.sha[0:7]) \(.commit.message | split("\n")[0] | gsub("`"; "\u0027"))"'
+              echo '```'
+            else
+              echo "No earlier green run was found."
+            fi
+            echo
+            echo "$failures"
+            echo
+            echo "Pull requests run only the browser tests that reach their changes, so one of these commits may have broken a test its pull request never ran. Fix it or revert it; this issue stays open until someone closes it."
+          } > body.md
+          # An issue body holds at most 65,536 characters.
+          head -c 60000 body.md > issue.md
+          gh label create master-failure --color B60205 --description "The full suite failed on master" 2> /dev/null || true
+          number="$(gh issue list --label master-failure --state open --limit 1 --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file issue.md
+            gh issue comment "$number" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "The full suite fails on master" --label master-failure --body-file issue.md
+          fi

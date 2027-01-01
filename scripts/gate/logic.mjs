@@ -213,7 +213,7 @@ export function plan(config, changed = [], root) {
     ? shardFiles(config.shard.current, config.shard.total, root)
     : config.specs.length
       ? config.specs.filter((file) => !/\.test\.tsx?$/.test(file))
-      : changed.filter((f) => /^tests\/e2e\/.*\.spec\.ts$/.test(f));
+      : (config.e2e ?? changed.filter((f) => /^tests\/e2e\/.*\.spec\.ts$/.test(f)));
   if (wanted.has("e2e") && (config.command !== "quick" || specs.length)) {
     const selfHost = selfHostProfiles(specs);
     groups.push(["e2e", "preview", ...selfHost].map((name) => ({ name: `${name}-build`, ...e2eBuild(name) })));
