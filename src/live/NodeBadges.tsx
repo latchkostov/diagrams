@@ -37,7 +37,8 @@ import type { DiagramFlowNode, FlowNode } from "../canvas/types";
 import type { LiveState } from "./controller";
 import { useLive } from "./context";
 import { useDiagram } from "../canvas/DiagramContext";
-import { formatCount, formatRate, heatOf } from "./format";
+import { clockWords, formatCount, formatRate, heatOf } from "./format";
+import { JOINS } from "../sim/joins";
 import { heldCount, monoCount } from "./heldCount";
 import { LiveIcon } from "./icons";
 import type { CapacityView, NodeHeat } from "./capacityModel";
@@ -210,6 +211,25 @@ export function NodeBadges({
       {nodes.map((n) => {
         if (n.type !== "diagram") return null;
         const s = state.snapshot.nodes[n.id];
+        const join = JOINS && !(n.id in state.snapshot.nodes) && ui.controller.joinOf(n.id);
+        if (join)
+          return (
+            <div
+              key={n.id}
+              className="lv-node"
+              style={{
+                transform: `translate(${n.position.x}px, ${n.position.y}px)`,
+                width: n.measured?.width ?? n.width ?? 220,
+                height: n.measured?.height ?? n.height ?? 72,
+              }}
+            >
+              <div className="lv-strip">
+                <span className="lv-metric" data-testid={`node-joins-${n.id}`}>
+                  {t("liveView.joinsAt", { time: clockWords(join.atMs) })}
+                </span>
+              </div>
+            </div>
+          );
         if (!s || s.role === "none") return null;
         return (
           <NodeBadge

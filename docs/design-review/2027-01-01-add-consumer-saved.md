@@ -1,0 +1,16 @@
+## Add a consumer to a simulation that is running
+
+- **No new control.** The same button, toast and Undo as in Free play, and nothing is said when it works.
+- **A card that waits says so.** With the timeline before the addition, the component is drawn but isn't in the run. Without a
+  word it would look broken. "Joins at 3.2 s" stands where its numbers will be, and uses the clock of the bar. Later its
+  details have "Joined at 3.2 s".
+- **The next run has it from the start.** We say nothing about that: it is what the diagram shows, and what Play always did.
+
+### UX review
+
+Tried at 1440×900 with a topic that nobody reads.
+
+- Back before the addition, Live said again that nobody reads the topic, and offered a second consumer. That would have
+  restarted the run. It is no longer offered while one waits to join.
+- The topic's badge still says "Nobody reads this yet" there. That is true at that moment.
+- "Show capacity" counts the consumer before it joins: it is about the diagram, not about the moment.

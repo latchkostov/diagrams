@@ -467,8 +467,6 @@ const en = {
   "liveSession.restarted": "The diagram changed, so the simulation restarted.",
   "liveSession.restartedReader":
     "The diagram changed, so the simulation restarted. Only the first reader of a topic or queue can be added without a restart.",
-  "liveSession.restartedSaved":
-    "The diagram changed, so the simulation restarted. In a simulation, a new component means a restart.",
   "liveSession.restartedShared":
     "The diagram changed, so the simulation restarted. In a shared run, a new component means a restart.",
   "liveSession.wentBack": "The run is back where it was just before the addition.",
@@ -4400,6 +4398,8 @@ const en = {
   // Only what one of its caching rules keeps.
   "runStory.purgePart": "Part of the cache of {name} is purged",
   "runStory.release": "A new version of {name} starts going out",
+  // Somebody added {name} to the diagram while the simulation ran, and it took part from then on.
+  "runStory.join": "{name} joins the run",
   "runStory.threads": "All threads of {name} are waiting for calls they made",
   // More and more messages or requests wait at {name}, which can be a queue, a topic or a service.
   "runStory.queue": "Work starts piling up at {name}",
@@ -8617,6 +8617,10 @@ const en = {
   "liveView.downHint": "Down: messages fail or are dropped",
   "liveView.pausedHint": "Paused: messages wait here",
   "liveView.paused": "paused",
+  // On a component that was added while the simulation ran, when the timeline is before that moment: 42.0 s, or 1:05.
+  "liveView.joinsAt": "Joins at {time}",
+  // The same component once the run has reached that moment.
+  "liveView.joinedAt": "Joined at {time}",
   "liveView.blockedHint": "Blocked by a deny rule: on purpose, not lost",
   // Badges under a node: how many messages, in very little room. {shown} is {count} as shown, like "1.2k".
   "liveView.blockedCount": "{count, plural, one {<b>{shown}</b> blocked} other {<b>{shown}</b> blocked}}",

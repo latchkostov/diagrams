@@ -48,6 +48,7 @@ function steps(
     resume: () => run.resume(),
     inject: run.inject.bind(run),
     setMultipliers: run.setMultipliers.bind(run),
+    extend: run.extend.bind(run),
   };
   let next = 0;
   for (;;) {
@@ -89,6 +90,16 @@ function efforts(
   return { work, fails };
 }
 
+/** Everything that was in the run at some time. */
+const inAll = ({ origin: { diagram: d }, controls }: VerificationContext): DiagramFile => {
+  const later = controls.flatMap(({ op }) => (op.kind === "extend" ? [op] : []));
+  return {
+    ...d,
+    nodes: [...d.nodes, ...later.flatMap((op) => op.nodes)],
+    edges: [...d.edges, ...later.flatMap((op) => op.edges)],
+  };
+};
+
 /** The run, a state per step. */
 export function watchRun(context: VerificationContext, untilMs: number): Moment[] {
   const scale = context.origin.simulation.scale ?? 1;
@@ -122,7 +133,7 @@ export function watchRun(context: VerificationContext, untilMs: number): Moment[
         }),
       ),
       sent,
-      ...efforts(context.origin.diagram, engine, faults),
+      ...efforts(inAll(context), engine, faults),
       settings: Object.fromEntries(ids.map((id) => [id, JSON.stringify(engine.effectiveProps(id)) ?? ""])),
       purged: events.filter((e) => /\(cache (purge|deploy)\)$/.test(e.text)).map((e) => e.nodeId),
       released: faults.flatMap((f) => (f.kind === "deploy" && !was.includes(JSON.stringify(f)) ? [f.node] : [])),
@@ -220,9 +231,12 @@ function firstDoubled(moments: readonly Moment[], pair: string, scale: number): 
 const say = (at: number, ...parts: unknown[]) => [at, ...parts].join(" ");
 /** The judge's own list, in the same words as `plain` has for a story. */
 export function judge(context: VerificationContext, untilMs: number): string[] {
-  const { diagram: d, simulation } = context.origin;
+  const { simulation } = context.origin;
+  const d = inAll(context);
   const scale = simulation.scale ?? 1;
   const moments = watchRun(context, untilMs);
+  // Nothing waits at what isn't there yet.
+  for (const m of moments) for (const { id } of d.nodes) m.backlog[id] ??= 0;
   const lines: string[] = [];
   const members = (group: string): string[] => [
     ...d.nodes.filter((n) => n.group === group).map((n) => n.id),
@@ -271,8 +285,12 @@ export function judge(context: VerificationContext, untilMs: number): string[] {
       inside.forEach((id) => hidden.add(id));
       lines.push(say(m.at, "boundary", g.id, now));
     }
+    for (const { time, op } of context.controls)
+      if (op.kind === "extend" && time === m.at && time < untilMs)
+        for (const n of op.nodes) lines.push(say(m.at, "join", n.id));
     for (const n of d.nodes) {
       const now = m.status[n.id];
+      if (!now) continue;
       if (!was) {
         if (now === "down" && (!hidden.has(n.id) || ownStart()[n.id].status === "down")) {
           begins(`status ${n.id}`, i);

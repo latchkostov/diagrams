@@ -4,7 +4,7 @@ import type { Fault } from "../model/faults";
 import { faultTimelineProblem } from "../model/faultRuntime";
 import { draftProblem } from "./draftProblem";
 import { simulationProjection } from "../sim/simulationContent";
-import { additionOf, onlyRenames } from "../sim/additions";
+import { additionOf, onlyRenames, type Addition } from "../sim/additions";
 import { JOINS } from "../sim/joins";
 // The live view's model: one engine (free play) or one simulation run (a saved simulation), plus
 // the playback state around it. Pure TypeScript with no DOM or React, so it is unit-tested directly.
@@ -33,7 +33,6 @@ import { stencilRole } from "../stencils/roles";
 import { createEngine, randomDraws, WorkBudgetError } from "../sim/engine";
 import { assertRuntimes, needsRuntimes, startingCacheRates } from "../sim/cache/cacheBridge";
 import {
-  applyDue,
   deepFreeze,
   dispatchReplayControl,
   untilDue,
@@ -154,7 +153,7 @@ type TraceIntent = { kind: "idle" } | { kind: "root"; rootId: number } | { kind:
 /** `joined`: what was added is in the run, which goes on. `back`: it was taken out again, and the run is where it was then. */
 export type DiagramUpdate = "none" | "patched" | "joined" | "back" | "reloaded" | "refused";
 /** Why a component that was added didn't join the run: it isn't the first reader of a topic or queue, or this run takes none. */
-export type JoinRefusal = "reader" | "saved" | "shared";
+export type JoinRefusal = "reader" | "shared";
 export type SimulationSelection = "rejected" | "selected" | "selected-refused";
 
 /** Shared simulation content, excluding props/scripts that the controller patches separately. */
@@ -192,10 +191,30 @@ function sameScript(a: Simulation, b: Simulation): boolean {
   return strip(a) === strip(b);
 }
 
+/** Whether the simulation's script asks for any of these. Settings don't: they are theirs whenever they join. */
+function names(sim: Simulation, { nodes, edges }: Addition): boolean {
+  const script = JSON.stringify({ ...sim, setup: { ...sim.setup, props: undefined } });
+  return [...nodes, ...edges].some(({ id }) => script.includes(JSON.stringify(id)));
+}
+
 /** Every op kind is handled: a new one fails to compile until it is. */
 function unreachable(op: never): void {
   void op;
 }
+
+/** What joined a run, and when. */
+interface Join {
+  op: LiveOp & { kind: "extend" };
+  time: number;
+  /** How many pausing notes of that moment were passed by then. */
+  passed: number;
+  /** For Undo: what the run was made from just before it. */
+  key: string;
+  bytes: number;
+  /** Free play's way back to it. Gone when later ones took its room. */
+  back?: () => void;
+}
+const isExtend = ({ op }: { op: { kind: string } }) => op.kind === "extend";
 
 export class LiveController {
   #opts: ControllerOptions;
@@ -239,8 +258,8 @@ export class LiveController {
     bytes: number;
   }[] = [];
   #checkpointAt = 0;
-  /** For Undo: the run just before each addition, oldest first (#join). `back` goes when later ones took its room. */
-  #joins: { key: string; bytes: number; back?: () => void }[] = [];
+  /** What joined this run, oldest first. After a seek back the last ones wait for their moment again (#waiting). */
+  #joins: Join[] = [];
   /** Set by updateDiagram: why what was added made the run start again, when a word about it helps. */
   joinRefusal: JoinRefusal | undefined;
   #log: LogEntry[] = [];
@@ -369,6 +388,7 @@ export class LiveController {
       resume: () => runner?.resume(),
       inject: (node, count, opts) => this.#injectReal(node, count, opts),
       setMultipliers: runner ? (patch) => runner.setMultipliers(patch) : undefined,
+      extend: (added) => (runner ?? this.engine).extend(added),
     });
     this.#dirty = true;
     this.#trail.push(deepFreeze({ time, op: structuredClone(op) }));
@@ -479,7 +499,7 @@ export class LiveController {
           continue;
         }
         const before = s.time;
-        if (!this.#updateRunner(() => this.runner?.step(Math.min(1000, target - s.time) / this.#speed))) return;
+        if (!this.#updateRunner(() => this.#step(Math.min(1000, target - s.time) / this.#speed))) return;
         this.#dirty = true;
         this.#captureCheckpoint();
         if (this.runner.state().time <= before) break;
@@ -552,8 +572,7 @@ export class LiveController {
   }
 
   /** Logs an op on this tick. The log keeps its own frozen copy, and only the latest Inputs snapshot. */
-  #record(op: LiveOp, origin = this.#origin, replayFrom?: ReplayStart): void {
-    const tick = this.#opTick;
+  #record(op: LiveOp, origin = this.#origin, replayFrom?: ReplayStart, tick = this.#opTick): void {
     const entry: LogEntry = Object.freeze({ run: this.#run, seq: ++this.#seq, tick, op: own(op) });
     if (op.kind === "inputs") this.#log = this.#log.filter((e) => e.op.kind !== "inputs");
     this.#log.push(entry);
@@ -627,6 +646,7 @@ export class LiveController {
   #replayOp(entry: LogEntry): LiveOp | null {
     const gone = this.#superseded.get(entry.seq);
     const op = structuredClone(entry.op) as LiveOp;
+    if (op.kind === "extend") return this.#asNow(op);
     if (!gone) return op;
     if (op.kind === "status") return gone.has("status") ? null : op;
     if (op.kind !== "props") return op;
@@ -646,8 +666,17 @@ export class LiveController {
       case "inject":
       case "sendOne":
       case "fault":
-      case "extend":
         return this.#mutate(op);
+      case "extend": {
+        this.#mutate(op);
+        // What a simulation or the Inputs set comes over the diagram's own, as at the start.
+        const set = op.nodes.flatMap(({ id }) => {
+          const props = this.#sim?.setup?.props?.[id];
+          return props ? [[id, props as NodeSimProps] as const] : [];
+        });
+        if (set.length) this.#mutate({ kind: "configuration", patches: Object.fromEntries(set) });
+        return;
+      }
       case "injectSources":
         for (const id of this.#sourceIds()) this.#mutate({ kind: "inject", node: id, count: op.count });
         return;
@@ -685,11 +714,85 @@ export class LiveController {
    * Callers pass a pausing note only after this, as a headless replay does.
    */
   #reapply(pending: readonly { time: number; entry: LogEntry }[], cursor: number): number {
-    return applyDue(pending, cursor, this.engine.metrics().time, ({ entry }) => {
+    const now = this.engine.metrics().time;
+    for (; cursor < pending.length && pending[cursor].time <= now; cursor++) {
+      const { entry, time } = pending[cursor];
+      if (isExtend(entry) && this.#noteFirst(time)) break;
       const op = this.#replayOp(entry);
       if (op) this.#execute(op);
       this.#applied = entry.seq;
-    });
+    }
+    return cursor;
+  }
+
+  /** As it joins again: with the settings its components have by now, as everything else has in a rebuilt run. */
+  #asNow<T extends LiveOp & { kind: "extend" }>(op: T): T {
+    const now = new Map(this.#diagram.nodes.map((n) => [n.id, n.props]));
+    return { ...op, nodes: op.nodes.map((n) => ({ ...n, props: now.get(n.id) ?? n.props })) };
+  }
+
+  /** What joined this run later than it is now. What the log still has comes from there (#reapply). */
+  #waiting(logged = true): Join[] {
+    if (!JOINS || !this.#joins.length) return [];
+    const there = this.#trail.filter(isExtend).length;
+    return this.#joins.slice(Math.max(there, logged ? this.#log.filter(isExtend).length : 0));
+  }
+
+  /** Whether something joined this run on its way, or will again. */
+  get hasJoins(): boolean {
+    return this.#joins.length > 0;
+  }
+
+  /** When a component joined this run on its way, in simulation ms. `waits`: a seek went to before it. */
+  joinOf(nodeId: string): { atMs: number; waits: boolean } | undefined {
+    const join = this.#joins.find(({ op }) => op.nodes.some((n) => n.id === nodeId));
+    return join && { atMs: join.time, waits: this.#waiting(false).includes(join) };
+  }
+
+  /** What waits for this moment of a saved simulation joins it: after the same notes as the first time. */
+  #letIn(log = true): void {
+    for (const { op, time } of this.#waiting()) {
+      if (this.engine.metrics().time < time || this.#noteFirst(time)) return;
+      this.#execute(this.#asNow(op));
+      if (!log) continue;
+      this.#record(op, this.#origin, undefined, timeTick(time));
+      this.#applied = this.#seq;
+    }
+  }
+
+  /** How many times the run went on behind a note at this moment so far. */
+  #continued = (time: number) => this.#trail.filter((e) => e.op.kind === "resume" && e.time === time).length;
+
+  /** Whether the next addition came after a note of its moment that still waits. */
+  #noteFirst = (time: number): boolean =>
+    this.#joins[this.#trail.filter(isExtend).length].passed > this.#continued(time) && this.runner!.state().waiting;
+
+  /**
+   * A replay stopped at a note of the very moment something joined, before it: that waits again, and what was done by hand
+   * after it is gone.
+   */
+  #behindNote(): void {
+    const ahead = JOINS && this.#log.filter(isExtend)[this.#trail.filter(isExtend).length];
+    if (ahead) this.#log = this.#log.filter((e) => e.seq < ahead.seq);
+  }
+
+  /** Steps a saved simulation. What waits joins it on the way, at its moment. */
+  #step(wallMs: number, log = true): void {
+    const runner = this.runner!;
+    if (JOINS && this.#joins.length) {
+      this.#letIn(log);
+      for (let next; (next = this.#waiting()[0]);) {
+        const until = (next.time - this.engine.metrics().time) / this.#speed;
+        if (!(until <= wallMs)) break;
+        if (until > 0) runner.step(until);
+        wallMs -= until;
+        this.#letIn(log);
+        // A note pauses here, or the run ended.
+        if (this.#waiting()[0] === next) return;
+      }
+    }
+    if (wallMs > 0) runner.step(wallMs);
+    if (JOINS && this.#joins.length) this.#letIn(log);
   }
 
   /** Sim ms until the next pending op's tick (Infinity when none): a step never runs past it. */
@@ -907,6 +1010,7 @@ export class LiveController {
       engine = this.engine;
     const owner = runner ?? engine;
     const cp = owner.checkpoint();
+    const trail = this.#trail.length;
     const time = () => (runner ? runner.state().time : engine.metrics().time);
     let budgetError: unknown;
     runner?.setTraceActions(false);
@@ -922,8 +1026,10 @@ export class LiveController {
           if (runner.state().done) return false;
           try {
             // Several pausing notes can share a moment: pass them all before stepping.
-            for (let guard = 0; runner.state().waiting && guard < 1000; guard++) runner.resume();
-            runner.step(simMs / this.#speed);
+            for (let guard = 0; runner.state().waiting && guard < 1000; guard++)
+              if (this.#joins.length) this.#mutate({ kind: "resume" });
+              else runner.resume();
+            this.#step(simMs / this.#speed, false);
           } catch (error) {
             if (!(error instanceof LifecycleBudgetError) && !(error instanceof WorkBudgetError)) throw error;
             budgetError = error;
@@ -948,6 +1054,10 @@ export class LiveController {
       partitionLag: (nodeId, message) => this.#readPartitionLag(nodeId, resolveScale(engine.snapshot().scale), message),
       restore: () => {
         owner.restore(cp);
+        if (this.#trail.length > trail) {
+          this.#trail.length = trail;
+          this.#invalidateVerification();
+        }
         runner?.setTraceActions(true);
         this.#applySpeed();
         this.engine.setTraffic(this.#traffic);
@@ -980,7 +1090,7 @@ export class LiveController {
   advance(wallMs: number): void {
     if (this.#needsRestart || !this.#playing || this.#held || this.#replayTarget !== null || !(wallMs > 0)) return;
     if (this.runner) {
-      if (!this.#updateRunner(() => this.runner?.step(wallMs))) return;
+      if (!this.#updateRunner(() => this.#step(wallMs))) return;
       this.#dirty = true;
       this.#captureCheckpoint();
       this.snapshot();
@@ -1069,7 +1179,7 @@ export class LiveController {
     this.#record({ kind: "step", simMs });
     if (this.runner) {
       if (this.#runState?.waiting || this.#runState?.done) return;
-      if (!this.#updateRunner(() => this.runner?.step(wall))) return;
+      if (!this.#updateRunner(() => this.#step(wall))) return;
       this.#dirty = true;
       this.#captureCheckpoint();
     } else {
@@ -1091,6 +1201,7 @@ export class LiveController {
     }
     if (!this.#continueRun()) return;
     this.#record({ kind: "resume" });
+    if (!this.#updateRunner(() => this.#letIn())) return;
     this.#dirty = true;
     this.publish();
   }
@@ -1111,6 +1222,11 @@ export class LiveController {
    * apply again on their ticks; moving back cuts the log at the target.
    */
   seek(targetMs: number): void {
+    this.#seek(targetMs);
+  }
+
+  /** `undo`: an addition is taken out again, so the run goes to just before it, also when it is at that moment. */
+  #seek(targetMs: number, undo = false): void {
     if (this.#needsRestart || !this.runner || this.#held) return;
     if (!Number.isFinite(targetMs)) return;
     this.runHistory.reset();
@@ -1124,7 +1240,7 @@ export class LiveController {
     const redirecting = this.#replayTarget !== null;
     this.#cancelReplay(fromTick === undefined ? "cancel" : "redirect");
     let replayFrom: ReplayStart | undefined;
-    if (rebuild || target < this.snapshot().time - 1) {
+    if (rebuild || undo || target < this.snapshot().time - 1) {
       // During a sliced replay #traffic follows the old switches. A host rewinding again
       // carries the choice at the start of this rebuild, independent of which slice ran last.
       if (redirecting && this.#origin !== "remote") this.#traffic = this.#runOrigin.initialTraffic;
@@ -1147,12 +1263,13 @@ export class LiveController {
         this.#applySpeed();
         // Only the driver carries today's switch back. A follower replays the driver's exact
         // changes from the switch at its own checkpoint, which may be on a different tick.
-        if (this.#origin === "remote") this.#traffic = found.traffic;
+        // Undo takes back what was done since, the switch too.
+        if (undo || this.#origin === "remote") this.#traffic = found.traffic;
         this.#mutate({ kind: "traffic", on: this.#traffic });
         this.#applied = found.seq;
       } else {
         if (!rebuild && this.#origin === "remote") this.#traffic = this.#runOrigin.initialTraffic;
-        const result = this.#build();
+        const result = this.#build(true);
         if (result === "ok" && !this.runner) this.#newRun();
         if (result === "refused" || !this.runner) {
           this.publish();
@@ -1175,7 +1292,13 @@ export class LiveController {
     let cursor = 0;
     let guard = 0;
     while (guard++ < 10_000) {
-      if (!this.#updateRunner(() => (cursor = this.#reapply(pending, cursor)))) return;
+      if (
+        !this.#updateRunner(() => {
+          cursor = this.#reapply(pending, cursor);
+          this.#letIn();
+        })
+      )
+        return;
       const s = this.runner.state();
       if (s.done || s.time >= target - 5) break;
       if (s.waiting) {
@@ -1184,8 +1307,7 @@ export class LiveController {
       }
       const before = s.time;
       const ms = Math.min(target, this.#health.due) - s.time;
-      if (!this.#updateRunner(() => this.runner?.step(Math.min(ms, this.#untilNext(pending, cursor)) / this.#speed)))
-        return;
+      if (!this.#updateRunner(() => this.#step(Math.min(ms, this.#untilNext(pending, cursor)) / this.#speed))) return;
       this.#stepped();
       if (this.runner.state().time <= before && !this.runner.state().waiting) break;
     }
@@ -1197,6 +1319,7 @@ export class LiveController {
     // What came after the target is a branch no longer taken.
     const reached = this.tick;
     if (this.#log.some((e) => e.tick > reached)) this.#log = this.#log.filter((e) => e.tick <= reached);
+    this.#behindNote();
     this.#invalidateVerification();
     this.#record({ kind: "seek", targetMs: target }, origin, replayFrom);
   }
@@ -1459,7 +1582,7 @@ export class LiveController {
    */
   #replay(): void {
     const target = this.#replayTarget ?? this.snapshot().time;
-    if (this.#build() === "refused") {
+    if (this.#build(true) === "refused") {
       this.publish();
       return;
     }
@@ -1467,6 +1590,7 @@ export class LiveController {
       // Free play starts over (nothing to replay to); so does its log. A run at its start keeps tick 0's tweaks.
       if (!this.runner) this.#newRun();
       else if (!this.#updateRunner(() => this.#reapply(this.#timedPending(0, 0), 0))) return;
+      this.#behindNote();
       this.#applied = this.#seq;
       this.#replayTarget = null;
       this.#replaySeek = undefined;
@@ -1488,7 +1612,13 @@ export class LiveController {
       this.#replayFrame = undefined;
       const start = performance.now();
       for (let slices = 0; slices < 20; slices++) {
-        if (!this.#updateRunner(() => (cursor = this.#reapply(pending, cursor)))) return;
+        if (
+          !this.#updateRunner(() => {
+            cursor = this.#reapply(pending, cursor);
+            this.#letIn();
+          })
+        )
+          return;
         const s = runner.state();
         if (s.done || s.time >= target - 5) {
           this.#replayTarget = null;
@@ -1501,6 +1631,7 @@ export class LiveController {
               seek.origin,
               this.tick < seek.fromTick ? { tick: 0, rebuilt: true } : seek.restored,
             );
+          else this.#behindNote();
           this.#applyQueued();
           return this.publish();
         }
@@ -1509,7 +1640,7 @@ export class LiveController {
             if (s.waiting) this.#mutate({ kind: "resume" });
             else {
               const ms = Math.min(target, this.#health.due) - s.time;
-              runner.step(Math.min(100, ms, this.#untilNext(pending, cursor)) / this.#speed);
+              this.#step(Math.min(100, ms, this.#untilNext(pending, cursor)) / this.#speed);
             }
           })
         )
@@ -1612,7 +1743,8 @@ export class LiveController {
     const key = structuralKey(next);
     this.joinRefusal = undefined;
     const changed = key !== this.#structKey;
-    if (changed && this.#goBack(next, key)) return "back";
+    const undone = changed && this.#goBack(next, key);
+    if (undone) return undone;
     // The name of what joined is only words: its messages keep the type they had.
     if (JOINS && changed && this.#joins.length && onlyRenames(this.#diagram, next, this.#joined)) this.#structKey = key;
     const joined = key !== this.#structKey && !this.#needsRestart && this.#join(next, key);
@@ -1662,7 +1794,7 @@ export class LiveController {
       this.engine.setNodePropsBatch(patches);
       this.#takeBeside(next);
       // What its callers ask a cache for includes the new ones now.
-      if (joined && hasCacheRules(next)) this.#patchFree();
+      if (joined && !this.#sim && hasCacheRules(next)) this.#patchFree();
       if (changed) this.publish();
       return joined ? "joined" : "none";
     }
@@ -1677,16 +1809,29 @@ export class LiveController {
   #join(next: DiagramFile, key: string): boolean {
     const added = JOINS && additionOf(this.#diagram, next, this.#opts.roleOf);
     if (!JOINS || !added) return false;
-    this.joinRefusal = this.#base ? "saved" : this.#opListeners.size ? "shared" : added.reads ? undefined : "reader";
+    this.joinRefusal = this.#opListeners.size ? "shared" : added.reads ? undefined : "reader";
     if (this.joinRefusal || !added.joins || this.busy) return false;
+    const run = this.runner;
+    // A run that is over starts again. One whose script names it has to have it from the start.
+    if (run && (run.state().done || this.#waiting().length || names(this.#sim!, added.joins))) return false;
     // Added again by Redo, with what the Inputs say of it: a new run starts with that.
     if (added.joins.nodes.some(({ id }) => id in this.#inputs.props || id in this.#inputs.rates)) return false;
     this.#release?.();
     if (this.#held) return false;
     const op = { kind: "extend" as const, ...added.joins };
     // Free play as it is now, and the way back to it: with too much on its way, Undo starts a new run.
-    const back = this.engine.metrics().inSystem * MESSAGE_BYTES > CHECKPOINT_BYTES ? undefined : this.#wayBack();
-    const point = { key: freeKey(this.#diagram, this.#inputs), bytes: 0, ...back };
+    const full = this.engine.metrics().inSystem * MESSAGE_BYTES > CHECKPOINT_BYTES;
+    // A saved simulation has checkpoints already: one more, of this moment.
+    if (run && !full) this.#captureCheckpoint(true);
+    const { time } = this.engine.metrics();
+    const point = {
+      op,
+      time,
+      passed: this.#continued(time),
+      key: this.#runKey(this.#diagram),
+      bytes: 0,
+      ...(!run && !full && this.#wayBack()),
+    };
     try {
       this.#mutate(op);
     } catch (error) {
@@ -1702,6 +1847,9 @@ export class LiveController {
     for (const join of [...this.#joins].reverse()) if ((bytes += join.bytes) > CHECKPOINT_BYTES) join.back = undefined;
     return true;
   }
+
+  /** All that the run is made from. */
+  #runKey = (d: DiagramFile) => freeKey(d, this.#inputs) + valueKey(this.#base);
 
   #wayBack() {
     const cp = this.engine.checkpoint();
@@ -1736,22 +1884,34 @@ export class LiveController {
    * An addition was undone: the run goes back to the moment before it, and what was done by hand since is dropped.
    * Not when a setting or an input is another one by now, which stays: then the run starts again.
    */
-  #goBack(next: DiagramFile, key: string): boolean {
-    if (!JOINS || !this.#joins.length || this.#needsRestart || this.busy) return false;
-    const at = this.#joins.map((join) => join.key).lastIndexOf(freeKey(next, this.#inputs));
-    const back = this.#joins[at]?.back;
-    if (!back) return false;
+  #goBack(next: DiagramFile, key: string): "back" | "none" | undefined {
+    if (!JOINS || !this.#joins.length || this.#needsRestart || this.busy) return;
+    const at = this.#joins.map((join) => join.key).lastIndexOf(this.#runKey(next));
+    if (at < 0) return;
+    const { time, back } = this.#joins[at];
+    const extended = this.#trail.flatMap((e, i) => (isExtend(e) ? [i] : []))[at];
+    // Still to come after a seek back: then nothing has to go back.
+    const waits = !!this.runner && extended === undefined;
+    const before = this.checkpoints.filter((p) => p.trail <= extended && p.cp.time <= time);
+    if (!waits && !(this.runner ? before.length : back)) return;
     this.#release?.();
-    if (this.#held) return false;
-    back();
+    if (this.#held) return;
     this.#joins.length = at;
     this.#diagram = next;
     this.#structKey = key;
     this.#rememberProps(next);
+    if (this.runner && !waits) {
+      const joined = this.#log.filter(isExtend)[at].seq;
+      this.#log = this.#log.filter((e) => e.seq < joined);
+      this.checkpoints = before;
+      this.#seek(time, true);
+      return "back";
+    }
+    back?.();
     this.#invalidateVerification();
     this.#dirty = true;
     this.publish();
-    return true;
+    return waits ? "none" : "back";
   }
 
   /**
@@ -1894,7 +2054,8 @@ export class LiveController {
     this.checkpoints = trimCheckpoints(this.checkpoints);
   }
 
-  #build(): "ok" | "refused" {
+  /** `again`: the same run from its start, for a replay or a seek. What joined it joins again, at its moment. */
+  #build(again = false): "ok" | "refused" {
     this.#continuity = {};
     this.#resourceError = this.#sim ? faultTimelineProblem(this.#diagram, this.#sim) : undefined;
     if (this.#resourceError) {
@@ -1906,15 +2067,21 @@ export class LiveController {
       maxParticles: this.#opts.maxParticles,
       traceHistory: TRACE_HISTORY,
     };
+    // By now a simulation may name what joined. That run has it from the start.
+    const keep = JOINS && again && !!this.#sim && !this.#joins.some(({ op }) => names(this.#sim!, op));
+    const diagram = keep ? this.#started() : this.#diagram;
+    if (!keep) {
+      if (this.#joins.length) this.#log = this.#log.filter((e) => !isExtend(e));
+      this.#joins = [];
+    }
     let start: Simulation;
     if (this.#sim) {
       // No saved dot scale: pick one from the traffic (the 1/2/5 series, about 60 dots a second at
       // most), so dense runs stay readable as separate dots instead of merging into solid lines.
-      const sim =
-        this.#sim.scale === undefined ? { ...this.#sim, scale: autoScale(this.#sim, this.#diagram) } : this.#sim;
+      const sim = this.#sim.scale === undefined ? { ...this.#sim, scale: autoScale(this.#sim, diagram) } : this.#sim;
       start = { ...sim, seed: sim.seed ?? this.#opts.seed ?? DEFAULT_SEED };
       try {
-        this.runner = createSimulationRun(this.#diagram, sim, {
+        this.runner = createSimulationRun(diagram, sim, {
           ...engineOpts,
           seed: this.#opts.seed ?? DEFAULT_SEED,
         });
@@ -1956,11 +2123,8 @@ export class LiveController {
     this.engine.setTraffic(this.#traffic);
     // A new engine: a new origin, detached from anything that can change later, and an empty trail.
     this.#initialInputs = deepFreeze(structuredClone(this.#inputs));
-    this.#runOrigin = deepFreeze(
-      structuredClone({ diagram: this.#diagram, simulation: start, initialTraffic: this.#traffic }),
-    );
+    this.#runOrigin = deepFreeze(structuredClone({ diagram, simulation: start, initialTraffic: this.#traffic }));
     this.#trail = [];
-    this.#joins = [];
     this.#invalidateVerification();
     this.#tweaks = new Map();
     this.#injector = createRealCountInjector(

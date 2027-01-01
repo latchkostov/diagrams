@@ -414,8 +414,8 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
   nothing consumes it. Partitions can't change that: add a consumer." (a queue: "Messages wait in it until a consumer
   takes them."), and one action, **Add a consumer**: a service one gap downstream, reading it (the stencil of a
   service that publishes to it, else a generic service), named "Kafka Topic consumer", one undoable step, in live
-  view or editing. In Free play the run goes on, and the consumer works off what the topic kept ([below](#a-component-joins-a-run)). In a
-  saved simulation or a shared run, the run restarts with it.
+  view or editing. The run goes on, and the consumer works off what the topic kept ([below](#a-component-joins-a-run)). A shared run
+  restarts with it.
 - **Paused and down** keep their own words ("Kafka Topic is paused"), separate from nobody reading it. "Can't keep up
   at all" is left for a broker whose consumers can't take any of its messages.
 - **Partitions** only cap how many consumers in one group work at once: they don't speed up publishing, and with no
@@ -920,7 +920,7 @@ without edge counters or event-log copies. Use it for animation; call `snapshot(
 
 ## A component joins a run
 
-In Free play, a component that is added as **the first reader of a topic or queue** joins the run as it goes on, with its
+A component that is added as **the first reader of a topic or queue** joins the run as it goes on, with its
 connections. It may call or send to what is there. `additionOf` (`src/sim/additions.ts`) decides, and
 `SimEngine.extend` does it.
 
@@ -938,12 +938,28 @@ connections. It may call or send to what is there. `additionOf` (`src/sim/additi
   moment. The run's origin stays the diagram from before; whoever plays it again looks components up in `playedDiagram`
   (`src/sim/playedDiagram.ts`). Fixes are only tried on what was there from the start.
 
+**In a saved simulation** the same holds, and the timeline goes to before and after that moment (`src/live/controller.ts`):
+
+- **The addition stays when the timeline goes back.** What was done by hand later is cut off there, as always. The addition
+  waits, and joins again at its time: in playback, in a seek, and when an input plays the run again. Until then its card
+  says "Joins at 42.0 s", and no second consumer is offered.
+- **It joins with the settings it has by then**, as every other component has them in a run that is played again.
+- **A pausing note in the same moment** keeps its place before or after the addition.
+- **The run has a diagram that grows** (`SimulationRun.extend`): its drill report and the rates its caches expect include what
+  joined. A fault's report names it only for what was lost after it joined.
+- **Undo** takes the run to just before the addition. If the timeline is before it already, the addition is only
+  forgotten.
+- **The saved simulation doesn't change.** The next run has the component from 0:00, as the diagram has.
+- It restarts when its run has ended, when another addition still waits, and when the script (traffic, timeline,
+  expectations, what it sets for connections) names the component, because then it has to be there from the start.
+
 Everything else that is added, removed or reconnected restarts the run: a source, a second reader, a component that only
-an existing service would call, one with a cache, and a connection drawn later. So does any addition in a saved simulation or a
-shared run. Live says why when it is the kind of run, or a component that isn't a first reader. The viewers have none of this code (`src/sim/joins.ts`).
+an existing service would call, one with a cache, and a connection drawn later. So does any addition in a
+shared run. Live says why when it is a shared run, or a component that isn't a first reader. The viewers have none of this code (`src/sim/joins.ts`).
 
 `src/sim/additions.test.ts` compares a reader that joins with the same reader in the diagram from the start, down until
-that moment: every 10 ms, over random designs.
+that moment: every 10 ms, over random designs. `src/live/savedAdditions.test.ts` does it for saved simulations with load
+steps, faults, deployments, autoscaling and notes, and goes back and forth in them.
 
 ## Runner checkpoints and live scrubbing
 

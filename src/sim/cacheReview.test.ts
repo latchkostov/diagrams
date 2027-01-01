@@ -184,7 +184,7 @@ it("refreshes Free play's baseline without clearing contents and records it for 
     expect(control).toMatchObject({ kind: "configuration", cacheRates: rates });
     const replay = createEngine({ seed: 7 });
     replay.load(d, cacheRuntime.plan(d));
-    dispatchReplayControl(control, { engine: replay, resume: () => {}, inject: () => {} });
+    dispatchReplayControl(control, { engine: replay, resume: () => {}, inject: () => {}, extend: () => {} });
     expect(replay.snapshot().nodes.cache.cacheDetails!.expected).toBe(after.cacheDetails!.expected);
   } finally {
     c.dispose();

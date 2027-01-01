@@ -12,7 +12,6 @@ import type { LiveSessionState } from "./useLiveSessionState";
 /** What a person added made the run start again, and why it couldn't join. After a fix in Live, nobody asked. */
 const RESTARTED = {
   reader: () => t("liveSession.restartedReader"),
-  saved: () => t("liveSession.restartedSaved"),
   shared: () => t("liveSession.restartedShared"),
 } satisfies Record<JoinRefusal, () => string>;
 

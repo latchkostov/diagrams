@@ -1,5 +1,5 @@
 import type { DiagramFile, Simulation } from "../model/types";
-import { playedDiagram, withoutJoined } from "./playedDiagram";
+import { withoutJoined } from "./playedDiagram";
 import { createSimulationRun } from "./simulation";
 import type { EngineOptions, SimulationRun } from "./types";
 import {
@@ -144,10 +144,7 @@ export function createHeadlessRun(
   context?: VerificationContext,
   paths?: EngineOptions["paths"],
 ): SimulationRun {
-  const controls = context?.controls ?? [];
-  const diagram = withoutJoined(d, controls);
-  const played = playedDiagram({ origin: { diagram }, controls });
-  const run = createSimulationRun(diagram, sim, { messageBudget, paths, played });
+  const run = createSimulationRun(withoutJoined(d, context?.controls ?? []), sim, { messageBudget, paths });
   run.setTraceActions(false);
   run.engine.setTraffic(context?.origin.initialTraffic ?? false);
   if (context?.controls.length)
@@ -159,6 +156,7 @@ export function createHeadlessRun(
         resume: () => run.resume(),
         inject: (node, count, opts) => run.inject(node, count, opts),
         setMultipliers: (patch) => run.setMultipliers(patch),
+        extend: (added) => run.extend(added),
       },
     });
   return run;

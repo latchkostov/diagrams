@@ -795,6 +795,8 @@ export interface SimulationRun {
   state(): SimulationRunState;
   /** Partial live patch; restart restores saved multipliers. */
   setMultipliers(patch: { traffic?: number; capacity?: number }): void;
+  /** SimEngine.extend, for the script, the drill report and the cache rates around the engine too. */
+  extend(added: Addition): void;
   /** Continue after a pausing note. */
   resume(): void;
   /** Start over from t=0 with the same seed. */
@@ -807,8 +809,6 @@ export interface SimulationRun {
 }
 
 export interface SimulationRunOptions extends EngineOptions {
-  /** With what joins the run later (src/sim/playedDiagram.ts), where that is known. */
-  played?: DiagramFile;
   /** Reuse an existing engine (it is re-loaded with the diagram); otherwise one is created. */
   engine?: SimEngine;
 }

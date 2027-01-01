@@ -34,6 +34,8 @@ export type StoryEvent =
   /** `part`: one rule of its cache. */
   | { kind: "purge"; node: string; part?: true }
   | { kind: "release"; node: string }
+  /** It was added while the run went on. */
+  | { kind: "join"; node: string }
   | { kind: "threads"; node: string }
   | { kind: "queue"; node: string }
   | { kind: "retries"; from: string; to: string };
@@ -48,6 +50,7 @@ export interface StoryRequest {
 }
 
 const ORDER: Record<StoryEvent["kind"], number> = {
+  join: -1,
   status: 0,
   boundary: 0,
   slow: 0,
@@ -76,6 +79,7 @@ const replay = (run: SimulationRun, op: ReplayControl): void =>
     resume: () => run.resume(),
     inject: (node, count, opts) => run.inject(node, count, opts),
     setMultipliers: (patch) => run.setMultipliers(patch),
+    extend: (added) => run.extend(added),
   });
 
 /** The faults of a run, moment by moment (./storyRules.ts). */
@@ -366,7 +370,10 @@ export function tellStory({ context, untilMs, mark }: StoryRequest): StoryMoment
   for (const { op } of later) replay(run, op);
   if (endMark(run.units.realSnapshot(), context) !== mark) return;
 
-  const moments = [...faults.told, ...calls.told];
+  const joins = during.flatMap(({ time, op }) =>
+    op.kind === "extend" ? op.nodes.map(({ id }) => ({ atMs: time, kind: "join" as const, node: id })) : [],
+  );
+  const moments = [...joins, ...faults.told, ...calls.told];
   for (const queue of queues.values()) queue.end();
   for (const [node, rule] of threads) {
     const growing: Span[] = (feeds.get(node) ?? []).flatMap((id) => queues.get(id)?.growths ?? []);

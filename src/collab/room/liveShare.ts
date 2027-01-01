@@ -279,7 +279,7 @@ export function runOrigin(c: LiveController): RunStart | undefined {
   if (!fresh && !first) return undefined;
   const inputs = log.filter((e) => e.op.kind === "inputs");
   if (inputs.length > 1 || (inputs[0] && inputs[0].tick > 0)) return undefined;
-  if (log.some((e) => e.op.kind === "patch" || e.op.kind === "commit" || e.op.kind === "extend")) return undefined;
+  if (log.some((e) => e.op.kind === "patch" || e.op.kind === "commit") || c.hasJoins) return undefined;
   if (!fresh && log.some((e) => e.op.kind === "base")) return undefined;
   const state = c.getState();
   const seek = log.some((e) => e.op.kind === "seek");
