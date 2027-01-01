@@ -167,7 +167,9 @@ for (const [family, sizes] of FAMILIES)
           }
 
           // Typing: the name, the secondary line, then a number.
-          const node = await b.nodeNearCentre(services, ids);
+          // Only a service: with none on screen (the clicks above zoom in on theirs) the diagram is fitted to find one.
+          // Any other card, as once here, may have no latency field.
+          const node = await b.nodeNearCentre(services);
           await b.clickNode(node, { double: true });
           const name = page.getByTestId("inspector-field-label");
           await name.press("End");
