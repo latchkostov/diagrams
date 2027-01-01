@@ -199,6 +199,8 @@ export interface Node {
   staged: number;
   working: Work[];
   calls: Map<number, Call>;
+  /** Arrival order across all calls on a paused node, including due retries and fallbacks. */
+  inbox?: Logical[];
   /** R2's minimum independent reservation for sampled non-blocking local work. */
   threadTails: Map<number, Reservation<Group>>;
   threadWeight: Record<"work" | "wait", number>;
@@ -275,10 +277,6 @@ export interface Node {
 export interface Call extends LogicalCall {
   deferred?: Map<string, Edge[]>;
   aside?: Map<string, import("../cache/cacheAside").AsideFetch>;
-  /** Lookup replies and eligible failures await resume. Failures retain the dots charged on arrival. */
-  pausedReplies?: [Logical, number?][];
-  /** Cache writes and reader notifications belong to the caller, so wait out its pause. */
-  pausedAside?: [Edge, boolean, OutcomeKind, number][];
   attempt: Attempt<Message>;
   replyMs?: number;
   replies?: number;
@@ -292,6 +290,10 @@ export interface Call extends LogicalCall {
   refused?: { edge: Edge; message: Message; cause: OutcomeKind; dots: number }[];
 }
 export interface Logical {
+  /** Failure charged on receipt, before a pause or scale edit can change its share. */
+  failedDots?: number;
+  /** One shared origin result for each branch that still waited when the fetch finished. */
+  shared?: [Edge, OutcomeKind | undefined][];
   cacheReply?: { cache: import("../cache/cacheState").NodeCache; lookup: import("../cache/cacheState").CacheLookup };
   outcome?: ClassifiedOutcome;
   /** A caller's fallback answering its call: what the call failed with. */

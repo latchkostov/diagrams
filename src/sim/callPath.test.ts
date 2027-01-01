@@ -249,10 +249,10 @@ describe("time that is easily given to the wrong part", () => {
       [service("shop", 20), service("review", 5000)],
       [call("client", "shop"), call("shop", "review", { deadlineMs: 100, fallback: { latencyMs: 30 } })],
     );
-    // The try fails 230 ms in. What's left of the 30 ms when the shop goes on has passed meanwhile.
+    // The try fails at 230 ms. The fallback runs for 10 ms before the pause and is due by resume.
     const [only] = of(paused(d, burst(1), "shop", 240, 740), "client");
     const sum = (kind: string) => only.parts.reduce((ms, part) => ms + (part.kind === kind ? part.ms : 0), 0);
-    expect([sum("tries"), sum("fallback")]).toEqual([100, 20]);
+    expect([sum("tries"), sum("fallback")]).toEqual([100, 10]);
     expect(only.parts.filter(({ reason }) => reason === "paused").map(({ node, ms }) => [node, ms])).toEqual([
       ["shop", 500],
     ]);

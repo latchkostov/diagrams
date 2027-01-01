@@ -501,12 +501,13 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
   while it's down: the brokers stop delivering to it and keep its messages, so the callout and its badge say they
   **wait** ("Messages wait in orders until it's back", "Down · 2/s waiting in orders"); "fail" is for nodes requests
   are pushed to. The `capacity` check calls a node saved down **down**, not one that can't keep up.
-- `paused` nodes accept and hold messages (backlog grows) but don't process or pull. A reply can
-  settle a downstream call during the pause, and deadlines still run. The caller must resume before
-  it can send a queued call, spend retry budget, act on a cache miss, fill the cache or answer waiting
-  readers. On resume it retires completed fetches before acting on delayed lookups. A replica whose
-  termination grace has expired loses its unfinished work first. If the caller goes down during the
-  pause, its unfinished work fails with `callee-down` regardless of the reply.
+- `paused` nodes accept and hold messages (backlog grows) but don't process or pull. Dependencies
+  can finish and deadlines still run. The caller buffers replies, failures and due retries in arrival
+  order across all its calls. It can't send a queued call, spend retry budget, act on a cache miss,
+  fill a cache or answer waiting readers. On resume it first fails unfinished work on replicas whose
+  termination grace has expired. It then handles buffered events in order, skipping calls that have
+  ended. If the caller goes down during the pause, it discards the buffer and fails unfinished work
+  with `callee-down`.
 
 ## Traffic & injection
 

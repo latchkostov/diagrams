@@ -97,7 +97,7 @@ it.each([
   { scale: 10, wait: "blocking" },
   { scale: 1, wait: "non-blocking" },
   { scale: 10, wait: "non-blocking" },
-])("paused successful join followed by outage retries upstream ($wait, scale $scale)", ({ scale, wait }) => {
+])("unread successful reply followed by outage retries upstream ($wait, scale $scale)", ({ scale, wait }) => {
   const d = continuationChain({ ...transientOnly, backoffMs: 500 });
   d.nodes[1].props = { replicas: 1, concurrency: 4, latencyMs: 10, jitter: 0 };
   d.edges[1].props!.caller = { wait, replyMs: 1000 };
@@ -109,14 +109,12 @@ it.each([
   e.setNodeStatus("caller", "paused");
   e.step(300);
   // The downstream call succeeded while paused. The caller has not answered yet.
-  expect([...outcomes.values()].map((o) => o.ok)).toEqual([true]);
+  expect(e.snapshot().nodes.side.processed).toBe(1);
+  expect(outcomes.size).toBe(0);
   e.setNodeStatus("caller", "down");
   e.step(100);
   expect(retryReasons(e)).toEqual(["503"]);
-  expect([...outcomes.values()].map(({ ok, cause }) => ({ ok, cause }))).toEqual([
-    { ok: true, cause: "success" },
-    { ok: false, cause: "callee-down" },
-  ]);
+  expect([...outcomes.values()].map(({ ok, cause }) => ({ ok, cause }))).toEqual([{ ok: false, cause: "callee-down" }]);
   // Restored during the 500 ms backoff: the retry is served.
   e.setNodeStatus("caller", "up");
   e.step(3000);
