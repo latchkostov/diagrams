@@ -42,7 +42,7 @@ playing three roles with a script, not a study with users.
 
 - From the start card to an example with messages moving took two clicks, about 7 seconds with my script's own waits.
   This path is good.
-- The main button is a three-minute tutorial about finding your way around. The first thing a learner does is not Live.
+- The main button opens a three-minute tutorial about finding your way around, not about Live.
 - The Kafka example's outage has clear captions ("Messages wait in orders.created.v1 until it's back"). They were
   written by hand. A run of your own has numbers, an event log and a drill report, but no account of cause and effect.
 - All six challenges tell you what is broken. None asks you to find it.
@@ -64,7 +64,6 @@ playing three roles with a script, not a study with users.
   **Find limit**, **Why it happened**, **Find a fix** (one change at a time, ranked) and eight on-call incidents with a
   hidden fault.
 - [Peakload](https://peakload.dev) opens with a free incident: "Can you stop this Black Friday outage?"
-- [PaperDraw](https://paperdraw.dev/) says new visitors get a connected example, ready to run.
 - Breakscale's users asked for [suggested solutions](https://github.com/xevrion/breakscale/issues/23),
   [a brief to design against](https://github.com/xevrion/breakscale/issues/27),
   [an explanation of why more consumers don't help](https://github.com/xevrion/breakscale/issues/142) and
@@ -72,17 +71,18 @@ playing three roles with a script, not a study with users.
 - AWS advises [regular game days](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel12-bp05.html), and
   [a steady state and a hypothesis](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel12-bp04.html)
   before a fault is injected. The GOV.UK PaaS team
-  [rehearsed incidents](https://technology.blog.gov.uk/2021/03/04/wheel-of-misfortune-incident-rehearsal-for-gov-uk-paas/)
-  without building a full simulation environment.
-- "Show HN" posts for these simulators mostly got between 1 and 5 points.
+  [rehearses incidents](https://technology.blog.gov.uk/2021/03/04/wheel-of-misfortune-incident-rehearsal-for-gov-uk-paas/)
+  with new engineers.
+- On Hacker News, this year's [posts about such simulators](https://hn.algolia.com/?q=system%20design%20simulator) that I
+  found got 1 to 5 points each.
 
 **My judgement**
 
 - Animated traffic no longer sets a tool apart. Explaining a failure and testing a fix is where the newer tools compete.
 - Our lead is real diagrams: imports, traces, brokers that behave like their vendors, load tests and private files.
   Each feature below should work on the person's own diagram, not only on a prepared one.
-- Requests on one competitor's tracker are weak evidence of demand. The low Hacker News scores are a warning too: a
-  better simulator doesn't bring visitors by itself.
+- This is weak evidence of demand: a few requests on one tracker. The low scores warn that a better simulator doesn't
+  bring visitors by itself.
 
 ## The proposals
 
@@ -108,11 +108,11 @@ their limits, so the action must load when pressed.
 
 ### 2. What would help?
 
-**Problem.** You know that losing Payments stops 67% of orders. The next question in the review is what to do about it.
+**Problem.** You know that losing the orders database stops a third of the traffic. The next question is what to do about it.
 
 **What you see.** An open row in What breaks first? gets **What would help?**. The app replays the same outage with one
-change at a time and lists what each did: "Retry with a limit: 67% → 41%", "Answer from a fallback: 67% → 0%, 240
-answers were stand-ins", "One more replica: no difference". **Try it** applies a change as one Undo step.
+change at a time and lists what each did, for example (invented numbers): "Retry with a limit: 33% → 20%", "Answer from a
+fallback: 33% → 0%, 240 answers were stand-ins", "One more replica: no difference". **Try it** applies a change as one Undo step.
 
 **Builds on.** The background outage runs (`src/checks/outageRuns.ts`, `outageSweep.ts`), which already compare two runs
 with the same luck; the edit operations that agents use (`src/ai/ops.ts`); and the presets in
@@ -136,7 +136,7 @@ measurements, not one recommendation. If the owner sees it as the same decision,
 setting, up to 10×, that exceeds a modelled limit. Retry storms, full queues and slow recovery only show in a run.
 
 **What you see.** Beside that check, **Try it in the simulation**. It plays rising traffic in the background and ends with
-"Holds at 3×. At 4×, Payments queues grow and p95 passes 800 ms", with **Play 4×**.
+a line such as "Holds at 3×. At 4×, the queue at Payments keeps growing", with **Play 4×**.
 
 **Builds on.** `src/live/trafficHeadroom.ts` for the steps and a first guess, `src/sim/headless.ts` for the runs, and the
 saved expectations (`src/checks/evidence.ts`) for what "holds" means.
@@ -266,8 +266,7 @@ There are 393 files. I read the December ones and the main product entries, and 
   heading with "resolved"; some also hold open items, so read each one first.
 - [Engine gaps found while modelling](../backlog/2026-10-17-engine-gaps-found-while-modelling-real-systems.md): its one
   line is about layout and says it was under way in October.
-- [Legacy canvas selectors](../backlog/2026-10-17-canvas-css-legacy-selectors.md): four unused style rules that no user
-  sees. Remove them when somebody edits that file.
+- [Legacy canvas selectors](../backlog/2026-10-17-canvas-css-legacy-selectors.md): four style rules that seem unused.
 
 I deleted nothing.
 
@@ -278,7 +277,6 @@ I deleted nothing.
 - **Connecting to a cloud account:** in a [thread about one such tool](https://news.ycombinator.com/item?id=48460286),
   several people refused to give it access. It also needs more than a page in a browser.
 - **Costs in money and machine sizes:** prices go out of date, and we have no measured speeds for the machines.
-- **More examples and lessons:** there are 66 core lessons. Finding the right one is the harder problem.
 
 ## The case against number 1
 
