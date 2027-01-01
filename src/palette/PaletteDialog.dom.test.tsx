@@ -123,6 +123,48 @@ it.each([false, true])("keeps pending typing through blocked focus (Enter held: 
   }
 });
 
+it("completes Go to node before the next key can act on the restored node", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  const host = document.createElement("div");
+  const node = document.createElement("button");
+  document.body.append(host, node);
+  node.focus();
+  const root = createRoot(host);
+  const events: string[] = [];
+  source.commands = [
+    {
+      id: "node:a",
+      label: "A",
+      group: "nodes",
+      idle: true,
+      run: () => events.push(document.activeElement === node && !node.inert ? "go to A" : "before focus returned"),
+    },
+  ];
+  try {
+    await act(() =>
+      root.render(
+        <PaletteDialog view="canvas" diagrams={[]} onOpenDiagram={() => {}} onClose={() => root.render(null)} />,
+      ),
+    );
+    const input = document.querySelector<HTMLInputElement>('[data-testid="command-input"]')!;
+    expect(document.activeElement).toBe(input);
+    await act(() => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(document.activeElement).toBe(node);
+    node.addEventListener("keydown", () => events.push("next edge"));
+    node.dispatchEvent(new KeyboardEvent("keydown", { key: "]", ctrlKey: true, altKey: true }));
+    await act(() => vi.runAllTimers());
+    expect(events).toEqual(["go to A", "next edge"]);
+  } finally {
+    await act(() => root.unmount());
+    node.remove();
+    host.remove();
+    paletteHost.reset();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
 it("keeps the keyboard's highlighted command when the canvas context republishes", async () => {
   source.commands = ["First", "Second", "Third"].map((label) => ({
     id: `action:${label.toLowerCase()}`,

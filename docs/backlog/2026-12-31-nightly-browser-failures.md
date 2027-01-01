@@ -19,4 +19,3 @@ Follow-ups from Nightly runs 52901410200 and 53088459103.
   delays, without host CPU samples. Check those cases and the W3 inspector load with two workers
   per host and one per file, and check the elapsed time including the queue for 15 hosts.
   Skill HTML playback and relay sharing passed this time (10.7 s and 3.2 s).
-- **`tutorials-keyboard-4`, dots-and-sides, on macOS:** the next-edge shortcut did nothing once. No trace was kept.

@@ -74,6 +74,7 @@ import {
 } from "./passwordLink";
 import { createFileWriter, fsAccessSupported, openWithPicker, saveWithPicker, slugify, type FileHandle } from "./files";
 import { beginObservedWork, observationPorts, sameObservationSource } from "../lib/observations";
+import { paletteHost } from "../palette/host";
 import { currentObservationSource } from "../palette/observationSource";
 import { CLOUD_PROVIDERS, providerInfo, type ProviderInfo } from "./storage/registry";
 import { StorageError, type OpenContext, type StorageEntry, type StorageProvider } from "./storage/types";
@@ -857,14 +858,24 @@ export function useInterop({
       }
       const open = ++latestOpen.current;
       const origin = currentObservationSource();
+      const sourceSlug = openSlug.current;
+      const instance = paletteHost.get().canvas?.instanceId;
       const work = beginObservedWork(origin);
       const valid = () => {
         const now = currentObservationSource();
+        // The first edit of an example changes its document identity while a file is
+        // being read. Only that copy keeps the same mounted editor across documents.
+        // The slug updates in a layout effect, before the palette republishes the editor.
+        const copied =
+          instance !== undefined &&
+          instance === paletteHost.get().canvas?.instanceId &&
+          isLibrarySlug(openSlug.current) &&
+          (sourceSlug !== openSlug.current || origin?.documentId !== now?.documentId);
         return (
           open === latestOpen.current &&
           !signal?.aborted &&
           !work.signal.aborted &&
-          (!origin || (!!now && sameObservationSource(origin, now)))
+          (!origin || (!!now && (sameObservationSource(origin, now) || copied)))
         );
       };
       try {

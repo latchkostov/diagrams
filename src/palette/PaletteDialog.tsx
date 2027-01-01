@@ -90,6 +90,7 @@ export function PaletteDialog({
   const input = useRef<HTMLInputElement>(null);
   const itemRefs = useRef(new Map<string, HTMLDivElement>());
   const closeRef = useRef(onClose);
+  const navigateOnClose = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
@@ -208,6 +209,11 @@ export function PaletteDialog({
       else if (!previousFocus?.isConnected && (!focus || focus === document.body || el.contains(focus)))
         document.querySelector<HTMLElement>('[data-testid="canvas-wrap"]')?.focus({ preventScroll: true });
       closeLayer();
+      // Restoring the original node can make it look ready for another shortcut.
+      // Finish Go to node in this handoff so it cannot undo the next selection or close Quick add.
+      const navigate = navigateOnClose.current;
+      navigateOnClose.current = null;
+      navigate?.();
     };
   }, []);
 
@@ -224,16 +230,18 @@ export function PaletteDialog({
       return;
     }
     if (rememberable(c, isLocalOnly(paletteHost.get().canvas))) pushRecentCommand(c.id);
-    closeRef.current();
-    // After the palette has closed and handed focus back, so commands that move focus (rename) win.
-    window.setTimeout(() => {
+    const execute = () => {
       try {
         c.run?.();
       } catch (err) {
         console.error("[palette]", err);
         notify(t("chrome.couldnTRunValue", { name: c.label }), { kind: "error" });
       }
-    }, 0);
+    };
+    if (c.group === "nodes") navigateOnClose.current = execute;
+    closeRef.current();
+    // Other commands (e.g. rename) may open another surface after the palette closes.
+    if (c.group !== "nodes") window.setTimeout(execute, 0);
   };
 
   const move = (delta: number, wrap = true) => {
