@@ -34,7 +34,12 @@ async function openReport(page: Page) {
  */
 async function expectNoErrorsOrScripts(page: Page, consoleErrors: string[]) {
   const frame = page.getByTestId("report-page").contentFrame();
-  expect(await frame.getByRole("main").evaluate((main) => main.ownerDocument.scripts.length)).toBe(0);
+  // While sections are still being worked out, each one that is done loads the page anew. Read one that stays.
+  let scripts = -1;
+  await expect(async () => {
+    scripts = await frame.getByRole("main").evaluate((main) => main.ownerDocument.scripts.length);
+  }).toPass({ timeout: 10_000 });
+  expect(scripts).toBe(0);
   expect(await page.getByTestId("report-page").getAttribute("srcdoc")).not.toMatch(/<script|\son\w+=|javascript:/i);
   expectNoErrors(consoleErrors.filter((e) => !e.includes("Blocked script execution in 'about:srcdoc'")));
 }
