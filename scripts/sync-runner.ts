@@ -6,6 +6,7 @@ import { format } from "prettier";
 import {
   classifyConflict,
   mergeEnglish,
+  mergeMessages,
   RELEASE_RECORD,
   RELEASED_DIR,
   skillSource,
@@ -153,6 +154,7 @@ export function sync(root: string, run: Run, log: (text: string) => void, contin
               parser: "typescript",
               printWidth: 110,
             });
+          else if (kind === "messages") merged = mergeMessages(versions[0], versions[1], versions[2]);
           else merged = mergeProse(versions[0], versions[1], versions[2]);
           writeFileSync(path.join(root, file), merged);
           checked(git("add", "--", file));
@@ -164,7 +166,7 @@ export function sync(root: string, run: Run, log: (text: string) => void, contin
       const remaining = conflicts();
       if (remaining.length)
         throw new Error(
-          `Resolve these conflicts, git add each resolved file, then pnpm sync --continue:\n${remaining.map((f) => `  ${f}`).join("\n")}\nParity goldens are never resolved by sync. Run pnpm parity:update and review any intended output changes. Abort with git rebase --abort.`,
+          `Resolve these conflicts, git add each resolved file, then pnpm sync --continue:\n${remaining.map((f) => `  ${f}`).join("\n")}\nSync only joins the messages golden by key; it never resolves other parity goldens. Run pnpm parity:update and review any intended output changes. Abort with git rebase --abort.`,
         );
       regenerate(loadPolicy(root));
       const hasChanges = checked(git("diff", "--cached", "--name-only")).trim();

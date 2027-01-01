@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { classifyConflict, mergeEnglish, withoutGeneratedRegions } from "../../scripts/sync-lib";
+import { classifyConflict, mergeEnglish, mergeMessages, withoutGeneratedRegions } from "../../scripts/sync-lib";
 import generated from "../../scripts/generated-files.json";
 import { gitRunner, invocation, sync, type Run } from "../../scripts/sync-runner";
 
@@ -86,6 +86,7 @@ describe("sync conflict classification", () => {
       "skills/released.json",
     ])
       expect(classifyConflict(file, generated)).toBe("released");
+    expect(classifyConflict("tests/parity/goldens/node/i18n/catalogs.json", generated)).toBe("messages");
     expect(classifyConflict("src/i18n/en.ts", generated)).toBe("english");
     expect(classifyConflict("tests/parity/goldens/node/skill.json", generated)).toBe("golden");
     for (const file of [
@@ -129,6 +130,24 @@ describe("English three-way union", () => {
     expect(() => mergeEnglish(en({}), 'const en = { "x": "a", "x": "b" }', en({}))).toThrow(/Duplicate/);
     expect(() => mergeEnglish(en({}), "const en = { ...other }", en({}))).toThrow(/string/);
     expect(() => mergeEnglish(en({}), "const en = {", en({}))).toThrow(/syntax/);
+  });
+});
+
+describe("messages golden union", () => {
+  const golden = (entries: Record<string, string>) => `${JSON.stringify(entries, null, 2)}\n`;
+  it("joins both branches' lines in key order, and never picks between two records of one message", () => {
+    const base = { "a.old": "1", "c.edit": "1", "d.gone": "1" };
+    expect(
+      mergeMessages(
+        golden(base),
+        golden({ ...base, "b.up": "2", "c.edit": "2" }),
+        golden({ "a.old": "1", "b.down": "3", "c.edit": "1" }),
+      ),
+    ).toBe(golden({ "a.old": "1", "b.down": "3", "b.up": "2", "c.edit": "2" }));
+    expect(() =>
+      mergeMessages(golden(base), golden({ ...base, "c.edit": "2" }), golden({ ...base, "c.edit": "3" })),
+    ).toThrow(/Competing message: c\.edit/);
+    expect(() => mergeMessages('{ "de": { "areas": {} } }', golden(base), golden(base))).toThrow(/one line/);
   });
 });
 
@@ -232,19 +251,23 @@ describe("sync git orchestration", () => {
 
   it("sync preserves both sides of authored conflicts", async () => {
     const english = "src/i18n/en.ts";
+    const golden = "tests/parity/goldens/node/i18n/catalogs.json";
+    const lines = (entries: Record<string, string>) => `${JSON.stringify(entries, null, 2)}\n`;
     const fixture = repository(
-      { [english]: en({ base: "Base" }) },
+      { [english]: en({ base: "Base" }), [golden]: lines({ base: "0" }) },
       {
         [english]: en({ base: "Base", "round.upstream": "Upstream" }),
+        [golden]: lines({ base: "0", "round.upstream": "1" }),
       },
       {
         [english]: en({ base: "Base", "round.branch": "Branch" }),
+        [golden]: lines({ base: "0", "round.branch": "2" }),
       },
       () => {},
     );
     try {
       await sync(fixture.root, fixture.run, () => {});
-      for (const name of [english]) {
+      for (const name of [english, golden]) {
         const stages = [1, 2, 3].map((stage) => fixture.versions.get(`:${stage}:${name}`));
         expect(stages.every((text) => text !== undefined)).toBe(true);
         expect(new Set(stages).size).toBe(3);
@@ -252,6 +275,7 @@ describe("sync git orchestration", () => {
       const mergedEnglish = fixture.staged.get(english);
       expect(mergedEnglish).toContain('"round.upstream": "Upstream"');
       expect(mergedEnglish).toContain('"round.branch": "Branch"');
+      expect(fixture.staged.get(golden)).toBe(lines({ base: "0", "round.branch": "2", "round.upstream": "1" }));
       expect(fixture.git("status", "--porcelain")).toBe("");
       expect(fixture.calls).toContainEqual(["git", "-c", "core.editor=true", "rebase", "--continue"]);
     } finally {

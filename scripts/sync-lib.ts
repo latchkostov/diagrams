@@ -5,6 +5,9 @@ export type GeneratedPolicy = { files: string[] };
 export const RELEASED_DIR = "skills/";
 export const RELEASE_RECORD = "skills/released.json";
 const SKILL_DIR = "skills/livediagrams-full/";
+/** The one golden that holds a line per message, so entries from two branches can be put together by key. */
+export const MESSAGES_GOLDEN = "tests/parity/goldens/node/i18n/catalogs.json";
+
 /** Where a published skill file is written by hand, if it is: the caller checks that the source exists. */
 export const skillSource = (file: string): string | undefined =>
   file.startsWith(SKILL_DIR) ? `src/ai/skill/files/${file.slice(SKILL_DIR.length)}` : undefined;
@@ -12,7 +15,8 @@ export const skillSource = (file: string): string | undefined =>
 export function classifyConflict(
   file: string,
   generated: GeneratedPolicy,
-): "golden" | "released" | "generated" | "english" | "manual" {
+): "golden" | "messages" | "released" | "generated" | "english" | "manual" {
+  if (file === MESSAGES_GOLDEN) return "messages";
   if (file.startsWith("tests/parity/goldens/")) return "golden";
   if (generated.files.includes(file)) return "generated";
   if (file.startsWith(RELEASED_DIR)) return "released";
@@ -93,4 +97,23 @@ export function mergeEnglish(baseText: string, upstreamText: string, branchText:
     ([, entry]) => `${entry.source},`,
   );
   return `${surrounding("prefix")}\n${result.join("\n")}\n${surrounding("suffix")}`;
+}
+
+/**
+ * The messages golden (one line per key): each side's recorded lines, in key order. It never records anything new,
+ * so parity still compares every line with what the merged app really says.
+ */
+export function mergeMessages(baseText: string, upstreamText: string, branchText: string): string {
+  const read = (text: string) => {
+    const data = JSON.parse(text) as Record<string, unknown>;
+    return new Map(
+      Object.entries(data).map(([key, value]) => {
+        if (typeof value !== "string") throw new Error("Expected one line per message in the messages golden");
+        return [key, { value }];
+      }),
+    );
+  };
+  const merged = union("message", read(baseText), read(upstreamText), read(branchText));
+  merged.sort(([a], [b]) => (a < b ? -1 : 1));
+  return `${JSON.stringify(Object.fromEntries(merged.map(([key, { value }]) => [key, value])), null, 2)}\n`;
 }
