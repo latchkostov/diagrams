@@ -155,8 +155,6 @@ export interface Finding {
     target?: number;
     metricKind?: string;
     broker?: string;
-    /** A topic it reads in which one key's messages all go to one partition. */
-    hotTopic?: string;
     startupBacklog?: number;
     rejected?: number;
     verified?: boolean;

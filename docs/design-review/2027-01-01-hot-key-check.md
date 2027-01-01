@@ -1,7 +1,7 @@
 ## The Hot key check
 
-- **No new control.** It's a row in the Checks card and a marker on the topic, like every finding. It can be ignored or turned
-  off; then the topic gets "can't keep up" again.
+- **No new control.** It's a row in the Checks card and a marker on the topic, like every finding. Ignored, the topic
+  stays quiet: "can't keep up" would be the same trouble again. With the check turned off, it gets "can't keep up".
 - **One finding per problem.** The topic would otherwise be listed twice, once for its load and once for its key. Another
   component that can't keep up is still listed.
 - **Facts first, then what can help.** What the topic gets and handles, what it would handle spread evenly, and the one reader

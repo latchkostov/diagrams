@@ -96,6 +96,7 @@ function hotKeyWords(w: Extract<FindingWords, { kind: "hot-partition" }>): Words
   const { name, read } = w;
   const message = [
     loadWords(w),
+    w.heldBack && t("findings.hotKeyHeldBack"),
     t("findings.hotKeyEven", { even: rate(w.even) }),
     read && t("planning.hotRead", { topic: name, gets: rate(read.gets), takes: rate(read.takes) }),
     w.scales && t("findings.hotKeyScales"),

@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import bigShop from "../examples/one-big-shop.json";
 import { kedaLesson, resourceLesson } from "../model/autoscalingLessons";
 import type { DiagramFile, Simulation } from "../model/types";
-import { analyzePlanningCapacity, sourceTraffic } from "../sim/capacityPlanning";
+import * as planning from "../sim/capacityPlanning";
 import { lag, world, type Props, type Reader } from "../test/hotKeyWorld";
 import { presentFinding } from "./presentation";
 import { onlyRules, recheckRules, runChecks } from "./run";
@@ -15,9 +15,11 @@ const ids = (d: DiagramFile, rules?: Parameters<typeof runChecks>[1]) =>
 const found = (d: DiagramFile) => runChecks(d).findings.find((f) => f.rule === "hot-partition");
 /** Show capacity's own numbers, for the diagram's rates. */
 const panel = (d: DiagramFile) =>
-  analyzePlanningCapacity(d, { id: "s", title: "s", traffic: sourceTraffic(d) } as Simulation).nodes;
+  planning.analyzePlanningCapacity(d, { id: "s", title: "s", traffic: planning.sourceTraffic(d) } as Simulation).nodes;
 const sixReaders = (rate: number, topic: Props = { hotKeyShare: 0.4 }) =>
   world({ partitions: 6, ...topic }, [{ props: { ...slow, replicas: 6 } }], rate);
+
+vi.mock("../sim/capacityPlanning", { spy: true });
 
 describe("a topic that only its hot key keeps from keeping up", () => {
   it("is found between what it can take with the key and what it could without, and nowhere else", () => {
@@ -81,6 +83,12 @@ describe("a topic that only its hot key keeps from keeping up", () => {
     // Checking the capacity finding again gives what the whole check gave.
     const again = runChecks(d, { rules: recheckRules("capacity") });
     expect(onlyRules(again, ["capacity"]).findings).toEqual([]);
+  });
+
+  it("stays quiet when a person ignores the finding: can't keep up would be the same trouble", () => {
+    const d = { ...sixReaders(30), checks: { ignore: [{ rule: "hot-partition", target: "topic" }] } };
+    expect(ids(d)).toEqual([]);
+    expect(runChecks(d).ignored.map((f) => f.id)).toEqual(["hot-partition:topic"]);
   });
 
   it("doesn't hide another component that can't keep up", () => {
@@ -147,5 +155,44 @@ describe("where the key isn't why, or nobody can tell", () => {
     d.edges.push({ ...d.edges[1], id: "to-last", from: "next", to: "last" });
     // 30/s is too much for the last two readers with or without that topic's own 1% key.
     expect(ids(d)).toEqual([expect.stringMatching(/^capacity:(next|last)$/), "hot-partition:topic"]);
+  });
+
+  /** Hot topics, each with a service of its own that passes its messages on to the next topic. */
+  const row = (shares: number[]) => {
+    const d = world({ partitions: 6, hotKeyShare: shares[0] }, [{ props: { ...slow, replicas: 6 } }], 30);
+    const [, topic, reader] = d.nodes;
+    const [input, output] = d.edges;
+    d.nodes = [d.nodes[0]];
+    d.edges = [];
+    shares.forEach((hotKeyShare, i) => {
+      d.nodes.push({ ...topic, id: `t${i}`, label: `T${i}`, props: { partitions: 6, hotKeyShare } });
+      d.edges.push({ ...input, id: `in${i}`, from: i ? `r${i - 1}` : "source", to: `t${i}` });
+      d.nodes.push({ ...reader, id: `r${i}`, label: `R${i}` });
+      d.edges.push({ ...output, id: `out${i}`, from: `t${i}`, to: `r${i}` });
+    });
+    return d;
+  };
+
+  it("doesn't promise that a topic falls behind when the one before it holds its messages back", () => {
+    const messages = runChecks(row([0.7, 0.4])).findings.filter((f) => f.rule === "hot-partition");
+    expect(messages.map((f) => [f.target, f.message.includes("That holds if everything before it keeps up.")])).toEqual(
+      [
+        ["t0", false],
+        ["t1", true],
+      ],
+    );
+    const shown = presentFinding(messages[1]);
+    expect(shown.message).toBe(messages[1].message);
+  });
+
+  it("finds all of many, with one more analysis for them together", () => {
+    const d = row(Array<number>(25).fill(0.4));
+    const spy = vi.spyOn(planning, "analyzePlanningCapacity");
+    const all = ids(d);
+    expect(all).toHaveLength(25);
+    expect(all.every((id) => id.startsWith("hot-partition:"))).toBe(true);
+    const hot = spy.mock.calls.filter(([, sim]) => JSON.stringify(sim.setup ?? {}).includes('"hotKeyShare":0'));
+    expect(hot).toHaveLength(1);
+    spy.mockRestore();
   });
 });

@@ -14,12 +14,13 @@ export const hotPartition: CheckRule = {
     "A topic that gets more than it can handle at the diagram's own rates, and wouldn't if its messages were spread evenly over its partitions: " +
     "all messages of one key go to one partition. Uses Show capacity's analysis, with autoscaled readers at their maximum.",
   detect: (ctx) =>
-    hotTopics(ctx).map(({ topic, even, scales }) => {
+    hotTopics(ctx).map(({ topic, even, scales, heldBack }) => {
       const name = ctx.name(topic.id);
       const load = ownLoad(ctx, topic);
       const read = topic.hotRead;
       const message = [
         `${load.text}: its backlog only grows.`,
+        heldBack && "That holds if everything before it keeps up.",
         `With its messages spread evenly over its partitions, it would handle ${formatRate(even)}.`,
         read &&
           `From the busiest partition of ${name} its reader gets ${formatRate(read.gets)}. A free reader can take ${formatRate(read.takes)}.`,
@@ -45,6 +46,7 @@ export const hotPartition: CheckRule = {
           even,
           ...(read ? { read: { gets: read.gets, takes: read.takes, keyFull: read.keyFull } } : {}),
           scales,
+          heldBack,
         },
       };
     }),

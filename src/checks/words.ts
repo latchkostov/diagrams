@@ -76,6 +76,8 @@ export type FindingWords =
       read?: { gets: number; takes: number; keyFull: boolean };
       /** The numbers are with autoscaled readers at their maximum. */
       scales: boolean;
+      /** Something before it can't keep up either. */
+      heldBack: boolean;
     }
   | {
       kind: "single-point";

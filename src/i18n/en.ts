@@ -4082,8 +4082,6 @@ const en = {
     "{scaled, select, true {At {traffic}× traffic in “{simulation}”} other {In “{simulation}”}}, {platform} hits its maximum of {from, number}{metric}.{startup} {verified, select, true {Raise the maximum to {to, number}. A rerun with this change confirmed it.} other {Raising it to {to, number} didn't help in a rerun, so no fix is offered.}}",
   "autoscaling.planPartitions":
     "{scaled, select, true {At {traffic}× traffic in “{simulation}”} other {In “{simulation}”}}, {platform} wants {wanted, number} {unit, select, tasks {tasks} instances {instances} other {replicas}}, but only {from, number} partitions of {broker} can be read. {verified, select, true {Raise the partitions to {to, number}. A rerun with this change confirmed it.} other {Raising them to {to, number} didn't help in a rerun, so no fix is offered.}}",
-  // Messages with the same key all go to one partition of a topic, which one reader reads.
-  "autoscaling.planHotKey": "One key's messages all go to one partition of {topic}.",
   "autoscaling.planQuota":
     "{scaled, select, true {At {traffic}× traffic in “{simulation}”} other {In “{simulation}”}}, {platform} hits its maximum of {from, number}, but an admission quota still refuses {rejected, number} requests with a higher maximum. More capacity can't add allocation.",
   "autoscaling.planMin":
@@ -7734,6 +7732,8 @@ const en = {
   "findings.hotKeyAbout":
     "A topic that gets more than it can handle at the diagram's own rates, and wouldn't if its messages were spread evenly over its partitions: all messages of one key go to one partition. Uses Show capacity's analysis, with autoscaled readers at their maximum.",
   "findings.hotKeyTitle": "{name} can't keep up with its hot key",
+  // After "it gets 30/s and handles 20/s: its backlog only grows." Something before it can't keep up either.
+  "findings.hotKeyHeldBack": "That holds if everything before it keeps up.",
   "findings.hotKeyEven": "With its messages spread evenly over its partitions, it would handle {even}.",
   "findings.hotKeyScales": "These numbers are with the most replicas that autoscaling allows.",
   "findings.hotKeyWhy":

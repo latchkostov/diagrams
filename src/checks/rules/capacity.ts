@@ -43,7 +43,7 @@ export const capacity: CheckRule = {
         : [],
     );
     // A topic that only its hot key keeps from keeping up gets that check's finding instead, and so do its readers
-    // that are over their limit for the same reason.
+    // that are over their limit for the same reason. Also when a person ignores that finding: it's the same trouble.
     const hotTargets = new Set(
       !ctx.ran || ctx.ran.has("hot-partition") ? hotTopics(ctx).flatMap(({ nodes }) => nodes) : [],
     );

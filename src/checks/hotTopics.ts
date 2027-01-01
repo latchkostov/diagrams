@@ -1,4 +1,4 @@
-import type { NodeCapacity } from "../sim/capacity";
+import type { CapacityAnalysis, NodeCapacity } from "../sim/capacity";
 import { analyzePlanningCapacity } from "../sim/capacityPlanning";
 import type { CheckContext } from "./context";
 
@@ -9,12 +9,17 @@ export interface HotTopic {
   even: number;
   /** A reader scales by itself: these numbers are with the most replicas it may have. */
   scales: boolean;
+  /** Something before it can't keep up either, so less than this may arrive. */
+  heldBack: boolean;
   /** The topic, and its readers that are over their limit for the same reason. */
   nodes: string[];
 }
 
-/** Each one takes an analysis of its own. Past this many, the capacity check reports the busiest, as without a key. */
-const MAX_TOPICS = 20;
+/**
+ * Topics whose key decides which service gets how much, as several services read for one group. Each takes an analysis of
+ * its own. Past this many, the capacity check reports the busiest, as without a key.
+ */
+const MAX_SPLITS = 3;
 const cache = new WeakMap<CheckContext, HotTopic[]>();
 
 /**
@@ -35,17 +40,38 @@ export function hotTopics(ctx: CheckContext): HotTopic[] {
     Object.values(now.nodes).flatMap((n) => (n.resourcePlan?.max ? [[n.id, n.resourcePlan.max]] : [])),
   );
   const most = Object.keys(ready).length ? ctx.capacity(ready) : now;
-  for (const { id } of suspects.slice(0, MAX_TOPICS)) {
-    const topic = most.nodes[id];
-    // Threads that other groups use too: these sums don't know how far the reader falls behind.
-    if (!over(topic) || topic.mayLag || !Number.isFinite(topic.utilization)) continue;
-    const sim = ctx.planning();
-    const props = { ...sim.setup?.props, [id]: { ...sim.setup?.props?.[id], hotKeyShare: 0 } };
-    const spread = analyzePlanningCapacity(
+  const sim = ctx.planning();
+  const without = (ids: readonly string[]) => {
+    const props = { ...sim.setup?.props };
+    for (const id of ids) props[id] = { ...props[id], hotKeyShare: 0 };
+    return analyzePlanningCapacity(
       ctx.diagram,
       { ...sim, setup: { ...sim.setup, props } },
       { topology: ctx.topology, readyReplicas: ready },
     );
+  };
+  // Any other key moves no messages to other components, so one analysis without all of those answers for each.
+  const splits = (id: string) => !!ctx.topology.groups.get(id)?.some(({ members }) => members.length > 1);
+  const plain = Object.values(most.nodes).flatMap((n) => (n.hotKey && !splits(n.id) ? [n.id] : []));
+  let together: CapacityAnalysis | undefined;
+  let alone = 0;
+  const behind = (id: string) => [now, most].some(({ nodes }) => nodes[id].utilization >= 1 || nodes[id].mayLag);
+  const heldBack = (id: string) => {
+    const seen = new Set([id]);
+    for (const at of seen)
+      for (const { from, deny } of ctx.incoming(at)) {
+        if (deny || seen.has(from)) continue;
+        if (behind(from)) return true;
+        seen.add(from);
+      }
+    return false;
+  };
+  for (const { id } of suspects) {
+    const topic = most.nodes[id];
+    // Threads that other groups use too: these sums don't know how far the reader falls behind.
+    if (!over(topic) || topic.mayLag || !Number.isFinite(topic.utilization)) continue;
+    if (splits(id) && ++alone > MAX_SPLITS) continue;
+    const spread = splits(id) ? without([...plain, id]) : (together ??= without(plain));
     const even = spread.nodes[id];
     // Messages that come back in a circle change with what its readers take, so the two can't be compared.
     if (!most.converged || !spread.converged || Math.abs(even.offered / topic.offered - 1) > 1e-6) continue;
@@ -55,6 +81,7 @@ export function hotTopics(ctx: CheckContext): HotTopic[] {
       topic,
       even: even.capacity,
       scales: readers.some((to) => ready[to] > now.nodes[to].replicas),
+      heldBack: heldBack(id),
       nodes: [id, ...readers.filter((to) => most.nodes[to].utilization >= 1)],
     });
   }
