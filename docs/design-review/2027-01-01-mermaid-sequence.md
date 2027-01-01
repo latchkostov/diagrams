@@ -8,6 +8,8 @@
 - **A reply isn't a connection**, because a Request already has one. A solid arrow back is drawn as its own call: some
   people write replies like that, but the file doesn't say so. Both are easy to see and delete.
 - **A Request and a Message between the same two stay apart.** They behave differently in Live.
+- **The same as in Mermaid, or said.** Where Mermaid takes a step for a title, a loop or a comment, the message names the
+  line. Each such line was compared with Mermaid's own parsers.
 - **Steps inside one component are left out.** A connection from a component to itself carries nothing in Live.
 - **Boxes aren't boundaries yet.** The message says they were left out. See the backlog.
 

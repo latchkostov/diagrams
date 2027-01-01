@@ -517,14 +517,22 @@ reader for the same pipeline, in a lazy chunk of its own.
   | `loop`, `alt`, `opt`, `par`, `critical`, `break`, `rect`, `box`, notes, activations, `autonumber`, `create`, `destroy`, links | Left out, and named                                         |
   | `title`, `accDescr`                                                                                                           | The diagram's title and description                         |
 
+  A line means what it means in Mermaid: the last `title` counts, `participant A B as C` is one long name, and a label
+  ends at a `#`. Where Mermaid would drop something that looks like a step or a name, the message names that line: a
+  `Title ->> Opt: x`, a `Loop ->> A: x` with an `end`, a line that starts with one `%`, and the text after a `#`
+  ("Issue #42"). Text that Mermaid refuses may still open: `front-xray -x order-api`, `Box ->> Loop` and `A->>+()B` are
+  read as steps, and participant data may lack commas. Checked against Mermaid 11.17.2 and 13.0.0; the cases are in
+  `src/interop/mermaid/fixtures/sequence-lines.json`. Two accidents of its parsers aren't copied: `(A)->>B` and
+  `a-b()->>C` get no bracket in the name.
+
   One line says what was left out. Lines that can't be read are counted, and the first three are named with their line
   numbers; the rest of the file still opens. A file with nothing to draw is refused with the reason. A solid arrow back
   is drawn as a call of its own, because the file says no more than that. A label ends at 60 characters with "…", since
   the layout makes room for all of it.
 
 - **Mermaid in Markdown.** A block fenced with ` ``` `, `~~~` or `:::` opens as the file would, from a paste or a `.md`
-  file. The first one that can be read opens, and a message says how many there are.
-- **Untrusted text.** Labels are plain text without HTML tags, ids are cleaned and never a name every object has, the
+  file, unless the text opens as something else (a draw.io or compose file with such a block in it). The first one that can be read opens, and a message says how many there are.
+- **Untrusted text.** Labels are plain text without HTML tags or hidden control characters, ids are cleaned and never a name every object has, the
   importers' limits hold, and every scan is linear (tested with hostile input of up to 1.5 million characters).
 
 ### Share links and embeds (`src/interop/share.ts`, `src/interop/embed/`)
