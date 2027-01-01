@@ -1,8 +1,7 @@
 // The offline HTML exporter uses generated injection, plain JS/CSS chunks, binary WOFF2 fonts,
-// and partitioned icon JSON. Release assets are refreshed deterministically by pnpm regen;
-// git installations use the committed files and the site/ZIP use a fresh build.
+// and partitioned icon JSON. The committed skill folder is a snapshot `pnpm skill:release` takes (scripts/skill-build.ts);
+// git installations use it, and the site, the ZIP and the tests use a fresh build.
 
-import * as nodeFs from "node:fs";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
@@ -11,7 +10,14 @@ import { catalog } from "../src/stencils/catalog";
 import { FALLBACK_ICON } from "../src/export/inject";
 import { i18n } from "./i18n-plugin";
 
-/** The released files, by path under skills/livediagrams-full/. */
+/** The published skill folder: a snapshot, written only by `pnpm skill:release`. Its source is SKILL_SOURCE. */
+export const SKILL_DIR = "skills/livediagrams-full";
+/** What people write: the skill's prose, scripts and plugin listing. */
+export const SKILL_SOURCE = "src/ai/skill/files";
+/** Source files with regions filled in by scripts/skill-gen.ts (empty in the source). */
+export const REGION_FILES = ["reference/format.md", "reference/simulation.md"];
+
+/** The viewer's files, by path under the skill folder. */
 export const RELEASED = {
   template: "scripts/lib/viewer-template.html",
   icons: "scripts/lib/icons.json",
@@ -151,51 +157,4 @@ export function releasedFiles(root: string, template: string): Record<string, Re
     JSON.stringify(groups.map((icons, i) => put(`icons-${i}.json`, JSON.stringify(icons) + "\n"))) + "\n",
   );
   return files;
-}
-
-/** The file operations a release uses (the test fails one of them). */
-export interface ReleaseFs {
-  readFileSync(file: string): Buffer;
-  writeFileSync(file: string, text: ReleaseFile): void;
-  renameSync(from: string, to: string): void;
-  rmSync(file: string, options: { force: true }): void;
-  existsSync(file: string): boolean;
-}
-
-/** A staged copy beside its target: a dotfile, so a crash never leaves one in the skill folder's listing or zip. */
-const staged = (file: string) => path.join(path.dirname(file), `.${path.basename(file)}.release-tmp`);
-
-/**
- * Publishes a release as one step that can't stop halfway: every refreshed file is written
- * to staged copies first (nothing changes if that fails), then swapped in by rename. If a swap
- * fails, the files already swapped get their old contents back, so a retry sees the same stale files
- * and does the whole refresh again. `files`: path → new text, only the ones that change.
- */
-export function applyRelease(files: Readonly<Record<string, ReleaseFile>>, fs: ReleaseFs = nodeFs): void {
-  const writes = Object.entries(files);
-  const before = new Map(writes.map(([file]) => [file, fs.existsSync(file) ? fs.readFileSync(file) : null]));
-  const cleanUp = () => {
-    for (const [file] of writes) fs.rmSync(staged(file), { force: true });
-  };
-  try {
-    for (const [file, text] of writes) fs.writeFileSync(staged(file), text);
-  } catch (err) {
-    cleanUp();
-    throw err;
-  }
-  const swapped: string[] = [];
-  try {
-    for (const [file] of writes) {
-      fs.renameSync(staged(file), file);
-      swapped.push(file);
-    }
-  } catch (err) {
-    for (const file of swapped) {
-      const old = before.get(file);
-      if (old === null || old === undefined) fs.rmSync(file, { force: true });
-      else fs.writeFileSync(file, old);
-    }
-    cleanUp();
-    throw err;
-  }
 }

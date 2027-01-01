@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildViewerTemplate } from "../../scripts/interactive-viewer";
 import type { DiagramFile } from "../model/types";
 import { validateDiagram } from "../interop/native";
 import {
@@ -20,16 +19,13 @@ import { lockedFileName, lockPayload, MIN_PASSWORD_LENGTH, UnlockError, WRONG_FI
 import { parsePayload, unlockPayload, type LockedFile } from "./viewer/payload";
 
 // Password-protected Interactive HTML (./lock.ts): the file carries the payload encrypted with password links' own
-// crypto, and nothing of the diagram in the clear. The real template (the agent skill's committed copy), so the
+// crypto, and nothing of the diagram in the clear. The real template, built fresh, so the
 // leak check covers everything the file is made of.
 
 // PBKDF2 at 600,000 iterations takes a noticeable fraction of a second per derivation, by design.
 const SLOW = { timeout: 60_000 };
 
-const TEMPLATE = readFileSync(
-  path.join(process.cwd(), "skills/livediagrams-full/scripts/lib/viewer-template.html"),
-  "utf8",
-);
+const TEMPLATE = await buildViewerTemplate(process.cwd());
 const SVGS = { kafka: "<svg><path d='M1 1'/></svg>", "generic-box": "<svg><rect/></svg>" };
 
 const PASSWORD = "quartz meadow tangle 81";

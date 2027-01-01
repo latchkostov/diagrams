@@ -125,63 +125,61 @@ function variants(parts: Part[]): Record<string, unknown>[] {
   return out;
 }
 
+/** One character of a hash: enough to point at a language, not to prove anything (the line's full hash does). */
+const mark = (text: string) => sha256(text).slice(0, 1);
+
 /**
  * Every message of every language, as the runtime looks it up (by English text for plain messages, by position in
- * the sorted English keys otherwise: scripts/i18n-plugin.ts) and renders every branch of it with sample values. Recorded as one hash
- * per language and area (the key's prefix) so a changed message names its language and area, and as counts of the
- * messages that fall back to English.
+ * the sorted English keys otherwise: scripts/i18n-plugin.ts), with every branch of it rendered with sample values.
+ *
+ * One line per message, in key order, so branches that add different messages merge without a conflict: no totals and
+ * no hash over several messages. A line is a hash of the message in every language, then a character per language in
+ * the order of the first line: "-" where it falls back to English, else a mark that changes (15 times in 16) with that
+ * language's text. So a changed line names its message, and nearly always its languages.
  */
 it("every message in every language", async () => {
   const keys = Object.keys(en).sort() as (keyof typeof en)[];
-  const out: Record<string, unknown> = {};
-  const shaped: Record<string, unknown> = {};
-  for (const code of Object.keys(catalogs).sort()) {
-    if (code === "en") continue;
-    const catalog = (await catalogs[code]()).default as Catalog;
-    const areas = new Map<string, string[]>();
-    let fallback = 0,
-      shapedFallback = 0;
-    const shapedAreas = new Map<string, string[]>();
-    for (const [i, key] of keys.entries()) {
-      const parts = parse(en[key]);
-      const english = parts.every((p) => p.type === "text")
-        ? parts.map((p) => (p.type === "text" ? p.value : "")).join("")
-        : undefined;
-      const lookup = english !== undefined && stencilText(key) ? `@${english}` : english;
+  const codes = Object.keys(catalogs)
+    .filter((code) => code !== "en")
+    .sort();
+  const loaded = await Promise.all(codes.map(async (code) => (await catalogs[code]()).default as Catalog));
+  const lines: Record<string, string> = { "(languages)": codes.join(" ") };
+  const shaped: Record<string, { messages: number; fallback: number; lines: string[] }> = Object.fromEntries(
+    codes.map((code) => [code, { messages: 0, fallback: 0, lines: [] }]),
+  );
+  for (const [i, key] of keys.entries()) {
+    const parts = parse(en[key]);
+    const english = parts.every((p) => p.type === "text")
+      ? parts.map((p) => (p.type === "text" ? p.value : "")).join("")
+      : undefined;
+    const lookup = english !== undefined && stencilText(key) ? `@${english}` : english;
+    const values = variants(parts);
+    const texts = loaded.map((catalog) => {
       const entry = catalog[i] ?? (lookup !== undefined ? catalog[lookup] : undefined);
-      const route = key.startsWith("route.");
-      if (entry === undefined) {
-        if (route) shapedFallback++;
-        else fallback++;
+      if (entry === undefined) return undefined;
+      return typeof entry === "string" ? entry : values.map((v) => flat(entry(v))).join("\u0001");
+    });
+    if (key.startsWith("route."))
+      for (const [n, text] of texts.entries()) {
+        const language = shaped[codes[n]];
+        language.messages++;
+        if (text === undefined) language.fallback++;
+        language.lines.push(`${key}\u0000${text ?? "(English)"}`);
       }
-      const text =
-        entry === undefined
-          ? "(English)"
-          : typeof entry === "string"
-            ? entry
-            : variants(parts)
-                .map((values) => flat(entry(values)))
-                .join("");
-      const area = key.slice(0, key.indexOf("."));
-      const group = route ? shapedAreas : areas;
-      const list = group.get(area) ?? [];
-      list.push(`${key}\u0000${text}`);
-      group.set(area, list);
-    }
-    shaped[code] = {
-      messages: keys.filter((key) => key.startsWith("route.")).length,
-      fallback: shapedFallback,
-      areas: Object.fromEntries([...shapedAreas].map(([area, lines]) => [area, sha256(lines.join("\n")).slice(0, 12)])),
-    };
-    out[code] = {
-      messages: keys.filter((key) => !key.startsWith("route.")).length,
-      fallback,
-      areas: Object.fromEntries(
-        [...areas].sort(([a], [b]) => (a < b ? -1 : 1)).map(([a, l]) => [a, sha256(l.join("\n")).slice(0, 12)]),
-      ),
-    };
+    else
+      lines[key] =
+        `${sha256(texts.map((text) => text ?? "\u0002").join("\u0000")).slice(0, 12)} ` +
+        texts.map((text) => (text === undefined ? "-" : mark(text))).join("");
   }
-  // Retain the original catalog cohort; the additive route area is pinned in full alongside it.
-  expectGolden("i18n/catalogs.json", out);
-  expectGolden("i18n/corpus-hand-shaped-lines.json", shaped);
+  expectGolden("i18n/catalogs.json", lines);
+  // The route area keeps the golden it was added with.
+  expectGolden(
+    "i18n/corpus-hand-shaped-lines.json",
+    Object.fromEntries(
+      Object.entries(shaped).map(([code, { messages, fallback, lines: area }]) => [
+        code,
+        { messages, fallback, areas: { route: sha256(area.join("\n")).slice(0, 12) } },
+      ]),
+    ),
+  );
 });

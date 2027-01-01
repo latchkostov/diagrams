@@ -49,9 +49,8 @@ It supplies the existing local scripts for exact layout, validation, offline Int
 The ZIP and the site's `/skill/` payload continue to contain the full skill.
 Existing `livediagrams@livediagrams` installs resolve to the lite channel at the unchanged path.
 
-`pnpm regen` regenerates the shared full assets, refreshes the full viewer and derives the entire
-lite folder from the same knowledge sources. `pnpm skill:release` also refreshes both channels;
-`pnpm skill:check` fails if lite knowledge is stale. Never edit generated lite files by hand.
+`pnpm skill:release` builds both folders from the same sources (`src/ai/skill/files/` and the app), together.
+`pnpm skill:check` says how far they are behind. Never edit either folder by hand.
 Both manifests discover their root skill with `skills: ["./"]`. The lite manifest declares `1.1.0`;
 release tooling does not bump either manifest version.
 
@@ -129,7 +128,7 @@ skill itself changes. `release/skill` is protected against deletion and force-pu
 
 To release:
 
-1. Run `pnpm regen` to update both channels, commit all generated output and merge after CI is green.
+1. Run `pnpm skill:release` on a branch of its own, commit `skills/` and merge after CI is green.
 2. Run `claude plugin validate skills/livediagrams` and `claude plugin validate skills/livediagrams-full` on that commit. Review all output; the directory channel must pass.
 3. Review the generated lite file list, shared knowledge and full export parity. Release generation never bumps a manifest version.
 4. Fast-forward the branch: `git push origin <master commit>:refs/heads/release/skill`.

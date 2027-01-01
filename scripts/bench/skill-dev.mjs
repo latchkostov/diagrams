@@ -4,14 +4,16 @@ import { performance } from "node:perf_hooks";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { URL } from "node:url";
 import console from "node:console";
 import { createServer, runnerImport } from "vite";
 
 const root = path.resolve(import.meta.dirname, "../..");
-const { skillAssetsPlugin } = (await runnerImport(path.join(root, "scripts/skill-assets.ts"), { configFile: false }))
-  .module;
-const { readViewer } = await import("../../skills/livediagrams-full/scripts/lib/viewer.mjs");
-const template = readViewer();
+const { readSkill, skillAssetsPlugin } = (
+  await runnerImport(path.join(root, "scripts/skill-assets.ts"), { configFile: false })
+).module;
+const { readViewer } = await import("../../src/ai/skill/files/scripts/lib/viewer.mjs");
+const template = readViewer(new URL("../../skills/livediagrams-full/scripts/lib/", import.meta.url));
 const skeleton = readFileSync(path.join(root, "skills/livediagrams-full/scripts/lib/viewer-template.html"), "utf8");
 const port = Number(process.env.SKILL_DEV_PORT ?? 6470);
 if (port === 5190 || port === 6000) throw new Error("Choose another skill benchmark port");
@@ -22,7 +24,12 @@ const server = await createServer({
   configFile: false,
   publicDir: false,
   optimizeDeps: { noDiscovery: true, include: [] },
-  plugins: [skillAssetsPlugin(async () => template)],
+  plugins: [
+    skillAssetsPlugin(
+      async () => template,
+      async () => readSkill(),
+    ),
+  ],
   server: { host: "127.0.0.1", port, strictPort: true, watch: null },
 });
 try {

@@ -16,6 +16,15 @@ pnpm parity sim checks # only parity files whose path contains "sim" or "checks"
 A filtered run skips the stale-golden check. The browser tier needs Docker running (see "Browser tier").
 Without it, `pnpm parity:node` still checks everything that doesn't need a browser.
 
+## The messages golden: one line per message (2026-12-31)
+
+`node/i18n/catalogs.json` covers every branch of every message in all 37 languages, as the runtime looks them up. It
+had a message count, a fallback count and a hash per area for each language, so any two PRs with new messages
+conflicted. It now has one line per message, in key order: a hash of the message in every language, then one
+character per language (the first line gives their order): `-` for an English fallback, else a mark of its text. A
+changed line names the message and its languages. The same values went in: 7,576 messages, 1,415 fallbacks.
+The skill's goldens are made from a fresh build, not the committed snapshot; none changed.
+
 ## Engine R2–R4 golden inventory
 
 The complete changed-golden list across R2–R4 is one file:
@@ -559,7 +568,7 @@ latencies.
 - **Built code.** Minified bundles, chunk names, the viewer's script and style, the skill's `app.mjs` and `inject.mjs`
   and the released viewer template: a refactor changes them by design. What they _do_ is pinned (the HTML file is
   opened in a browser, the skill's scripts are run). The skill's generated files are pinned as committed;
-  `src/ai/skill/skill.test.ts` keeps them equal to what `pnpm schemas` generates.
+  they come from a fresh build of the skill (`scripts/skill-build.ts`).
 - **Wall-clock behaviour.** Frame rates, animation, slow motion's playback (its script is pinned, not its pacing in
   real time), video recording. Nothing in the harness reads a clock.
 - **Password-locked HTML.** Its salt and IV are random by design; the unlocked payload is pinned, and

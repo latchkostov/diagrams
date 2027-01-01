@@ -3,8 +3,8 @@
 // upload format for Claude apps and a manual install for any agent. Emitted as separate assets, so the
 // app bundle doesn't grow. In dev, the same paths are served from the folder.
 //
-// The HTML export's viewer template and icons (scripts/skill-viewer.ts) are committed only on release, for Claude
-// Code's marketplace, which installs from git. The site serves them fresh from the current viewer instead, so the
+// The committed folder is a release snapshot for Claude Code's marketplace, which installs from git. The site builds
+// the skill fresh instead (the sources in src/ai/skill/files/, the generated files and the current viewer), so the
 // folder and the zip people download always match the app.
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -13,13 +13,15 @@ import { zipSkill } from "./skill-zip";
 import { zipSkillInWorker } from "./skill-zip-worker";
 export { zipSkill } from "./skill-zip";
 import type { ServerResponse } from "node:http";
-import type { Plugin } from "vite";
-import { isReleased, releasedFiles, type ReleaseFile } from "./skill-viewer";
+import { runnerImport, type Plugin } from "vite";
+import { isReleased, REGION_FILES, releasedFiles, SKILL_DIR, SKILL_SOURCE, type ReleaseFile } from "./skill-viewer";
 
 export const SKILL_NAME = "livediagrams";
 export const SKILL_ZIP = "livediagrams-skill.zip";
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
-const SKILL_ROOT = path.join(REPO_ROOT, "skills", "livediagrams-full");
+/** The committed release snapshot. */
+const SKILL_ROOT = path.join(REPO_ROOT, SKILL_DIR);
+const SOURCE_ROOT = path.join(REPO_ROOT, SKILL_SOURCE);
 
 export interface SkillFile {
   /** Path inside the skill folder, with forward slashes. */
@@ -41,17 +43,37 @@ export function readSkill(dir = SKILL_ROOT): SkillFile[] {
   out.push({ name: "SKILL.md", data: readFileSync(path.join(dir, "SKILL.md")) });
   walk("reference");
   walk("scripts");
-  return out.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return out.sort(byName);
 }
+
+/** The skill but for its viewer: the sources with the generated files over them. */
+async function freshBase(): Promise<SkillFile[]> {
+  // Loaded on demand: it pulls in the app's catalog, schemas and validators, which the config itself doesn't need.
+  const { module } = await runnerImport<typeof import("./skill-gen")>(path.join(REPO_ROOT, "scripts/skill-gen.ts"), {
+    root: REPO_ROOT,
+    configFile: false,
+    logLevel: "error",
+  });
+  return overlay(readSkill(SOURCE_ROOT), await module.generateSkillFiles(REPO_ROOT));
+}
+
+const byName = (a: SkillFile, b: SkillFile) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+
+/** `files` with `generated` added, or in place of a file of the same name. */
+export const overlay = (files: SkillFile[], generated: Readonly<Record<string, ReleaseFile>>): SkillFile[] =>
+  [
+    ...files.filter((f) => !Object.hasOwn(generated, f.name)),
+    ...Object.entries(generated).map(([name, data]) => ({ name, data: Buffer.from(data) })),
+  ].sort(byName);
 
 /** Replace the whole generated asset set; chunk counts can change between releases. */
 export function withFresh(files: SkillFile[], fresh: Readonly<Record<string, ReleaseFile>>): SkillFile[] {
   for (const name of Object.keys(fresh))
     if (!isReleased(name)) throw new Error(`skill-assets: the skill has no ${name} to refresh.`);
-  return [
-    ...files.filter((f) => !isReleased(f.name)),
-    ...Object.entries(fresh).map(([name, data]) => ({ name, data: Buffer.from(data) })),
-  ].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return overlay(
+    files.filter((f) => !isReleased(f.name)),
+    fresh,
+  );
 }
 
 const TYPES: Record<string, string> = {
@@ -65,14 +87,21 @@ const TYPES: Record<string, string> = {
 };
 
 /**
- * `viewerTemplate`: the current Interactive HTML template (the interactive viewer plugin's), served in place of the
- * committed one along with fresh icons. Without it, the committed folder is served as it is.
+ * `viewerTemplate`: the current Interactive HTML template (the interactive viewer plugin's); the skill is then built
+ * fresh around it. Without it, the committed folder is served as it is. `base`: the skill without its viewer.
  */
-export function skillAssetsPlugin(viewerTemplate?: () => Promise<string>): Plugin {
+export function skillAssetsPlugin(
+  viewerTemplate?: () => Promise<string>,
+  base: () => Promise<SkillFile[]> = freshBase,
+): Plugin {
   const current = async () => {
-    const files = readSkill();
-    return viewerTemplate ? withFresh(files, releasedFiles(REPO_ROOT, await viewerTemplate())) : files;
+    if (!viewerTemplate) return readSkill();
+    const [files, template] = await Promise.all([base(), viewerTemplate()]);
+    return withFresh(files, releasedFiles(REPO_ROOT, template));
   };
+  /** Hand-written files, which need no build. */
+  const authored = () =>
+    viewerTemplate ? readSkill(SOURCE_ROOT).filter((f) => !REGION_FILES.includes(f.name)) : readSkill();
   return {
     name: "skill-assets",
     async generateBundle() {
@@ -132,15 +161,14 @@ export function skillAssetsPlugin(viewerTemplate?: () => Promise<string>): Plugi
           return next();
         }
         if (url === `/${SKILL_ZIP}`) return void skillZip().then((body) => send(res, url, body), next);
-        if (url.startsWith("/skill/") && isReleased(url.slice("/skill/".length)))
-          return void viewerFiles().then((files) => {
-            const body = files.find((f) => `/skill/${f.name}` === url)?.data;
-            return body ? send(res, url, body) : next();
-          }, next);
         if (!url.startsWith("/skill/")) return next();
-        const body = (folder ??= readSkill()).find((f) => `/skill/${f.name}` === url)?.data;
-        if (!body) return next();
-        send(res, url, body);
+        const body = (folder ??= authored()).find((f) => `/skill/${f.name}` === url)?.data;
+        if (body) return send(res, url, body);
+        if (!/^\/skill\/(?:reference|scripts)\//.test(url)) return next();
+        return void viewerFiles().then((files) => {
+          const built = files.find((f) => `/skill/${f.name}` === url)?.data;
+          return built ? send(res, url, built) : next();
+        }, next);
       });
     },
   };

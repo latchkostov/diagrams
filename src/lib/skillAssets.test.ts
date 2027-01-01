@@ -7,7 +7,7 @@ import { deflateAsync } from "@gfx/zopfli";
 import { readSkill, skillAssetsPlugin, SKILL_ZIP } from "../../scripts/skill-assets";
 import { zipSkillInWorker } from "../../scripts/skill-zip-worker";
 import { zipSkill } from "../../scripts/skill-assets";
-import { RELEASED } from "../../scripts/skill-viewer";
+import { RELEASED, SKILL_SOURCE } from "../../scripts/skill-viewer";
 
 vi.mock("../../scripts/skill-zip-worker", () => ({ zipSkillInWorker: vi.fn() }));
 vi.mock("@gfx/zopfli", () => ({ deflateAsync: vi.fn() }));
@@ -21,7 +21,8 @@ beforeEach(() => {
 function serving(template = vi.fn(async () => "fresh viewer")) {
   const watcher = new EventEmitter();
   let middleware: Connect.NextHandleFunction;
-  const plugin = skillAssetsPlugin(template);
+  // The committed folder stands in for the generated files: building them is skill.heavy.test.ts's subject.
+  const plugin = skillAssetsPlugin(template, async () => readSkill());
   const configure = plugin.configureServer;
   if (typeof configure !== "function") throw new Error("Missing configureServer");
   configure.call(
@@ -76,7 +77,7 @@ it("serves files while ZIP compression is held and caches ZIPs only until a sour
   const ordinary = request("/skill/SKILL.md");
   await turn();
   expect(viewer.end).toHaveBeenCalledWith(Buffer.from("fresh viewer"));
-  expect(ordinary.end).toHaveBeenCalledWith(readSkill().find((f) => f.name === "SKILL.md")!.data);
+  expect(ordinary.end).toHaveBeenCalledWith(readSkill(SKILL_SOURCE).find((f) => f.name === "SKILL.md")!.data);
   release();
   await turn();
   const bytes = zip.end.mock.calls[0][0] as Buffer;

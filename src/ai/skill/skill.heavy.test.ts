@@ -1,39 +1,34 @@
-import { generateLiteFiles, LITE_DIR } from "../../../scripts/skill-lite";
 import { planningP2Fixture } from "../../lab/planningP2Fixture";
-// The agent skill (skills/livediagrams-full/): its generated files are current, its scripts agree with the app
-// (layout, share-link encoding, what the app will open, the HTML export's injection), its released viewer is
-// self-consistent, and validate.mjs explains what's wrong.
-import { assembleViewer, readViewer, readIcons } from "../../../skills/livediagrams-full/scripts/lib/viewer.mjs";
+// The agent skill, built fresh from its sources (src/ai/skill/files/ and the app) into a folder of its own, as the site
+// and the next release have it: its scripts agree with the app (layout, share-link encoding, what the app will open,
+// the HTML export's injection), its viewer is self-consistent, and validate.mjs explains what's wrong. The committed
+// copy (skills/livediagrams-full/) may be older; it is checked on its own: packaging.test.ts (one whole release) and "the committed" below (it works).
+import { assembleViewer, readViewer, readIcons } from "./files/scripts/lib/viewer.mjs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-  existsSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { constants, deflateRawSync, inflateRawSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { generateSkillFiles, publicExamples, SKILL_DIR, specJson } from "../../../scripts/skill-gen";
+import { publicExamples, specJson } from "../../../scripts/skill-gen";
+import { buildRelease, buildSkill, writeSkill } from "../../../scripts/skill-build";
+import { packageProblems } from "../../../scripts/skill-package";
+import { isGeneratedSkillFile } from "../../../scripts/sync-lib";
 import { readSkill, withFresh, zipSkill } from "../../../scripts/skill-assets";
 import generated from "../../../scripts/generated-files.json";
 import { selfHostSamples } from "../../../scripts/self-host-headers";
 import { hostingTemplates } from "../../../scripts/self-host-templates";
 import {
-  applyRelease,
   FILE_LIMIT,
   iconMap,
-  isReleased,
+  REGION_FILES,
   RELEASED,
   releasedFiles,
+  SKILL_DIR,
+  SKILL_SOURCE,
   type ReleaseFile,
-  type ReleaseFs,
 } from "../../../scripts/skill-viewer";
 import { buildViewer, buildViewerTemplate } from "../../../scripts/interactive-viewer";
 import {
@@ -50,13 +45,20 @@ import { unlockPayloadText } from "../../export/lock";
 import { decodeShare, encodeShare, sharePayloadFromInput } from "../../interop/share";
 import { parseNative } from "../../interop/native";
 import { layoutDiagram } from "./layout";
+import { directoryProblems } from "./directoryLimits";
 
 const root = process.cwd();
-const skill = path.join(root, SKILL_DIR);
 let tmp: string;
-beforeAll(() => {
+/** The fresh skill folder, and its viewer and icons. */
+let skill: string;
+let freshTemplate: string;
+let freshIcons: Record<string, string>;
+beforeAll(async () => {
   tmp = mkdtempSync(path.join(tmpdir(), "livediagrams-skill-"));
-});
+  skill = path.join(tmp, "skill");
+  writeSkill(skill, await buildSkill(root));
+  ({ template: freshTemplate, icons: freshIcons } = viewerOf(skill));
+}, 120_000);
 afterAll(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 const examples = publicExamples(root);
 let n = 0;
@@ -81,10 +83,10 @@ function write(value: unknown): string {
 }
 const read = (file: string) => JSON.parse(readFileSync(file, "utf8"));
 
-/** Complete diagrams shown in the skill's docs (as an agent writes them: without coordinates). */
+/** Complete diagrams shown in the skill's docs (read from the sources, while tests are collected; as an agent writes them: without coordinates). */
 function docExamples(): { name: string; diagram: Record<string, unknown> }[] {
   return ["SKILL.md", "reference/format.md"].flatMap((doc) =>
-    [...readFileSync(path.join(skill, doc), "utf8").matchAll(/```json\n([\s\S]*?)```/g)]
+    [...readFileSync(path.join(root, SKILL_SOURCE, doc), "utf8").matchAll(/```json\n([\s\S]*?)```/g)]
       .map((m) => m[1])
       .filter((text) => /"format": "diagrams\/v[12]"/.test(text))
       .map((text) => ({ name: doc, diagram: JSON.parse(text) })),
@@ -115,37 +117,50 @@ describe("generated skill files", () => {
     const text = specJson(value);
     expect(JSON.parse(text)).toEqual(value);
     expect(text).toBe(JSON.stringify(value) + "\n");
-    const spec = readFileSync(path.join(root, SKILL_DIR, "scripts/lib/spec.json"), "utf8");
+    const spec = readFileSync(path.join(skill, "scripts/lib/spec.json"), "utf8");
     expect(specJson(JSON.parse(spec))).toBe(spec);
   });
 
-  it("are current (run `pnpm regen` after changing the catalog, the format or the layout)", async () => {
-    const files = await generateSkillFiles(root);
+  it("sync regenerates every committed output but the skill, which only a release writes", () => {
     const all = [
-      ...Object.keys(files).map((name) => `${SKILL_DIR}/${name}`),
-      ...readSkill()
-        .filter((f) => isReleased(f.name))
-        .map(({ name }) => `${SKILL_DIR}/${name}`),
       ...Object.keys({ ...selfHostSamples(), ...hostingTemplates() }).map((name) => `deploy/self-host/${name}`),
       "vercel.json",
-      ...Object.keys(generateLiteFiles(root)).map((name) => `${LITE_DIR}/${name}`),
     ];
-    expect([...generated.files, ...generated.regions].sort(), "sync must cover every committed output").toEqual(
-      all.sort(),
-    );
+    expect([...generated.files].sort()).toEqual(all.sort());
     const attributes = readFileSync(path.join(root, ".gitattributes"), "utf8");
-    for (const name of all) expect(attributes, name).toContain(`${name} linguist-generated=true`);
-    expect(Object.keys(files).sort()).toEqual([
-      "reference/format.md",
-      "reference/simulation.md",
+    for (const name of [...all, "skills/**"]) expect(attributes, name).toContain(`${name} linguist-generated=true`);
+  });
+
+  it("fits the plugin directory's limits: at most 512 files of at most 262144 bytes, without long encoded text", () => {
+    expect(directoryProblems(skill)).toEqual([]);
+  });
+
+  it("the sources hold no generated file, and leave every generated region empty for the build", () => {
+    const source = readSkill(path.join(root, SKILL_SOURCE));
+    const built = new Map(readSkill(skill).map((f) => [f.name, f.data.toString("utf8")]));
+    for (const name of [
       "reference/stencils.md",
       "scripts/lib/app.mjs",
       "scripts/lib/inject.mjs",
       "scripts/lib/spec.json",
-    ]);
-    for (const [name, text] of Object.entries(files))
-      expect(readFileSync(path.join(skill, name), "utf8").replace(/\r\n/g, "\n"), name).toBe(text);
-  }, 60_000);
+      "scripts/lib/viewer.json",
+      RELEASED.template,
+      RELEASED.icons,
+    ]) {
+      expect(source.map((f) => f.name)).not.toContain(name);
+      expect(built.has(name), name).toBe(true);
+    }
+    for (const { name, data } of source) {
+      const text = data.toString("utf8");
+      const regions = [...text.matchAll(/<!-- BEGIN GENERATED ([\w-]+) -->\n([\s\S]*?)<!-- END GENERATED \1 -->/g)];
+      expect(regions.length > 0, name).toBe(REGION_FILES.includes(name));
+      for (const [, region, content] of regions) {
+        expect(content, `${name} ${region}: written by the build, not by hand`).toBe("\n");
+        expect(built.get(name), name).toMatch(new RegExp(`BEGIN GENERATED ${region} -->\n\n- `));
+      }
+      if (!regions.length) expect(built.get(name), name).toBe(text);
+    }
+  });
 
   it("SKILL.md has the frontmatter Agent Skills require, and every relative link resolves", () => {
     const text = readFileSync(path.join(skill, "SKILL.md"), "utf8");
@@ -891,10 +906,12 @@ describe("the downloadable skill", () => {
         modules.some((id) => id.endsWith(`/src/export/viewer/${adapter}`)),
         adapter,
       ).toBe(true);
-    expect((await zipSkill(withFresh(readSkill(), releasedFiles(root, html)))).length).toBeLessThan(835_000 - 6_144);
+    expect((await zipSkill(withFresh(readSkill(skill), releasedFiles(root, html)))).length).toBeLessThan(
+      835_000 - 6_144,
+    );
   }, 30_000);
   it("saves at least 6 KiB by excluding unreachable editor CSS, with every skill file retained", async () => {
-    const files = readSkill();
+    const files = readSkill(skill);
     const current = await buildViewerTemplate(root);
     const withEditorCss = await buildViewerTemplate(root, [
       {
@@ -914,7 +931,7 @@ describe("the downloadable skill", () => {
     expect(after.length).toBeLessThan(835_000);
   }, 30_000);
   it("zips the skill folder deterministically, under livediagrams/", async () => {
-    const files = readSkill();
+    const files = readSkill(skill);
     const names = files.map((f) => f.name);
     expect(names).toEqual(
       expect.arrayContaining([
@@ -928,7 +945,7 @@ describe("the downloadable skill", () => {
     const zip = await zipSkill(files);
     // Includes offline latency recorder/readout, markdown rendering and expanded shapes; retain download budget with headroom.
     expect(zip.length).toBeLessThan(835_000);
-    expect((await zipSkill(readSkill())).equals(zip)).toBe(true);
+    expect((await zipSkill(readSkill(skill))).equals(zip)).toBe(true);
     // Read the local file entries back.
     const out = new Map<string, string>();
     let compressedSize = 0;
@@ -964,24 +981,35 @@ describe("the downloadable skill", () => {
   }, 30_000);
 });
 
-/** The released viewer (`pnpm skill:release`, scripts/skill-viewer.ts), as committed. */
-const committedTemplate = readViewer();
-const committedIcons = readIcons();
 const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("base64");
 const csp = (html: string) => /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)?.[1] ?? "";
 /** The contents of every <tag> element without attributes (the executable script, the style). */
 const blocks = (html: string, tag: "script" | "style") =>
   [...html.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "g"))].map((m) => m[1]);
 
-// Not compared with the current app: the committed copy is refreshed only on release (`pnpm skill:check` reports a
-// stale one, nightly). It has to work on its own.
-describe("the committed viewer", () => {
+/** A skill folder's own viewer and icons. */
+function viewerOf(folder: string) {
+  const lib = pathToFileURL(path.join(folder, "scripts/lib") + path.sep);
+  return { template: readViewer(lib), icons: readIcons(lib) };
+}
+
+// The committed one isn't compared with the current app: it is refreshed only on release (`pnpm skill:check` says how
+// far it is behind). It has to work on its own.
+describe.each([
+  ["fresh", () => viewerOf(skill)],
+  ["committed", () => viewerOf(path.join(root, SKILL_DIR))],
+] as const)("the %s viewer", (_which, load) => {
+  let template: string;
+  let icons: Record<string, string>;
+  beforeAll(() => {
+    ({ template, icons } = load());
+  });
   it("allows exactly its one inline script and style by hash, and nothing else", () => {
-    const [script, ...moreScripts] = blocks(committedTemplate, "script");
-    const [style, ...moreStyles] = blocks(committedTemplate, "style");
+    const [script, ...moreScripts] = blocks(template, "script");
+    const [style, ...moreStyles] = blocks(template, "style");
     expect(moreScripts).toEqual([]);
     expect(moreStyles).toEqual([]);
-    const policy = csp(committedTemplate);
+    const policy = csp(template);
     expect(policy).toContain(`script-src 'sha256-${sha256(script)}'`);
     expect(policy).toContain(`style-src 'sha256-${sha256(style)}'`);
     expect(policy).toContain("default-src 'none'");
@@ -990,20 +1018,59 @@ describe("the committed viewer", () => {
   });
 
   it("has the payload placeholder once, and references nothing outside itself", () => {
-    expect(committedTemplate.split(PAYLOAD_BLOCK)).toHaveLength(2);
-    expect(committedTemplate).not.toMatch(/<script[^>]+\bsrc=/);
-    expect(committedTemplate).not.toMatch(/<link\b(?![^>]*href="data:)/);
-    const urls = [...committedTemplate.matchAll(/url\(\s*["']?([^"')\s]{0,40})/g)].map((m) => m[1]);
+    expect(template.split(PAYLOAD_BLOCK)).toHaveLength(2);
+    expect(template).not.toMatch(/<script[^>]+\bsrc=/);
+    expect(template).not.toMatch(/<link\b(?![^>]*href="data:)/);
+    const urls = [...template.matchAll(/url\(\s*["']?([^"')\s]{0,40})/g)].map((m) => m[1]);
     expect(urls.filter((u) => !/^(data:|#|$)/.test(u))).toEqual([]);
-    expect(committedTemplate).not.toMatch(/particleWorker|assets\/[\w.-]+\.(svg|js|css|woff2)/);
+    expect(template).not.toMatch(/particleWorker|assets\/[\w.-]+\.(svg|js|css|woff2)/);
   });
 
   it("has an icon for every stencil it names, and the fallback", () => {
-    const named = new Set(Object.values(templateStencilIcons(committedTemplate)));
+    const named = new Set(Object.values(templateStencilIcons(template)));
     expect(named.size).toBeGreaterThan(100);
-    expect(Object.keys(committedIcons)).toContain(FALLBACK_ICON);
-    expect([...named].filter((icon) => !Object.hasOwn(committedIcons, icon))).toEqual([]);
-    for (const [name, svg] of Object.entries(committedIcons)) expect(svg, name).toMatch(/^<svg[\s>]/);
+    expect(Object.keys(icons)).toContain(FALLBACK_ICON);
+    expect([...named].filter((icon) => !Object.hasOwn(icons, icon))).toEqual([]);
+    for (const [name, svg] of Object.entries(icons)) expect(svg, name).toMatch(/^<svg[\s>]/);
+  });
+});
+
+describe("the next release", () => {
+  it("installs, and sync knows every file in it as generated or by its source, never both", async () => {
+    const files = await buildRelease(root);
+    expect(packageProblems(files)).toEqual([]);
+    for (const file of Object.keys(files)) {
+      const source = path.join(root, SKILL_SOURCE, path.relative(SKILL_DIR, file));
+      expect(isGeneratedSkillFile(file), file).toBe(!(file.startsWith(SKILL_DIR) && existsSync(source)));
+    }
+  }, 120_000);
+});
+
+describe("the committed skill", () => {
+  it("checks, lays out, links and exports a diagram with its own scripts", () => {
+    const file = write({
+      format: "diagrams/v1",
+      title: "Released copy",
+      nodes: [
+        { id: "api", stencil: "service.node", label: "API" },
+        { id: "db", stencil: "postgres", label: "Orders" },
+      ],
+      edges: [{ id: "e1", from: "api", to: "db", kind: "sync" }],
+    });
+    const committed = (script: string, ...args: string[]) => {
+      const r = spawnSync(process.execPath, [path.join(root, SKILL_DIR, "scripts", script), ...args], {
+        encoding: "utf8",
+      });
+      expect(r.status, `${script}: ${r.stderr}${r.stdout}`).toBe(0);
+      return r.stdout;
+    };
+    committed("layout.mjs", file);
+    expect(committed("validate.mjs", file)).toMatch(/^VALID /);
+    expect(committed("share-link.mjs", file)).toContain("#d=");
+    const target = path.join(tmp, "committed.html");
+    committed("export-html.mjs", file, "--out", target);
+    expect(readFileSync(target, "utf8")).toContain("Released copy");
+    rmSync(target);
   });
 });
 
@@ -1049,13 +1116,13 @@ describe("export-html.mjs", () => {
     expect(exported.diagram).toEqual(diagram);
   });
 
-  it("makes the file src/export/inject.ts makes from the committed viewer, for every option", () => {
+  it("makes the file src/export/inject.ts makes from the skill's viewer, for every option", () => {
     // inject.mjs (byte-identical to a fresh build of inject.ts, above) behaves as inject.ts does.
     const diagram = read(kafka);
     const expected = (input: Partial<ExportInput>) =>
-      exportHtml(committedTemplate, {
+      exportHtml(freshTemplate, {
         diagram,
-        iconSvgs: committedIcons,
+        iconSvgs: freshIcons,
         theme: "light",
         exportedOn: "2026-10-12",
         ...input,
@@ -1082,8 +1149,8 @@ describe("export-html.mjs", () => {
       expect(note).toMatch(/^Private: .*no network requests.*only people who have the file can open it/);
       expect(html === expected(input), args.join(" ") || "defaults").toBe(true);
       // The payload is a data block: the policy still matches the untouched script and style.
-      expect(csp(html)).toBe(csp(committedTemplate));
-      expect(blocks(html, "script")).toEqual(blocks(committedTemplate, "script"));
+      expect(csp(html)).toBe(csp(freshTemplate));
+      expect(blocks(html, "script")).toEqual(blocks(freshTemplate, "script"));
     }
   });
 
@@ -1175,17 +1242,17 @@ describe("export-html.mjs", () => {
     for (const text of [diagram.title, "Confidential", ...diagram.nodes.map((n: { label: string }) => n.label)])
       expect(html.includes(text), text).toBe(false);
     // The policy and script are the template's; the block is the token and the theme.
-    expect(csp(html)).toBe(csp(committedTemplate));
-    expect(blocks(html, "script").slice(-1)).toEqual(blocks(committedTemplate, "script").slice(-1));
+    expect(csp(html)).toBe(csp(freshTemplate));
+    expect(blocks(html, "script").slice(-1)).toEqual(blocks(freshTemplate, "script").slice(-1));
     const block = /<script type="application\/json" id="diagram">([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
     const locked = JSON.parse(block) as { version: number; encrypted: string; theme: string };
     expect(Object.keys(locked).sort()).toEqual(["encrypted", "theme", "version"]);
     // The app's own decryption opens it into the payload the app would have made.
     const text = await unlockPayloadText(locked.encrypted, password, 50_000_000);
     expect(JSON.parse(text)).toEqual(
-      buildPayload(committedTemplate, {
+      buildPayload(freshTemplate, {
         diagram,
-        iconSvgs: committedIcons,
+        iconSvgs: freshIcons,
         theme: "light",
         banner: "Confidential: internal use only",
         startSimulation: "black-friday",
@@ -1281,57 +1348,7 @@ describe("releasing the viewer", () => {
     expect(manifest.plugins[0]).not.toHaveProperty("version");
     const plugin = read(path.join(skill, ".claude-plugin", "plugin.json"));
     expect(plugin).toHaveProperty("version", "1.0.0");
-    expect(readSkill().every((f) => f.name === "SKILL.md" || /^(reference|scripts)\//.test(f.name))).toBe(true);
-  });
-
-  it("a release that fails partway changes nothing, so a retry refreshes both assets", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "livediagrams-release-"));
-    try {
-      const asset = path.join(dir, "viewer-template.html");
-      const icons = path.join(dir, "icons.json");
-      writeFileSync(asset, "old template");
-      writeFileSync(icons, "old icons");
-      const files = { [asset]: "new template…", [icons]: "new icons" };
-      const state = () => [asset, icons].map((f) => readFileSync(f, "utf8"));
-      const listing = () => readdirSync(dir).sort();
-      const before = state();
-
-      // The second asset's swap fails: the assets already swapped get their old contents back.
-      let failIcons = true;
-      const fs: ReleaseFs = {
-        readFileSync: (f) => readFileSync(f),
-        writeFileSync: (f, t) => {
-          writeFileSync(f, t);
-        },
-        renameSync: (from, to) => {
-          if (failIcons && to === icons) throw new Error("disk full");
-          renameSync(from, to);
-        },
-        rmSync: (f, o) => rmSync(f, o),
-        existsSync: (f) => existsSync(f),
-      };
-      expect(() => applyRelease(files, fs)).toThrow(/disk full/);
-      expect(state()).toEqual(before);
-      expect(listing()).toEqual(["icons.json", "viewer-template.html"]);
-      // Staging fails: nothing is swapped at all.
-      failIcons = false;
-      const readOnly: ReleaseFs = {
-        ...fs,
-        writeFileSync: () => {
-          throw new Error("read-only");
-        },
-      };
-      expect(() => applyRelease(files, readOnly)).toThrow(/read-only/);
-      expect(state()).toEqual(before);
-
-      // The retry sees the same stale files, and completes.
-      applyRelease(files, fs);
-      expect(state()).toEqual(["new template…", "new icons"]);
-      expect(readFileSync(asset).subarray(0, 3).toString("hex")).not.toBe("efbbbf");
-      expect(listing()).toEqual(["icons.json", "viewer-template.html"]);
-    } finally {
-      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    }
+    expect(readSkill(skill).every((f) => f.name === "SKILL.md" || /^(reference|scripts)\//.test(f.name))).toBe(true);
   });
 
   it("replaces the entire viewer asset set as chunks shrink and grow, preserving unrelated skill files", () => {
@@ -1372,8 +1389,8 @@ describe("releasing the viewer", () => {
     }
   });
 
-  it("the site serves a fresh template and icons in place of the committed ones", () => {
-    const files = readSkill();
+  it("a fresh template and icons replace the ones in a folder", () => {
+    const files = readSkill(skill);
     const fresh = releasedFiles(root, "<!doctype html><title>fresh</title>\n");
     const served = withFresh(files, fresh);
     expect(assembleViewer((name) => served.find((f) => f.name === `scripts/lib/${name}`)!.data)).toBe(

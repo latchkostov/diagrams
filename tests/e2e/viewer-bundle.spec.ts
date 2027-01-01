@@ -1,4 +1,5 @@
-import { readViewer } from "../../skills/livediagrams-full/scripts/lib/viewer.mjs";
+import { SKILL_FOLDER } from "./skill-folder";
+import { readViewer } from "../../src/ai/skill/files/scripts/lib/viewer.mjs";
 import { openLiveNodeDetails } from "./fixtures";
 import { holdResizeObservers } from "../parity/browser/holdReadiness";
 import type { Locator, Page } from "@playwright/test";
@@ -20,7 +21,7 @@ import { CATCH_UP_MS, FRAME_STEP_MS } from "../../src/live/frameClock";
 import { exportHtml } from "../../src/export/inject";
 import { cacheFixture } from "../../src/lab/cacheFixture";
 
-for (const viewer of ["bundle", "skill", "Interactive HTML"] as const) {
+for (const viewer of ["bundle", "Interactive HTML"] as const) {
   test(`${viewer}: a fresh viewer loads the cache runtime before playback`, async ({ page }) => {
     const diagram = cacheFixture();
     const errors: string[] = [];
@@ -32,12 +33,8 @@ for (const viewer of ["bundle", "skill", "Interactive HTML"] as const) {
       await page.evaluate((d) => window.liveDiagramsViewer.load(d), diagram);
     } else {
       const template = readViewer(
-        new URL(
-          viewer === "skill"
-            ? "../../skills/livediagrams-full/scripts/lib/"
-            : `../../${E2E_PROFILES.e2e.outDir}/skill/scripts/lib/`,
-          import.meta.url,
-        ),
+        // The template the app and this build's skill share (skill-html.spec.ts compares them).
+        pathToFileURL(join(SKILL_FOLDER, "scripts/lib/")),
       );
       const file = test.info().outputPath("cache.html");
       writeFileSync(
@@ -80,7 +77,7 @@ async function advanceSetupClock(page: Page, duration: number) {
 
 // Keep this independent of editor controls: the built viewers must retain the playback runtime
 // even when their routing/autoscaling authoring modules are swapped out.
-for (const viewer of ["bundle", "skill", "Interactive HTML"] as const) {
+for (const viewer of ["bundle", "Interactive HTML"] as const) {
   test(`${viewer}: busy-thread autoscaling, readouts and a recorded replay`, async ({ page }) => {
     const diagram = autoscalingFixture();
     diagram.planning = { revision: "p3-w1" };
@@ -118,12 +115,8 @@ for (const viewer of ["bundle", "skill", "Interactive HTML"] as const) {
       await page.evaluate((d) => window.liveDiagramsViewer.load(d), diagram);
     } else {
       const template = readViewer(
-        new URL(
-          viewer === "skill"
-            ? "../../skills/livediagrams-full/scripts/lib/"
-            : `../../${E2E_PROFILES.e2e.outDir}/skill/scripts/lib/`,
-          import.meta.url,
-        ),
+        // The template the app and this build's skill share (skill-html.spec.ts compares them).
+        pathToFileURL(join(SKILL_FOLDER, "scripts/lib/")),
       );
       const file = test.info().outputPath("autoscaling.html");
       writeFileSync(

@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { catalog } from "../src/stencils/catalog";
-import { SKILL_DIR, fillRegions } from "./skill-gen";
+import { fillRegions } from "./skill-gen";
+import { SKILL_SOURCE } from "./skill-viewer";
 
 export const LITE_DIR = "skills/livediagrams";
 export const LITE_DESCRIPTION =
@@ -52,7 +53,7 @@ function liteStencils(): string {
 }
 
 export function generateLiteFiles(root: string): Record<string, string> {
-  const read = (name: string) => readFileSync(path.join(root, SKILL_DIR, name), "utf8").replace(/\r\n/g, "\n");
+  const read = (name: string) => readFileSync(path.join(root, SKILL_SOURCE, name), "utf8").replace(/\r\n/g, "\n");
   const full = read("SKILL.md");
   // Show the worked example alongside the exact stencil names in the public README.
   const sharedPlan = liteRegion(full, "plan");

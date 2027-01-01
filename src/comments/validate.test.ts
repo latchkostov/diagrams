@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { buildSkill, writeSkill } from "../../scripts/skill-build";
 import { serializeNative } from "../interop/native";
 import { commentsFixture } from "../lab/commentsFixture";
 import type { CommentThread } from "../model/types";
@@ -33,19 +34,19 @@ const cases: Record<string, () => CommentThread[]> = {
   },
 };
 
-it("what the editor writes passes validate.mjs", () => {
+it("what the editor writes passes validate.mjs", async () => {
   const dir = mkdtempSync(join(tmpdir(), "comments-"));
   try {
+    // The current validator, not the released copy; it needs no viewer.
+    const skill = writeSkill(join(dir, "skill"), await buildSkill(process.cwd(), "<title>no viewer</title>"));
     const files = Object.entries(cases).map(([name, comments]) => {
       const file = join(dir, `${name.replace(/\W+/g, "-")}.diagram.json`);
       writeFileSync(file, serializeNative({ ...commentsFixture(), comments: comments() }));
       return file;
     });
-    const { stdout, status } = spawnSync(
-      process.execPath,
-      ["skills/livediagrams-full/scripts/validate.mjs", ...files],
-      { encoding: "utf8" },
-    );
+    const { stdout, status } = spawnSync(process.execPath, [join(skill, "scripts/validate.mjs"), ...files], {
+      encoding: "utf8",
+    });
     expect(stdout.split("\n").filter((l) => l.startsWith("VALID"))).toHaveLength(files.length);
     expect(stdout).not.toMatch(/INVALID|warning:|error:/);
     expect(status).toBe(0);

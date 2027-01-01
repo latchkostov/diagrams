@@ -18,7 +18,9 @@ owner's working reference and stay on this machine.
 
 ## Commands
 
-- Default per branch: `pnpm gate quick [spec...] --max-wait 1`, targeted specs, then push; PR CI is the full gate.
+- Before a push, check only what your change touches: types, lint and format of changed files, related unit files by
+  name, parity for changed outputs, size limits. Skip the full `pnpm gate quick` (a shared config file makes it run
+  nearly everything); PR CI runs the rest.
   For timing-sensitive UI, also run affected specs and neighbours under load (`--linux --repeat 5 --workers N`).
   `pnpm gate full [--linux] --max-wait 1` remains optional for flake hunts, red CI, or extra pre-push confidence;
   it requires a clean commit. Do not queue full gates by default. See `docs/QUALITY.md`.
@@ -44,9 +46,10 @@ check the chrome budget and prefer context menus and the inspector. Every featur
 - The production build runs under a strict Content-Security-Policy (`scripts/security-headers.ts`, which generates
   `vercel.json` and is served by `vite preview`): no inline scripts or `eval`, and a new outside endpoint goes in
   its connect-src. `tests/e2e/csp.spec.ts` fails on any violation.
-- New previews and test fixtures go in the Lab (`src/lab/presets.tsx`, `?view=lab`).
-- The agent skill (`skills/livediagrams-full/`) is partly generated: run `pnpm regen` after changing its sources.
-  The site's `/skill/` and zip are built fresh; `pnpm skill:check` reports viewer staleness.
+- New previews and test fixtures go in the Lab (`?view=lab`): a new file in `src/lab/presets/`, which finds it by itself.
+- The agent skill's sources are `src/ai/skill/files/` and the app. Never edit or commit `skills/` in a feature PR: it is
+  a release snapshot that only the coordinator refreshes (`pnpm skill:release`). Tests use a fresh build;
+  `pnpm skill:check` says how far the snapshot is behind.
 
 ## Parallel changes
 
@@ -55,8 +58,10 @@ check the chrome budget and prefer context menus and the inspector. Every featur
   shared indexes or frozen histories. `pnpm notes [release|design|backlog]` prints a combined view.
 - Put independent follow-ups in `docs/backlog/YYYY-MM-DD-short-slug.md`; edit/remove that entry when resolved.
   Keep UX principles as shared behavior contracts, not a log of each PR.
-- Run `pnpm regen` for all generated artifacts (no parity updates or translation stamping). Plugin updates
-  track commits: do not add/bump a version. `pnpm skill:release` refreshes assets without editing a manifest.
-- Use `pnpm sync` to fetch/rebase onto origin/master and regenerate safe conflicts. For real conflicts, resolve
-  and stage them, then `pnpm sync --continue`; abort with `git rebase --abort`. It never resolves parity goldens.
-  Review intended output changes with `pnpm parity:update`. Details: [parallel work](docs/PARALLEL-WORK.md).
+- Don't edit `docs/ROADMAP.md` in a feature PR; say in its description what it finishes. The coordinator updates it.
+- Add English messages beside their area's keys in `src/i18n/en.ts`, never at the end of the file.
+- Run `pnpm regen` for the other generated artifacts (no parity updates or translation stamping). Plugin
+  versions are fixed: do not add, bump or remove one.
+- Use `pnpm sync` to fetch/rebase onto origin/master and settle safe conflicts; it signs only if git is set up to.
+  For real conflicts, resolve and stage them, then `pnpm sync --continue`; abort with `git rebase --abort`. It never
+  records parity goldens. Review intended output changes with `pnpm parity:update`. Details: [parallel work](docs/PARALLEL-WORK.md).
