@@ -589,13 +589,14 @@ const refusals = (e: SimEngine) =>
     const at = (node: string, ...kinds: string[]) => steps.filter((s) => s.node === node && kinds.includes(s.kind));
     return {
       done: at("page", "done").length > 0,
+      replyAt: at("reviews", "done").length ? at("reviews", "send").at(-1)?.until : undefined,
       refused: at("reviews", "reject").length + at("page", "end").filter((s) => s.reason === "breaker open").length,
       answered: at("page", "fallback").length,
     };
   });
 
 it("the refused part of a cohort is answered once, by a caller that runs, and only if it completes the rest", () => {
-  const seen = { resumed: 0, failed: 0, shedCompletedDown: 0, probedCompletedDown: 0 };
+  const seen = { resumed: 0, failed: 0, shedReplied: 0, probedReplied: 0 };
   fc.assert(
     fc.property(
       fc.constantFrom(2, 4, 10, 50),
@@ -629,8 +630,9 @@ it("the refused part of a cohort is answered once, by a caller that runs, and on
         e.setNodeStatus("reviews", "up");
         const before = read().edges.call.calls!;
         e.step(ticks * 10);
-        expect(read().edges.call.calls!.fallback).toBe(before.fallback);
-        const held = refusals(e).some((v) => v.refused > v.answered);
+        const paused = read();
+        expect(paused.edges.call.calls!.fallback).toBe(before.fallback);
+        const held = refusals(e).filter((v) => v.refused > v.answered);
         e.setNodeStatus("page", resumes ? "up" : "down");
         for (let i = 0; i < 100 && e.metrics().inSystem; i++) e.step(1000);
         const s = read();
@@ -648,11 +650,17 @@ it("the refused part of a cohort is answered once, by a caller that runs, and on
           expect(degraded).toBeCloseTo(fallback, 6);
         }
         if (resumes) expect(unanswered).toBe(0);
-        if (!held) return;
+        else {
+          expect(s.nodes.page.processed).toBe(paused.nodes.page.processed);
+          expect(fallback).toBe(before.fallback);
+        }
+        if (!held.length) return;
         if (resumes) seen.resumed++;
-        else if (!visited.some((v) => v.done && v.refused)) seen.failed++;
-        else if (probes) seen.probedCompletedDown++;
-        else seen.shedCompletedDown++;
+        else if (blocking && held.some((v) => v.replyAt !== undefined && v.replyAt <= paused.time)) {
+          // Even a successful reply during the pause cannot complete the visit after shutdown.
+          if (probes) seen.probedReplied++;
+          else seen.shedReplied++;
+        } else seen.failed++;
       },
     ),
     { numRuns: propertyRuns(1500) },

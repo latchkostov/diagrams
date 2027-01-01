@@ -1976,7 +1976,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       return;
     }
     if (node.status === "paused") return;
-    let ok = a.outcome!.ok;
+    // A reply received during a pause settles the downstream call. The caller still has to
+    // resume to finish its own work, even when the call held a thread.
+    const interrupted = a.outcome!.ok && node.status === "down";
+    let ok = a.outcome!.ok && !interrupted;
     if (call.aside)
       for (const id of [...call.aside.keys()]) settleAside(call, faultEdges.get(id)!, false, settledCause(a));
     if (work.cacheOwner && work.cache)
@@ -2063,9 +2066,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       }
       return;
     }
-    if (node.role === "processor" && (call.replies ?? 0) > 0) {
-      // The join is settled, but its continuation has never run. Termination is
-      // a failed work attempt; it must not rewrite that settled join. Its cause is what ended it.
+    if (interrupted || (node.role === "processor" && (call.replies ?? 0) > 0)) {
+      // Termination fails the unfinished work without rewriting the settled join.
       work.attempt = undefined;
       commitAttempt(attempt(node, work), ended(node));
       ok = false;
@@ -2079,7 +2081,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       retireThread(node, work, releaseNow || node.status === "down", timedOut ? 0 : undefined);
       retireRequest(work, releaseNow);
     }
-    if (work.cacheFlight) finishCacheFlight(node, work, settledCause(a));
+    if (work.cacheFlight) finishCacheFlight(node, work, settledCause(work.attempt!));
     else if (ok) complete(node, work);
     else fail(node, work, retry);
     // Logical acknowledgement releases the broker's delivery slot now. Its

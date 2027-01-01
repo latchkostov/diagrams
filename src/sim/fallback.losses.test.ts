@@ -320,6 +320,56 @@ describe("a fetch several readers share is lost unless every reader was answered
 });
 
 describe("a paused caller", () => {
+  it.each([1, 10])("a blocking reply needs a live caller to complete, scale %i", (scale) => {
+    const d = fallbackFixture({ wait: "blocking", poolConnections: 30, deadlineMs: 500 });
+    delete callerOf(d, "call").fallback;
+    props(d, "reviews").latencyMs = 300;
+    const e = start(d, scale);
+    e.inject("source", 3);
+    e.step(100);
+    e.setNodeStatus("page", "paused");
+    e.step(600);
+    expect(read(e).nodes.reviews.processed).toBe(3 * scale);
+    expect(read(e).nodes.page.processed).toBe(0);
+    const cp = e.checkpoint();
+    const finish = (status: "up" | "down") => {
+      e.setNodeStatus("page", status);
+      e.step(1000);
+      const s = read(e);
+      const processed = status === "up" ? 3 * scale : 0;
+      const failed = 3 * scale - processed;
+      expect(s.nodes.page).toMatchObject({ processed, failed });
+      expect(s.nodes.source).toMatchObject({ processed, failed });
+      expect(call(e)).toMatchObject({ failed: 0, timedOut: 0, held: 0, inFlight: 0 });
+      expect(e.threadUsage("page")!.waiting).toBe(0);
+      expect(s.inSystem).toBe(0);
+      return s;
+    };
+    const down = finish("down");
+    e.restore(cp);
+    finish("up");
+    e.restore(cp);
+    expect(finish("down")).toEqual(down);
+  });
+
+  it("a paused cache that goes down cannot fill or answer its parked readers", () => {
+    const d = cacheFixture();
+    (props(d, "cache").cache as CacheTable).default = { ttlMs: 1000, keys: 1, coalesce: true };
+    props(d, "origin").latencyMs = 300;
+    const e = start(d);
+    e.inject("source", 3);
+    e.step(100);
+    e.setNodeStatus("cache", "paused");
+    e.step(500);
+    expect(read(e).nodes.origin.processed).toBe(1);
+    e.setNodeStatus("cache", "down");
+    e.step(1000);
+    const s = read(e);
+    expect(s.nodes.cache.cache!.fills).toBe(0);
+    expect(s.nodes.source).toMatchObject({ processed: 0, failed: 3 });
+    expect(s.inSystem).toBe(0);
+  });
+
   it("answers nothing until it resumes, and never once it goes down", () => {
     for (const status of ["up", "down"] as const) {
       const e = start(fallbackFixture({ wait: "blocking", fallback: { latencyMs: 300 } }));
@@ -560,9 +610,7 @@ describe("a refused part is answered only by a caller that is there to answer", 
       }
     }
   });
-  // Pausing keeps a reply that arrives meanwhile, and a blocking caller that then goes down still completes on it
-  // (docs/backlog/2026-12-24-paused-caller-reply.md). Its refused part goes with the rest of its cohort.
-  it("a paused caller whose kept part replied completes its refused part with it, even going down", () => {
+  it("going down after the kept part replied leaves the refused part unanswered too", () => {
     const shed = fallbackFixture({ wait: "blocking" });
     Object.assign(props(shed, "reviews"), { concurrency: 1, latencyMs: 100, queue: { limit: 4 } });
     shed.edges[1].props!.networkDelayMs = 50;
@@ -574,11 +622,12 @@ describe("a refused part is answered only by a caller that is there to answer", 
     expect(call(e)).toMatchObject({ failed: 6, fallback: 0 });
     e.setNodeStatus("page", "down");
     e.step(2000);
-    expect(read(e).nodes.page).toMatchObject({ processed: 20, failed: 0, degraded: 6 });
-    expect(call(e)).toMatchObject({ failed: 6, fallback: 6 });
-    expect(call(e).unanswered ?? 0).toBe(0);
+    expect(read(e).nodes.page).toMatchObject({ processed: 0, failed: 20 });
+    expect(read(e).nodes.page.degraded ?? 0).toBe(0);
+    expect(call(e)).toMatchObject({ failed: 6, fallback: 0, unanswered: 6 });
+    expect(read(e).inSystem).toBe(0);
   });
-  it("and so does one whose retry a half-open breaker narrowed", () => {
+  it("going down also leaves the part refused by a half-open breaker unanswered", () => {
     for (const wait of ["blocking", "non-blocking"] as const) {
       const d = fallbackFixture({
         wait,
@@ -595,12 +644,11 @@ describe("a refused part is answered only by a caller that is there to answer", 
       expect(call(e)).toMatchObject({ failed: 95, fallback: 0 });
       e.setNodeStatus("page", "down");
       e.step(2000);
-      // A non-blocking caller still had its own work to do after the reply, so it fails, and answers nothing.
-      const done = wait === "blocking";
-      expect(read(e).nodes.page).toMatchObject({ processed: done ? 50 : 0, failed: done ? 0 : 50 });
-      expect(read(e).nodes.page.degraded ?? 0).toBeCloseTo(done ? 45 : 0, 6);
-      expect(call(e).fallback).toBeCloseTo(done ? 45 : 0, 6);
-      expect(call(e).unanswered ?? 0).toBeCloseTo(done ? 0 : 45, 6);
+      expect(read(e).nodes.page).toMatchObject({ processed: 0, failed: 50 });
+      expect(read(e).nodes.page.degraded ?? 0).toBe(0);
+      expect(call(e).fallback).toBe(0);
+      expect(call(e).unanswered).toBeCloseTo(45, 6);
+      expect(read(e).inSystem).toBe(0);
     }
   });
   it("a background refresh has no reader, so nobody answers its refused part", () => {

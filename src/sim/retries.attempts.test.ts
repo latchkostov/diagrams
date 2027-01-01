@@ -91,10 +91,15 @@ it.each([
   },
 );
 
-it.each([1, 10])("paused successful join followed by outage retries upstream (scale %s)", (scale) => {
+it.each([
+  { scale: 1, wait: "blocking" },
+  { scale: 10, wait: "blocking" },
+  { scale: 1, wait: "non-blocking" },
+  { scale: 10, wait: "non-blocking" },
+])("paused successful join followed by outage retries upstream ($wait, scale $scale)", ({ scale, wait }) => {
   const d = continuationChain({ ...transientOnly, backoffMs: 500 });
   d.nodes[1].props = { replicas: 1, concurrency: 4, latencyMs: 10, jitter: 0 };
-  d.edges[1].props!.caller = { wait: "non-blocking", replyMs: 1000 };
+  d.edges[1].props!.caller = { wait, replyMs: 1000 };
   const outcomes = new Map<number, { ok: boolean; cause?: string }>();
   const e = engine(scale, outcomes);
   e.load(d);
@@ -102,7 +107,7 @@ it.each([1, 10])("paused successful join followed by outage retries upstream (sc
   e.step(30);
   e.setNodeStatus("caller", "paused");
   e.step(300);
-  // The join succeeded while paused; the continuation has not run.
+  // The downstream call succeeded while paused. The caller has not answered yet.
   expect([...outcomes.values()].map((o) => o.ok)).toEqual([true]);
   e.setNodeStatus("caller", "down");
   e.step(100);

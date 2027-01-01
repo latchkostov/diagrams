@@ -498,7 +498,9 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
   while it's down: the brokers stop delivering to it and keep its messages, so the callout and its badge say they
   **wait** ("Messages wait in orders until it's back", "Down · 2/s waiting in orders"); "fail" is for nodes requests
   are pushed to. The `capacity` check calls a node saved down **down**, not one that can't keep up.
-- `paused` nodes accept and hold messages (backlog grows) but don't process or pull.
+- `paused` nodes accept and hold messages (backlog grows) but don't process or pull. A reply can
+  settle a downstream call during the pause. The caller must resume before it can finish the request.
+  If it goes down first, its unfinished work fails even when every dependency answered successfully.
 
 ## Traffic & injection
 
