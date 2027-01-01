@@ -3,6 +3,9 @@ import type { DiagramFile } from "../model/types";
 import { drillSource, replayOf } from "../test/drillSource";
 import { lossy, neverBack, quiet, quota } from "../test/drillCases";
 import { edge, fast, node } from "../test/outages";
+import { buildContext } from "./context";
+import type { Account } from "./outageDamage";
+import { queuesOf } from "./outageMoments";
 import type { OutageOutcome } from "./outagePlan";
 import { sweepOutages } from "./outageSweep";
 
@@ -122,4 +125,23 @@ describe("the moments of an outage", () => {
     expect(queue.most).toBeGreaterThan(8_500);
     expect(queue.most).toBeLessThan(11_500);
   });
+});
+
+it("leaves out a queue under a tenth of the longest, unless it's still there at the end", () => {
+  const ctx = buildContext(jobs);
+  /** From the start of the outage: how many wait at the queue and the worker in each of three steps. */
+  const waits = (queue: number[], worker: number[]) =>
+    ({
+      waiting: new Map([
+        ["queue", Float64Array.from([0, ...queue])],
+        ["worker", Float64Array.from([0, ...worker])],
+      ]),
+    }) as unknown as Account;
+  const none = waits([0, 0, 0], [0, 0, 0]);
+  const named = (worker: number[]) =>
+    queuesOf(ctx, 0, none, waits([50, 100, 0], worker), (n) => n).map((q) => [q.node, q.most, q.mostMs, q.left]);
+  const queue = ["queue", 100, 100, false];
+  expect(named([9, 0, 0])).toEqual([queue]);
+  expect(named([10, 0, 0])).toEqual([queue, ["worker", 10, 100, false]]);
+  expect(named([0, 9, 9])).toEqual([queue, ["worker", 9, 100, true]]);
 });
