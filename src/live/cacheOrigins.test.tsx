@@ -16,7 +16,7 @@ import { nodeSummary } from "./hoverSummary";
 const state = vi.hoisted(() => ({ snapshot: undefined as SimSnapshot | undefined, labels: [] as string[] }));
 vi.mock("./context", () => ({
   useLive: () => ({
-    controller: { getState: () => ({ snapshot: state.snapshot }), effectiveProps: () => ({}) },
+    controller: { getState: () => ({ snapshot: state.snapshot }), effectiveProps: () => ({}), joinOf: () => undefined },
   }),
 }));
 vi.mock("./HoverCard", () => ({

@@ -150,6 +150,11 @@ test("a consumer added in a simulation joins it, and the timeline goes to before
   await seek(0.5);
   const at30 = await count(page, id, "processed");
   expect(at30).toBeGreaterThan(20);
+  // Selected, its details are in the panel.
+  await page.locator(".react-flow__pane").click({ position: { x: 300, y: 560 } });
+  await page.getByTestId(`node-${id}`).hover();
+  await expect(page.getByTestId(`node-detail-${id}`)).toContainText(/Joined at \d+\.\d s/);
+  await page.mouse.move(700, 200);
   await seek(0.01);
   await expect(page.getByTestId(`node-joins-${id}`)).toHaveText(/^Joins at \d+\.\d s$/);
   await expect(page.getByTestId(`node-badge-${id}`)).toHaveCount(0);

@@ -97,7 +97,7 @@ export function NodeDetails(props: BadgeProps & { topology: CompiledTopology }) 
     });
   const join = JOINS && ui.controller.joinOf(node.id);
   if (join)
-    summary.facts.push({
+    summary.facts.splice(Math.max(0, summary.problems.length - 1), 0, {
       key: "joined",
       label: t("liveView.joinedAt", { time: clockWords(join.atMs) }),
       value: "",
