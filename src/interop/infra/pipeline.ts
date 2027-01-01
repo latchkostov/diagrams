@@ -2,7 +2,7 @@ import { diagnostic } from "./graph";
 import { t as tr } from "../../i18n";
 import { validateDiagram } from "../native";
 import type { FormatId, ImportFile, ImportOutcome } from "../formats";
-import { sniffInfra, type InfraSniff } from "../sniff";
+import { isMermaidPage, sniffInfra, type InfraSniff } from "../sniff";
 import { readCompose, type SourceFile } from "./compose";
 import { readAsyncApi } from "./asyncapi";
 import { HELM_TEMPLATE, readKubernetes } from "./kubernetes";
@@ -146,7 +146,12 @@ export async function importMany(
   const groups = new Map<FormatId, ImportFile[]>();
   const envFiles: ImportFile[] = [];
   for (const f of files) {
-    const format = detect(f.text, f.name);
+    let format = detect(f.text, f.name);
+    // A README that shows a compose file: what it opens as by itself.
+    if (format && format !== "mermaid" && isMermaidPage(f.text, f.name)) {
+      const alone = await importOne(f.text, f.name);
+      if (alone.ok === true) format = alone.format;
+    }
     if (format) groups.set(format, [...(groups.get(format) ?? []), f]);
     else if (isEnvFile(f.name)) envFiles.push(f);
   }

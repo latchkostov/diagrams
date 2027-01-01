@@ -17,6 +17,10 @@ import { boundaryAround } from "../../editor/arrange";
 import { FALLBACK_STENCIL_ID, inferStencil } from "../infer";
 import { LIMITS, tooLargeMessage } from "../native";
 import { META_PREFIX, type MermaidMeta } from "./write";
+import { MermaidError } from "./error";
+import { clean, readSequence } from "./sequence";
+import { looksLikeMermaid, mermaidBlocks, mermaidStart } from "../sniff";
+import { t } from "../../i18n";
 import { DEPENDENCY_RELATIONS, RELATION_META, isEdgeRelation, type DependencyRelation } from "../../model/relations";
 
 /** "reads secrets: Key Vault Secrets User" -> secret + the rest; also a bare relation word ("secret"). */
@@ -38,26 +42,31 @@ export function readDependencyLabel(
 // Mermaid flowchart -> diagrams/v1. Supports `flowchart` / `graph` with any direction, node shapes,
 // quoted / markdown labels, `-->`, `---`, `-.->`, `==>`, `--o`, `--x`, `<-->`, labels written as
 // `-->|text|` or `-- text -->`, chains (`a --> b --> c`), `&` lists and nested `subgraph ... end`.
+// A `sequenceDiagram` is read in ./sequence.ts and drawn here in the same way.
 // Styling statements (classDef, style, linkStyle, click...) are ignored. Positions come from the
 // editor's layered auto-layout; stencils from our metadata comment, else label keywords.
 
-export class MermaidError extends Error {}
+export { MermaidError };
 
 export interface MermaidImportResult {
   diagram: DiagramFile;
   warnings: string[];
 }
 
-interface PNode {
+export interface PNode {
   id: string;
   label?: string;
   yamlLabel?: boolean;
   shape?: MermaidShape;
   group?: string;
   order: number;
+  /** From a sequence diagram (./sequence.ts): its label as plain lines, the id it gets, and what it is when nothing says. */
+  lines?: string[];
+  want?: string;
+  fallback?: string;
 }
 
-interface PEdge {
+export interface PEdge {
   from: string;
   to: string;
   label?: string;
@@ -68,6 +77,20 @@ interface PGroup {
   id: string;
   label: string;
   parent?: string;
+}
+
+/** What either kind of diagram was read as, before it's drawn. */
+interface Parsed {
+  nodes: Map<string, PNode>;
+  edges: PEdge[];
+  groups: Map<string, PGroup>;
+  direction: "LR" | "TB";
+  title: string;
+  description?: string;
+  meta?: MermaidMeta;
+  /** Every connection carries messages: a label such as "config" doesn't make it a dependency. */
+  flows?: boolean;
+  warnings: string[];
 }
 
 const stencilIds = new Set(catalog.map((s) => s.id));
@@ -235,21 +258,40 @@ class Scanner {
   }
 }
 
+const countLines = (s: string) => s.split("\n").length - 1;
+
+/** The kinds of Mermaid diagram we know by name and can't read. */
+const OTHER_KINDS =
+  /^(?:classDiagram|stateDiagram|erDiagram|gantt|pie|journey|mindmap|timeline|gitGraph|C4|quadrantChart|xychart|sankey|block|packet|architecture|kanban|requirement|radar|treemap|zenuml)/i;
+
+/** The title in the front matter. Ours is written as JSON (src/trace/mermaid.ts), so quotes in it are escaped. */
+function frontTitle(front: string): string | undefined {
+  const raw = /^[ \t]*title:(.+)$/m.exec(front)?.[1].trim();
+  if (raw?.startsWith('"')) {
+    try {
+      const title: unknown = JSON.parse(raw);
+      if (typeof title === "string") return clean(title, Infinity);
+    } catch {
+      // Not JSON: as it's written, without its quotes.
+    }
+  }
+  return raw && clean(raw.replace(/^["']|["']$/g, ""), Infinity);
+}
+
 export function parseMermaid(src: string, fallbackTitle = "Imported diagram"): MermaidImportResult {
   if (src.length > LIMITS.maxTextChars) throw new MermaidError(tooLargeMessage(src.length));
   const warnings: string[] = [];
-  let text = src.replace(/^\uFEFF/, "");
-  let title: string | undefined;
-
-  // YAML front matter (title only).
-  const fm = /^\s*---\r?\n([\s\S]*?)\r?\n---\s*(\r?\n|$)/.exec(text);
-  if (fm) {
-    const t = /^\s*title:\s*(.+)$/m.exec(fm[1]);
-    if (t) title = t[1].trim().replace(/^["']|["']$/g, "");
-    text = text.slice(fm[0].length);
+  let text = src;
+  let line = 1;
+  // Markdown, such as a README: its first diagram we can read.
+  const blocks = looksLikeMermaid(src) ? [] : mermaidBlocks(src);
+  if (blocks.length) {
+    ({ text, line } = blocks.find((b) => looksLikeMermaid(b.text)) ?? blocks[0]);
+    if (blocks.length > 1) warnings.push(t("mermaidImport.firstOfMany", { count: blocks.length }));
   }
-
-  // Our metadata comment (written by diagramToMermaid) restores ids, stencils and tones.
+  const { at, front } = mermaidStart(text);
+  const title = front === undefined ? undefined : frontTitle(front);
+  // Our metadata comment (written by diagramToMermaid) restores ids, stencils and tones. It may come before the header.
   let meta: MermaidMeta | undefined;
   for (const line of text.split(/\r?\n/)) {
     const t = line.trim();
@@ -261,20 +303,36 @@ export function parseMermaid(src: string, fallbackTitle = "Imported diagram"): M
       }
     }
   }
+  // The same line numbers as in the text that was opened, for what can't be read.
+  line += countLines(text.slice(0, at));
+  text = "\n".repeat(line - 1) + text.slice(at);
+
+  if (/^\s*sequenceDiagram\b/i.test(text)) {
+    const read = readSequence(text);
+    const said = [...warnings, read.said].filter(Boolean).join(" ");
+    return buildDiagram({
+      nodes: read.nodes,
+      edges: read.edges,
+      groups: new Map(),
+      direction: "LR",
+      title: read.title || clean(title ?? "") || fallbackTitle,
+      description: read.description,
+      // Its names are a flowchart's, but private stays private.
+      meta: meta && { v: 1, nodes: {}, private: meta.private },
+      flows: true,
+      // One line: the message after an import shows only the first.
+      warnings: said ? [said] : [],
+    });
+  }
 
   const stmts = statements(text);
   const header = stmts.shift();
   const hm = header && /^(flowchart|graph)(?:\s+(TB|TD|BT|RL|LR))?\s*$/i.exec(header.text);
   if (!hm) {
-    const first = header?.text.split(/\s/)[0] ?? "";
-    if (
-      /^(sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|mindmap|timeline|gitGraph|C4)/i.test(
-        first,
-      )
-    ) {
-      throw new MermaidError(`Only Mermaid flowcharts can be imported (this is a ${first}).`);
-    }
-    throw new MermaidError("A Mermaid flowchart starts with “flowchart LR” (or graph TD, etc.).");
+    const kind = /^[a-z][\w-]{0,40}/i.exec(header?.text ?? "")?.[0] ?? "";
+    throw new MermaidError(
+      OTHER_KINDS.test(kind) ? t("mermaidImport.otherKind", { kind }) : t("mermaidImport.notMermaid"),
+    );
   }
   const dir = (hm[2] ?? "TB").toUpperCase();
   const direction: "LR" | "TB" = dir === "LR" || dir === "RL" ? "LR" : "TB";
@@ -425,7 +483,21 @@ export function parseMermaid(src: string, fallbackTitle = "Imported diagram"): M
   if (hidden) warnings.push(`${hidden} invisible link${hidden === 1 ? " was" : "s were"} ignored.`);
   if (!nodes.size) throw new MermaidError("This flowchart has no nodes.");
 
-  // ---- build the diagram
+  return buildDiagram({
+    nodes,
+    edges,
+    groups,
+    direction,
+    title: title || meta?.title || fallbackTitle,
+    description: meta?.description,
+    meta,
+    warnings,
+  });
+}
+
+/** Gives what was read its stencils, ids and places. */
+function buildDiagram(parsed: Parsed): MermaidImportResult {
+  const { nodes, edges, groups, direction, title, description, meta, flows, warnings } = parsed;
   const metaNodes = meta?.nodes ?? {};
   const metaGroups = meta?.groups ?? {};
   const idMap = new Map<string, string>();
@@ -458,18 +530,21 @@ export function parseMermaid(src: string, fallbackTitle = "Imported diagram"): M
   const outNodes: DiagramNode[] = [...nodes.values()]
     .sort((a, b) => a.order - b.order)
     .map((n) => {
-      const lines = labelLines(n.label ?? n.id, n.yamlLabel);
+      const lines = n.lines ?? labelLines(n.label ?? n.id, n.yamlLabel);
       const m = metaNodes[n.id];
-      const id = claim(m?.[0] ?? n.id);
+      const id = claim(m?.[0] ?? n.want ?? n.id);
       idMap.set(n.id, id);
       const known = m?.[1] && stencilIds.has(m[1]) ? m[1] : undefined;
-      const inferred = inferStencil(lines.join(" ")) ?? (n.label ? undefined : inferStencil(n.id));
+      const inferred = inferStencil(lines.join(" ")) ?? (n.label || n.lines ? undefined : inferStencil(n.id));
       const byShape = n.shape === "cylinder" ? "generic.database" : n.shape === "asym" ? "generic.queue" : undefined;
       // A cylinder is a store: a named product wins, and so does a generic store, but not another generic keyword.
       const named =
         inferred && (!inferred.startsWith("generic.") || cylinderStencils.has(inferred)) ? inferred : undefined;
       const stencil =
-        known ?? (byShape === "generic.database" ? (named ?? byShape) : (inferred ?? byShape ?? FALLBACK_STENCIL_ID));
+        known ??
+        (byShape === "generic.database"
+          ? (named ?? byShape)
+          : (inferred ?? byShape ?? n.fallback ?? FALLBACK_STENCIL_ID));
       return {
         id,
         stencil,
@@ -485,7 +560,7 @@ export function parseMermaid(src: string, fallbackTitle = "Imported diagram"): M
     // A dotted link whose label starts with a relationship's implicit label ("reads secrets: ...")
     // is that dependency; our metadata says so exactly. Anything else stays a message, as before.
     const saved: unknown = meta?.relations?.[i];
-    const read = e.kind === "async" ? readDependencyLabel(e.label) : undefined;
+    const read = e.kind === "async" && !flows ? readDependencyLabel(e.label) : undefined;
     const relation = meta ? (isEdgeRelation(saved) && saved !== "flow" ? saved : undefined) : read?.relation;
     const label = relation && read?.relation === relation ? read.label : e.label;
     return {
@@ -509,8 +584,8 @@ export function parseMermaid(src: string, fallbackTitle = "Imported diagram"): M
 
   const diagram: DiagramFile = {
     format: DIAGRAM_FORMAT,
-    title: title || meta?.title || fallbackTitle,
-    ...(meta?.description ? { description: meta.description } : {}),
+    title,
+    ...(description ? { description } : {}),
     // Fails closed, like the file format's "private".
     ...(meta?.private !== undefined && (meta.private as unknown) !== false ? { private: true } : {}),
     // Validated with the rest of the file (validateDiagram).

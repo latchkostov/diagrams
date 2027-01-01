@@ -101,4 +101,4 @@ export class StorageError extends Error {
 }
 
 /** Files Open accepts, by extension (the same set as the device picker). */
-export const OPENABLE = /\.(json|drawio|xml|svg|mmd|mermaid)$/i;
+export const OPENABLE = /\.(json|drawio|xml|svg|mmd|mermaid|md|markdown)$/i;

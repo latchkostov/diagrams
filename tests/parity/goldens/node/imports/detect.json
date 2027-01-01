@@ -13,9 +13,11 @@
   "tests/fixtures/imports/terraform/azure-state.json": "terraform",
   "tests/fixtures/imports/hostile/recursive-ref.asyncapi.yaml": "asyncapi",
   "tests/fixtures/imports/hostile/yaml-bomb.yaml": "compose",
+  "tests/parity/corpus/imports/class.mmd": "mermaid",
   "tests/parity/corpus/imports/flowchart.mmd": "mermaid",
   "tests/parity/corpus/imports/graph-td.mmd": "mermaid",
   "tests/parity/corpus/imports/not-a-flowchart.mmd": "mermaid",
+  "tests/parity/corpus/imports/sequence.mmd": "mermaid",
   "src/interop/drawio/fixtures/azure-orders.drawio": "drawio",
   "src/interop/drawio/fixtures/two-pages-compressed.drawio": "drawio"
 }

@@ -1,7 +1,8 @@
 import { t } from "../i18n";
 import { LIMITS, tooLargeMessage } from "./native";
 import { parseOpenedNative } from "./openNative";
-import { looksLikeDrawio, looksLikeMermaid, sniffInfra } from "./sniff";
+import { isMermaidPage, looksLikeDrawio, looksLikeMermaid, mermaidBlocks, sniffInfra } from "./sniff";
+import { withCatalogs } from "../i18n/surfaces";
 import { loadOnce } from "../lib/lazyLoad";
 import { unexpected, type FormatId, type ImportFile, type ImportOutcome } from "./formats";
 
@@ -10,7 +11,7 @@ import { unexpected, type FormatId, type ImportFile, type ImportOutcome } from "
 // infrastructure importers (docker-compose, Kubernetes, AsyncAPI, Terraform) with their YAML reader.
 
 const drawioReader = loadOnce(() => import("./drawio/import"));
-const mermaidReader = loadOnce(() => import("./mermaid/import"));
+const mermaidReader = loadOnce(() => withCatalogs(["mermaid"], import("./mermaid/import")));
 const infraReader = loadOnce(() => import("./infra/pipeline"));
 const tracesReader = loadOnce(() => import("./traces/import"));
 
@@ -33,7 +34,7 @@ export function detectFormat(text: string, fileName = ""): FormatId | undefined 
     return infra;
   if (head.startsWith("{")) return infra ? undefined : "native";
   if (looksLikeDrawio(head)) return "drawio";
-  if (looksLikeMermaid(head)) return "mermaid";
+  if (looksLikeMermaid(head, true) || mermaidBlocks(head).length) return "mermaid";
   if (/\.(drawio|xml)$/.test(name) && head.startsWith("<")) return "drawio";
   if (/\.(mmd|mermaid)$/.test(name)) return "mermaid";
   if (/\.json$/.test(name)) return "native";
@@ -44,7 +45,7 @@ export function detectFormat(text: string, fileName = ""): FormatId | undefined 
 export function titleFromFileName(name: string): string {
   const base = name
     .replace(/^.*[\\/]/, "")
-    .replace(/(\.diagram)?\.(json|drawio|xml|mmd|mermaid|svg)$/i, "")
+    .replace(/(\.diagram)?\.(json|drawio|xml|mmd|mermaid|svg|md|markdown)$/i, "")
     .replace(/\.drawio$/i, "");
   return base.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim() || "Imported diagram";
 }
@@ -66,6 +67,11 @@ export async function importText(text: string, fileName = ""): Promise<ImportOut
   const fallbackTitle = fileName ? titleFromFileName(fileName) : "Imported diagram";
   /** The loaded reader's own error type: its message is meant for the user. */
   let readerErrors: (new (message?: string) => Error)[] = [];
+  const fromMermaid = async () => {
+    const reader = await mermaidReader();
+    readerErrors = [reader.MermaidError];
+    return reader.mermaidOutcome(text, fallbackTitle);
+  };
   try {
     if (format === "native") {
       const r = await parseOpenedNative(text);
@@ -85,11 +91,7 @@ export async function importText(text: string, fileName = ""): Promise<ImportOut
       }
       return reader.drawioOutcome(doc, 0, fallbackTitle);
     }
-    if (format === "mermaid") {
-      const reader = await mermaidReader();
-      readerErrors = [reader.MermaidError];
-      return reader.mermaidOutcome(text, fallbackTitle);
-    }
+    if (format === "mermaid") return await fromMermaid();
     if (format === "traces") {
       const reader = await tracesReader();
       readerErrors = [(await infraReader()).ImportError];
@@ -98,7 +100,14 @@ export async function importText(text: string, fileName = ""): Promise<ImportOut
     if (format === "compose" || format === "asyncapi" || format === "kubernetes" || format === "terraform" || later) {
       const reader = await infraReader();
       readerErrors = [reader.ImportError];
-      return reader.importInfra(text, fileName, later, format);
+      try {
+        const outcome = reader.importInfra(text, fileName, later, format);
+        if (outcome.ok || !isMermaidPage(text, fileName)) return outcome;
+      } catch (err) {
+        if (!(err instanceof reader.ImportError) || !isMermaidPage(text, fileName)) throw err;
+      }
+      // Not YAML after all: a page of Markdown that shows some (a compose file, a manifest) beside its diagram.
+      return await fromMermaid();
     }
   } catch (err) {
     if (readerErrors.some((type) => err instanceof type)) return { ok: false, error: (err as Error).message };
@@ -107,7 +116,7 @@ export async function importText(text: string, fileName = ""): Promise<ImportOut
   return {
     ok: false,
     error:
-      "That doesn't look like a diagram we can read. Supported: Live Diagrams files (.diagram.json), draw.io (.drawio / .xml), Mermaid flowcharts (.mmd), docker-compose files, Kubernetes manifests, AsyncAPI documents, Terraform plans (terraform show -json) and exported traces (OpenTelemetry, Jaeger, Tempo or Zipkin JSON).",
+      "That doesn't look like a diagram we can read. Supported: Live Diagrams files (.diagram.json), draw.io (.drawio / .xml), Mermaid flowcharts and sequence diagrams (.mmd, or inside Markdown), docker-compose files, Kubernetes manifests, AsyncAPI documents, Terraform plans (terraform show -json) and exported traces (OpenTelemetry, Jaeger, Tempo or Zipkin JSON).",
   };
 }
 

@@ -1,1 +1,19 @@
-{ "ok": false, "error": "Only Mermaid flowcharts can be imported (this is a sequenceDiagram)." }
+{
+  "ok": true,
+  "format": "mermaid",
+  "warnings": ["Left out: the order of the steps."],
+  "report": null,
+  "reportEnglish": {},
+  "replay": null,
+  "checks": [],
+  "diagram": {
+    "format": "diagrams/v1",
+    "title": "not a flowchart",
+    "direction": "LR",
+    "nodes": [
+      { "id": "A", "stencil": "generic.service", "label": "A", "x": 40, "y": 40 },
+      { "id": "B", "stencil": "generic.service", "label": "B", "x": 400, "y": 40 }
+    ],
+    "edges": [{ "id": "e1-A-B", "from": "A", "to": "B", "label": "hi", "kind": "sync" }]
+  }
+}

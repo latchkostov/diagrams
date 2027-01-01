@@ -1,0 +1,382 @@
+[
+  {
+    "name": "a cross after a name with -x",
+    "text": "front-xray -x order-api: reset",
+    "mermaid": "refuses",
+    "participants": ["front-xray", "order-api"],
+    "connections": ["front-xray sync order-api: reset"]
+  },
+  {
+    "name": "a cross between names with -x",
+    "text": "api-x2 -x svc-xml: a",
+    "mermaid": "refuses",
+    "participants": ["api-x2", "svc-xml"],
+    "connections": ["api-x2 sync svc-xml: a"]
+  },
+  {
+    "name": "a cross without spaces",
+    "text": "a-b-xc: z",
+    "mermaid": "reads",
+    "participants": ["a-b", "c"],
+    "connections": ["a-b sync c: z"]
+  },
+  {
+    "name": "names with -x and another arrow",
+    "text": "svc-xml->>api-x2: a",
+    "mermaid": "refuses",
+    "participants": ["svc-xml", "api-x2"],
+    "connections": ["svc-xml sync api-x2: a"]
+  },
+  {
+    "name": "two crosses that are equally likely",
+    "text": "front-xray-xB: a\nA->>B: y",
+    "mermaid": "refuses",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: y"],
+    "unread": "1 line couldn't be read: line 2 “front-xray-xB: a”"
+  },
+  {
+    "name": "a title that looks like a step",
+    "text": "A->>B: a\nTitle ->> Opt: x",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: a"],
+    "unread": "1 line couldn't be read: line 3 “Title ->> Opt: x”"
+  },
+  {
+    "name": "a title that looks like a step without text",
+    "text": "A->>B: a\nTitle ->> Opt:",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: a"],
+    "unread": "1 line couldn't be read: line 3 “Title ->> Opt:”"
+  },
+  {
+    "name": "a title without a space",
+    "text": "Title->>Opt: x",
+    "mermaid": "refuses",
+    "participants": ["Title", "Opt"],
+    "connections": ["Title sync Opt: x"]
+  },
+  {
+    "name": "a title with an arrow in it",
+    "text": "title A->>B: overview\nA->>B: x",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x"],
+    "unread": "1 line couldn't be read: line 2 “title A->>B: overview”"
+  },
+  {
+    "name": "a title with an arrow after more words",
+    "text": "title: Saving\nTitle Service ->> DB: save\nA->>B: x",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x"],
+    "title": "Saving",
+    "unread": "1 line couldn't be read: line 3 “Title Service ->> DB: save”"
+  },
+  {
+    "name": "a title with -x in a name",
+    "text": "title front-xray: results\nA->>B: x",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x"],
+    "title": "front-xray: results"
+  },
+  {
+    "name": "accTitle and accDescr at the start of a name",
+    "text": "accTitle Service ->> DB: save\naccDescr Service ->> DB: save",
+    "mermaid": "reads",
+    "participants": ["accTitle Service", "DB", "accDescr Service"],
+    "connections": ["accTitle Service sync DB: save", "accDescr Service sync DB: save"]
+  },
+  {
+    "name": "the last title counts",
+    "text": "title: a\ntitle: b\nA->>B: x",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x"],
+    "title": "b"
+  },
+  {
+    "name": "Box and Loop as names",
+    "text": "Box ->> Loop: x",
+    "mermaid": "refuses",
+    "participants": ["Box", "Loop"],
+    "connections": ["Box sync Loop: x"]
+  },
+  {
+    "name": "Link as a name",
+    "text": "Link -x End: expired",
+    "mermaid": "refuses",
+    "participants": ["Link", "End"],
+    "connections": ["Link sync End: expired"]
+  },
+  {
+    "name": "Actor at the start of a name",
+    "text": "Actor Service -) Queue: x",
+    "mermaid": "refuses",
+    "participants": ["Actor Service", "Queue"],
+    "connections": ["Actor Service async Queue: x"]
+  },
+  {
+    "name": "a participant named like a step",
+    "text": "actor Service -) Queue\nA->>B: x",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x"],
+    "unread": "1 line couldn't be read: line 2 “actor Service -) Queue”"
+  },
+  {
+    "name": "Note as a name",
+    "text": "Note ->> A: x\nA-->>Note: y",
+    "mermaid": "refuses",
+    "participants": ["Note", "A"],
+    "connections": ["Note sync A: x"]
+  },
+  {
+    "name": "a loop that looks like a step",
+    "text": "Loop ->> A: x\nA->>B: y\nend",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: y"],
+    "unread": "1 line couldn't be read: line 2 “Loop ->> A: x”"
+  },
+  {
+    "name": "a loop that starts with a dash",
+    "text": "loop-service->>A: x\nA->>B: y\nend",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: y"],
+    "unread": "1 line couldn't be read: line 2 “loop-service->>A: x”"
+  },
+  {
+    "name": "a name that starts with loop",
+    "text": "loop-service->>A: x",
+    "mermaid": "refuses",
+    "participants": ["loop-service", "A"],
+    "connections": ["loop-service sync A: x"]
+  },
+  {
+    "name": "Loop inside a loop",
+    "text": "loop a\nLoop ->> A: x\nend",
+    "mermaid": "refuses",
+    "participants": ["Loop", "A"],
+    "connections": ["Loop sync A: x"]
+  },
+  {
+    "name": "a part that looks like a step",
+    "text": "par a\nA->>B: x\nAnd ->> C: y\nend",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x"],
+    "unread": "1 line couldn't be read: line 4 “And ->> C: y”"
+  },
+  {
+    "name": "a word that only starts like a keyword",
+    "text": "endpoint->>loops: x",
+    "mermaid": "reads",
+    "participants": ["endpoint", "loops"],
+    "connections": ["endpoint sync loops: x"]
+  },
+  {
+    "name": "asked and answered, then told",
+    "text": "A-->B: book\nB-->A: booked\nA-)B: OrderBooked",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: book", "A async B: OrderBooked"]
+  },
+  {
+    "name": "told, then both ways",
+    "text": "A-)B: tell\nA<<->>B: talk",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A async B: tell", "A sync B: talk"]
+  },
+  {
+    "name": "both ways twice",
+    "text": "A<<->>B: one\nB<<-->>A: two",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: one"]
+  },
+  {
+    "name": "both ways after a dotted arrow",
+    "text": "A-->>B: one\nB<<->>A: two",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: one"]
+  },
+  {
+    "name": "activation and lifeline marks",
+    "text": "A()->>()B: x\nB->>()A: y",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x", "B sync A: y"]
+  },
+  {
+    "name": "both marks",
+    "text": "A()->>+()B: x",
+    "mermaid": "refuses",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x"]
+  },
+  {
+    "name": "a name with @",
+    "text": "a@b.com->>B@x: hi",
+    "mermaid": "reads",
+    "participants": ["a@b.com", "B@x"],
+    "connections": ["a@b.com sync B@x: hi"]
+  },
+  {
+    "name": "an entity in a name",
+    "text": "A#amp;b->>B: x",
+    "mermaid": "reads",
+    "participants": ["A&b", "B"],
+    "connections": ["A&b sync B: x"]
+  },
+  {
+    "name": "a break in a name",
+    "text": "A<br/>x->>B: hi",
+    "mermaid": "refuses",
+    "participants": ["A x", "B"],
+    "connections": ["A x sync B: hi"]
+  },
+  {
+    "name": "an HTML entity in a name",
+    "text": "A &amp; b->>B: x",
+    "mermaid": "refuses",
+    "participants": ["A & b", "B"],
+    "connections": ["A & b sync B: x"]
+  },
+  {
+    "name": "an & that isn't an entity",
+    "text": "A->>B: R&D;C->>D: z",
+    "mermaid": "reads",
+    "participants": ["A", "B", "C", "D"],
+    "connections": ["A sync B: R&D", "C sync D: z"]
+  },
+  {
+    "name": "an actor by its data",
+    "text": "participant A@{ \"type\": \"actor\" }\nA->>B: x",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x"]
+  },
+  {
+    "name": "data over several lines",
+    "text": "participant A@{\n  \"type\": \"database\",\n  \"alias\": \"Ord\" }\nA->>B: x",
+    "mermaid": "refuses",
+    "participants": ["Ord", "B"],
+    "connections": ["Ord sync B: x"]
+  },
+  {
+    "name": "data without commas",
+    "text": "participant A@{\n  type: database\n  alias: Ord\n}\nA->>B: x",
+    "mermaid": "refuses",
+    "participants": ["Ord", "B"],
+    "connections": ["Ord sync B: x"]
+  },
+  {
+    "name": "an alias with a comma and a colon",
+    "text": "participant A@{\"alias\":\"x, type: queue\"}\nA->>B: x",
+    "mermaid": "reads",
+    "participants": ["x, type: queue", "B"],
+    "connections": ["x, type: queue sync B: x"]
+  },
+  {
+    "name": "an alias with a brace",
+    "text": "participant A@{ \"alias\": \"a } b\", \"type\": \"queue\" }\nA->>B: x",
+    "mermaid": "refuses",
+    "participants": ["a } b", "B"],
+    "connections": ["a } b sync B: x"]
+  },
+  {
+    "name": "as after a name with spaces",
+    "text": "participant A B as C\nA B->>D: x",
+    "mermaid": "reads",
+    "participants": ["A B as C", "A B", "D"],
+    "connections": ["A B sync D: x"]
+  },
+  {
+    "name": "a new label",
+    "text": "participant A as Y\nactor A as Z\nparticipant A\nA->>B: x",
+    "mermaid": "reads",
+    "participants": ["Z", "B"],
+    "connections": ["Z sync B: x"]
+  },
+  {
+    "name": "a declaration after the first use",
+    "text": "A->>B: x\nactor A",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x"]
+  },
+  {
+    "name": "text after a #",
+    "text": "A->>B: Issue #42 fixed",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: Issue"]
+  },
+  {
+    "name": "a # in a name",
+    "text": "participant A #1\nA #1->>B: x",
+    "mermaid": "reads",
+    "participants": ["A #1", "B"],
+    "connections": ["A #1 sync B: x"]
+  },
+  {
+    "name": "a # before the arrow's end",
+    "text": "A->>B # later",
+    "mermaid": "refuses",
+    "participants": ["A", "B"],
+    "connections": ["A sync B"]
+  },
+  {
+    "name": "one %",
+    "text": "% A->>B: x\nA->>C: y",
+    "mermaid": "reads",
+    "participants": ["A", "C"],
+    "connections": ["A sync C: y"],
+    "unread": "1 line couldn't be read: line 2 “% A->>B: x”"
+  },
+  {
+    "name": "two %",
+    "text": "%% A->>B: x\nA->>C: y",
+    "mermaid": "reads",
+    "participants": ["A", "C"],
+    "connections": ["A sync C: y"]
+  },
+  {
+    "name": "a directive inside a line",
+    "text": "A->>B: x %%{init}%% y",
+    "mermaid": "reads",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x y"]
+  },
+  {
+    "name": "an extra end",
+    "text": "A->>B: x\nend",
+    "mermaid": "refuses",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x"],
+    "unread": "1 line couldn't be read: line 3 “end”"
+  },
+  {
+    "name": "a part outside its block",
+    "text": "A->>B: x\nelse no",
+    "mermaid": "refuses",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x"],
+    "unread": "1 line couldn't be read: line 3 “else no”"
+  },
+  {
+    "name": "a block without an end",
+    "text": "loop a\nA->>B: x",
+    "mermaid": "refuses",
+    "participants": ["A", "B"],
+    "connections": ["A sync B: x"],
+    "unread": "1 line couldn't be read: line 2 “loop a”"
+  }
+]

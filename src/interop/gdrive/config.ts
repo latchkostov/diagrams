@@ -10,13 +10,14 @@ export interface DriveConfig {
 
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 export const NATIVE_MIME = "application/json";
-/** What the Picker shows: our JSON files, draw.io files and Mermaid text. */
+/** What the Picker shows: our JSON files, draw.io files, Mermaid text and Markdown with Mermaid in it. */
 export const PICKER_MIME_TYPES = [
   "application/json",
   "application/vnd.jgraph.mxfile",
   "application/xml",
   "text/xml",
   "text/plain",
+  "text/markdown",
   "image/svg+xml",
 ].join(",");
 
