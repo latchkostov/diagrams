@@ -19,6 +19,7 @@ const reasons: Record<TrafficCaveat["reason"], () => string> = {
   "no-reader": msg("capacityPanel.checkNoConsumer"),
   "zero-capacity": msg("capacityPanel.checkZero"),
   admission: msg("capacityPanel.checkAdmission"),
+  "shared-threads": msg("capacityPanel.checkShared"),
   "route-rejected": msg("capacityPanel.checkRouting"),
 };
 

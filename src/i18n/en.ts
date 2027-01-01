@@ -1642,6 +1642,8 @@ const en = {
   "cost.noteLeastTime": "Each run is billed as at least {time}.",
   // "On the way": between where the traffic starts and this component.
   "cost.noteBehind": "Something on the way gets more than it can handle. This counts all of it.",
+  "cost.noteSharedThreads":
+    "Consumer groups share a service's threads, so messages may pile up before it's full. This counts all of it.",
   // A circuit breaker stops calls to a service that keeps failing. Open: no calls go through.
   "cost.noteBreaker":
     "So many calls fail, time out or are too slow that a circuit breaker would open. This counts as if it stayed closed.",
@@ -8711,6 +8713,10 @@ const en = {
     "{count, plural, one {{name} and {count} more are near capacity} other {{name} and {count} more are near capacity}}",
   "capacityView.busy": "{name} is busy",
   "capacityView.busyDetail": "{text}. Still some headroom.",
+  "capacityView.mayLag": "{name} may not keep up",
+  // A service reads for several consumer groups. Lag: messages that wait to be read.
+  "capacityView.sharedThreads":
+    "Consumer groups share its threads, so one may fall behind before it's full. Add replicas until the lag stops growing, or give each group its own service.",
   "capacityView.healthy": "Healthy: every service has headroom",
   "capacityView.busiest": "Busiest: {name} at {text}",
   // Messages go round in a circle, so the numbers never settled.
@@ -8855,6 +8861,7 @@ const en = {
   "capacityPanel.checkZero": "No capacity",
   "capacityPanel.checkAdmission": "The limit lets nothing through",
   "capacityPanel.checkRouting": "Requests rejected by routing",
+  "capacityPanel.checkShared": "May not keep up: consumer groups share its threads",
   // {traffic} and {start} are multipliers of today's traffic, like "5×".
   "capacityPanel.checkFine": "No modelled overload at {traffic}",
   "capacityPanel.checkFineRange": "No modelled overload at tested settings from {start} to {traffic}",

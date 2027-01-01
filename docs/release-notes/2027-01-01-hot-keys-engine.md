@@ -13,6 +13,8 @@ the first step: the setting works in files and for agents, and has no control in
   to spread the key.
 - Show capacity, the one-click fix, the scaling planner and Monthly use count with it. They don't offer instances or
   partitions that wouldn't help. Inputs says under Partitions that the key's messages stay in one partition.
+- When several consumer groups share a service's threads, Show capacity and Monthly use say from 80% on that it may not keep
+  up, and give no number of replicas: add some until the lag stops growing, or give each group its own service.
 - Diagrams that don't use it play exactly as before.
 - Exported HTML files are a little smaller: they no longer carry the logos of file menus they don't have.
 

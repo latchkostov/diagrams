@@ -468,7 +468,10 @@ comes from the same sums with other counts: more instances if that is enough, mo
 and otherwise, or if it takes more than ten times as many, to spread the key. It's the smallest count that keeps up in
 every group that the service reads the topic for, and the sums are run again with it before it's given. With CPU settings, reader n of every topic and group that a service reads works on its
 replica n, so hot partitions of several meet on one: their work there is added up, with an even part of everything else
-the service does. The same limit keeps the one-click fix and the scaling planner from offering instances
+the service does. When a service reads for
+several groups and one of them has a hot key, they share its threads, and the key's reader can find them taken before the
+service is full. The sums don't know how far: from 80% (`MAY_LAG`) Show capacity, Monthly use and the report say that it
+may not keep up, and nothing gives a number of replicas. The same limit keeps the one-click fix and the scaling planner from offering instances
 or partitions that wouldn't help, and lets Monthly use say that a reader gets more than it can handle while the service
 as a whole has room.
 

@@ -9,7 +9,7 @@ import { callerOf, classKey, type Asked, type Brokers, type Chances, type Design
 // others miss, calls given up because another one failed, and caches, whose hits are an estimate. Each names the
 // components whose numbers it changes, and their rows say so. ./counted.ts lists every setting.
 
-export type Doubt = "full" | "busy" | "breaker" | "timeout" | "time" | "siblings" | "cache";
+export type Doubt = "full" | "busy" | "sharedThreads" | "breaker" | "timeout" | "time" | "siblings" | "cache";
 export type Unsure = Record<Doubt, ReadonlySet<string>>;
 
 export function unsure(
@@ -19,6 +19,8 @@ export function unsure(
   asked: Asked,
   full: ReadonlySet<string>,
   busy: ReadonlySet<string>,
+  /** Threads that may be too few for a hot key's reader. */
+  sharedThreads: ReadonlySet<string>,
   /** What a component is sent a second, each try counted. */
   arrives: (id: string) => number,
 ): Unsure {
@@ -323,6 +325,7 @@ export function unsure(
   return {
     full: limited(full),
     busy: limited(busy),
+    sharedThreads: limited(sharedThreads),
     breaker: around(calls.filter(({ edge }) => opens(edge)).map(({ edge }) => edge)),
     timeout: around(calls.filter(({ edge }) => close(edge)).map(({ edge }) => edge)),
     time: new Set(uneven.map((n) => n.id)),

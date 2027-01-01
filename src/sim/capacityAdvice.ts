@@ -81,8 +81,9 @@ function hotAdvice(node: NodeCapacity, { groups, nodes, entries, limit, resized,
   const raise = (to: number) => `replicas from ${now} to ${to}`;
   // Something that isn't a service has a reader for every partition by itself.
   const counts = reader.role === "processor" && !reader.props.admission?.lanes;
-  // With a little to spare if that's possible: what piled up has to go too.
-  for (const spare of [1.02, 1.0001]) {
+  // With a little to spare if that's possible: what piled up has to go too. No number is sure to be enough for threads
+  // that other groups use too.
+  for (const spare of nodes[slowest].sharesThreads ? [] : [1.02, 1.0001]) {
     const enough = (partitions: number, replicas: number) => limitAt(partitions, replicas) >= offered * spare;
     if (counts && now < from && enough(from, from)) {
       const replicas = least(now + 1, from, (n) => enough(from, n));
@@ -111,6 +112,8 @@ export function capacityAdvice(facts: Facts): string {
     : "Add entry traffic to analyze capacity.";
   const hot = bottleneck && facts.hot && !(bottleneck.utilization < 1) ? hotAdvice(bottleneck, facts) : undefined;
   if (hot) suggestion = hot;
+  else if (bottleneck?.mayLag)
+    suggestion = `${nodes[bottleneck.mayLag].label}: consumer groups share its threads, so one may fall behind before it's full. Add replicas until the lag stops growing, or give each group its own service.`;
   else if (bottleneck && bottleneck.idleReplicas) {
     const constraint = [...groups.values()]
       .flat()
@@ -122,11 +125,9 @@ export function capacityAdvice(facts: Facts): string {
       );
     const desired = [...(constraint?.allocations.keys() ?? [])].reduce((sum, id) => sum + entries.get(id)!.replicas, 0);
     const limit = (group: ConsumerGroup) => facts.limit(group, nodes[group.broker.input.id].offered).limit;
-    // Partitions that only the hot key's reader has to wait for wouldn't put the idle ones to work that counts. They do
-    // when that reader keeps up, and it's all of the service's groups together that are too much.
+    // Partitions that only the hot key's reader has to wait for wouldn't put the idle ones to work that counts.
     const helps = (group: ConsumerGroup) =>
       !group.broker.props.hotKeyShare ||
-      limit(group) > nodes[group.broker.input.id].offered ||
       limit(resized(group, desired, (id) => entries.get(id)!.replicas)) > limit(group) * (1 + 1e-9);
     if (constraint && helps(constraint)) {
       const broker = constraint.broker;

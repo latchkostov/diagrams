@@ -5,14 +5,14 @@ import { SIM_LIMITS } from "../interop/native";
 import { t } from "../i18n/core";
 import { assignmentLabel } from "../stencils/brokerVocabulary";
 import { stencilRole } from "../stencils/roles";
-import { type NodeCapacity } from "../sim/capacity";
+import { MAY_LAG, type NodeCapacity } from "../sim/capacity";
 import { analyzePlanningCapacity, sizingFix } from "../sim/capacityPlanning";
 import { brokerFeeds, compileTopology } from "../sim/topology";
 import { formatRate } from "./format";
 import {
   rank,
   baseProps,
-  formatUtilization,
+  usedPercent,
   heatLevel,
   hasEstimate,
   isModeled,
@@ -40,9 +40,9 @@ function nodeText(n: NodeCapacity, status?: NodeHeat["status"], noReader = false
   if (n.managed && !n.queued && !Number.isFinite(n.utilization)) return t("admission.zeroCapacity", { rate });
   if (!Number.isFinite(n.utilization)) return t("capacityView.noCapacity", { rate });
   return t("capacityView.usage", {
-    percent: formatUtilization(n.utilization),
+    percent: usedPercent(n),
     rate,
-    capacity: formatRate(n.capacity),
+    capacity: (n.mayLag ? "~" : "") + formatRate(n.capacity),
   });
 }
 
@@ -161,6 +161,9 @@ export function capacityView(
   const top = ranked[0];
   const busiest = ranked.find(hasEstimate);
   const fix = computeFix(d, sim, nodes, top, status);
+  // Nearly full is where it may fall behind already. When it's surely over, or something else is, that comes first.
+  const near = ranked.find((n) => n.mayLag === n.id || (n.mayLag && n.utilization >= MAY_LAG));
+  const lags = near && (near === top || top.level === "ok" || top.level === "warn") && !(near.utilization > 1);
   const over = ranked.filter((n) => n.level === "over" || n.level === "hot");
   // Outages lead: a down service isn't a sizing problem, and "Healthy" would be wrong.
   const out = d.nodes
@@ -211,6 +214,9 @@ export function capacityView(
       ? t("admission.zeroHeadline", { label: top.label })
       : t("capacityView.stuck", { name: top.label });
     detail = refuses ? t("admission.zeroDetail") : t("capacityView.stuckDetail");
+  } else if (lags) {
+    headline = t("capacityView.mayLag", { name: nodes[near.mayLag!].label });
+    detail = `${nodes[near.mayLag!].text}. ${t("capacityView.sharedThreads")}`;
   } else if (top.idleReplicas > 0 && top.level !== "ok") {
     headline = t("capacityView.idle", { name: top.label, idle: top.idleReplicas, total: top.replicas });
     detail = top.assignment
@@ -234,6 +240,7 @@ export function capacityView(
     headline = t("capacityView.healthy");
     detail = t("capacityView.busiest", { name: top.label, text: top.text });
   }
+  if (!out.length && top?.mayLag && !lags) detail += ` ${t("capacityView.sharedThreads")}`;
   if (!analysis.converged) detail += ` ${t("capacityView.unsettled")}`;
   const tone: HeatLevel = out.length ? "over" : (top?.level ?? "idle");
   const lead = out.length ? out[0] : top;

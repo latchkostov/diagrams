@@ -252,25 +252,47 @@ describe("processor time that several hot partitions share", () => {
     expect(growth(less)).toBeLessThan(0.3);
   });
 
-  it("counts in the advice for every group of the topic", () => {
-    const d = twice(27.75, false);
-    const [, partitions, replicas] = /partitions from 6 to (\d+) .*replicas from 6 to (\d+)/.exec(
-      analyzeCapacity(d).suggestion,
-    )!;
-    expect([+partitions, +replicas]).toEqual([15, 15]);
-    Object.assign(d.nodes[1].props!, { partitions: 15 });
-    Object.assign(d.nodes[2].props!, { replicas: 15 });
-    expect(analyzeCapacity(d).nodes.topic.utilization).toBeLessThan(1);
-    expect(growth(d)).toBeLessThan(0.3);
-  });
-
-  it("gives idle replicas a partition when it's the groups together that are too much", () => {
-    const d = world({ partitions: 1, hotKeyShare: 1 }, [{ props: reader(8) }], 8);
-    d.edges.push({ ...structuredClone(d.edges[1]), id: "again", props: { ...d.edges[1].props, group: "h" } });
-    expect(growth(d)).toBeGreaterThan(5);
-    expect(analyzeCapacity(d).suggestion).toBe("Orders: Partitions → 8");
-    d.nodes[1].props!.partitions = 8;
+  /** One topic, and one service that reads all of it for a group, and `filter` of it for another. */
+  const sharing = (partitions: number, share: number, replicas: number, latencyMs: number, a: number, b = 0) => {
+    const d = world(
+      { partitions, hotKeyShare: share },
+      [{ props: reader(replicas, latencyMs), edge: { travelMs: 50 } }],
+      a,
+    );
+    d.nodes[0].props!.messageType = "A";
+    d.edges.push({ ...structuredClone(d.edges[1]), id: "again", props: { group: "h", travelMs: 50 } });
+    if (!b) return d;
+    d.nodes.push({ ...structuredClone(d.nodes[0]), id: "other", props: { ratePerSec: b, messageType: "B" } });
+    d.edges.push({ id: "in-2", from: "other", to: "topic" });
+    d.edges.at(-2)!.props!.filter = ["B"];
+    return d;
+  };
+  it.each([
+    ["all of it twice", 5, 6, (replicas: number) => sharing(12, 0.2, replicas, 50, 45)],
+    ["all and one type", 3, 4, (replicas: number) => sharing(6, 0.4, replicas, 100, 5, 11)],
+  ] as const)("gives no number for threads that two groups share: %s", (_, short, enough, at) => {
+    const d = at(short);
+    const { nodes, suggestion } = analyzeCapacity(d);
+    // The sums have room for it. Playback falls behind.
+    expect(nodes.reader.utilization).toBeLessThan(1);
+    expect(growth(d)).toBeGreaterThan(0.3);
+    expect(nodes.reader.mayLag).toBe("reader");
+    expect(suggestion).toMatch(/^reader: consumer groups share its threads/);
+    expect(suggestion).not.toMatch(/\d/);
+    expect(trafficOf(d, { id: "", title: "", traffic: [] }).unsure.sharedThreads).toContain("topic");
+    // Nor when it's surely too much.
+    expect(analyzeCapacity(at(1)).suggestion).toBe(suggestion);
+    // Both of the ways out that it names.
+    expect(growth(at(enough))).toBeLessThan(0.1);
+    d.nodes.push({ ...structuredClone(d.nodes[2]), id: "own" });
+    d.edges.find((edge) => edge.id === "again")!.to = "own";
     expect(growth(d)).toBeLessThan(0.1);
+    expect(Object.values(analyzeCapacity(d).nodes).some((n) => n.mayLag)).toBe(false);
+    // And without the key it keeps up, by the same sums.
+    const even = at(short);
+    delete even.nodes[1].props!.hotKeyShare;
+    expect(growth(even)).toBeLessThan(0.1);
+    expect(analyzeCapacity(even).nodes.reader.mayLag).toBeUndefined();
   });
 
   it("never asks for hundreds where there are six", () => {

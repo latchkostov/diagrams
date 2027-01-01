@@ -239,6 +239,8 @@ export function noteText(note: CostNote, { chunkKB = 0, leastMs = 0 }: Pick<Cost
       return t("cost.noteDown");
     case "busy":
       return t("cost.noteBusy");
+    case "sharedThreads":
+      return t("cost.noteSharedThreads");
     case "timeout":
       return t("cost.noteTimeout");
     case "time":

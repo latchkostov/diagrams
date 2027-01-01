@@ -93,6 +93,10 @@ export function formatUtilization(u: number): string {
   return pct < 1000 ? `${pct}%` : `${formatCount(u)}×`;
 }
 
+/** How full it is. With "~" where the sums aren't exact: capacity.ts `mayLag`. */
+export const usedPercent = (n: Pick<NodeCapacity, "utilization" | "mayLag">): string =>
+  (n.mayLag ? "~" : "") + formatUtilization(n.utilization);
+
 export interface NodeHeat extends NodeCapacity {
   modeled: boolean;
   /**

@@ -83,13 +83,16 @@ function system(seed: number) {
       });
     return d;
   };
-  // Close to full, a reader that nearly always needs a thread finds the other group's messages on them now and then.
-  return { at, pick, below: second ? 0.8 : 0.9 };
+  // Two groups that both get something share its threads. What the sums give is a limit then, not a promise.
+  const gets = (types?: string[]) => !types || types.includes("A") || (types.includes("B") && others > 0);
+  const shares = second && gets(filter) && gets(readers[0].edge!.filter);
+  return { at, pick, shares };
 }
 
 describe("what the sums say about a hot key, played", () => {
   it.each(seeds(40))("system %i: messages pile up from the rate Show capacity gives, and not before", (seed) => {
-    const { at, below } = system(seed);
+    const { at, shares } = system(seed);
+    const below = shares ? 0.79 : 0.9;
     const limit = 10 / busiest(at(10));
     if (limit === Infinity) {
       expect(growth(at(300))).toBeLessThan(1);
@@ -97,6 +100,13 @@ describe("what the sums say about a hot key, played", () => {
     }
     expect(limit).toBeGreaterThan(0);
     expect([...full(at(limit * below))]).toEqual([]);
+    // From there on both say that it may not keep up, and never without a second group.
+    expect(mayLag(at(limit * below))).toEqual([false, false]);
+    const near = at(limit * 0.95);
+    const [shown, billed] = mayLag(near);
+    expect(billed).toBe(shown);
+    if (!shares) expect(shown).toBe(false);
+    else if (growth(near) > limit * 0.03) expect(shown).toBe(true);
     expect(full(at(limit * 1.15)).size).toBeGreaterThan(0);
     expect(growth(at(limit * below)), `below ${limit}`).toBeLessThan(limit * 0.01);
     // One small service may be the only one that falls behind, with a small part of the messages.
@@ -104,6 +114,11 @@ describe("what the sums say about a hot key, played", () => {
   });
 
   const full = (d: DiagramFile) => trafficOf(d, { id: "", title: "", traffic: [] }).full;
+  /** What Show capacity and Monthly use say. */
+  const mayLag = (d: DiagramFile) => [
+    Object.values(analyzeCapacity(d).nodes).some((n) => n.mayLag),
+    trafficOf(d, { id: "", title: "", traffic: [] }).unsure.sharedThreads.size > 0,
+  ];
 
   /** Does what the advice says: false when it has none that is a change of counts. */
   function follow(d: DiagramFile, advice: string): boolean {
@@ -127,23 +142,35 @@ describe("what the sums say about a hot key, played", () => {
     return changed;
   }
   it.each(seeds(40))("system %i: the advice clears what piles up, or nothing of the kind would", (seed) => {
-    const { at, pick, below } = system(seed);
+    const { at, pick, shares } = system(seed);
     const limit = 10 / busiest(at(10));
     if (limit === Infinity) return;
     const d = at(limit * pick([1.05, 1.2, 1.6, 3]));
     const counts = () => d.nodes.flatMap(({ props }) => [props?.partitions ?? 0, props?.replicas ?? 0]).map(Number);
     // Each time for the service that is the slowest now.
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       const { suggestion } = analyzeCapacity(d);
       if (busiest(d) < 1 + 1e-9) {
-        if (below < 0.9)
-          for (const { props } of d.nodes) if (props?.ratePerSec) props.ratePerSec = Number(props.ratePerSec) * below;
+        // Playback may fall behind here, and they say so.
+        if (mayLag(d)[0]) {
+          expect(shares).toBe(true);
+          expect(mayLag(d)[1]).toBe(true);
+          return;
+        }
         // As little as 2% is to spare, where a line of uneven arrivals takes minutes to reach its length.
         expect(growth(d), "after the advice").toBeLessThan(limit * 0.03);
         return;
       }
       expect(growth(d), suggestion).toBeGreaterThan(0);
       const most = 10 * Math.max(10, ...counts());
+      if (suggestion.includes("share its threads")) {
+        expect(shares).toBe(true);
+        expect(suggestion.replace("r0", "")).not.toMatch(/\d/);
+        // As it says: a service for each group. From there on the numbers are exact again.
+        d.nodes.push({ ...structuredClone(d.nodes.find((node) => node.id === "r0")!), id: "own", label: "own" });
+        d.edges.find((edge) => edge.id === "second")!.to = "own";
+        continue;
+      }
       if (follow(d, suggestion)) {
         expect(Math.max(...counts()), suggestion).toBeLessThanOrEqual(most);
         if (suggestion.includes("raise partitions")) {

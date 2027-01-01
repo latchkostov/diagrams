@@ -88,7 +88,13 @@ export interface NodeCapacity {
    * messages spread evenly, and, by consumer, the most the topic can take before one of its readers is full.
    */
   hotKey?: { share: number; even: number; readers: Record<string, number> };
+  /** A service that reads for several groups, a hot key's among them: each finds the others' messages on the threads. */
+  sharesThreads?: true;
+  /** The service with such threads, here or behind this topic, that may fall behind already: from MAY_LAG of a limit. */
+  mayLag?: string;
 }
+/** How full a service that `sharesThreads` is when playback can begin to fall behind. These sums don't know how far. */
+export const MAY_LAG = 0.8;
 interface CacheDemand {
   rate: number;
   fetchMs: number;
@@ -1600,6 +1606,19 @@ export function analyzeCapacity(
       if (Math.abs(node.utilization / utilization - 1) < 1e-9) node.utilization = utilization;
   }
   for (const [id, hotKey] of hotKeys) nodes[id].hotKey = hotKey;
+  if (hotKeys.size)
+    for (const [id, { role, props }] of entries) {
+      if (role !== "processor" || props.admission) continue;
+      const read = [...groups.values()]
+        .flat()
+        .filter(({ edges }) => edges.some((edge) => edge.to === id && !edge.deny && connections[edge.id] > 0));
+      if (read.length < 2 || !read.some(({ broker }) => broker.props.hotKeyShare)) continue;
+      const node = nodes[id];
+      node.sharesThreads = true;
+      if (node.utilization >= MAY_LAG) node.mayLag = id;
+      for (const [topic, { readers }] of hotKeys)
+        if (nodes[topic].offered >= readers[id] * MAY_LAG) node.mayLag = nodes[topic].mayLag = id;
+    }
   // Prefer the service over its broker when their limits tie; it is the actionable diagnosis.
   const ranked = Object.values(nodes)
     .filter((node) => node.offered > 0)

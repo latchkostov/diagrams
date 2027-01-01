@@ -76,12 +76,20 @@ export type CostNote =
   | "breaker"
   | "down"
   | "busy"
+  | "sharedThreads"
   | "timeout"
   | "time"
   | "siblings"
   | "cache";
 /** The numbers count traffic that wouldn't be there, so a row says these without being opened. */
-export const WARNINGS: ReadonlySet<CostNote> = new Set(["overloaded", "readersBehind", "behind", "breaker", "down"]);
+export const WARNINGS: ReadonlySet<CostNote> = new Set([
+  "overloaded",
+  "readersBehind",
+  "behind",
+  "sharedThreads",
+  "breaker",
+  "down",
+]);
 export interface CostRow {
   id: string;
   label: string;
@@ -268,8 +276,12 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
     // Everything else playback does that isn't counted (./counted.ts). A machine's hours don't depend on any of it.
     if (rule.kind !== "service" && rule.kind !== "balancer" && offered) {
       if (unsure.full.has(node.id) && !notes.has("overloaded") && !notes.has("readersBehind")) notes.add("behind");
-      for (const doubt of ["breaker", "busy", "timeout", "siblings", "cache"] as const)
-        if (unsure[doubt].has(node.id) && !(doubt === "busy" && unsure.full.has(node.id))) notes.add(doubt);
+      for (const doubt of ["breaker", "busy", "sharedThreads", "timeout", "siblings", "cache"] as const)
+        if (
+          unsure[doubt].has(node.id) &&
+          !((doubt === "busy" || doubt === "sharedThreads") && unsure.full.has(node.id))
+        )
+          notes.add(doubt);
     }
     const start = chosen.setup?.status?.[node.id];
     if (start && start !== "up") notes.add("down");

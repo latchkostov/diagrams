@@ -28,7 +28,7 @@ import {
   entryRates,
   formatMultiplier,
   formatRateInput,
-  formatUtilization,
+  usedPercent,
   freePlayScale,
   hasInputs,
   hasEstimate,
@@ -124,7 +124,7 @@ export const CapacityPanel = memo(function CapacityPanel({
   editor,
 }: Props) {
   const locale = useLocale();
-  const [before, pin] = useState<Pick<NodeHeat, "id" | "label" | "utilization"> | null>(null);
+  const [before, pin] = useState<Pick<NodeHeat, "id" | "label" | "utilization" | "mayLag"> | null>(null);
   const candidate = view.converged ? view.busiest : undefined;
   const current = before && view.nodes[before.id];
   const [inputError, setInputError] = useState<string | null>(null);
@@ -236,7 +236,7 @@ export const CapacityPanel = memo(function CapacityPanel({
               <div>{t("capacityPanel.estimated")}</div>
               <span>
                 {tRich("capacityPanel.before", {
-                  value: formatUtilization(before.utilization),
+                  value: usedPercent(before),
                   strong: (value) => <strong data-testid="capacity-before">{value}</strong>,
                 })}
               </span>
@@ -244,7 +244,7 @@ export const CapacityPanel = memo(function CapacityPanel({
                 {tRich("capacityPanel.now", {
                   value:
                     view.converged && current && hasEstimate(current)
-                      ? formatUtilization(current.utilization)
+                      ? usedPercent(current)
                       : t("capacityPanel.unavailable"),
                   strong: (value) => <strong data-testid="capacity-now">{value}</strong>,
                 })}
@@ -293,8 +293,8 @@ export const CapacityPanel = memo(function CapacityPanel({
                   onClick={() => {
                     if (before) pin(null);
                     else if (candidate) {
-                      const { id, label, utilization } = candidate;
-                      pin({ id, label, utilization });
+                      const { id, label, utilization, mayLag } = candidate;
+                      pin({ id, label, utilization, mayLag });
                     }
                   }}
                 >
@@ -703,7 +703,7 @@ function Pill({ heat }: { heat?: NodeHeat }) {
     );
   return (
     <span className={`cap-pill is-${heat.level}`} title={heat.text} data-testid={`capacity-pill-${heat.id}`}>
-      {formatUtilization(heat.utilization)}
+      {usedPercent(heat)}
     </span>
   );
 }
