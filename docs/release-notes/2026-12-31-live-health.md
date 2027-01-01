@@ -7,7 +7,7 @@ a full pool that keeps up is healthy.
 
 **Every place agrees.** Hover cards, the inspector, zoomed-out tiles and collapsed boundaries use the same verdict, so busy
 threads, retries and a failover also show on tiles and boundaries. A connection that carries messages to a component that is
-down or losing them says so. Calls that fail without timing out now look failed on their pill. Once a run is over, the
+down or losing them says so. A boundary is red for whatever its components' tiles are red for, a single failure too. Calls that fail without timing out now look failed on their pill. Once a run is over, the
 verdict says it is about how the run ended.
 
 **A suggested fix shows its result.** Beside the button is what the same run measured with the change and without it, and
@@ -31,4 +31,5 @@ export goldens are the same.
 | Live session      | 121,313 | 122,135 | 126,300 |
 | Canvas first view | 361,554 | 361,563 | 363,600 |
 
-The exported HTML viewer no longer carries the video recorder: nothing in an exported file could open it.
+An exported file no longer carries what follows a shared run or what is open of the review comments: neither exists there.
+**Record video…** stays.

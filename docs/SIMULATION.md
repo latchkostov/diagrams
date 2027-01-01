@@ -754,6 +754,12 @@ at most three messages finished in them. What has a threshold settles once a sim
 - retries that add load: start at 1.2 attempts a request and ten retries, end under 1.1;
 - a growing queue: ends three seconds after the growth rule last held.
 
+Busy threads end at once without replicas, retries without requests, and both busy threads and growth when the run ended with
+idle threads or an empty queue. While the run goes on they don't: a pool and a queue are often empty between two messages.
+Meanwhile the words say what was ("All 4 threads were busy for much of the last 10 seconds"). Red means the same things on a
+tile and on a collapsed boundary: down, timed out, lost, failed or refused. Replays that judge recovery use
+`new HealthWindow(false)`: ten seconds, nothing that settles.
+
 Settled states are part of the samples, so seeking back restores them. A message connection names what fails where it leads
 (down, lost, failed or refused messages). A topic nobody reads is no problem. Once a run is over its clock stands still, and
 the verdict says it is about the end of the run.

@@ -31,6 +31,12 @@ Playing every public simulation, and a few made-up runs, showed these:
 - **The window and the growth rule are the same.** What has a threshold now needs more to start than to stay: busy threads
   half the window to start, retries 1.2 attempts a request and under 1.1 to end. Busy threads and growth end three seconds
   after their rule last held. With at most three messages finished in twenty seconds, those twenty count.
+- **Words never contradict the numbers beside them.** Ending a hold as soon as a pool or queue was empty brought up to 16
+  quick changes back, so while the run goes on the words change instead ("were busy for much of the last 10 seconds"). Without
+  replicas or requests, and at the end of a run, it ends at once.
+- **A collapsed boundary is red for what its tile is red for.** It used to ignore failures and refusals under a tenth of the
+  attempts, and showed timeouts as amber.
+- **Replays judge recovery as before**, by ten seconds and nothing that settles.
 - **Busy threads need attention only while something waits**: queued work, or a call that holds a thread. A full pool that
   keeps up said "new work waits" when none did.
 - **One function decides** (`nodeProblems` in `src/live/problems.ts`); cards, the inspector, tiles and collapsed boundaries

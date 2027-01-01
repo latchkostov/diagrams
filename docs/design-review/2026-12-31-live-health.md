@@ -10,6 +10,8 @@ No new controls. The changes are in words and colours that were already on scree
 - **Screen readers.** The fix button is described by the result and the cost. Off-screen badges say that refusals count since
   the restart.
 - **Challenges.** The result, the cost and "No fix is proven" are hidden there: each would give the answer away.
+- **Words and numbers.** A verdict that holds for three seconds says what was, so "busy" never stands beside 0 of 4 threads,
+  and a zero is never red. A failed call's pill says "4 failed", not "0 in flight".
 - **Ended runs.** "When the run ended: …" keeps the verdict true after the clock has stopped.
 - **Seen** in a browser at 1280×800, 390×800 and in Arabic, in _A cache stampede_ (TTL only). At 390 px the closed callout is
   one line; opened, it has the headline, the result and the button. In Arabic the new sentences are still English.
