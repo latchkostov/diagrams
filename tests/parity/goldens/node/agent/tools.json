@@ -1296,6 +1296,7 @@
               "deadLetter": { "type": "string", "enum": ["route", "built-in", "redrive", "skip"] },
               "redeliveryMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "partitions": { "type": "integer", "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": "number", "minimum": 0, "maximum": 1 },
               "messageType": { "type": "string" },
               "emits": {
                 "anyOf": [
@@ -2933,6 +2934,7 @@
               "deadLetter": { "type": ["string", "null"], "enum": ["route", "built-in", "redrive", "skip", null] },
               "redeliveryMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "partitions": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
               "messageType": { "type": ["string", "null"] },
               "size": { "type": ["string", "null"], "enum": ["branch", "campus", "datacentre", null] },
               "gbps": { "type": ["number", "null"], "minimum": 0, "maximum": 1000000 },
@@ -4412,6 +4414,7 @@
               "deadLetter": { "type": "string", "enum": ["route", "built-in", "redrive", "skip"] },
               "redeliveryMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "partitions": { "type": "integer", "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": "number", "minimum": 0, "maximum": 1 },
               "messageType": { "type": "string" },
               "emits": {
                 "anyOf": [
@@ -6049,6 +6052,7 @@
               "deadLetter": { "type": ["string", "null"], "enum": ["route", "built-in", "redrive", "skip", null] },
               "redeliveryMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "partitions": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
               "messageType": { "type": ["string", "null"] },
               "size": { "type": ["string", "null"], "enum": ["branch", "campus", "datacentre", null] },
               "gbps": { "type": ["number", "null"], "minimum": 0, "maximum": 1000000 },
@@ -7492,6 +7496,7 @@
               "deadLetter": { "type": "string", "enum": ["route", "built-in", "redrive", "skip"] },
               "redeliveryMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "partitions": { "type": "integer", "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": "number", "minimum": 0, "maximum": 1 },
               "messageType": { "type": "string" },
               "emits": {
                 "anyOf": [
@@ -9129,6 +9134,7 @@
               "deadLetter": { "type": ["string", "null"], "enum": ["route", "built-in", "redrive", "skip", null] },
               "redeliveryMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "partitions": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
               "messageType": { "type": ["string", "null"] },
               "size": { "type": ["string", "null"], "enum": ["branch", "campus", "datacentre", null] },
               "gbps": { "type": ["number", "null"], "minimum": 0, "maximum": 1000000 },
@@ -10573,6 +10579,7 @@
               "deadLetter": { "type": "string", "enum": ["route", "built-in", "redrive", "skip"] },
               "redeliveryMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "partitions": { "type": "integer", "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": "number", "minimum": 0, "maximum": 1 },
               "messageType": { "type": "string" },
               "emits": {
                 "anyOf": [
@@ -12210,6 +12217,7 @@
               "deadLetter": { "type": ["string", "null"], "enum": ["route", "built-in", "redrive", "skip", null] },
               "redeliveryMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "partitions": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
               "messageType": { "type": ["string", "null"] },
               "size": { "type": ["string", "null"], "enum": ["branch", "campus", "datacentre", null] },
               "gbps": { "type": ["number", "null"], "minimum": 0, "maximum": 1000000 },
@@ -13869,6 +13877,7 @@
               "deadLetter": { "type": "string", "enum": ["route", "built-in", "redrive", "skip"] },
               "redeliveryMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "partitions": { "type": "integer", "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": "number", "minimum": 0, "maximum": 1 },
               "messageType": { "type": "string" },
               "emits": {
                 "anyOf": [
@@ -15506,6 +15515,7 @@
               "deadLetter": { "type": ["string", "null"], "enum": ["route", "built-in", "redrive", "skip", null] },
               "redeliveryMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "partitions": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
               "messageType": { "type": ["string", "null"] },
               "size": { "type": ["string", "null"], "enum": ["branch", "campus", "datacentre", null] },
               "gbps": { "type": ["number", "null"], "minimum": 0, "maximum": 1000000 },
@@ -17148,6 +17158,7 @@
               "deadLetter": { "type": "string", "enum": ["route", "built-in", "redrive", "skip"] },
               "redeliveryMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "partitions": { "type": "integer", "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": "number", "minimum": 0, "maximum": 1 },
               "messageType": { "type": "string" },
               "emits": {
                 "anyOf": [
@@ -18785,6 +18796,7 @@
               "deadLetter": { "type": ["string", "null"], "enum": ["route", "built-in", "redrive", "skip", null] },
               "redeliveryMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "partitions": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
               "messageType": { "type": ["string", "null"] },
               "size": { "type": ["string", "null"], "enum": ["branch", "campus", "datacentre", null] },
               "gbps": { "type": ["number", "null"], "minimum": 0, "maximum": 1000000 },
@@ -20228,6 +20240,7 @@
               "deadLetter": { "type": "string", "enum": ["route", "built-in", "redrive", "skip"] },
               "redeliveryMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "partitions": { "type": "integer", "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": "number", "minimum": 0, "maximum": 1 },
               "messageType": { "type": "string" },
               "emits": {
                 "anyOf": [
@@ -21865,6 +21878,7 @@
               "deadLetter": { "type": ["string", "null"], "enum": ["route", "built-in", "redrive", "skip", null] },
               "redeliveryMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "partitions": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
               "messageType": { "type": ["string", "null"] },
               "size": { "type": ["string", "null"], "enum": ["branch", "campus", "datacentre", null] },
               "gbps": { "type": ["number", "null"], "minimum": 0, "maximum": 1000000 },
@@ -23304,6 +23318,7 @@
               "deadLetter": { "type": "string", "enum": ["route", "built-in", "redrive", "skip"] },
               "redeliveryMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "partitions": { "type": "integer", "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": "number", "minimum": 0, "maximum": 1 },
               "messageType": { "type": "string" },
               "emits": {
                 "anyOf": [
@@ -24941,6 +24956,7 @@
               "deadLetter": { "type": ["string", "null"], "enum": ["route", "built-in", "redrive", "skip", null] },
               "redeliveryMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "partitions": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
+              "hotKeyShare": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
               "messageType": { "type": ["string", "null"] },
               "size": { "type": ["string", "null"], "enum": ["branch", "campus", "datacentre", null] },
               "gbps": { "type": ["number", "null"], "minimum": 0, "maximum": 1000000 },

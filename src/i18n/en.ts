@@ -507,6 +507,7 @@ const en = {
   "inspector.deadLetterBuiltIn": "Built-in dead-letter queue",
   "inspector.deadLetterRedrive": "Redeliver until a dead-letter route",
   "inspector.deadLetterSkip": "Retry in place, then skip",
+  "inspector.hotKeyShare": "Messages with the hot key",
   "inspector.redelivery": "Redelivery delay",
   "inspector.redeliveryHint":
     "How long a failed message stays hidden before the broker offers it again (a visibility timeout). On a log, the wait between attempts.",
@@ -8716,6 +8717,7 @@ const en = {
   "capacityView.unsettled": "A feedback loop didn't settle, so these are estimates.",
   "capacityView.partitionsUnread": "Nobody reads it yet, so more partitions change nothing.",
   // Partitions beyond the number of replicas in the group don't help.
+  "capacityView.partitionsHotKey": "The hot key's messages all stay in one partition, however many there are.",
   "capacityView.partitionsGroup":
     "{count, plural, one {Its consumer group has {count} replica: partitions past {count} add no speed.} other {Its consumer group has {count} replicas: partitions past {count} add no speed.}}",
   "capacityView.partitionsLargest":

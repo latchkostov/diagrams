@@ -8,6 +8,7 @@ import { revisionAtLeast } from "../model/revisions";
 import { compileWaitingPlan, waitingPlan as planWaiting, type CallPlans, type WaitCapacity } from "./waitingPlan";
 import { simulationEdges } from "./topology";
 import { callPolicy, replyCpuMs } from "./callPolicy";
+import { partitionShare, readerLoads } from "./hotKeys";
 import { resolvedTiming } from "./timing";
 import { resourcePlan, type ResourcePlan } from "./resourcePlanning";
 import { replicaRange, resourceCapacity } from "../model/resourceRuntime";
@@ -81,6 +82,11 @@ export interface NodeCapacity {
   assignment?: BrokerSpec;
   /** A network device: its throughput ceiling sets the capacity (a gateway's otherwise isn't modeled). */
   device?: boolean;
+  /**
+   * A topic with a hot key: the part of its messages its busiest partition gets, what its readers could take with the
+   * messages spread evenly, and the most each consumer can be sent before its busiest reader is full.
+   */
+  hotKey?: { share: number; even: number; readers: Record<string, number> };
 }
 interface CacheDemand {
   rate: number;
@@ -704,6 +710,21 @@ export function analyzeCapacity(
   const laneRate = (group: ConsumerGroup, target: Entry, endpointId?: string) =>
     ((group.allocations.get(target.input.id) ?? 0) * laneWidth(target.role, target.props) * 1000) /
     Math.max(1, resolvedTiming(target.props, target.wait?.callMs, endpointId).threadHoldMs);
+  /** What one partition reader of `edge`'s consumer can take. */
+  const readerRate = (group: ConsumerGroup, edge: CompiledEdge) => {
+    const target = entries.get(edge.to)!;
+    const lane = laneRate(group, target, edge.endpointId) / group.allocations.get(edge.to)!;
+    return target.props.admission ? lane : Math.min(lane, serviceRate(target, 1, edge.endpointId));
+  };
+  /** Which part of its messages each reader of a topic with a hot key gets; undefined for every other topic. */
+  const hotLoads = (group: ConsumerGroup, takes?: (id: string) => boolean, allocations = group.allocations) => {
+    const { hotKeyShare, partitions } = group.broker.props;
+    if (!hotKeyShare) return undefined;
+    const members = [...allocations]
+      .filter(([id, n]) => n > 0 && entries.get(id)!.up && group.edges.some((edge) => edge.to === id && !edge.deny))
+      .map(([id, readers]) => ({ id, readers }));
+    return members.length ? readerLoads(hotKeyShare, partitions, members, takes) : undefined;
+  };
   function send(next: Rates, edge: CompiledEdge, type: string, rate: number, route?: CompiledRoute): void {
     if (!edge.deny) add(next, edge.to, along(edge, edge.emits ?? type, route), rate, edge);
   }
@@ -719,6 +740,8 @@ export function analyzeCapacity(
     shares: number[];
     /** What each can take a second. */
     room: number[];
+    /** A topic with a hot key: the part each reader gets of what this class sends (hotLoads). */
+    loads?: Map<string, number[]>;
   }
   type ActiveGroups = Map<ConsumerGroup, BrokerPlan>;
   const brokerPlans = new Map<string, Map<string, ActiveGroups>>();
@@ -786,8 +809,20 @@ export function analyzeCapacity(
       plan.shares = weights;
       plan.version = waitingVersion;
     }
+    // Which partition a message is in decides who reads it, whatever room the others have.
+    const { loads } = plan;
+    const keyed =
+      loads &&
+      edges.map((edge) => {
+        const each = (rate * edges.length) / accepted;
+        const most = blocked ? readerRate(group, edge) : Infinity;
+        return (
+          (loads.get(edge.to) ?? []).reduce((sum, load) => sum + Math.min(load * each, most), 0) /
+          multiplicity.get(edge.to)!
+        );
+      });
     // Show capacity shares by what readers can take. Monthly use gives them turns, as playback does.
-    const turns = !blocked && options.onShare?.(edges, plan.traffic, rate, roomFor(group, plan, rate));
+    const turns = keyed || (!blocked && options.onShare?.(edges, plan.traffic, rate, roomFor(group, plan, rate)));
     // A deny rule always has room. Each allowed edge can take at most its
     // round-robin share, capped by its service rate. The rest is blocked.
     const values = edges.map((_, i) =>
@@ -823,6 +858,7 @@ export function analyzeCapacity(
         version: -1,
         shares: [],
         room: [],
+        loads: hotLoads(group, (id) => match.multiplicity.has(id)),
       };
       sendGroup(next, group, plan, rate);
       cells += 1 + match.edges.length;
@@ -1218,6 +1254,72 @@ export function analyzeCapacity(
     list.push(edge);
     incoming.set(edge.to, list);
   }
+  /** The topics with a hot key: NodeCapacity.hotKey. */
+  const hotKeys = new Map<string, NonNullable<NodeCapacity["hotKey"]>>();
+  /** What a topic with a hot key can take before one of the group's readers is full, as `drained`. */
+  const hotLimit = (
+    id: string,
+    group: ConsumerGroup,
+    offered: number,
+    even: number,
+    capacities: Map<string, number>,
+  ) => {
+    /** By reader: the part of everything the topic gets that it reads. */
+    const loadsOf = (allocations?: Map<string, number>) => {
+      const sum = new Map<string, number[]>();
+      const count = (part: number, loads?: Map<string, number[]>) => {
+        for (const [to, each] of loads ?? []) {
+          const so = sum.get(to);
+          sum.set(to, so ? so.map((load, i) => load + each[i] * part) : each.map((load) => load * part));
+        }
+      };
+      if (!offered) count(1, hotLoads(group, undefined, allocations));
+      else
+        for (const [key, rate] of rates.get(id) ?? []) {
+          const match = matchGroup(group, classOf(key));
+          // A deny rule always has room.
+          if (match && match.accepted === match.edges.length)
+            count(
+              rate / offered,
+              hotLoads(group, (to) => match.multiplicity.has(to), allocations),
+            );
+        }
+      return sum;
+    };
+    const perReader = (to: string) =>
+      Math.min(...group.edges.filter((edge) => edge.to === to && !edge.deny).map((edge) => readerRate(group, edge)));
+    const sum = (loads: number[]) => loads.reduce((a, b) => a + b, 0);
+    let limit = even;
+    for (const [to, loads] of loadsOf())
+      if (sum(loads)) limit = Math.min(limit, perReader(to) / Math.max(...loads), capacities.get(to)! / sum(loads));
+    // A consumer that scales out is measured at its largest: then the busiest reader has the fewest other partitions.
+    const { props } = group.broker;
+    const widest = allocateGroupReplicas(
+      group.broker.role,
+      props.partitions,
+      [...group.allocations.keys()].map((to) => {
+        const target = entries.get(to)!;
+        const plan = resourcePlan(target.props, 0, target.active, capacityMultiplier);
+        return {
+          id: to,
+          role: target.role,
+          replicas: plan?.max ?? target.replicas,
+          lanes: target.props.admission?.lanes,
+        };
+      }),
+    );
+    const hot = hotKeys.get(id) ?? {
+      share: partitionShare(0, props.hotKeyShare!, props.partitions),
+      even,
+      readers: {},
+    };
+    hot.even = Math.min(hot.even, even);
+    for (const [to, loads] of loadsOf(widest))
+      if (sum(loads))
+        hot.readers[to] = Math.min(hot.readers[to] ?? Infinity, (perReader(to) / Math.max(...loads)) * sum(loads));
+    hotKeys.set(id, hot);
+    return limit;
+  };
   /** What a broker's consumers drain, each at `most` what its own limits leave it. */
   const drained = (id: string, offered: number, most?: (to: string, log: boolean) => number): number => {
     const byClass = brokerPlans.get(id);
@@ -1237,8 +1339,12 @@ export function analyzeCapacity(
         if (match && match.accepted === match.edges.length)
           demands.push({ rate, consumers: [...match.multiplicity.keys()] });
       }
-      if (!demands.length) return offered ? Infinity : [...capacities.values()].reduce((sum, rate) => sum + rate, 0);
-      return compatibleScale(demands, capacities) * offered;
+      const even = demands.length
+        ? compatibleScale(demands, capacities) * offered
+        : offered
+          ? Infinity
+          : [...capacities.values()].reduce((sum, rate) => sum + rate, 0);
+      return group.broker.props.hotKeyShare ? hotLimit(id, group, offered, even, capacities) : even;
     });
     return limits.length ? Math.min(...limits) : 0;
   };
@@ -1434,6 +1540,7 @@ export function analyzeCapacity(
     for (const { utilization } of consumers)
       if (Math.abs(node.utilization / utilization - 1) < 1e-9) node.utilization = utilization;
   }
+  for (const [id, hotKey] of hotKeys) nodes[id].hotKey = hotKey;
   // Prefer the service over its broker when their limits tie; it is the actionable diagnosis.
   const ranked = Object.values(nodes)
     .filter((node) => node.offered > 0)
@@ -1467,6 +1574,8 @@ export function analyzeCapacity(
       suggestion = `${bottleneck.label}: raise replicas from ${bottleneck.replicas} to ${desired}.`;
     } else if (entries.get(bottleneck.id)?.props.device)
       suggestion = `${bottleneck.label}: pick a bigger size, or add units to an active-active cluster.`;
+    else if (bottleneck.hotKey && bottleneck.capacity < bottleneck.hotKey.even * (1 - 1e-9))
+      suggestion = `${bottleneck.label}: one partition gets ${Math.round(bottleneck.hotKey.share * 100)}% of the messages, and one reader has to keep up with it. Spread the key, or make that reader faster: more partitions or instances don't help it.`;
     else suggestion = `${bottleneck.label}: reduce latency or increase downstream consumer capacity.`;
   }
   if (!converged) suggestion += " Cycle demand did not converge; inspect feedback routes.";

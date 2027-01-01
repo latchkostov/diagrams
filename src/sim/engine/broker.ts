@@ -647,13 +647,19 @@ export function createBroker(
   function pullKeyed(node: Node, group: Group): void {
     const keyed = group.keyed!,
       lines = group.pending as Lines<Message>;
-    if (!lines.length || !dealPartitions(group, nodes, cut)) return;
+    if (!lines.length) return;
+    // A deny rule always has room: with a full reader (or none at all) it gets what that one can't take.
+    const denies = group.edges.some((edge) => edge.deny && !cut(edge));
+    if (!dealPartitions(group, nodes, cut)) {
+      for (const number of denies ? lines.numbers() : []) while (lines.line(number) && handFrom(node, group, number));
+      return;
+    }
     for (const reader of [...keyed.waiting]) {
       const { ready } = reader;
       let sent = false;
       for (let tries = ready.length; tries > 0;) {
         const way = group.edges.find((edge) => edge.to === reader.node && !edge.deny && !cut(edge))!;
-        if (consumerRoom(node, group, way, reader) <= 1e-9) break;
+        if (!denies && consumerRoom(node, group, way, reader) <= 1e-9) break;
         const number = ready.shift()!;
         const went = handFrom(node, group, number, reader);
         if (lines.line(number)) ready.push(number);
@@ -667,7 +673,7 @@ export function createBroker(
   }
 
   /** The first message of a partition goes to its reader, or a part of it: false when it has to wait. */
-  function handFrom(node: Node, group: Group, number: number, reader: Reader): boolean {
+  function handFrom(node: Node, group: Group, number: number, reader?: Reader): boolean {
     const keyed = group.keyed!,
       lines = group.pending as Lines<Message>;
     const message = lines.line(number)!.peek()!;
@@ -676,18 +682,21 @@ export function createBroker(
     const turn = group.cursor % ways.length;
     let part = 0;
     let edge: Edge | undefined = ways[turn];
-    if (edge.deny) part = sizeOf(message);
-    else
+    if (!edge.deny)
       // Its own reader, or, for a type that one doesn't take, a reader of the next member that does.
-      for (let after = 0; after < keyed.members.length && !part; after++) {
+      for (let after = 0; after < keyed.members.length; after++) {
         if (after) reader = readerFor(keyed, number, after);
-        const own = ways.filter((way) => way.to === reader.node && !way.deny);
+        const own = ways.filter((way) => way.to === reader!.node && !way.deny);
         if (!own.length) continue;
         edge = own[group.cursor % own.length];
         part = deliverable(sizeOf(message), consumerRoom(node, group, edge, reader));
         break;
       }
-    if (!part) return false;
+    if (!part) {
+      edge = edge.deny ? edge : ways.find((way) => way.deny);
+      if (!edge) return false;
+      part = sizeOf(message);
+    }
     group.cursor++;
     if (part >= sizeOf(message) - 1e-9) {
       lines.take(number);

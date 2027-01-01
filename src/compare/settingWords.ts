@@ -257,6 +257,7 @@ export const NODE_SETTINGS: Record<string, Words> = {
   failureRate: simField("failureRate"),
   maxDeliveryCount: simField("maxDeliveryCount"),
   partitions: simField("partitions"),
+  hotKeyShare: of(() => t("inspector.hotKeyShare"), share),
   messageType: text(() => t("inspector.messageType")),
   emits: {
     label: () => t("inspector.emits"),

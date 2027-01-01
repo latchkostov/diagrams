@@ -278,7 +278,14 @@ function analyze(diagram: DiagramFile, chosen: Simulation): Traffic {
             ? (real.activeReplicas * design.props[id].concurrency * 1000) / Math.max(1, threadHoldMs || workMs)
             : Infinity;
       // Show capacity has the last word, but what it has room for may be for another mix of calls to a shared limit.
-      if ((over(n, work) && over(real, work)) || work > lanes * 1.0005) return [id];
+      // So does a topic with a hot key, and the one reader that gets it may be full while the others aren't.
+      const hot = design.topology.edges.some(
+        (e) =>
+          e.to === id &&
+          (counted.connections[e.id] ?? 0) * (real.offered ? work / real.offered : 1) >
+            (counted.nodes[e.from].hotKey?.readers[id] ?? Infinity) * 1.0005,
+      );
+      if ((over(n, work) && over(real, work)) || work > lanes * 1.0005 || hot) return [id];
       const going = (rate: number) => (rate * Math.max(1, threadHoldMs)) / 1000;
       if (over(real, work)) stuck.add(id);
       // One that refuses what it has no room for does so now and then before it's full on average.

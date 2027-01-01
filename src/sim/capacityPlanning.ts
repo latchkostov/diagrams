@@ -21,6 +21,10 @@ export const FIX_TARGET = 0.55;
 /** The most replicas or partitions a fix proposes: the file format's count bound (SIM_LIMITS.count in model/simProps.ts). */
 export const MAX_COUNT = 10_000;
 
+/** A topic that one key keeps over what its readers could take if its messages were spread evenly. */
+const full = ({ hotKey, utilization, capacity }: NodeCapacity) =>
+  !!hotKey && utilization >= FIX_ABOVE && capacity < hotKey.even * (1 - 1e-9);
+
 const roleOf = (n: DiagramNode): SimRole => stencilRole(n.stencil);
 
 /** Node props as a simulation sees them: the diagram's, then the saved setup's. */
@@ -131,6 +135,9 @@ export function sizingFix(
   if (!changes.length) return null;
   const verified = analyzePlanningCapacity(d, withSizing(sim, changes), { status: opts.status });
   if ([...effective.keys(), ...devices].some((id) => verified.nodes[id].utilization > target + 1e-9)) return null;
+  // More readers don't help the one that has to keep up with a hot key.
+  if (Object.values(verified.nodes).some((n) => full(n) && Object.keys(n.hotKey!.readers).some(needsPartitions)))
+    return null;
   return changes;
 }
 

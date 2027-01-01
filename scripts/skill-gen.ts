@@ -83,6 +83,8 @@ const NODE_PROP_NOTES: Record<string, string> = {
     "p4 brokers: how long a failed delivery stays invisible before redelivery (SQS default 30000 ms visibility timeout; the consumer's retryBackoffMs applies if longer); under skip, the wait between in-place attempts. Earlier revisions ignore it.",
   partitions:
     "p2 partitioned logs only: instance assignments per group (Kinesis: shards); ignored by subscription/binding fan-out; legacy and p1 retain role-based limits",
+  hotKeyShare:
+    "p4-w3 Kafka, MSK, Confluent Cloud, Event Hubs, Kinesis and event stores: the part of the messages (0..1) that one key gets. They all go to partition 1, read by one reader; the others are spread over every partition. Default 0: spread evenly. Other brokers and earlier revisions ignore it.",
   emits:
     'a processor renames what it sends: "PaymentCompleted", a map {"OrderPlaced": "PaymentRequested", "*": "Audited"}, or rules [{id?, receives, sends}]',
   size: 'network devices (routers, switches, firewalls, ADCs): "branch", "campus" or "datacentre", whose datasheet throughput and latency are the defaults',

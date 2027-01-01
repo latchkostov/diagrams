@@ -3,6 +3,22 @@
 Number 8 in [the next round](next-round-2027.md#8-hot-keys). Written 2027-01-01 on master `5b1666d1`. A plan only: a
 prototype was written to test it, and deleted.
 
+## What the first step changed (2027-01-01)
+
+The engine and its sums are built ([how it works](../SIMULATION.md#a-hot-key)). Where that differs from the plan below:
+
+- **From `p4-w3`, not `p2`.** From there on a message that a reader has no room for waits in the topic instead of being
+  refused. Before, a full function would throw the hot key's messages away, and there would be a second set of rules to
+  get right. Older diagrams keep the setting in the file, and it does nothing until they're upgraded.
+- **Any share from 0 to 1 plays.** The 5% is a limit for the control in step 2, not for files.
+- **The 12% at big dots is gone.** A dot that is bigger than its reader's free slots runs on the slots that are free, and
+  keeps them until its last message is done. The lag grows by 1,200 a minute; measured 1,200 to 1,220 at 1 to 50 messages a dot.
+- **CPU is right, not an estimate**, so the setting works with CPU settings too. A reader's work is tied to its own
+  instance. Compared with a topic of one partition and one instance, the lag is within 2%.
+- **The hot reader's other partitions** don't fall behind as much as it does: its partitions take turns, so a light one gets
+  through. They share the reader's time.
+- **10,000 partitions** cost about 1.4 times what an even spread does, not 13 times.
+
 ## What a person gets
 
 "We added consumers and the lag still grows." Often one customer's key fills one partition. A topic gets a **Key**

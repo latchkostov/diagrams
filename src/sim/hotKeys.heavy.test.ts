@@ -5,7 +5,6 @@ import { fuzzSeeds } from "../test/fuzzSeeds";
 import { createEngine, observeEngineEvents } from "./engine";
 import { assertLedgerInvariants, assertResourceInvariants } from "./resourceInvariants";
 import { mulberry32 } from "./rng";
-import type { NodeSimProps } from "./types";
 
 /**
  * A second count of a topic with a hot key. It sees what was published, one event for each message, and then only looks
@@ -156,7 +155,7 @@ class SecondCount {
       const before = this.left.get(group.name);
       if (!restart) {
         for (const [root, is] of now) {
-          const was = before?.get(root) ?? (fresh.includes(root) ? { real: this.scale, ...is } : undefined);
+          const was = before?.get(root) ?? (fresh.includes(root) ? { ...is, real: this.scale } : undefined);
           if (!was) fail(`message ${root} is back`);
           if (is.real > was!.real + 1e-6) fail(`message ${root} grew from ${was!.real} to ${is.real}`);
           if (share && root > this.dealt && before?.has(root) && was!.partition !== is.partition)
@@ -334,7 +333,7 @@ function world(seed: number) {
                 autoscaling: pick([keda, hpa, { mode: "off" }]),
               }
             : {}),
-        } as NodeSimProps,
+        } as Record<string, unknown>,
       });
       capacity = Math.min(capacity, ((lambda ? 1 : concurrency) * Math.min(replicas, partitions) * 1000) / latencyMs);
       d.edges.push({

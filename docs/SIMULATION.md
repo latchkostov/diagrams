@@ -426,6 +426,41 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
   Topic, unread". The trace card's status is **Kept** (a queue: **Waiting**).
 - **Checks** agree: `no-reader` says a topic "keeps every message, unread", a queue's messages "pile up".
 
+## A hot key
+
+`hotKeyShare` on a topic (0 to 1, default 0: spread evenly) says which part of its messages one key gets: one shop that
+sends 40% of the orders. It counts from `p4-w3`, on logs where a message's key picks its partition (`hasKeys` in
+`src/model/brokers.ts`): Kafka, MSK, Confluent Cloud, Event Hubs, Kinesis and event stores. Any other broker, and any
+earlier revision, ignores it. Without it a group keeps the one line it always had, and nothing here runs.
+
+- **The key's messages all go to partition 1.** The others are spread over every partition, that one too: with 6
+  partitions and a 40% key, partition 1 gets 40% + 60% ÷ 6 = 50%. The number is only a name; in a real topic the key's
+  hash decides. Every group sees the same partition for a message.
+- **Each partition has a line of its own and one reader** (`src/sim/engine/keyed.ts`). Partition p belongs to reader
+  p mod all the group's readers, counted over the members that can read now, in diagram order. A member that goes down,
+  comes back or gets another number of readers changes that at once. Messages already with a reader finish there.
+- **A reader works on as many messages as it has slots** (`concurrency`; a function takes one from each partition),
+  counted in real messages at any dot size. Its partitions take turns. So a reader that also has the hot one gives its
+  other partitions less time, and they may wait longer too.
+- **With CPU settings**, a reader's work runs on its own instance, not on whichever is free.
+- **A failed message** goes to the back of its own partition. Retried in place, it holds a slot of its own reader only.
+- **A type its reader doesn't take** goes to the next member that does. A deny rule gets what a full reader can't take,
+  as it does without a key.
+- **Which message goes where** comes from a counter, not from the run's random numbers, so any stretch of messages has
+  nearly the exact share and nothing else in the run is drawn differently. What breaks first? and What would help? use
+  each message's own luck (`"key"`).
+- **Turned on during a run**, it deals out what waits. Turned off, one line is left, in the order messages were
+  published. With more partitions, only new messages use the added ones.
+
+**Show capacity** (`src/sim/hotKeys.ts`, `hotLimit` in `src/sim/capacity.ts`): a topic takes no more than its busiest
+reader can follow, which is one reader's rate divided by its part of the messages. With 6 readers of 40/s and a 40% key
+that is 40 ÷ 50% = 80/s, not 240/s. Each service is sent what its partitions get. The same limit keeps the one-click fix
+and the scaling planner from offering instances or partitions that wouldn't help, and lets Monthly use say that a reader
+gets more than it can handle while the service as a whole has room.
+
+Not modelled: several hot keys, a pause while a group rebalances, KEDA's option to count only partitions with lag, and
+what one partition can take in.
+
 ## Failure, retry, dead-letter
 
 - A processor fails a message with probability `failureRate`, or always while its status is `down`.
@@ -1084,7 +1119,8 @@ from an unavailable zero-wake source.
 Kafka caps its own recommendation at topic partitions unless `allowIdleConsumers` is true. This is
 independent of P2 assignment: eight ready workers on a three-partition input still have three assigned
 and five idle there. HTTP, queues or other subscriptions can use spare replicas in the shared fleet.
-No keys, hot partitions, rebalance delay or new delivery/retry policy are introduced.
+The scaler introduces no rebalance delay or delivery/retry policy of its own. With a [hot key](#a-hot-key) it reads the
+group's whole lag, so it scales to its maximum and the lag may still grow.
 
 Broker metric lookup uses a compiled broker/group index and real-unit pending/outstanding counters,
 never a message/partition/particle scan. Each due evaluation reads at most sixteen triggers plus resource

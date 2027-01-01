@@ -206,7 +206,10 @@ export function dealPartitions(
     keyed.waiting.clear();
     lines.woken = lines.numbers();
   }
-  if (!keyed.total) return false;
+  if (!keyed.total) {
+    lines.woken = [];
+    return false;
+  }
   for (const number of lines.woken) {
     const reader = readerFor(keyed, number);
     reader.ready.push(number);
