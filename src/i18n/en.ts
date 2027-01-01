@@ -6755,7 +6755,7 @@ const en = {
   "tutorials.healthChecks.finishV2":
     "You compared the same seeded outage with health checks off and on; surviving-zone work and bounded drops showed the routing effect. Remaining capacity still matters, and health checks do not replicate application state.",
   "tutorials.backlogLag.finishV3":
-    "You added a consumer; a new run showed completed work and bounded backlog. Here, adding topology restarts Live, so this does not prove the old backlog drained.",
+    "You added a consumer; a new run showed completed work and bounded backlog. Adding topology restarts Live, so this does not prove the old backlog drained.",
   "tutorials.scaleOnBacklog.continueTitle": "Continue startup",
   "tutorials.scaleOnBacklog.continueGoal":
     "Press the narration’s Continue to let the worker finish starting. The next note will hold the Ready reading.",

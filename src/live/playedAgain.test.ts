@@ -155,7 +155,7 @@ describe("a run that a consumer joined, played again", () => {
       buildScript({
         trace: after,
         diagram: c.currentDiagram,
-        roleOf: (id) => stencilRole(c.currentDiagram.nodes.find((n) => n.id === id)?.stencil),
+        roleOf: (id) => stencilRole(c.currentDiagram.nodes.find((n) => n.id === id)?.stencil ?? ""),
       }),
     );
     expect(words).not.toMatch(/[Nn]obody reads|[Kk]ept in|parked/);
