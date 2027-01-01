@@ -200,7 +200,7 @@ export function savedWorld(seed: number): SavedWorld {
   }
   const zone = chance(0.4);
   if (zone) {
-    diagram.groups = [{ id: "zone", label: "Zone" }];
+    diagram.groups = [{ id: "zone", label: "Zone", x: 0, y: 0, width: 400, height: 200 }];
     for (const n of diagram.nodes) if (n.id === "db" || n.id === "busy") n.group = "zone";
     if (chance(0.5)) added.nodes[0].group = "zone";
   }
