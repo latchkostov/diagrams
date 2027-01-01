@@ -49,7 +49,7 @@ export const FORMAT_LABEL: Record<FormatId, string> = {
 
 /** File-picker accept list. */
 export const OPEN_ACCEPT =
-  ".json,.jsonl,.ndjson,.diagram.json,.drawio,.xml,.mmd,.mermaid,.md,.svg,.yaml,.yml,.env,.tf,.csv,.tsv,application/json,application/xml,text/xml,text/plain,application/yaml,text/yaml";
+  ".json,.jsonl,.ndjson,.diagram.json,.drawio,.xml,.mmd,.mermaid,.md,.markdown,.svg,.yaml,.yml,.env,.tf,.csv,.tsv,application/json,application/xml,text/xml,text/plain,application/yaml,text/yaml";
 
 export type ImportOutcome =
   /** `report`: an infrastructure import's Import report, kept in memory (never in the file). */

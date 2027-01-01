@@ -62,10 +62,16 @@ export function mermaidStart(text: string): { at: number; front?: string } {
   }
 }
 
-/** Does this text look like a Mermaid diagram we can read: a flowchart or a sequence diagram? */
-export function looksLikeMermaid(text: string): boolean {
+/**
+ * Does this text look like a Mermaid diagram we can read: a flowchart or a sequence diagram? Its first line says so.
+ * "Graph databases are…" does not, unless `loose`: it's worth a message about how a diagram starts.
+ */
+export function looksLikeMermaid(text: string, loose = false): boolean {
   const { at } = mermaidStart(text);
-  return /^(?:flowchart|graph|sequenceDiagram)\b/i.test(text.slice(at, at + 20));
+  const first = text.slice(at, at + 200);
+  return loose
+    ? /^(?:flowchart|graph|sequenceDiagram)\b/i.test(first)
+    : /^(?:(?:flowchart|graph)(?:[ \t]+(?:TB|TD|BT|RL|LR))?|sequenceDiagram)[ \t]*(?:[\r\n;#]|%%|$)/i.test(first);
 }
 
 const FENCE = /^([ \t]*)(`{3,}|~{3,}|:{3,})[ \t]*(.*)$/;
@@ -76,6 +82,7 @@ const FENCE = /^([ \t]*)(`{3,}|~{3,}|:{3,})[ \t]*(.*)$/;
  */
 export function mermaidBlocks(text: string): { text: string; line: number }[] {
   const out: { text: string; line: number }[] = [];
+  text = text.replace(/^\uFEFF/, "");
   // Most text has no fence at all: this runs at every key press in Paste text.
   if (!/^[ \t]*(?:```|~~~|:::)/m.test(text)) return out;
   const lines = text.split(/\r?\n/);
@@ -83,6 +90,9 @@ export function mermaidBlocks(text: string): { text: string; line: number }[] {
     const open = FENCE.exec(lines[i]);
     if (!open) continue;
     const [, indent, fence, info] = open;
+    const marked = /^\{?\.?(?:mermaid|mmd)\b/i.test(info);
+    // ":::" starts a note in other Markdown, and what's in it counts. "```a```" is code inside a line.
+    if (fence[0] === ":" ? !marked : fence[0] === "`" && info.includes("`")) continue;
     const body: string[] = [];
     const first = i + 1;
     for (i++; i < lines.length; i++) {
@@ -92,8 +102,7 @@ export function mermaidBlocks(text: string): { text: string; line: number }[] {
       body.push(lines[i].startsWith(indent) ? lines[i].slice(indent.length) : lines[i]);
     }
     const block = body.join("\n");
-    if (/^\{?\.?(?:mermaid|mmd)\b/i.test(info) || (!info.trim() && looksLikeMermaid(block)))
-      out.push({ text: block, line: first + 1 });
+    if (marked || (!info.trim() && looksLikeMermaid(block))) out.push({ text: block, line: first + 1 });
   }
   return out;
 }

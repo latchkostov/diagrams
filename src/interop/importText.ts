@@ -23,9 +23,6 @@ export function preloadReaders() {
 export function detectFormat(text: string, fileName = ""): FormatId | undefined {
   const name = fileName.toLowerCase();
   const head = text.replace(/^\uFEFF/, "").trimStart();
-  // A page of Markdown with a diagram in it, whatever else it shows (a compose file, a manifest). A fence at the very
-  // start of a line says it's Markdown: in YAML and JSON that can't be.
-  if (/^(?:```|~~~|:::)/m.test(head) && !/^[{[]/.test(head) && mermaidBlocks(head).length) return "mermaid";
   const infra = sniffInfra(head);
   if (
     infra === "traces" ||
@@ -37,7 +34,7 @@ export function detectFormat(text: string, fileName = ""): FormatId | undefined 
     return infra;
   if (head.startsWith("{")) return infra ? undefined : "native";
   if (looksLikeDrawio(head)) return "drawio";
-  if (looksLikeMermaid(head) || mermaidBlocks(head).length) return "mermaid";
+  if (looksLikeMermaid(head, true) || mermaidBlocks(head).length) return "mermaid";
   if (/\.(drawio|xml)$/.test(name) && head.startsWith("<")) return "drawio";
   if (/\.(mmd|mermaid)$/.test(name)) return "mermaid";
   if (/\.json$/.test(name)) return "native";
@@ -70,6 +67,11 @@ export async function importText(text: string, fileName = ""): Promise<ImportOut
   const fallbackTitle = fileName ? titleFromFileName(fileName) : "Imported diagram";
   /** The loaded reader's own error type: its message is meant for the user. */
   let readerErrors: (new (message?: string) => Error)[] = [];
+  const fromMermaid = async () => {
+    const reader = await mermaidReader();
+    readerErrors = [reader.MermaidError];
+    return reader.mermaidOutcome(text, fallbackTitle);
+  };
   try {
     if (format === "native") {
       const r = await parseOpenedNative(text);
@@ -89,11 +91,7 @@ export async function importText(text: string, fileName = ""): Promise<ImportOut
       }
       return reader.drawioOutcome(doc, 0, fallbackTitle);
     }
-    if (format === "mermaid") {
-      const reader = await mermaidReader();
-      readerErrors = [reader.MermaidError];
-      return reader.mermaidOutcome(text, fallbackTitle);
-    }
+    if (format === "mermaid") return await fromMermaid();
     if (format === "traces") {
       const reader = await tracesReader();
       readerErrors = [(await infraReader()).ImportError];
@@ -102,7 +100,14 @@ export async function importText(text: string, fileName = ""): Promise<ImportOut
     if (format === "compose" || format === "asyncapi" || format === "kubernetes" || format === "terraform" || later) {
       const reader = await infraReader();
       readerErrors = [reader.ImportError];
-      return reader.importInfra(text, fileName, later, format);
+      try {
+        const outcome = reader.importInfra(text, fileName, later, format);
+        if (outcome.ok || !mermaidBlocks(text).length) return outcome;
+      } catch (err) {
+        if (!(err instanceof reader.ImportError) || !mermaidBlocks(text).length) throw err;
+      }
+      // Not YAML after all: a page of Markdown that shows some (a compose file, a manifest) beside its diagram.
+      return await fromMermaid();
     }
   } catch (err) {
     if (readerErrors.some((type) => err instanceof type)) return { ok: false, error: (err as Error).message };

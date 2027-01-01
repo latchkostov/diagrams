@@ -987,6 +987,9 @@ const en = {
   "mermaidImport.numbers": "step numbers",
   "mermaidImport.lifetimes": "when participants start and end",
   "mermaidImport.links": "links",
+  // In Mermaid, {sign} (the number sign) starts a comment, also in “Issue #42 fixed”. {first} is mermaidImport.line.
+  "mermaidImport.afterHash":
+    "{count, plural, one {the text after “{sign}” in {first}} other {the text after “{sign}” in # lines, such as {first}}}",
   "importReport.more": "{count, plural, one {# more} other {# more}}",
   "embedDialog.webComponent": "Web component",
   "library.storageAlmostFullPercentDeleteOrExport":

@@ -18,7 +18,7 @@ import { FALLBACK_STENCIL_ID, inferStencil } from "../infer";
 import { LIMITS, tooLargeMessage } from "../native";
 import { META_PREFIX, type MermaidMeta } from "./write";
 import { MermaidError } from "./error";
-import { readSequence } from "./sequence";
+import { clean, readSequence } from "./sequence";
 import { looksLikeMermaid, mermaidBlocks, mermaidStart } from "../sniff";
 import { t } from "../../i18n";
 import { DEPENDENCY_RELATIONS, RELATION_META, isEdgeRelation, type DependencyRelation } from "../../model/relations";
@@ -270,12 +270,12 @@ function frontTitle(front: string): string | undefined {
   if (raw?.startsWith('"')) {
     try {
       const title: unknown = JSON.parse(raw);
-      if (typeof title === "string") return title;
+      if (typeof title === "string") return clean(title, Infinity);
     } catch {
       // Not JSON: as it's written, without its quotes.
     }
   }
-  return raw?.replace(/^["']|["']$/g, "");
+  return raw && clean(raw.replace(/^["']|["']$/g, ""), Infinity);
 }
 
 export function parseMermaid(src: string, fallbackTitle = "Imported diagram"): MermaidImportResult {
@@ -291,6 +291,18 @@ export function parseMermaid(src: string, fallbackTitle = "Imported diagram"): M
   }
   const { at, front } = mermaidStart(text);
   const title = front === undefined ? undefined : frontTitle(front);
+  // Our metadata comment (written by diagramToMermaid) restores ids, stencils and tones. It may come before the header.
+  let meta: MermaidMeta | undefined;
+  for (const line of text.split(/\r?\n/)) {
+    const t = line.trim();
+    if (t.startsWith(META_PREFIX)) {
+      try {
+        meta = JSON.parse(t.slice(META_PREFIX.length));
+      } catch {
+        warnings.push("The diagrams metadata comment couldn't be read; stencils were guessed from labels.");
+      }
+    }
+  }
   // The same line numbers as in the text that was opened, for what can't be read.
   line += countLines(text.slice(0, at));
   text = "\n".repeat(line - 1) + text.slice(at);
@@ -303,25 +315,14 @@ export function parseMermaid(src: string, fallbackTitle = "Imported diagram"): M
       edges: read.edges,
       groups: new Map(),
       direction: "LR",
-      title: title || read.title || fallbackTitle,
+      title: read.title || clean(title ?? "") || fallbackTitle,
       description: read.description,
+      // Its names are a flowchart's, but private stays private.
+      meta: meta && { v: 1, nodes: {}, private: meta.private },
       flows: true,
       // One line: the message after an import shows only the first.
       warnings: said ? [said] : [],
     });
-  }
-
-  // Our metadata comment (written by diagramToMermaid) restores ids, stencils and tones.
-  let meta: MermaidMeta | undefined;
-  for (const line of text.split(/\r?\n/)) {
-    const t = line.trim();
-    if (t.startsWith(META_PREFIX)) {
-      try {
-        meta = JSON.parse(t.slice(META_PREFIX.length));
-      } catch {
-        warnings.push("The diagrams metadata comment couldn't be read; stencils were guessed from labels.");
-      }
-    }
   }
 
   const stmts = statements(text);

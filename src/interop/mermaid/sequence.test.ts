@@ -5,35 +5,55 @@ import { toMermaid } from "../../trace/mermaid";
 import { buildSequence } from "../../trace/sequence";
 import { importText } from "../formats";
 import { detectFormat } from "../importText";
-import { LIMITS } from "../native";
+import { LIMITS, tooLargeMessage } from "../native";
+import { looksLikeMermaid, mermaidBlocks } from "../sniff";
+import lineCases from "./fixtures/sequence-lines.json";
 import { parseMermaid } from "./read";
 
 const read = (body: string) => parseMermaid(`sequenceDiagram\n${body}`);
 const edges = (d: DiagramFile) => d.edges.map((e) => `${e.from} ${e.kind} ${e.to}${e.label ? `: ${e.label}` : ""}`);
 const labels = (d: DiagramFile) => d.nodes.map((n) => n.label);
 
+// Every case was read by Mermaid's own parsers too (11.17.2 and 13.0.0, January 2027). `mermaid` says whether they
+// take the text. When they do, the participants, connections and title are theirs, or `unread` names the line.
+describe("lines that are easy to read wrong", () => {
+  it.each(lineCases.map((c) => [c.name, c] as const))("%s", (_, c) => {
+    const { diagram, warnings } = parseMermaid(`sequenceDiagram\n${c.text}`, "-");
+    const name = new Map(diagram.nodes.map((n) => [n.id, [n.label, n.sublabel].filter(Boolean).join(" ")]));
+    expect([...name.values()]).toEqual(c.participants);
+    expect(
+      diagram.edges.map((e) => `${name.get(e.from)} ${e.kind} ${name.get(e.to)}${e.label ? `: ${e.label}` : ""}`),
+    ).toEqual(c.connections);
+    expect(diagram.title).toBe(c.title ?? "-");
+    if (c.unread) expect(warnings[0]).toContain(c.unread);
+    else expect(warnings.join()).not.toContain("couldn't be read");
+  });
+});
+
 describe("participants", () => {
   it("reads declarations, aliases, types and participants that are only used", () => {
     const { diagram } = read(`
       participant A as Web app<br/>React
       actor Alice
-      actor Admin phone as Mobile app
+      actor Admin as Mobile app
       participant DB@{ "type": "database", "alias": "Inner" } as Orders
       participant Q@{
         "type": "queue",
         "alias": "Jobs"
       }
       participant C@{ "type": "control" }
+      participant P@{ "type": "actor" }
       create participant New One
       A->>New One: hi
       A->>Late #58; one: hi`);
     expect(diagram.nodes.map((n) => [n.id, n.label, n.sublabel, n.stencil])).toEqual([
       ["A", "Web app", "React", "azure.app-service"],
       ["Alice", "Alice", undefined, "client.user"],
-      ["Admin-phone", "Mobile app", undefined, "client.mobile"],
+      ["Admin", "Mobile app", undefined, "client.mobile"],
       ["DB", "Orders", undefined, "generic.database"],
       ["Q", "Jobs", undefined, "generic.queue"],
       ["C", "C", undefined, "generic.service"],
+      ["P", "P", undefined, "client.user"],
       ["New-One", "New One", undefined, "generic.service"],
       ["Late-one", "Late : one", undefined, "generic.service"],
     ]);
@@ -196,7 +216,8 @@ describe("what people paste", () => {
     expect(edges(diagram)).toEqual(expected);
     expect(warnings).toEqual([
       "Left out: the order of the steps, 3 replies or repeated calls, 1 step inside one component, 1 loop, 4 conditions, " +
-        "1 parallel part, 1 note, 1 box, 1 highlight, activation bars, step numbers, when participants start and end, and links.",
+        "1 parallel part, 1 note, 1 box, 1 highlight, activation bars, step numbers, when participants start and end, links, " +
+        "and the text after “#” in line 28 “# a comment; A->>E: z”.",
     ]);
   });
 
@@ -212,8 +233,10 @@ describe("what people paste", () => {
       "a README",
       `<h1 align="center">Shop</h1>\n\n\`\`\`yaml\nservices:\n  a: 1\n\`\`\`\n\n- List\n\n  \`\`\`mermaid\n${checkout.replace(/^/gm, "  ")}\n  \`\`\`\n\nMore.`,
     ],
+    ["a byte order mark before a fence", "\uFEFF```mermaid\n" + checkout + "\n```"],
   ])("reads it with %s", async (_, text) => {
-    expect(detectFormat(text)).toBe("mermaid");
+    // YAML in a page is only seen not to be a compose file once it's read.
+    expect(detectFormat(text)).toBe(text.includes("services:") ? "compose" : "mermaid");
     const outcome = await importText(text, "README.md");
     expect(outcome).toMatchObject({ ok: true, format: "mermaid", diagram: { title: "Checkout" } });
     if (outcome.ok === true) {
@@ -233,6 +256,67 @@ describe("what people paste", () => {
         "The text has 2 Mermaid diagrams. This is the first one that can be read. Left out: the order of the steps.",
       ],
     });
+  });
+
+  it("opens what isn't Mermaid as before, also with a Mermaid diagram in its text", async () => {
+    const block = "```mermaid\nsequenceDiagram\nA->>B: hi\n```";
+    const drawio = `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="2" value="Web\n${block.replaceAll(">", "&gt;")}\n" vertex="1" parent="1" style="shape=cloud;"><mxGeometry x="0" y="0" width="80" height="40"/></mxCell>
+</root></mxGraphModel>`;
+    expect(detectFormat(drawio)).toBe("drawio");
+    expect(await importText(drawio, "a.drawio")).toMatchObject({ ok: true, format: "drawio" });
+    const compose = `services:\n  web:\n    image: nginx\nx-notes: |\n${block.replace(/^/gm, "  ")}\n`;
+    expect(await importText(compose, "compose.yaml")).toMatchObject({ ok: true, format: "compose" });
+    // In quotes it needs only one space.
+    const quoted = `services:\n  web:\n    image: nginx\nx-notes: "\n${block.replace(/^/gm, " ")}\n "\n`;
+    expect(await importText(quoted, "compose.yaml")).toMatchObject({ ok: true, format: "compose" });
+  });
+
+  it("finds the diagram after a sentence that starts with Graph, and inside a note", () => {
+    const page = (before: string, after = "") =>
+      `${before}\n\`\`\`mermaid\nsequenceDiagram\nA->>B: hi\n\`\`\`\n${after}`;
+    for (const text of [
+      page("Graph databases are fast.\n"),
+      page("Flowchart of the order:\n"),
+      page("sequenceDiagram is the word to use.\n"),
+      page("::: note", ":::\n"),
+      page("```mermaid``` starts a diagram."),
+      page(":::\nfree\n:::"),
+    ]) {
+      expect(detectFormat(text), text).toBe("mermaid");
+      expect(edges(parseMermaid(text).diagram), text).toEqual(["A sync B: hi"]);
+      expect(mermaidBlocks(text), text).toHaveLength(1);
+    }
+    for (const first of [
+      "graph",
+      "flowchart LR",
+      "graph TD;",
+      "flowchart TB %% x",
+      "sequenceDiagram",
+      "sequenceDiagram;",
+    ])
+      expect(looksLikeMermaid(`${first}\n`), first).toBe(true);
+    // No diagram further down: what to change is worth saying.
+    expect(detectFormat("graph of orders")).toBe("mermaid");
+    expect(looksLikeMermaid("graph of orders")).toBe(false);
+  });
+
+  it.each(["sequenceDiagram\nA->>B: hi", "flowchart LR\nA --> B"])("keeps a private diagram private: %s", (body) => {
+    const meta = '%% diagrams:{"v":1,"nodes":{},"private":true}';
+    expect(parseMermaid(`${meta}\n${body}`).diagram.private).toBe(true);
+    expect(parseMermaid(`---\ntitle: T\n---\n${meta}\n%% more\n${body}`).diagram.private).toBe(true);
+    expect(parseMermaid(`${body}\n${meta}`).diagram.private).toBe(true);
+    expect(parseMermaid(body).diagram.private).toBeUndefined();
+  });
+
+  it("prefers the diagram's own title to the front matter's, as Mermaid does", () => {
+    expect(parseMermaid("---\ntitle: Front\n---\nsequenceDiagram\ntitle: Own\nA->>B: x").diagram.title).toBe("Own");
+  });
+
+  it("names the text that a # cut off, and counts the rest", () => {
+    expect(read("A->>B: Fix #1\nparticipant A as Web #2\nB->>C: ok #\nloop a # b\nend").warnings).toEqual([
+      "Left out: the order of the steps, 1 loop, and the text after “#” in 2 lines, such as line 2 “#1”.",
+    ]);
   });
 
   it("leaves other text alone", () => {
@@ -277,6 +361,29 @@ describe("hostile text", () => {
     expect(diagram.edges[0].label).toBe("go #0; #99999999; #55357; #constructor; <b>");
   });
 
+  it("drops characters that hide text or turn it around", () => {
+    const { diagram, warnings } = parseMermaid(
+      '---\ntitle: "Pay\u202eroll\u0007"\n---\nsequenceDiagram\nparticipant A as a\u202eb#8238;c&#8203;d#127;\n' +
+        "A->>\u200b: x\u2066y\nx\u202ey",
+    );
+    expect(diagram.title).toBe("Payroll");
+    expect(labels(diagram)).toEqual(["abcd", "participant-1"]);
+    expect(diagram.edges[0].label).toBe("xy");
+    expect(warnings[0]).toContain("line 7 “xy”");
+    const long = `---\ntitle: ${"a".repeat(9_000)}\n---\n`;
+    expect(parseMermaid(`${long}sequenceDiagram\nA->>B: x`).diagram.title).toHaveLength(500);
+    // A flowchart is how we export, so it keeps its whole title.
+    expect(parseMermaid(`${long}flowchart LR\nA`).diagram.title).toHaveLength(9_000);
+  });
+
+  it("doesn't read participant data that is too long", () => {
+    const data = (n: number) => read(`A->>B: x\nparticipant C@{ "x": "${"y".repeat(n)}", "type": "database" }`);
+    expect(data(1_900).diagram.nodes[2].stencil).toBe("generic.database");
+    const long = data(2_000);
+    expect(labels(long.diagram)).toEqual(["A", "B"]);
+    expect(long.warnings[0]).toMatch(/^1 line couldn't be read: line 3/);
+  });
+
   it("cuts endless names", () => {
     const { diagram } = read(`${"a".repeat(100_000)}->>B: ${"word ".repeat(50_000)}`);
     expect(diagram.nodes[0].id).toHaveLength(64);
@@ -291,7 +398,9 @@ describe("hostile text", () => {
     const calls: string[] = [];
     for (let a = 0; calls.length <= LIMITS.maxEdges; a++) for (let b = 0; b < 200; b++) calls.push(`a${a}->>b${b}: x`);
     expect(() => read(calls.join("\n"))).toThrow("more than 20,000 connections");
-    expect(() => parseMermaid("sequenceDiagram\n" + "x".repeat(LIMITS.maxTextChars))).toThrow(/too large|limit/i);
+    expect(() => parseMermaid("sequenceDiagram\n" + "x".repeat(LIMITS.maxTextChars))).toThrow(
+      tooLargeMessage("sequenceDiagram\n".length + LIMITS.maxTextChars),
+    );
   });
 
   // Each would take minutes or more with a scan that starts over at every character.
@@ -309,6 +418,8 @@ describe("hostile text", () => {
     ["long data", `participant A@{ ${"type ".repeat(n)}}`],
     ["directives that never close", "%%{\n".repeat(n)],
     ["descriptions that never close", "accDescr {\n".repeat(n / 10)],
+    ["crosses", `A${"-x".repeat(n)}B: x`],
+    ["# signs", `A${" #".repeat(n)}`],
     ["keywords", `note over ${",".repeat(n)}`],
     ["open blocks", "loop\n".repeat(n)],
   ])("reads %s in linear time", (_, body) => {
