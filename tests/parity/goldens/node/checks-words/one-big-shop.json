@@ -1,0 +1,18 @@
+{
+  "summary": "1 warning, 0 suggestions.",
+  "findings": {
+    "capacity:orders": { "title": "Orders can't keep up", "message": "At the diagram's own rates, it gets 24/s and handles 17/s (144%): its backlog only grows.", "rationale": "A service that gets more than it can handle never catches up: latency and backlog grow until something times out. Live view's Show capacity has the same numbers." }
+  },
+  "agentReport": {
+    "findings": [
+      { "id": "capacity:orders", "rule": "capacity", "severity": "warning", "title": "Orders can't keep up", "message": "At the diagram's own rates, it gets 24/s and handles 17/s (144%): its backlog only grows.", "targets": ["orders"] }
+    ],
+    "summary": "1 warning, 0 suggestions."
+  },
+  "agentReportWarnings": {
+    "findings": [
+      { "id": "capacity:orders", "rule": "capacity", "severity": "warning", "title": "Orders can't keep up", "message": "At the diagram's own rates, it gets 24/s and handles 17/s (144%): its backlog only grows.", "targets": ["orders"] }
+    ],
+    "summary": "1 warning, 0 suggestions."
+  }
+}

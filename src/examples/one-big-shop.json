@@ -89,7 +89,7 @@
       "description": "Three readers can pack more orders than come in, yet orders pile up. Double the readers, and double them again.",
       "seed": 7,
       "scale": 1,
-      "durationMs": 90000,
+      "durationMs": 60000,
       "traffic": [
         {
           "id": "orders",
@@ -98,31 +98,11 @@
           "shape": {
             "kind": "constant",
             "ratePerSec": 24,
-            "durationMs": 90000
+            "durationMs": 60000
           }
         }
       ],
       "timeline": [
-        {
-          "atMs": 30000,
-          "action": {
-            "do": "props",
-            "node": "packing",
-            "props": {
-              "replicas": 6
-            }
-          }
-        },
-        {
-          "atMs": 60000,
-          "action": {
-            "do": "props",
-            "node": "packing",
-            "props": {
-              "replicas": 12
-            }
-          }
-        },
         {
           "atMs": 1000,
           "action": {
@@ -132,7 +112,7 @@
           }
         },
         {
-          "atMs": 12000,
+          "atMs": 8000,
           "action": {
             "do": "note",
             "text": "Three readers can pack 30 orders a second. Still, orders pile up, nearly all of them in partition 1.",
@@ -140,7 +120,7 @@
           }
         },
         {
-          "atMs": 21000,
+          "atMs": 14000,
           "action": {
             "do": "note",
             "text": "One reader has partitions 1 and 4. They get 14 orders a second, and a reader packs 10. The other two readers have room.",
@@ -148,7 +128,17 @@
           }
         },
         {
-          "atMs": 32000,
+          "atMs": 20000,
+          "action": {
+            "do": "props",
+            "node": "packing",
+            "props": {
+              "replicas": 6
+            }
+          }
+        },
+        {
+          "atMs": 21500,
           "action": {
             "do": "note",
             "text": "Now there are 6 readers, one for each partition. Partition 1 still gets half of the orders: 12 a second.",
@@ -156,15 +146,25 @@
           }
         },
         {
-          "atMs": 45000,
+          "atMs": 30000,
           "action": {
             "do": "note",
-            "text": "Orders still pile up, but more slowly: about 2 a second, where it was 4.",
+            "text": "Orders still pile up, but more slowly: about 2 a second, where it was more than 4.",
             "focus": ["orders"]
           }
         },
         {
-          "atMs": 62000,
+          "atMs": 40000,
+          "action": {
+            "do": "props",
+            "node": "packing",
+            "props": {
+              "replicas": 12
+            }
+          }
+        },
+        {
+          "atMs": 41500,
           "action": {
             "do": "note",
             "text": "Now there are 12 readers, and 6 partitions. Six readers have nothing to read.",
@@ -172,7 +172,7 @@
           }
         },
         {
-          "atMs": 76000,
+          "atMs": 51000,
           "action": {
             "do": "note",
             "text": "Orders pile up as fast as with 6 readers. Partition 1 has one reader, however many there are.",

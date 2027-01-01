@@ -1,0 +1,54 @@
+{
+  "evidence": {
+    "played": [
+      { "id": "more-readers", "title": "3 readers, then 6, then 12", "playedMs": 60000, "capped": false },
+      { "id": "spread-evenly", "title": "The same orders, spread evenly", "playedMs": 45000, "capped": false }
+    ],
+    "expectationSummaries": [
+      { "id": "more-readers", "title": "3 readers, then 6, then 12", "playedMs": 60000, "scale": 1, "total": 1, "complete": true, "passed": 0, "failed": 1, "pending": 0, "failedLabels": ["Never more than 50 orders waiting"] },
+      { "id": "spread-evenly", "title": "The same orders, spread evenly", "playedMs": 45000, "scale": 1, "total": 1, "complete": true, "passed": 1, "failed": 0, "pending": 0, "failedLabels": [] }
+    ],
+    "outcomeSummaries": [
+      [
+        "more-readers",
+        {
+          "id": "more-readers",
+          "title": "3 readers, then 6, then 12",
+          "playedMs": 60000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [{ "id": "parcels", "label": "Parcels", "processed": 1246, "p95Ms": 13624.290786208083 }],
+          "moreDestinations": 0
+        }
+      ],
+      [
+        "spread-evenly",
+        {
+          "id": "spread-evenly",
+          "title": "The same orders, spread evenly",
+          "playedMs": 45000,
+          "scale": 1,
+          "dropped": 0,
+          "destinations": [{ "id": "parcels", "label": "Parcels", "processed": 1050, "p95Ms": 150 }],
+          "moreDestinations": 0
+        }
+      ]
+    ],
+    "unplayed": [],
+    "tooBig": [],
+    "losses": [],
+    "dropped": []
+  },
+  "planned": [],
+  "counted": 0,
+  "findings": [
+    { "id": "capacity:orders", "rule": "capacity", "severity": "warning", "target": "orders", "elements": ["orders"] }
+  ],
+  "agentReport": {
+    "findings": [
+      { "id": "capacity:orders", "rule": "capacity", "severity": "warning", "title": "Orders can't keep up", "message": "At the diagram's own rates, it gets 24/s and handles 17/s (144%): its backlog only grows.", "targets": ["orders"] }
+    ],
+    "summary": "1 warning, 0 suggestions.",
+    "simulations": "Played 2 saved simulations (at most 60 s each)."
+  }
+}

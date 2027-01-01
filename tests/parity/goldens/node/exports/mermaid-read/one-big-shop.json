@@ -1,0 +1,19 @@
+{
+  "warnings": [],
+  "diagram": {
+    "format": "diagrams/v1",
+    "title": "One big shop, and packing falls behind",
+    "direction": "LR",
+    "nodes": [
+      { "id": "shops", "stencil": "generic.service", "label": "Web shops", "sublabel": "24 orders a second", "x": 40, "y": 40 },
+      { "id": "orders", "stencil": "generic.service", "label": "Orders", "sublabel": "6 partitions, by shop", "x": 400, "y": 40 },
+      { "id": "packing", "stencil": "generic.service", "label": "Packing", "sublabel": "10 orders a second each", "x": 760, "y": 40 },
+      { "id": "parcels", "stencil": "generic.database", "label": "Parcels", "x": 1128, "y": 40 }
+    ],
+    "edges": [
+      { "id": "e1-shops-orders", "from": "shops", "to": "orders", "kind": "async" },
+      { "id": "e2-orders-packing", "from": "orders", "to": "packing", "kind": "async" },
+      { "id": "e3-packing-parcels", "from": "packing", "to": "parcels", "kind": "async" }
+    ]
+  }
+}

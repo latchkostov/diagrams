@@ -30,27 +30,29 @@ const SAYS: Record<string, Record<string, (() => void) | null>> = {
   "more-readers": {
     1: null,
     // "orders pile up, nearly all of them in partition 1"
-    12: () => {
-      const { parts, replicas } = at("more-readers", 12);
+    8: () => {
+      const { parts, replicas } = at("more-readers", 8);
       expect(replicas).toBe(3);
       expect(parts).toMatchObject({ partition: 1, partitions: 6 });
-      expect(parts!.waiting).toBeGreaterThan(40);
+      expect(parts!.waiting).toBeGreaterThan(25);
       expect(parts!.others).toBeLessThanOrEqual(2);
     },
     // "They get 14 orders a second, and a reader packs 10."
-    21: () => expect(grows(6, 21)).toBeCloseTo(24 * 0.6 - 10, 0),
-    32: () => expect(at("more-readers", 32)).toMatchObject({ replicas: 6, activeReplicas: 6 }),
-    // "about 2 a second, where it was 4"
-    45: () => {
-      expect(Math.round(grows(10, 28))).toBe(4);
-      expect(Math.round(grows(33, 45))).toBe(2);
+    14: () => expect(grows(4, 14)).toBeCloseTo(24 * 0.6 - 10, 0),
+    21.5: () => expect(at("more-readers", 21.5)).toMatchObject({ replicas: 6, activeReplicas: 6 }),
+    // "about 2 a second, where it was more than 4"
+    30: () => {
+      const before = grows(5, 19);
+      expect(before).toBeGreaterThan(4);
+      expect(before).toBeLessThan(5);
+      expect(Math.round(grows(21, 30))).toBe(2);
     },
     // "Six readers have nothing to read."
-    62: () => expect(at("more-readers", 62)).toMatchObject({ replicas: 12, activeReplicas: 6 }),
+    41.5: () => expect(at("more-readers", 41.5)).toMatchObject({ replicas: 12, activeReplicas: 6 }),
     // "as fast as with 6 readers"
-    76: () => {
-      expect(Math.round(grows(63, 76))).toBe(2);
-      expect(at("more-readers", 90).parts!.others).toBeLessThanOrEqual(2);
+    51: () => {
+      expect(Math.round(grows(42, 51))).toBe(2);
+      expect(at("more-readers", 60).parts!.others).toBeLessThanOrEqual(2);
     },
   },
   "spread-evenly": {

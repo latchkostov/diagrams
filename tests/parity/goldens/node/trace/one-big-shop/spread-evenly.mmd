@@ -1,0 +1,11 @@
+---
+title: "Order #1 · 1.25 s end to end"
+---
+sequenceDiagram
+  participant shops as Web shops
+  participant orders as Orders
+  participant packing as Packing
+  participant parcels as Parcels
+  shops-)orders: Order (+0.00 s)
+  orders-)packing: Order (+0.40 s)
+  packing-)parcels: Order (+0.90 s)

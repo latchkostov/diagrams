@@ -1,0 +1,416 @@
+{
+  "steps": [
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 node, +1 connection",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "topic-1",
+            "label": "parity.events",
+            "stencil": { "id": "kafka.topic", "label": "Kafka Topic", "confidence": "high", "alternatives": ["pulsar.topic", "confluent.cloud", "aws.msk"] }
+          },
+          { "i": 1, "op": "connect", "id": "e-1", "from": "shops", "to": "topic-1" }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+2 nodes, +2 connections",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "dotnet-1",
+            "label": "Parity reader",
+            "stencil": { "id": "service.dotnet", "label": ".NET Service", "confidence": "medium", "alternatives": ["bunny.cdn", "azure.functions", "azure.app-service"] }
+          },
+          { "i": 1, "op": "connect", "id": "e-2", "from": "topic-1", "to": "dotnet-1" },
+          {
+            "i": 2,
+            "op": "add_node",
+            "id": "key-vault-1",
+            "label": "Parity secrets",
+            "stencil": { "id": "azure.key-vault", "label": "Key Vault", "confidence": "high", "alternatives": [] }
+          },
+          { "i": 3, "op": "connect", "id": "e-3", "from": "dotnet-1", "to": "key-vault-1" }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 node, +2 connections, −1 connection",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "insert_between",
+            "id": "queue-1",
+            "label": "buffer",
+            "stencil": { "id": "rabbitmq.queue", "label": "RabbitMQ Queue", "confidence": "high", "alternatives": ["aws.mq"] },
+            "from": "shops",
+            "to": "orders"
+          }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "1 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "update", "id": "orders" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "1 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "update",
+            "id": "packing",
+            "stencil": { "id": "aws.lambda", "label": "AWS Lambda", "confidence": "high", "alternatives": [] }
+          }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 boundary, 2 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "add_boundary", "id": "boundary-1", "label": "Parity zone" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 note",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "add_note", "id": "note-1" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "title or direction changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "set_meta" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "−1 node, −2 connections",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "remove", "ids": ["dotnet-1", "e-2", "e-3"] }]
+      }
+    },
+    {
+      "isError": true,
+      "output": {
+        "ok": false,
+        "i": 0,
+        "error": "Unknown reference \"no-such-node\".",
+        "ref": "no-such-node",
+        "candidates": [
+          { "id": "shops", "label": "Web shops", "stencil": "client.browser" },
+          { "id": "orders", "label": "Renamed by parity", "stencil": "kafka.topic" },
+          { "id": "packing", "label": "Packing", "stencil": "aws.lambda" },
+          { "id": "parcels", "label": "Parcels", "stencil": "postgres" },
+          { "id": "topic-1", "label": "parity.events", "stencil": "kafka.topic" },
+          { "id": "key-vault-1", "label": "Parity secrets", "stencil": "azure.key-vault" },
+          { "id": "queue-1", "label": "buffer", "stencil": "rabbitmq.queue" },
+          { "id": "note-1", "label": "Pinned by the parity harness" }
+        ],
+        "hint": "Use an id from candidates, or call describe_diagram.",
+        "applied": false
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "dryRun": true,
+        "summary": "+1 node",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "postgres-1",
+            "label": "Dry run only",
+            "stencil": { "id": "postgres", "label": "PostgreSQL", "confidence": "high", "alternatives": ["gcp.cloud-sql", "aws.aurora", "supabase"] }
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "isError": false,
+      "output": { "ok": true, "id": "sim-1", "title": "Parity rush", "summary": "Added simulation \"Parity rush\": 4 traffic, 2 events, 1 expectations.", "undo": "One undo step reverts this call.", "play": "The user plays it in live view (L), or from the command palette." }
+    },
+    {
+      "isError": true,
+      "output": { "ok": false, "error": "constant traffic needs ratePerSec.", "hint": "Check the input against the tool's schema and try again." }
+    }
+  ],
+  "applied": [
+    { "tool": "edit_diagram", "summary": "+1 node, +1 connection", "changed": ["topic-1", "e-1"] },
+    {
+      "tool": "edit_diagram",
+      "summary": "+2 nodes, +2 connections",
+      "changed": ["dotnet-1", "key-vault-1", "e-2", "e-3"],
+      "choices": [
+        {
+          "nodeId": "dotnet-1",
+          "kind": ".NET consumer",
+          "stencil": { "id": "service.dotnet", "label": ".NET Service", "confidence": "medium", "alternatives": ["bunny.cdn", "azure.functions", "azure.app-service"] },
+          "node": {
+            "id": "dotnet-1",
+            "stencil": "service.dotnet",
+            "label": "Parity reader",
+            "x": 600,
+            "y": 192,
+            "props": { "replicas": 3 }
+          }
+        }
+      ]
+    },
+    { "tool": "edit_diagram", "summary": "+1 node, +2 connections, −1 connection", "changed": ["queue-1", "e-4", "e-5"] },
+    { "tool": "edit_diagram", "summary": "1 changed", "changed": ["orders"] },
+    { "tool": "edit_diagram", "summary": "1 changed", "changed": ["packing"] },
+    { "tool": "edit_diagram", "summary": "+1 boundary, 2 changed", "changed": ["boundary-1", "shops", "orders"] },
+    { "tool": "edit_diagram", "summary": "+1 note", "changed": ["note-1"] },
+    { "tool": "edit_diagram", "summary": "title or direction changed", "changed": [] },
+    { "tool": "edit_diagram", "summary": "−1 node, −2 connections", "changed": [] },
+    { "tool": "set_simulation", "summary": "Added simulation “Parity rush”", "changed": ["shops"] }
+  ],
+  "diagram": {
+    "format": "diagrams/v2",
+    "planning": { "revision": "p4-w4" },
+    "title": "Parity edit",
+    "description": "One big shop sends 40% of the orders. All orders of a shop have the same key, so they go to the same partition, and one reader packs them. Watch where orders wait when there are 3 readers, then 6, then 12.",
+    "nodes": [
+      {
+        "id": "shops",
+        "stencil": "client.browser",
+        "label": "Web shops",
+        "sublabel": "24 orders a second",
+        "x": 0,
+        "y": 80,
+        "props": { "messageType": "Order", "ratePerSec": 24 },
+        "group": "boundary-1"
+      },
+      {
+        "id": "orders",
+        "stencil": "kafka.topic",
+        "label": "Renamed by parity",
+        "sublabel": "6 partitions, by shop",
+        "x": 360,
+        "y": 80,
+        "props": { "partitions": 6, "hotKeyShare": 0.4, "latencyMs": 120 },
+        "group": "boundary-1"
+      },
+      {
+        "id": "packing",
+        "stencil": "aws.lambda",
+        "label": "Packing",
+        "sublabel": "10 orders a second each",
+        "x": 720,
+        "y": 80,
+        "props": { "replicas": 3, "latencyMs": 100, "concurrency": 1, "jitter": 0 }
+      },
+      { "id": "parcels", "stencil": "postgres", "label": "Parcels", "x": 1080, "y": 80 },
+      { "id": "topic-1", "stencil": "kafka.topic", "label": "parity.events", "x": 300, "y": 192 },
+      { "id": "key-vault-1", "stencil": "azure.key-vault", "label": "Parity secrets", "x": 40, "y": -56 },
+      { "id": "queue-1", "stencil": "rabbitmq.queue", "label": "buffer", "x": 300, "y": 304 }
+    ],
+    "edges": [
+      {
+        "id": "read",
+        "from": "orders",
+        "to": "packing",
+        "kind": "async",
+        "props": { "travelMs": 400, "group": "packing" }
+      },
+      { "id": "save", "from": "packing", "to": "parcels", "kind": "async", "props": { "travelMs": 300 } },
+      { "id": "e-1", "from": "shops", "to": "topic-1", "kind": "async" },
+      { "id": "e-4", "from": "shops", "to": "queue-1", "kind": "async", "props": { "travelMs": 400 } },
+      { "id": "e-5", "from": "queue-1", "to": "orders", "kind": "async", "props": { "travelMs": 400 } }
+    ],
+    "simulations": [
+      {
+        "id": "more-readers",
+        "title": "3 readers, then 6, then 12",
+        "description": "Three readers can pack more orders than come in, yet orders pile up. Double the readers, and double them again.",
+        "seed": 7,
+        "scale": 1,
+        "durationMs": 60000,
+        "traffic": [
+          {
+            "id": "orders",
+            "node": "shops",
+            "messageType": "Order",
+            "shape": { "kind": "constant", "ratePerSec": 24, "durationMs": 60000 }
+          }
+        ],
+        "timeline": [
+          {
+            "atMs": 1000,
+            "action": { "do": "note", "text": "24 orders come in every second. One big shop sends 40% of them, and its orders all go to partition 1.", "focus": ["shops", "orders"] }
+          },
+          {
+            "atMs": 8000,
+            "action": { "do": "note", "text": "Three readers can pack 30 orders a second. Still, orders pile up, nearly all of them in partition 1.", "focus": ["orders", "packing"] }
+          },
+          {
+            "atMs": 14000,
+            "action": { "do": "note", "text": "One reader has partitions 1 and 4. They get 14 orders a second, and a reader packs 10. The other two readers have room.", "focus": ["packing"] }
+          },
+          { "atMs": 20000, "action": { "do": "props", "node": "packing", "props": { "replicas": 6 } } },
+          {
+            "atMs": 21500,
+            "action": { "do": "note", "text": "Now there are 6 readers, one for each partition. Partition 1 still gets half of the orders: 12 a second.", "focus": ["orders", "packing"] }
+          },
+          {
+            "atMs": 30000,
+            "action": { "do": "note", "text": "Orders still pile up, but more slowly: about 2 a second, where it was more than 4.", "focus": ["orders"] }
+          },
+          { "atMs": 40000, "action": { "do": "props", "node": "packing", "props": { "replicas": 12 } } },
+          {
+            "atMs": 41500,
+            "action": { "do": "note", "text": "Now there are 12 readers, and 6 partitions. Six readers have nothing to read.", "focus": ["packing"] }
+          },
+          {
+            "atMs": 51000,
+            "action": { "do": "note", "text": "Orders pile up as fast as with 6 readers. Partition 1 has one reader, however many there are.", "focus": ["orders", "packing"] }
+          }
+        ],
+        "expectations": [
+          {
+            "id": "kept-up",
+            "label": "Never more than 50 orders waiting",
+            "metric": { "node": "orders", "field": "lag" },
+            "op": "<=",
+            "value": 50,
+            "when": "always"
+          }
+        ]
+      },
+      {
+        "id": "spread-evenly",
+        "title": "The same orders, spread evenly",
+        "description": "Here no shop has more orders than the others, so every partition gets the same part. Three readers are enough.",
+        "seed": 7,
+        "scale": 1,
+        "durationMs": 45000,
+        "setup": { "props": { "orders": { "hotKeyShare": 0 } } },
+        "traffic": [
+          {
+            "id": "orders",
+            "node": "shops",
+            "messageType": "Order",
+            "shape": { "kind": "constant", "ratePerSec": 24, "durationMs": 45000 }
+          }
+        ],
+        "timeline": [
+          {
+            "atMs": 1000,
+            "action": { "do": "note", "text": "The same 24 orders a second, spread evenly over the partitions. Each gets 4 a second.", "focus": ["shops", "orders"] }
+          },
+          {
+            "atMs": 14000,
+            "action": { "do": "note", "text": "Three readers keep up, and no orders wait.", "focus": ["orders", "packing"] }
+          },
+          {
+            "atMs": 28000,
+            "action": { "do": "note", "text": "Giving the big shop's orders several keys would spread them like this. They would then no longer be packed in the order they came.", "focus": ["orders"] }
+          }
+        ],
+        "expectations": [
+          {
+            "id": "kept-up",
+            "label": "Never more than 50 orders waiting",
+            "metric": { "node": "orders", "field": "lag" },
+            "op": "<=",
+            "value": 50,
+            "when": "always"
+          }
+        ]
+      },
+      {
+        "id": "sim-1",
+        "title": "Parity rush",
+        "durationMs": 20000,
+        "traffic": [
+          {
+            "id": "traffic-1",
+            "node": "shops",
+            "shape": { "kind": "constant", "ratePerSec": 20, "fromMs": 0, "durationMs": 10000 }
+          },
+          {
+            "id": "traffic-2",
+            "node": "shops",
+            "shape": { "kind": "burst", "count": 50, "atMs": 5000, "spreadMs": 2000 },
+            "messageType": "ParityBurst"
+          },
+          {
+            "id": "traffic-3",
+            "node": "shops",
+            "shape": {
+              "kind": "ramp",
+              "fromMs": 0,
+              "startRate": 1,
+              "stages": [{ "durationMs": 8000, "targetRate": 30 }]
+            }
+          },
+          {
+            "id": "traffic-4",
+            "node": "shops",
+            "shape": { "kind": "spike", "baseRate": 5, "peakRate": 40, "atMs": 12000, "peakMs": 1000, "durationMs": 4000 }
+          }
+        ],
+        "timeline": [
+          { "atMs": 6000, "action": { "do": "status", "node": "packing", "status": "down" } },
+          { "atMs": 6000, "action": { "do": "note", "text": "It goes down", "focus": ["packing"] } }
+        ],
+        "expectations": [
+          {
+            "id": "expectation-1",
+            "label": "Nothing dropped",
+            "metric": { "node": "packing", "field": "dropped" },
+            "op": "==",
+            "value": 0,
+            "when": "end"
+          }
+        ],
+        "scale": 2
+      }
+    ],
+    "groups": [
+      { "id": "boundary-1", "label": "Parity zone", "tone": "neutral", "x": -40, "y": 16, "width": 660, "height": 176 }
+    ],
+    "annotations": [
+      { "id": "note-1", "kind": "note", "text": "Pinned by the parity harness", "x": 0, "y": 200, "width": 240, "height": 160 }
+    ],
+    "direction": "TB"
+  }
+}
