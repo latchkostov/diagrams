@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
-import { helpDifference, pairsOf, runsDiffer, type HelpPair } from "./helpPlan";
+import type { DiagramFile } from "../model/types";
+import { edge, node } from "../test/outages";
+import { helpCallers, helpDifference, pairsOf, runsDiffer, type HelpPair } from "./helpPlan";
 import type { OutageMeasure } from "./outagePlan";
 
 const o = (share: number | null, over: Partial<OutageMeasure> = {}): OutageMeasure => ({
@@ -9,7 +11,7 @@ const o = (share: number | null, over: Partial<OutageMeasure> = {}): OutageMeasu
   expectations: [],
   ...over,
 });
-const nothing = { choice: { changes: [], skipped: [] }, watchedMs: 15_000 };
+const nothing = { callers: new Map(), choice: { changes: [], skipped: [] }, watchedMs: 15_000 };
 const pair = (before: OutageMeasure, after: OutageMeasure): HelpPair => ({ before, after });
 const shares = (...runs: [number | null, number | null][]) =>
   helpDifference(runs.map(([a, b]) => pair(o(a), o(b)))).share;
@@ -86,4 +88,37 @@ it("shows the second run's numbers only when they are 2 points away", () => {
 it("a run that was too big answers for the change", () => {
   expect(pairsOf({ ...nothing, before: [o(1), o(1)], after: { retry: [null] } }, "retry")).toBeNull();
   expect(pairsOf({ ...nothing, before: [o(1), o(1)], after: { retry: [o(2), o(3)] } }, "retry")).toHaveLength(2);
+});
+
+it("names a call by its caller, and says which one when several have that name", () => {
+  const call = (id: string, from: string, more: object = {}) => ({ ...edge(from, "stock"), id, ...more });
+  const d = {
+    planning: { requestRoutes: [{ id: "find", address: { method: "GET", path: "/orders" } }] },
+    nodes: [
+      node("web", "service.node"),
+      { ...node("web2", "service.node"), label: " Shop " },
+      { ...node("shop", "service.node"), label: "Shop" },
+      node("stock", "service.node", { endpoints: [{ id: "buy", method: "POST", path: "/orders" }] }),
+    ],
+    edges: [
+      call("a", "web"),
+      call("b", "shop", { props: { endpointId: "buy" } }),
+      call("c", "shop", { props: { requestRouteId: "find" } }),
+      call("d", "shop", { label: "reserve" }),
+      // Another component by the same name, and two that ask the same.
+      call("e", "web2"),
+      call("f", "web2", { label: "again", props: { endpointId: "gone" } }),
+      call("g", "web2", { label: "again" }),
+      { ...edge("stock", "web"), id: "out" },
+    ],
+  } as unknown as DiagramFile;
+  expect(Object.fromEntries(helpCallers(d, "stock"))).toEqual({
+    a: { name: "web" },
+    b: { name: "Shop", call: "POST /orders" },
+    c: { name: "Shop", call: "GET /orders" },
+    d: { name: "Shop", call: "reserve" },
+    e: { name: "Shop", call: "e" },
+    f: { name: "Shop", call: "f" },
+    g: { name: "Shop", call: "g" },
+  });
 });

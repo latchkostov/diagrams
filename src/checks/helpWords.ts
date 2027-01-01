@@ -14,6 +14,7 @@ import {
   type HelpKind,
   type HelpLeft,
   type HelpSkip,
+  type HelpTried,
 } from "./helpPlan";
 
 // What would help?, in words. It says what was measured and what each change gives up, never which one to take.
@@ -80,12 +81,15 @@ const back = ({ recoveredMs }: OutageMeasure, watchedMs: number) =>
     : recoveredMs === 0
       ? t("whatHelps.backAtOnce")
       : t("whatHelps.backAfter", { time: time(recoveredMs) });
-/** "Web, Admin and 4 more": what the callers at these connections are called. */
-function callers(edges: readonly string[], caller: (edge: string) => string): string {
-  const names = [...new Set(edges.map(caller))];
+/** "Web, Admin (POST /orders) and 4 more": the calls at these connections, by who makes them. */
+function callers(edges: readonly string[], known: HelpTried["callers"]): string {
+  const names = edges.slice(0, NAMES).map((id) => {
+    const { name, call } = known.get(id) ?? { name: id };
+    return call === undefined ? isolate(name) : t("whatHelps.callOf", { name: isolate(name), call: isolate(call) });
+  });
   return formatList([
-    ...names.slice(0, NAMES).map(isolate),
-    ...(names.length > NAMES ? [t("whatBreaks.callersRest", { count: names.length - NAMES })] : []),
+    ...names,
+    ...(edges.length > NAMES ? [t("whatBreaks.callersRest", { count: edges.length - NAMES })] : []),
   ]);
 }
 
@@ -102,18 +106,14 @@ export interface HelpLine {
 }
 
 /** One change's line. Undefined: it hasn't been tried. */
-export function helpLine(
-  view: NonNullable<HelpView["tried"]>,
-  asked: HelpChange,
-  caller: (edge: string) => string,
-): HelpLine | undefined {
+export function helpLine(view: HelpTried, asked: HelpChange): HelpLine | undefined {
   const pairs = pairsOf(view, asked.kind);
   if (pairs === undefined) return;
   const notes = [
     // All of them is the rule, and the row above names the callers: only what was left out is said, and why.
     ...(asked.left ?? []).map(({ why, edges }) => ({
       key: `left-${why}`,
-      text: t("whatHelps.left", { names: callers(edges, caller), reason: reason(why) }),
+      text: t("whatHelps.left", { names: callers(edges, view.callers), reason: reason(why) }),
     })),
     { key: "gives", text: gives(asked) },
   ];
@@ -121,9 +121,7 @@ export function helpLine(
   const d = helpDifference(pairs);
   const [{ before, after }, second] = pairs;
   const words = { before: share(before), after: share(after) };
-  const other = d.recovery || d.met.length || d.broken.length;
-  const same =
-    d.share === null ? t("whatHelps.noShare") : other ? t("whatHelps.sameShare") : t("whatHelps.noDifference");
+  const same = d.share === null ? t("whatHelps.noShare") : t("whatHelps.noDifference");
   return {
     result: d.share ? change(words.before, words.after) : same,
     spoken: d.share ? (d.share < 0 ? t("whatHelps.less", words) : t("whatHelps.more", words)) : same,

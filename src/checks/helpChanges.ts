@@ -1,4 +1,5 @@
 import { suggestedDeadlineMs } from "../sim/callPolicy";
+import { effectiveCacheTable } from "../sim/cache/cacheAnalysis";
 import type { CapacityAnalysis } from "../sim/capacity";
 import { analyzePlanningCapacity } from "../sim/capacityPlanning";
 import { RECOMMENDED_RETRY, recommendedQueue, recommendedRetry, retryIdempotency } from "../sim/resiliencePresets";
@@ -6,6 +7,7 @@ import { requestResponseMs } from "../sim/timing";
 import { activeCall, simulationEdges, type CompiledEdge } from "../sim/topology";
 import type { EdgeSimProps, QueuePolicy } from "../sim/types";
 import { resolveMultiplier } from "../sim/units";
+import type { ApiEndpoint } from "../model/admission";
 import { deployable } from "../model/deployable";
 import { resourceBudgetExceeded } from "../model/resourceBudget";
 import { revisionAtLeast } from "../model/revisions";
@@ -59,17 +61,20 @@ export function helpChanges(ctx: CheckContext, node: string, simulation: Simulat
   const played = new Map(simulationEdges(diagram, simulation).edges.map((e) => [e.id, callerOf(e)]));
   const calls: Call[] = ctx
     .incoming(node)
-    .filter((e) => activeCall(ctx.role(e.from), e, ctx.role(e.from) === "store"))
+    // Of the stores, only a cache waits for what it asks: another passes its changes on.
+    .filter((e) => activeCall(ctx.role(e.from), e, !!effectiveCacheTable(diagram, ctx.nodes.get(e.from)!, simulation)))
     .map((e) => ({ compiled: e, edge: ctx.edges.get(e.id)!, played: played.get(e.id)! }));
 
   /** What a saved simulation sets itself: editing the diagram wouldn't change its run. */
   const own = ({ edge }: Call, kind: CallKind) =>
     Object.hasOwn((simulation.setup?.edges?.[edge.id]?.caller as object | undefined) ?? {}, FIELD[kind]);
-  const ownProp = (key: string) =>
-    Object.hasOwn(simulation.setup?.props?.[node] ?? {}, key) ||
-    !!simulation.timeline?.some(
-      ({ action }) => action.do === "props" && action.node === node && Object.hasOwn(action.props, key),
-    );
+  const patches: Record<string, unknown>[] = [
+    simulation.setup?.props?.[node] ?? {},
+    ...(simulation.timeline ?? []).flatMap(({ action }) =>
+      action.do === "props" && action.node === node ? [action.props] : [],
+    ),
+  ];
+  const ownProp = (key: string) => patches.some((patch) => Object.hasOwn(patch, key));
 
   /** One setting on the calls: what to give each, or why it's left as it is. */
   const onCalls = (
@@ -97,12 +102,18 @@ export function helpChanges(ctx: CheckContext, node: string, simulation: Simulat
   const deadlineMs = suggestedDeadlineMs(response);
   onCalls("timeout", (caller) => (caller.deadlineMs == null ? { deadlineMs } : "set"), { value: deadlineMs });
 
-  // The endpoint that is called says more than the route a request came by.
   const routes = new Map(diagram.planning?.requestRoutes?.map((r) => [r.id, r.address.method]));
-  const endpoints = new Map(props.admission?.endpoints.map((e) => [e.id, e.method]));
-  const methodOf = ({ compiled, edge }: Call): string | undefined =>
-    endpoints.get(compiled.endpointId ?? "") ?? routes.get(String(edge.props?.requestRouteId ?? ""));
-  const safety = (call: Call) => retryIdempotency(callerOf(call.edge).retry, methodOf(call));
+  // What an endpoint is can change in the run, and Try it edits the diagram, which may say something else again.
+  const endpoints = [target.props, ...patches].flatMap((p) => (p?.endpoints as ApiEndpoint[] | undefined) ?? []);
+  /** Whether a call is safe to repeat: only if it is by every method it can have, whenever that is. */
+  const safety = ({ compiled, edge }: Call): boolean | "unknown" => {
+    const methods = [
+      routes.get(String(edge.props?.requestRouteId ?? "")),
+      ...endpoints.filter((e) => e.id === compiled.endpointId).map((e) => e.method),
+    ].filter((method) => method !== undefined);
+    const each = (methods.length ? methods : [undefined]).map((m) => retryIdempotency(callerOf(edge).retry, m));
+    return each.includes(false) ? false : each.includes("unknown") ? "unknown" : true;
+  };
   const retried = (caller: Caller) => (caller.retry?.maxAttempts ?? 1) > 1;
   // Retries the simulation sets itself stay as they are, so they are no reason to leave the other calls alone.
   const open = calls.filter((call) => !own(call, "retry"));
@@ -120,7 +131,7 @@ export function helpChanges(ctx: CheckContext, node: string, simulation: Simulat
       // also repeats what failed at once; the result says what that takes for granted.
       return {
         retry: {
-          ...recommendedRetry(methodOf(call)),
+          ...recommendedRetry(safe === true ? "GET" : undefined),
           ...(safe === "unknown" && { retryOn: ["throttled", "transient"] }),
           ...(caller.retry?.idempotent !== undefined && { idempotent: caller.retry.idempotent }),
         },
@@ -185,9 +196,9 @@ function oneMore(
   running: number,
 ): Pick<HelpChange, "edits" | "value" | "setTo"> | undefined {
   const needed = Math.ceil((running + 0.5) / resolveMultiplier(simulation.multipliers?.capacity));
-  const least = Math.max(Math.floor(replicas) + 1, needed);
-  // What runs is the engine's to say: dividing can come out just short of it.
-  for (let setTo = least; setTo <= Math.min(least + 1, SIM_LIMITS.count); setTo++) {
+  // Dividing can come out just beside the smallest, on either side. What runs is the engine's to say.
+  const first = Math.max(Math.floor(replicas) + 1, needed - 1);
+  for (let setTo = first; setTo <= Math.min(first + 2, SIM_LIMITS.count); setTo++) {
     const edits = [{ id: node, props: { replicas: setTo } }];
     const changed = withChange(diagram, { edits });
     if (resourceBudgetExceeded(changed)) return;

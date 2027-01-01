@@ -12,7 +12,8 @@ In the open row of a component, under **Play this outage**: **What would help?**
 > Answers from a fallback: 33% → 0%. 240 answers were stand-ins.
 > One more replica: no clear difference
 
-(Invented numbers.) Each line also says what the change gives up, and which calls it isn't on, with why. **Try it** makes
+(Invented numbers.) Each line also says what the change gives up, and which calls it isn't on, with why (by the caller, and by what it
+asks for when the caller makes several). **Try it** makes
 exactly the change that was played, and nothing else, as one Undo step. Results that made things worse stay in the list, and the list is never sorted by result: best first would
 read as a recommendation.
 
@@ -42,22 +43,24 @@ requests isn't safe, or the component adds replicas by itself. A setting a perso
 
 **Retries.** The preset repeats only refusals when it can't tell whether a request is safe to repeat, and in an outage
 nothing is refused. So for those calls the change also repeats failures, and the line says that it takes for granted that
-they are safe to repeat. Calls known to be unsafe (a POST, by the endpoint that is called or else by the request's route, or marked so) are left out.
+they are safe to repeat. Calls known to be unsafe (marked so, or a POST) are left out. One method that isn't safe is
+enough: of the route, or of the called endpoint in the diagram, in the simulation's setup or at any step of its timeline.
+Try it changes the diagram, and the change is there for the whole run.
 
 ## How a difference is decided
 
 - **The same measure as the ranking.** Every outage is compared, message by message, with the unchanged diagram's own run
   with nothing down. So what a change costs while nothing is down counts against it.
-- **Two runs.** The first has the ranking's seed, so "before" is the number in the row. The second has the next seed.
-  Both take the seed from the sweep, also for a saved simulation that has none.
+- **Two runs.** The first has the ranking's seed, so "before" is the number in the row. The second has the next
+  one in the 32 bits that the engine takes of a seed, so the two always differ. Both take the seed from the sweep, also for a saved simulation that has none.
 - **The share** moved when both runs move the same way by at least 2 percentage points, by the exact shares: they are rounded
   only to be shown. When one of the four has no percentage, the line says that the share couldn't be measured.
 - **Back to normal** moved when both runs move the same way by at least 1 s. Never back to normal counts as later than any.
 - **A saved expectation** is met with the change, or newly missed, when both runs say so. It counts also when the run with
   nothing down misses it already.
 - Otherwise: "no clear difference". If the second run's percentages are 2 points or more from the first's, both are shown.
-- **Stand-ins** are always a line of their own: every answer a fallback gave, also in a caller that had another one. A fallback counts as an answer, so without that line "33% → 0%" would hide
-  what people got.
+- **Stand-ins** are always a line of their own: every answer a fallback gave, also in a caller that had another one. A
+  fallback counts as an answer, so without that line "33% → 0%" would hide what people got.
 
 ## Budget
 

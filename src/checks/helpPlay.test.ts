@@ -5,8 +5,8 @@ import { edge, fast, node, sweep } from "../test/outages";
 import stampede from "../examples/cache-stampede.json";
 import { buildContext } from "./context";
 import { helpChanges } from "./helpChanges";
-import { HELP_KINDS, helpDifference, pairsOf, type HelpKind, type HelpTried } from "./helpPlan";
-import { wholeShare } from "./outagePlan";
+import { HELP_KINDS, HELP_RUNS, helpDifference, pairsOf, type HelpKind, type HelpTried } from "./helpPlan";
+import { wholeShare, type OutageMeasure } from "./outagePlan";
 import { playHelp, type HelpEnd, type HelpOptions } from "./helpPlay";
 
 const SIM: Simulation = { id: "own", title: "", traffic: [] };
@@ -36,7 +36,14 @@ const skipped = (d: DiagramFile, sim = SIM) =>
 
 function play(d: DiagramFile, opts: Partial<HelpOptions> = {}) {
   const it = playHelp(d, { node: "stock", wallMs: Infinity, ...opts });
-  const tried = { choice: { changes: [], skipped: [] }, watchedMs: 0, before: [], after: {} } as unknown as {
+  const tried = {
+    callers: new Map(),
+    choice: { changes: [], skipped: [] },
+    watchedMs: 0,
+    before: [],
+    after: {},
+  } as unknown as {
+    callers: HelpTried["callers"];
     watchedMs: number;
     choice: HelpTried["choice"];
     before: NonNullable<HelpTried["before"][number]>[];
@@ -165,29 +172,49 @@ it("goes on with what wasn't tried, and says when nothing reaches the component"
 
 const only = (kind: HelpKind) => HELP_KINDS.filter((k) => k !== kind);
 
+/** Only the outage as the diagram is, in each run: none of the changes is played. */
+function before(d: DiagramFile, opts: Partial<HelpOptions> = {}) {
+  const runs: OutageMeasure[] = [];
+  for (const step of playHelp(d, { node: "db", wallMs: Infinity, ...opts })) {
+    if (step.kind === "before") runs[step.run] = step.outcome;
+    if (runs.length === (opts.runs?.length ?? HELP_RUNS)) break;
+  }
+  return runs;
+}
+/** The stampede example, whose outages depend on luck, as a saved simulation with this seed. */
+const lucky = (seed?: number) => {
+  const d = structuredClone(stampede) as unknown as DiagramFile;
+  const { seed: _seed, ...sim } = d.simulations![0];
+  d.simulations = [seed === undefined ? sim : { ...sim, seed }];
+  return { d, simulation: sim.id };
+};
+const ranked = (d: DiagramFile, simulation?: string) =>
+  sweep(d, { simulation, only: { kind: "component", id: "db" } }).by("db");
+
 it("the first run is the ranking's own, and the second has other luck", { timeout: 30_000 }, () => {
   const d = stampede as unknown as DiagramFile;
-  const row = sweep(d, { only: { kind: "component", id: "db" } }).by("db");
-  const { before } = play(d, { node: "db", done: only("breaker") });
-  expect([before[0].share === null ? null : wholeShare(before[0].share), before[0].recoveredMs]).toEqual([
-    row.missing,
-    row.recoveredMs,
-  ]);
+  const row = ranked(d);
+  const [first, second] = before(d);
+  expect([wholeShare(first.share!), first.recoveredMs]).toEqual([row.missing, row.recoveredMs]);
   // Only other luck can tell the two apart: the traffic and the diagram are the same.
-  expect(Math.abs(before[0].share! - before[1].share!)).toBeGreaterThan(5);
+  expect(Math.abs(first.share! - second.share!)).toBeGreaterThan(5);
+});
+
+it("the second run has other luck for any seed a file can hold", { timeout: 30_000 }, () => {
+  // The engine takes 32 bits of a seed, and this one plus 1 is itself.
+  const { d, simulation } = lucky(2 ** 53);
+  const [first, second] = before(d, { simulation });
+  expect(first.share).not.toBe(second.share);
+  expect(wholeShare(first.share!)).toBe(ranked(d, simulation).missing);
 });
 
 it("plays a saved simulation without a seed as the ranking does", { timeout: 30_000 }, () => {
-  const d = structuredClone(stampede) as unknown as DiagramFile;
-  const [{ seed: _seed, ...sim }] = d.simulations!;
-  d.simulations = [sim];
-  const row = sweep(d, { simulation: sim.id, only: { kind: "component", id: "db" } }).by("db");
-  const first = (seed?: number) => {
-    const own = { ...d, simulations: [seed === undefined ? sim : { ...sim, seed }] };
-    return play(own, { node: "db", simulation: sim.id, runs: [0], done: only("breaker") }).before[0].share!;
-  };
-  expect(wholeShare(first())).toBe(row.missing);
-  expect(wholeShare(first(7))).not.toBe(row.missing);
+  const first = ({ d, simulation }: ReturnType<typeof lucky>) =>
+    wholeShare(before(d, { simulation, runs: [0] })[0].share!);
+  const { d, simulation } = lucky();
+  const row = ranked(d, simulation);
+  expect(first(lucky())).toBe(row.missing);
+  expect(first(lucky(7))).not.toBe(row.missing);
 });
 
 it("claims no improvement when the share can't be measured any more", { timeout: 30_000 }, () => {
@@ -251,6 +278,41 @@ it("takes the method from the endpoint that is called, with or without a request
   expect(choose(calling("GET"), sim).skipped).toContainEqual({ kind: "retry", why: "unsafe" });
 });
 
+it("retries nothing that is a POST at any time: in the diagram, in the setup, or later in the run", () => {
+  const list = (method: string) => ({ endpoints: endpoint(method).endpoints });
+  const setup = (method: string) => ({ ...SIM, setup: { props: { stock: list(method) } } }) as Simulation;
+  const later = (method: string, atMs: number) =>
+    ({ ...SIM, timeline: [{ atMs, action: { do: "props", node: "stock", props: list(method) } }] }) as Simulation;
+  const unsafe = { kind: "retry", why: "unsafe" };
+  expect(choose(calling("GET"), later("POST", 0)).skipped).toContainEqual(unsafe);
+  expect(choose(calling("GET"), later("POST", 20_000)).skipped).toContainEqual(unsafe);
+  // Try it changes the diagram, where it still is a POST.
+  expect(choose(calling("POST"), setup("GET")).skipped).toContainEqual(unsafe);
+  expect(choose(calling("POST"), later("GET", 0)).skipped).toContainEqual(unsafe);
+  expect(kinds(calling("GET"), later("PUT", 0))).toContain("retry");
+  // By a POST route, whatever the endpoint is called with.
+  expect(skipped(calling("GET", "POST")).retry).toBe("unsafe");
+});
+
+it("has nothing to set on what a store that is no cache passes on: it waits for no answer", () => {
+  const cache = { rules: [], default: { ttlMs: 1000 } };
+  const d = (props?: Record<string, unknown>) => {
+    const d = shop();
+    d.nodes.push(node("memory", "redis.cache", props));
+    d.edges.push(edge("shop", "memory"), edge("memory", "stock"));
+    return d;
+  };
+  const edited = (d: DiagramFile, sim?: Simulation) =>
+    choose(d, sim)
+      .changes.find((c) => c.kind === "breaker")!
+      .edits.map((e) => e.id);
+  expect(edited(d())).toEqual(["shop-stock"]);
+  expect(edited(d({ cache }))).toEqual(["shop-stock", "memory-stock"]);
+  // As this simulation has it.
+  expect(edited(d(), { ...SIM, setup: { props: { memory: { cache } } } } as Simulation)).toHaveLength(2);
+  expect(edited(d({ cache }), { ...SIM, setup: { props: { memory: { cache: null } } } } as never)).toHaveLength(1);
+});
+
 it("adds as many replicas as it takes for one more to run, within what a file can hold", () => {
   const replicas = (own: number, capacity?: number, over: Record<string, unknown> = {}) => {
     const sim = { ...SIM, ...(capacity !== undefined && { multipliers: { capacity } }) };
@@ -263,6 +325,15 @@ it("adds as many replicas as it takes for one more to run, within what a file ca
   expect(replicas(1, 0.5)).toEqual({ kind: "replicas", edits: edits(3), value: 2, setTo: 3 });
   expect(replicas(2, 2)).toEqual({ kind: "replicas", edits: edits(3), value: 6, setTo: 3 });
   for (let m = 0.1; m < 3; m += 0.1) expect(replicas(3, m), String(m)).toHaveProperty("value");
+  // 15 × 0.7 comes out as 10.5, and 10.5 / 0.7 as a little over 15.
+  expect(replicas(14, 0.7)).toEqual({ kind: "replicas", edits: edits(15), value: 11, setTo: 15 });
+  const runs = (n: number, m: number) => Math.max(1, Math.round(n * m));
+  for (const m of [0.1, 0.3, 0.55, 0.7, 1.1, 2.3])
+    for (let n = 1; n < 40; n += 3) {
+      let least = n + 1;
+      while (runs(least, m) <= runs(n, m)) least++;
+      expect(replicas(n, m), `${n} × ${m}`).toMatchObject({ edits: edits(least), value: runs(least, m) });
+    }
   expect(replicas(9_999)).toMatchObject({ value: 10_000 });
   expect(replicas(10_000)).toEqual({ kind: "replicas", why: "most" });
   expect(replicas(1, 0)).toEqual({ kind: "replicas", why: "most" });

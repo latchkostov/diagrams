@@ -1,3 +1,4 @@
+import type { ApiEndpoint } from "../model/admission";
 import type { DiagramFile } from "../model/types";
 import { SWEEP_LIMITS, type OutageMeasure } from "./outagePlan";
 
@@ -46,8 +47,46 @@ export interface HelpChoice {
   skipped: { kind: HelpKind; why: HelpSkip }[];
 }
 
+/** What a call into the component is known by. */
+export interface HelpCaller {
+  name: string;
+  /** Which of the calls by that name it is, when there are more. */
+  call?: string;
+}
+
+/**
+ * The calls into a component, by connection. Where the caller's name isn't enough, the connection's own label says which
+ * one it is, or else what it asks for, or its id: the first of them that no other call by that name has too.
+ */
+export function helpCallers(diagram: DiagramFile, node: string): ReadonlyMap<string, HelpCaller> {
+  const nodes = new Map(diagram.nodes.map((n) => [n.id, n]));
+  const routes = new Map(diagram.planning?.requestRoutes?.map((r) => [r.id, r.address]));
+  const endpoints = new Map(
+    ((nodes.get(node)?.props?.endpoints as ApiEndpoint[] | undefined) ?? []).map((e) => [e.id, e]),
+  );
+  const named = new Map<string, { id: string; says: (string | undefined)[] }[]>();
+  for (const { id, from, to, label, props } of diagram.edges) {
+    if (to !== node) continue;
+    const name = nodes.get(from)?.label.trim() || from;
+    const asks = endpoints.get(String(props?.endpointId)) ?? routes.get(String(props?.requestRouteId));
+    const address = asks && [asks.method, asks.path].filter(Boolean).join(" ");
+    named.set(name, [...(named.get(name) ?? []), { id, says: [label?.trim(), address] }]);
+  }
+  return new Map(
+    [...named].flatMap(([name, calls]) =>
+      calls.map(({ id, says }): [string, HelpCaller] => {
+        if (calls.length === 1) return [id, { name }];
+        const call = says.find((text, i) => text && calls.every((c) => c.id === id || c.says[i] !== text));
+        return [id, { name, call: call ?? id }];
+      }),
+    ),
+  );
+}
+
 /** What's measured so far for one outage, by run. */
 export interface HelpTried {
+  /** As they were called in the diagram that was played: the results outlast an edit of it. */
+  callers: ReadonlyMap<string, HelpCaller>;
   choice: HelpChoice;
   /** How long each run goes on after the component is back. */
   watchedMs: number;

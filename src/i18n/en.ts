@@ -5190,8 +5190,6 @@ const en = {
   "whatHelps.less": "{after} of the traffic didn't arrive, down from {before}",
   "whatHelps.more": "{after} of the traffic didn't arrive, up from {before}",
   "whatHelps.noDifference": "no clear difference",
-  // When only something else changed, which the lines below say.
-  "whatHelps.sameShare": "about the same",
   "whatHelps.tooBigOne": "too big to play",
   // In place of "33% → 20%", when one of the runs has no percentage.
   "whatHelps.noShare": "the share couldn't be measured",
@@ -5217,6 +5215,8 @@ const en = {
   "whatHelps.queueGives": "Turns work away when the queue is full. That matters while the component is up.",
   // {names}: the components whose calls don't get the setting. {reason}: one of those below, as "set already".
   "whatHelps.left": "Not on the calls from {names}: {reason}",
+  // One of {names} when one component makes several calls. {call}: its label, or what it asks for ("POST /orders").
+  "whatHelps.callOf": "{name} ({call})",
   // Answers from a fallback while it was down. {before}: how many there were without the change.
   "whatHelps.standIns":
     "{count, plural, one {# answer was a stand-in} other {# answers were stand-ins}}{before, plural, =0 {} other { (# before)}}",

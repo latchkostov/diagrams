@@ -1,5 +1,5 @@
 import "../sim/cache/cacheRuntime";
-import type { DiagramFile } from "../model/types";
+import type { DiagramFile, Simulation } from "../model/types";
 import { WorkBudgetError } from "../sim/engine";
 import { arrivalsOf } from "./arrivals";
 import { buildContext, type CheckContext } from "./context";
@@ -40,6 +40,10 @@ export type HelpStep =
 /** How it ended. `traffic`: no message reaches the component in this run. */
 export type HelpEnd = "complete" | "time" | "tooBig" | "traffic";
 
+/** Each run's own seed. Counted in the 32 bits the engine takes of one: past 2^53, a seed plus 1 can be itself. */
+const runSeed = (simulation: Simulation, run: number) =>
+  run ? ((seedOf(simulation) >>> 0) + run) >>> 0 : seedOf(simulation);
+
 /** Pure and deterministic, as the sweep is: the clock only decides how far it gets. */
 export function* playHelp(diagram: DiagramFile, opts: HelpOptions): Generator<HelpStep, HelpEnd, void> {
   const now = opts.now ?? (() => performance.now());
@@ -64,7 +68,7 @@ export function* playHelp(diagram: DiagramFile, opts: HelpOptions): Generator<He
   try {
     for (const run of runs) {
       // The first run is the one What breaks first played, so its percentage is the one in the ranking.
-      const plan = { ...traffic, simulation: { ...traffic.simulation, seed: seedOf(traffic.simulation) + run } };
+      const plan = { ...traffic, simulation: { ...traffic.simulation, seed: runSeed(traffic.simulation, run) } };
       const normal = yield* playNormal(ctx, ends, plan, [], outOfTime);
       if (!normal) return "time";
       if (!normal.account.visits.has(opts.node)) return "traffic";

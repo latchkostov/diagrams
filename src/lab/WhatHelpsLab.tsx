@@ -1,6 +1,6 @@
 import "../styles/checks.css";
 import { HelpListView } from "../checks/ui/HelpList";
-import { whatHelpsCallers, whatHelpsViews } from "./whatHelpsFixture";
+import { whatHelpsViews } from "./whatHelpsFixture";
 
 const nothing = () => {};
 
@@ -12,7 +12,6 @@ export function WhatHelpsLab({ state, canEdit }: { state: string; canEdit: boole
         <HelpListView
           view={view}
           stale={stale}
-          caller={(edge) => whatHelpsCallers[edge]}
           onRun={nothing}
           onStop={nothing}
           onTry={canEdit ? nothing : undefined}

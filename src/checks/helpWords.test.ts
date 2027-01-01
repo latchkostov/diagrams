@@ -14,12 +14,13 @@ const o = (share: number | null, recoveredMs: number | null = 0): OutageMeasure 
 const line = (before: OutageMeasure, after: OutageMeasure, watchedMs = 15_000) => {
   const change: HelpChange = { kind: "retry", edits: [] };
   const tried = {
+    callers: new Map(),
     choice: { changes: [change], skipped: [] },
     watchedMs,
     before: [before, before],
     after: { retry: [after, after] },
   };
-  const { result, spoken, details } = helpLine(tried, change, (id) => id)!;
+  const { result, spoken, details } = helpLine(tried, change)!;
   return {
     result: plain(result),
     spoken: plain(spoken),
@@ -37,6 +38,25 @@ it("says a short limit in milliseconds: 20 ms isn't 0 s", () => {
 it("says for how long this run went on, when it's never back to normal", () => {
   expect(line(o(50, 3000), o(50, null), 45_000).back).toBe("Back to normal: after 3 s → not within 45 s");
   expect(line(o(50, null), o(50, 200)).back).toBe("Back to normal: not within 15 s → after 200 ms");
+});
+
+it("says that the share shows no clear difference, also when something else does", () => {
+  // 51 → 50 in one run and 51 → 99 in the other, both a second slower.
+  const change: HelpChange = { kind: "breaker", edits: [] };
+  const { result, spoken, details } = helpLine(
+    {
+      callers: new Map(),
+      choice: { changes: [change], skipped: [] },
+      watchedMs: 15_000,
+      before: [o(51, 1000), o(51, 1000)],
+      after: { breaker: [o(50, 2000), o(99, 2000)] },
+    },
+    change,
+  )!;
+  expect([result, spoken]).toEqual(["no clear difference", "no clear difference"]);
+  expect(details.map((d) => plain(d.text))).toEqual(
+    expect.arrayContaining(["Back to normal: after 1 s → after 2 s", "The two runs: 51% → 50%, and 51% → 99%"]),
+  );
 });
 
 it("rounds a share only to show it", () => {

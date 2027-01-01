@@ -1,6 +1,6 @@
 import type { DiagramFile } from "../model/types";
 import { askHelp } from "./helpClient";
-import { pairsOf, type HelpKind, type HelpTried } from "./helpPlan";
+import { helpCallers, pairsOf, type HelpKind, type HelpTried } from "./helpPlan";
 import type { HelpEnd } from "./helpPlay";
 import type { OutageOutcome } from "./outagePlan";
 
@@ -48,6 +48,7 @@ export class HelpRuns {
       ...known,
       after: Object.fromEntries(done.map((kind) => [kind, known.after[kind]])) as HelpTried["after"],
     };
+    const callers = known?.callers ?? helpCallers(diagram, outcome.node);
     const show = (view: HelpView) => this.show(outcome, view);
     show({ running: true, tried });
     const cancel = this.ask(
@@ -55,7 +56,7 @@ export class HelpRuns {
       {
         step: (step) => {
           if (step.kind === "choice")
-            tried ??= { choice: step.choice, watchedMs: step.watchedMs, before: [], after: {} };
+            tried ??= { callers, choice: step.choice, watchedMs: step.watchedMs, before: [], after: {} };
           else if (tried && step.kind === "before")
             tried = { ...tried, before: put(tried.before, step.run, step.outcome) };
           else if (tried && step.kind === "after")

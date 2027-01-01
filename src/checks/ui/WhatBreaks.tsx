@@ -574,7 +574,7 @@ export function WhatBreaks({
       }}
       help={(outcome) => (
         <WhatHelps
-          {...{ editor, outcome, stale, name }}
+          {...{ editor, outcome, stale }}
           traffic={runs.usedTraffic()}
           isStale={() => runs.isStale(editor.getDiagram())}
           stopRef={stopHelp}

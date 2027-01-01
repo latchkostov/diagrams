@@ -19,11 +19,9 @@ export interface HelpListViewProps {
   onTry?(change: HelpChange): void;
   onRun(): void;
   onStop(): void;
-  /** What the caller at the start of a connection is called. */
-  caller(edge: string): string;
 }
 
-export function HelpListView({ view, stale, onTry, onRun, onStop, caller }: HelpListViewProps) {
+export function HelpListView({ view, stale, onTry, onRun, onStop }: HelpListViewProps) {
   useLocale();
   const id = useId();
   const status = useRef<HTMLParagraphElement>(null);
@@ -75,7 +73,7 @@ export function HelpListView({ view, stale, onTry, onRun, onStop, caller }: Help
         // eslint-disable-next-line jsx-a11y/no-redundant-roles
         <ul role="list" className="checks-help-rows" aria-labelledby={id} data-testid="checks-help-rows">
           {changes.map((change) => {
-            const line = helpLine(tried, change, caller);
+            const line = helpLine(tried, change);
             if (!line) return null;
             const title = helpTitle(change);
             return (
@@ -149,12 +147,11 @@ export interface HelpListProps {
   stale: boolean;
   /** Whether the ranking is about an older diagram than this moment's. */
   isStale(): boolean;
-  name(id: string): string;
   /** Filled while it shows: how Esc stops it before anything else. */
   stopRef: { current: (() => boolean) | null };
 }
 
-export function HelpList({ editor, outcome, traffic, stale, isStale, name, stopRef }: HelpListProps) {
+export function HelpList({ editor, outcome, traffic, stale, isStale, stopRef }: HelpListProps) {
   const view = useSyncExternalStore(helpRuns.subscribe, () => helpRuns.get(outcome));
   // Who may edit here: false for somebody who may only view the room (src/canvas/comments/CommentsHost.tsx).
   const canEdit = useCommentsPanel().write;
@@ -185,7 +182,6 @@ export function HelpList({ editor, outcome, traffic, stale, isStale, name, stopR
     <HelpListView
       view={view ?? (stale || refused ? { running: false, early: "closed" } : { running: true })}
       stale={stale}
-      caller={(id) => name(editor.getDiagram().edges.find((e) => e.id === id)?.from ?? id)}
       onRun={run}
       onStop={() => helpRuns.stop()}
       onTry={canEdit ? (change) => !isStale() && tryHelp(editor, change) : undefined}

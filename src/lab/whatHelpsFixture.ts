@@ -18,17 +18,25 @@ const on = (kind: HelpKind, over: Partial<HelpChange> = {}): HelpChange => ({
   ],
   ...over,
 });
-export const whatHelpsCallers: Record<string, string> = { "checkout-orders": "Checkout", "admin-orders": "Admin" };
+const callers: HelpTried["callers"] = new Map([
+  ["checkout-orders", { name: "Checkout" }],
+  ["admin-orders", { name: "Admin" }],
+  ["admin-orders-write", { name: "Admin", call: "POST /orders" }],
+]);
 
 const met = [{ id: "confirmed", label: "Every order is confirmed", met: true }];
 const all: HelpTried = {
+  callers,
   choice: {
     changes: [
       on("timeout", { value: 20 }),
       on("retry", {
         repeats: true,
         edits: [{ id: "checkout-orders", props: {} }],
-        left: [{ why: "set", edges: ["admin-orders"] }],
+        left: [
+          { why: "set", edges: ["admin-orders"] },
+          { why: "unsafe", edges: ["admin-orders-write"] },
+        ],
       }),
       on("breaker"),
       on("fallback"),
@@ -60,6 +68,7 @@ export const whatHelpsViews: Record<string, { title: string; view: HelpView; sta
     view: {
       running: false,
       tried: {
+        callers,
         choice: { changes: [], skipped: [{ kind: "retry", why: "model" }] },
         watchedMs: 15_000,
         before: [],

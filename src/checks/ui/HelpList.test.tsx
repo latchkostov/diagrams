@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { EditorApi } from "../../editor/types";
 import { commentsPanel } from "../../canvas/comments/panel";
-import { whatHelpsCallers, whatHelpsViews } from "../../lab/whatHelpsFixture";
+import { whatHelpsViews } from "../../lab/whatHelpsFixture";
 import type { DiagramFile } from "../../model/types";
 import { edge, node } from "../../test/outages";
 import type { HelpEvents } from "../helpClient";
@@ -46,7 +46,6 @@ const show = async (state: string, over: Partial<HelpListViewProps> = {}) => {
   const p: HelpListViewProps = {
     view,
     stale,
-    caller: (id) => whatHelpsCallers[id],
     onTry: vi.fn(),
     onRun: vi.fn(),
     onStop: vi.fn(),
@@ -69,6 +68,10 @@ it("shows every result in the fixed order, the ones that made it worse too, with
   for (const kind of order) expect(text(`gives-${kind}`)).not.toBe("");
   expect(text("gives-retry")).toContain("the same one can arrive twice");
   expect(text("left-set-retry")).toBe("Not on the calls from Admin: set already");
+  // The same component's other call gets them, so its name alone would say the opposite of what was done.
+  expect(text("left-unsafe-retry")).toBe(
+    "Not on the calls from Admin (POST /orders): these requests aren't safe to repeat",
+  );
   // On all of them, which the row above names.
   expect(find("checks-help-left-set-breaker")).toBeNull();
   expect(text("untried")).toContain("Queue limit: set already");
@@ -153,7 +156,6 @@ const host = (over: Partial<HelpListProps> = {}): HelpListProps => ({
   traffic: null,
   stale: false,
   isStale: () => false,
-  name: (id) => id,
   stopRef: { current: null },
   ...over,
 });
@@ -191,6 +193,37 @@ it("an edit stops it, and only somebody who may edit gets Try it", async () => {
   expect(asked.edited.mock.calls[0][0].edges[0].props).toEqual({ caller: { breaker: {} } });
   await act(() => root.render(<HelpList {...p} stale />));
   expect(asked.stop).toHaveBeenCalled();
+});
+
+it("keeps the names of the calls it played, and doesn't read the diagram again to show them", async () => {
+  const ids = Array.from({ length: 101 }, (_, i) => `c${i}`);
+  let now = {
+    ...diagram,
+    nodes: [...ids.map((id) => node(id, "service.node")), node("db", "postgres")],
+    edges: ids.map((id) => edge(id, "db")),
+  } as DiagramFile;
+  const getDiagram = vi.fn(() => now);
+  const p = host({ editor: { ...editor, getDiagram } });
+  await act(() => root.render(<HelpList {...p} />));
+  const change = {
+    kind: "breaker" as const,
+    edits: [{ id: "c100-db", props: {} }],
+    left: [{ why: "set" as const, edges: ids.slice(0, 100).map((id) => `${id}-db`) }],
+  };
+  const on = asked.on[0] as HelpEvents;
+  await act(() => {
+    on.step({ kind: "choice", choice: { changes: [change], skipped: [] }, watchedMs: 15_000 });
+    for (const run of [0, 1]) on.step({ kind: "before", run, outcome: measured });
+    for (const run of [0, 1]) on.step({ kind: "after", change: "breaker", run, outcome: measured });
+    on.end("complete");
+  });
+  const said = "Not on the calls from c0, c1, c2, c3, c4, c5, and 94 more: set already";
+  expect(text("left-set-breaker")).toBe(said);
+  now = { ...now, nodes: now.nodes.slice(-1), edges: [] };
+  getDiagram.mockClear();
+  await act(() => root.render(<HelpList {...p} stale isStale={() => true} />));
+  expect(text("left-set-breaker")).toBe(said);
+  expect(getDiagram).not.toHaveBeenCalled();
 });
 
 it("opened while the ranking is out of date, it starts once an Undo makes that current again", async () => {
