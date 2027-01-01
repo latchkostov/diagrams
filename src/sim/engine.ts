@@ -4452,7 +4452,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     setLatencySinceFault(on): void {
       latencySinceFault = on;
     },
-    setFault(fault): void {
+    setFault(fault, applying): void {
       const problem = faultProblem(fault);
       if (problem) throw new Error(problem);
       if (
@@ -4484,6 +4484,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
                 ? value.rate
                 : value;
       if (previous && magnitude(previous) === magnitude(fault)) return;
+      applying?.();
       const before = deployed?.responseLatency;
       if (latencySinceFault === "sources") {
         for (const node of nodes.values()) if (node.role === "source") node.latency = undefined;

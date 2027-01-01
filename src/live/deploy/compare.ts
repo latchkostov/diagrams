@@ -1,16 +1,12 @@
 import type { Simulation } from "../../model/types";
-import type { DeployFault } from "../../model/faults";
+import { faultTarget, type DeployFault } from "../../model/faults";
 import { deployStrategies, type DeployStrategy } from "../../model/deploy";
 import type { DeployOutcome, DrillWindow } from "../../sim/drillReport";
-import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../../sim/headless";
-import { estimateTotalMs } from "../../sim/simulation";
-import { AFTER_MS, playInSlices, replayByHand } from "./handRun";
+import { startWork, type VerificationContext } from "../../sim/headless";
+import { drillsByHand, MESSAGES, START_WORK } from "./handDrills";
+import { AFTER_MS, replayByHand, starts } from "./handRun";
+import { FREE_PLAY, playInSlices } from "./replay";
 
-/** Messages all the replays together may play, and what one run may start. */
-const MESSAGES = 1_000_000;
-const START_WORK = 250_000;
-/** Longest the page goes without answering: a slice of one replay. */
-const SLICE_MS = 12;
 /** Free play has no end: how much longer than the deployment that was seen the others may take. */
 const LONGER_MS = 60_000;
 
@@ -100,32 +96,33 @@ export async function compareStrategies(
   const budget = { remaining: MESSAGES };
   const { fault } = window;
   const ways = waysOf(stencil, fault);
-  if (!withStrategy(simulation, window, ways[0])) {
+  const start = context.controls
+    .filter((c) => c.time === window.startMs && starts(c) && c.op.kind === "fault" && faultTarget(c.op.fault) === node)
+    .at(-1);
+  if (start && simulation.id === FREE_PLAY) {
     const { startMs, endMs = startMs, deploy } = window;
     const seenMs = Math.max(endMs, deploy?.outMs ?? 0, deploy?.undoneMs ?? 0, context.controls.at(-1)?.time ?? 0);
     return compareByHand(context, { fault, startMs }, seenMs, ways, budget, stopped);
   }
-  const horizon = estimateTotalMs(simulation);
-  const rows: StrategyRow[] = [];
-  try {
-    for (const way of ways) {
-      const sim = withStrategy(simulation, window, way);
-      if (!sim) return;
-      const run = createHeadlessRun(diagram, sim, budget, context);
-      while (!run.state().done && run.state().time < horizon) {
-        const until = performance.now() + SLICE_MS;
-        while (performance.now() < until && !run.state().done && run.state().time < horizon)
-          advanceHeadless(run, Math.min(horizon, run.state().time + 250));
-        await new Promise((resolve) => setTimeout(resolve));
-        if (stopped()) return;
-      }
-      const played = run.state().drills?.find((w) => w.fault.kind === "deploy" && w.startMs === window.startMs);
-      if (!played) return;
-      rows.push(rowOf(way, played));
+  /** The run as it was but for this deployment, which was made by hand or is the timeline's. */
+  const other = (way: Way): VerificationContext | undefined => {
+    if (start) {
+      const op = { kind: "fault" as const, fault: otherWay(fault, way) };
+      return { ...context, controls: context.controls.map((c) => (c === start ? { ...c, op } : c)) };
     }
-  } catch {
+    const sim = withStrategy(simulation, window, way);
+    return sim && { ...context, origin: { ...context.origin, simulation: sim } };
+  };
+  const rows: StrategyRow[] = [];
+  for (const way of ways) {
+    const again = other(way);
     // Over the budget: no comparison is better than half of one.
-    return;
+    const windows = again && (await drillsByHand(again, stopped, budget));
+    const played = windows
+      ?.filter((w) => w.deploy && w.startMs === window.startMs && faultTarget(w.fault) === node)
+      .at(-1);
+    if (!played) return;
+    rows.push(rowOf(way, played));
   }
   return { rows };
 }

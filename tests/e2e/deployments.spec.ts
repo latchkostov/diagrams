@@ -85,6 +85,68 @@ test("the report tells the story and plays the same run with every strategy", as
   expectNoErrors(consoleErrors);
 });
 
+test("the report at the end of a saved simulation has what was broken by hand too", async ({ page, consoleErrors }) => {
+  await gotoLive(page, `${URL}&paused=1&sim=canary`);
+  await waitForCameraIdle(page);
+  await page.getByTestId("node-stock").click({ button: "right" });
+  await item(page, "sim.fault").click();
+  await item(page, "sim.kill").click();
+  const input = page.getByTestId("live-timeline-input");
+  await expect(input).toBeEnabled();
+  await input.evaluate((el) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(el, el.getAttribute("max"));
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await input.dispatchEvent("pointerup");
+  // The outage by hand came first, so it is told first, and the timeline's deployment after it.
+  await expect(page.getByTestId("live-drill-window-0-title")).toContainText("never restored", { timeout: 30_000 });
+  await expect(page.getByTestId("live-drill-window-0-callers")).toContainText("Checkout");
+  await expect(page.getByTestId("live-deploy-report-1-story")).toContainText("met the new version");
+  expect(
+    (await new AxeBuilder({ page }).withTags(WCAG).include('[data-testid="live-drill-report"]').analyze()).violations,
+  ).toEqual([]);
+  expectNoErrors(consoleErrors);
+});
+
+test("a report without what was done by hand says so under the result, and on a phone once it is opened", async ({
+  page,
+}) => {
+  // As when the run is too big to play again.
+  await page.route(/\/(?:assets\/handDrills-[\w-]+\.js|src\/live\/deploy\/handDrills\.ts)(?:\?.*)?$/, (route) =>
+    route.abort(),
+  );
+  await gotoLive(page, `${URL}&paused=1&sim=canary`);
+  await waitForCameraIdle(page);
+  await page.getByTestId("node-stock").click({ button: "right" });
+  await item(page, "sim.fault").click();
+  await item(page, "sim.kill").click();
+  const input = page.getByTestId("live-timeline-input");
+  await expect(input).toBeEnabled();
+  await input.evaluate((el) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(el, el.getAttribute("max"));
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await input.dispatchEvent("pointerup");
+  const missing = page.getByTestId("live-drill-without-hand");
+  await expect(missing).toBeVisible({ timeout: 30_000 });
+  const [line, result, report] = await Promise.all(
+    [missing, page.getByTestId("live-run-result"), page.getByTestId("live-drill-report")].map(async (part) => {
+      const box = await part.boundingBox();
+      if (!box) throw new Error("not drawn");
+      return box;
+    }),
+  );
+  expect(line.y).toBeGreaterThanOrEqual(result.y + result.height);
+  expect(line.y).toBeGreaterThanOrEqual(report.y + report.height);
+  expect(Math.abs(line.x - report.x)).toBeLessThan(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId("live-note-expand")).toBeVisible();
+  await expect(missing).toBeHidden();
+  // By key: the inspector of what was taken down lies over the bar.
+  await page.getByTestId("live-note-expand").press("Enter");
+  await expect(missing).toBeVisible();
+});
+
 test.describe("in a low window", () => {
   test.use({ viewport: { width: 1280, height: 720 } });
   test("the comparison of a canary in steps is read, scrolled and left with the keyboard", async ({ page }) => {

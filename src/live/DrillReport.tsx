@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import "../styles/drill-report.css";
 import { t } from "../i18n";
 import type { DiagramFile } from "../model/types";
+import { faultKey } from "../model/faultRuntime";
 import type { DrillWindow } from "../sim/drillReport";
 import type { VerificationContext } from "../sim/headless";
 import { drillWindowWords } from "./drillWords";
@@ -9,6 +10,17 @@ import { DeployReport } from "./deploy/lazy";
 
 /** Windows shown before the rest fold into "and N more". */
 export const DRILL_REPORT_ROWS = 3;
+
+/** Which window is which, also once those made by hand have joined them: two of one fault and moment by their order. */
+function keyed(windows: readonly DrillWindow[]) {
+  const seen = new Map<string, number>();
+  return windows.map((window) => {
+    const id = `${window.startMs}:${faultKey(window.fault)}`;
+    const times = seen.get(id) ?? 0;
+    seen.set(id, times + 1);
+    return { key: `${id}:${times}`, window };
+  });
+}
 
 /** The run-end drill report: what each timeline fault window cost and how the system came back. */
 export function DrillReport({
@@ -24,7 +36,13 @@ export function DrillReport({
   const heading = useId();
   const ref = useRef<HTMLElement>(null);
   const [scrolls, setScrolls] = useState(false);
+  const rows = keyed(windows);
+  // Those told first stay, whatever comes before them: a comparison may be open in one.
+  const [first] = useState(() => new Set(rows.slice(0, DRILL_REPORT_ROWS).map(({ key }) => key)));
   const empty = !windows.length;
+  const shown = rows.filter(({ key }, i) => i < DRILL_REPORT_ROWS || first.has(key));
+  const more = windows.length - shown.length;
+  const folded = more > 0;
   // Longer than its place, as with a comparison in it: the keyboard has to reach it to scroll it.
   useEffect(() => {
     const el = ref.current;
@@ -35,9 +53,8 @@ export function DrillReport({
     );
     for (const part of [el, ...el.children]) observer.observe(part);
     return () => observer.disconnect();
-  }, [empty]);
+  }, [empty, folded]);
   if (empty) return null;
-  const shown = windows.slice(0, DRILL_REPORT_ROWS);
   return (
     <section
       ref={ref}
@@ -53,7 +70,7 @@ export function DrillReport({
       {/* An explicit role keeps list semantics in Safari once list-style is none. */}
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
       <ol className="lv-drill-windows" role="list">
-        {shown.map((window, i) => {
+        {shown.map(({ key, window }, i) => {
           const words = drillWindowWords(window, diagram);
           const rest = (
             <>
@@ -64,7 +81,7 @@ export function DrillReport({
             </>
           );
           return (
-            <li key={`${window.startMs}:${i}`} data-testid={`live-drill-window-${i}`}>
+            <li key={key} data-testid={`live-drill-window-${i}`}>
               <span className="lv-drill-window-title" data-testid={`live-drill-window-${i}-title`}>
                 {words.title}
               </span>
@@ -80,9 +97,9 @@ export function DrillReport({
           );
         })}
       </ol>
-      {windows.length > shown.length && (
+      {folded && (
         <p className="lv-drill-more" data-testid="live-drill-more">
-          {t("fault.reportMore", { count: windows.length - shown.length })}
+          {t("fault.reportMore", { count: more })}
         </p>
       )}
     </section>

@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import type { ReactNode } from "react";
+import type { DrillWindow } from "../sim/drillReport";
+import { DeployReport } from "./deploy/lazy";
 import { DrillReport } from "./DrillReport";
 import { drillWindowWords } from "./drillWords";
 import { drillReportWindows } from "../lab/drillReportFixture";
@@ -60,4 +62,62 @@ describe("DrillReport", () => {
   it("renders nothing without windows", () => {
     expect(render(<DrillReport windows={[]} diagram={faultDrillFixture()} />).innerHTML).toBe("");
   });
+});
+
+it("keeps a deployment's open comparison when windows made by hand join before it", async () => {
+  const diagram = faultDrillFixture();
+  const node = diagram.nodes[0].id;
+  const deploy: DrillWindow = {
+    fault: { kind: "deploy", node, strategy: "rolling" },
+    startMs: 4000,
+    endMs: 9000,
+    lost: 0,
+    callers: [],
+    deploy: { served: 9, failed: 0, failedAll: 0, outMs: 9000 },
+  };
+  const before = [0, 1000, 2000].map((startMs): DrillWindow => ({
+    fault: { kind: "slow", node, factor: 2 },
+    startMs,
+    endMs: 500,
+    lost: 0,
+    callers: [],
+  }));
+  await DeployReport.preload();
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const show = (windows: DrillWindow[]) =>
+    flushSync(() => root.render(<DrillReport windows={windows} diagram={diagram} />));
+  show([deploy]);
+  await vi.waitFor(() => expect(byTestId(host, "live-deploy-report-0")).toBeTruthy());
+  const report = byTestId(host, "live-deploy-report-0");
+  // Three by hand, which would fill the report by themselves.
+  show([...before, deploy]);
+  expect(byTestId(host, "live-deploy-report-3")).toBe(report);
+  expect(byTestId(host, "live-drill-more")).toBeNull();
+  root.unmount();
+});
+
+it("watches the line about folded windows too, which comes with those made by hand", () => {
+  const watched = new Set<Element>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe = (el: Element) => watched.add(el);
+      disconnect = () => watched.clear();
+    },
+  );
+  try {
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const show = (windows: DrillWindow[]) =>
+      flushSync(() => root.render(<DrillReport windows={windows} diagram={faultDrillFixture()} />));
+    show(drillReportWindows.slice(0, 1));
+    show(drillReportWindows);
+    const more = byTestId(host, "live-drill-more");
+    expect(more).toBeTruthy();
+    expect(watched.has(more!)).toBe(true);
+    flushSync(() => root.unmount());
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

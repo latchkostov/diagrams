@@ -36,14 +36,18 @@
   margin: 4px 0 0;
   color: var(--text-3);
 }
+/* Under the report, or where it would be: what was done by hand is missing from it. */
+.lv-drill-more.is-alone {
+  font-size: 12.5px;
+}
 /* The docked caption bar is a wrapping row: the report takes its own line under the result. */
-.lv-note.is-docked .lv-drill-report {
+.lv-note.is-docked :is(.lv-drill-report, .lv-drill-more.is-alone) {
   flex: 1 0 100%;
   margin-top: 0;
 }
 /* The collapsed phone bar shows the result only; Read note opens the report. */
 @media (max-width: 639px) {
-  .lv-note.is-docked:not(.is-expanded) .lv-drill-report {
+  .lv-note.is-docked:not(.is-expanded) :is(.lv-drill-report, .lv-drill-more.is-alone) {
     display: none;
   }
 }

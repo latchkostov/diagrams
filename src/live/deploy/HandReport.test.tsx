@@ -65,6 +65,17 @@ function mount(controller: LiveController) {
 }
 
 describe("the report of a deployment made by hand", () => {
+  it("isn't there for one that was undone before it did anything", async () => {
+    const { controller, play } = live();
+    play(2000);
+    controller.setFault(fine);
+    controller.setFault(undo);
+    play(6000);
+    const { note, settled } = mount(controller);
+    await settled();
+    expect(note()).toBeNull();
+  });
+
   it("stays closed when slow motion or a recording took it away and gives the place back", async () => {
     const { controller, play } = live();
     controller.setFault(fine);

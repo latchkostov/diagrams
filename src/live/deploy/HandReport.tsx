@@ -11,7 +11,8 @@ import type { LiveState } from "../controller";
 import { useLive } from "../context";
 import { deployResult } from "../drillWords";
 import { NoteCallout } from "../NoteCallout";
-import { AFTER_MS, ownNumbers, playInSlices, replayByHand, starts, toldBefore } from "./handRun";
+import { AFTER_MS, ownNumbers, replayByHand, starts, toldBefore } from "./handRun";
+import { playInSlices } from "./replay";
 import { deployStory, seconds } from "./words";
 
 /** Messages one replay may play. */
@@ -32,7 +33,12 @@ interface Told {
 function lastEnded({ snapshot }: LiveState) {
   let last: { node: string; startMs: number; endedAt: number } | undefined;
   for (const [node, { rollout }] of Object.entries(snapshot.nodes))
-    if (rollout?.endedAt !== undefined && rollout.endedAt >= (last?.endedAt ?? 0))
+    // One that was undone before it did anything has nothing to tell.
+    if (
+      rollout?.endedAt !== undefined &&
+      rollout.endedAt > rollout.startedAt &&
+      rollout.endedAt >= (last?.endedAt ?? 0)
+    )
       last = { node, startMs: rollout.startedAt, endedAt: rollout.endedAt };
   return last;
 }

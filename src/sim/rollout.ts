@@ -153,7 +153,13 @@ function undo(r: Rollout, now: number, count = r.ready[NEW]): void {
   if (r.phase === "undoing" || r.phase === "undone") return;
   r.starts = [];
   if (r.phase === "done") r.ready = [0, count];
-  if (r.traffic || r.phase === "canary" || (r.fault.strategy === "blue-green" && r.phase !== "done")) {
+  // Undone on the tick it started, nothing has stopped or started yet. After a gap the old version still has to start.
+  if (
+    r.traffic ||
+    (!r.clock && r.ready[OLD]) ||
+    r.phase === "canary" ||
+    (r.fault.strategy === "blue-green" && r.phase !== "done")
+  ) {
     r.ready[NEW] = 0;
     finish(r, "undone", now);
     return;

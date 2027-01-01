@@ -580,7 +580,8 @@ export interface SimEngine {
   setCacheRates(rates: Record<string, Record<string, { rate: number; fetchMs: number }>>): void;
   /** Inject `count` sampled messages. For real counts use SimulationRun.inject. */
   inject(nodeId: string, count: number, opts?: InjectOptions): void;
-  setFault(fault: import("../model/faults").Fault): void;
+  /** `applying`: called just before it changes anything, and not at all for one that changes nothing. */
+  setFault(fault: import("../model/faults").Fault, applying?: () => void): void;
   /**
    * Drills discard latency samples on each effective fault change; Free play stays cumulative. `"sources"`: only what
    * the sources measured, which a drill's report reads, so a run of Free play goes as it did.

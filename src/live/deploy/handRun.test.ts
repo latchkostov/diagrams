@@ -7,7 +7,8 @@ import { loadScaling } from "../../sim/scalingBridge";
 import { createSimulationRun } from "../../sim/simulation";
 import { LiveController } from "../controller";
 import { compareStrategies } from "./compare";
-import { AFTER_MS, ownNumbers, playInSlices, replayByHand, toldBefore } from "./handRun";
+import { AFTER_MS, ownNumbers, replayByHand, toldBefore } from "./handRun";
+import { playInSlices } from "./replay";
 
 const shop = data as DiagramFile;
 let controller: LiveController;
