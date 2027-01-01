@@ -228,7 +228,8 @@ test("the keyboard on a rolled-up line shows the same, and it describes the line
   await watch(page);
   await reaches(page, 3000);
   await page.getByTestId("summary-name-orders").click();
-  await page.keyboard.press("ControlOrMeta+Alt+]");
+  // eslint-disable-next-line no-restricted-syntax -- Canvas navigation uses literal Control on every platform.
+  await page.keyboard.press("Control+Alt+]");
   const line = page.locator(`.react-flow__edge[data-id="${ROLLED}"]`);
   await expect(line).toBeFocused();
   await expect(page.getByTestId("summary-line-rate")).toBeVisible();
