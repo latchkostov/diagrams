@@ -4,6 +4,7 @@ import { analyzeCapacity } from "../sim/capacity";
 import { waitingPlan } from "../sim/waitingPlan";
 import { requestResponseMs } from "../sim/responseTime";
 import type { EdgeSimProps, QueuePolicy } from "../sim/types";
+import { joinedLater, playedDiagram } from "../sim/playedDiagram";
 import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../sim/headless";
 import { simulationEdges } from "../sim/topology";
 import { estimateTotalMs } from "../sim/simulation";
@@ -104,7 +105,8 @@ export function confirmedResilienceFix({
   failed?: () => void;
   budget?: { work: number; messages: { remaining: number } };
 }): ResilienceFix | undefined {
-  const d = context.origin.diagram,
+  if (joinedLater(context, edge)) return;
+  const d = playedDiagram(context),
     base = context.origin.simulation;
   const horizon = Math.min(60000, estimateTotalMs(base));
   // Refuse before indexing topology or traversing any ancestor.

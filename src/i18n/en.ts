@@ -466,7 +466,7 @@ const en = {
   "liveSession.longReplay": "This slow motion runs {duration}: → skips to the next hop.",
   "liveSession.restarted": "The diagram changed, so the simulation restarted.",
   "liveSession.restartedReader":
-    "The diagram changed, so the simulation restarted. Only a component that reads from a topic or queue can be added without a restart.",
+    "The diagram changed, so the simulation restarted. Only the first reader of a topic or queue can be added without a restart.",
   "liveSession.restartedSaved":
     "The diagram changed, so the simulation restarted. In a saved simulation, a new component means a restart.",
   "liveSession.restartedShared":

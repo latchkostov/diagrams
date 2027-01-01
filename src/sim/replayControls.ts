@@ -24,7 +24,7 @@ export type ReplayControl =
   | { kind: "fault"; fault: Fault }
   | { kind: "status"; node: string; status: NodeStatus }
   | { kind: "props"; node: string; patch: NodeSimProps }
-  /** Components that read from a topic or queue joined the run, as they were then (src/sim/additions.ts). */
+  /** The first reader of a topic or queue joined the run, as they were then (src/sim/additions.ts). */
   | ({ kind: "extend" } & Addition)
   /**
    * An input or diagram change patched into the running engine without a rebuild (Inputs & capacity, a saved

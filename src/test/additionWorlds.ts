@@ -5,7 +5,7 @@ import type { Addition } from "../sim/additions";
 import { mulberry32 } from "../sim/rng";
 import type { EngineOptions, SimEngine } from "../sim/types";
 
-// Random designs for adding a reader to a run (src/sim/additions.test.ts): one run where it is added at a moment, and
+// Random designs for adding a first reader to a run (src/sim/additions.test.ts): one run where it is added at a moment, and
 // one where it was in the diagram from the start, but down until that moment. The second uses nothing of what adds one.
 
 export const node = (id: string, stencil: string, props?: object): DiagramNode =>
@@ -38,7 +38,6 @@ export function additionWorld(seed: number): World {
   const queue = broker === "aws.sqs";
   const hot = !queue && revision === "p4-w4" && chance(0.7);
   const scale = pick([1, 1, 5]);
-  const second = chance(0.35);
   const calls = pick(["", "", "db", "busy"]);
   const dead = chance(0.5);
   const retries = revision === "p3-w2" || revision?.startsWith("p4");
@@ -51,11 +50,11 @@ export function additionWorld(seed: number): World {
       failureRate: dead ? 0.3 : pick([0, 0.05]),
       ...(chance(0.3) && { retry: "inplace", retryBackoffMs: 50 }),
     });
-  const group = second ? { group: "g" } : chance(0.5) ? { group: "g" } : undefined;
+  const group = chance(0.5) ? { group: "g" } : undefined;
   const diagram = {
     format: "diagrams/v2",
     title: "Addition",
-    ...(revision && { planning: { revision, assumptions: [] } }),
+    ...(revision && { planning: { revision } }),
     nodes: [
       node("src", "client.user", { ratePerSec: pick([10, 30, 60]) }),
       node("api", "service.dotnet", { concurrency: 50, latencyMs: 20, jitter: 0.3 }),
@@ -67,14 +66,12 @@ export function additionWorld(seed: number): World {
       node("db", "postgres"),
       node("busy", "service.dotnet", { concurrency: 4, latencyMs: 80 }),
       ...(dead ? [node("dlq", "aws.sqs")] : []),
-      ...(second ? [reader("first")] : []),
     ],
     edges: [
       line("src", "api"),
       line("api", "bus"),
       line("api", "busy"),
       ...(dead ? [line("bus", "dlq", "async", { dlq: true })] : []),
-      ...(second ? [line("bus", "first", "async", group)] : []),
     ],
   } as DiagramFile;
   const caller =
@@ -88,13 +85,6 @@ export function additionWorld(seed: number): World {
       ...(calls ? [line("added", calls, "sync", { caller: { deadlineMs: 400, ...caller } })] : []),
     ],
   };
-  // A reader that is down keeps its partitions, so its twin has to have enough for everybody, or the first reader works
-  // on fewer before the moment already. What happens with too few is counted instead (additions.test.ts).
-  const bus = diagram.nodes.find((n) => n.id === "bus")!;
-  const readers = [...diagram.nodes, ...added.nodes].filter((n) => n.id === "first" || n.id === "added");
-  const replicas = readers.reduce((sum, n) => sum + (n.props!.replicas as number), 0);
-  const crowded = second && !queue && replicas > (bus.props!.partitions as number);
-  if (crowded) bus.props!.partitions = replicas;
   const at = pick([3000, 6000]);
   const acts: World["acts"] = [];
   const burst = (to: string, when: number) => {
@@ -117,13 +107,11 @@ export function additionWorld(seed: number): World {
     );
   return {
     said: JSON.stringify({
-      crowded,
       seed,
       revision,
       broker,
       hot,
       scale,
-      second,
       calls,
       dead,
       group: !!group,

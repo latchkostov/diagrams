@@ -5,15 +5,15 @@ import { stencilRole } from "../stencils/roles";
 import { simulationProjection } from "./simulationContent";
 import { compileTopology } from "./topology";
 
-/** What joins a run while it goes on: components that read from a topic or queue, with their connections. */
+/** What joins a run while it goes on: first readers of a topic or queue, with their connections. */
 export type Addition = Pick<DiagramFile, "nodes" | "edges">;
 
 const key = (d: DiagramFile) => JSON.stringify(simulationProjection(d, true));
 
 /**
  * What `next` has that `was` hasn't, when something was added. `joins`: that is all that differs, and it can join a run.
- * Each new component reads from a topic or queue, and nothing that was there sends or calls more than it did, but for
- * those brokers. `reads`: each new component does read from one, whether or not it can join.
+ * Each new component is the first and only reader of a topic or queue, and nothing that was there sends or calls more
+ * than it did, but for those brokers. `reads`: each new component is such a reader, whether or not it can join.
  */
 export function additionOf(
   was: DiagramFile,
@@ -40,28 +40,28 @@ export function additionOf(
     ) &&
     // The limits of caches are shared out between all of them.
     !nodes.some((n) => cacheEnabled(next.planning, n.stencil, roles.get(n.id)!, n.props?.cache));
-  const readers = new Set<string>();
-  for (const edge of compileTopology(next, roleOf).edges) {
-    if (drawn.has(edge.id)) continue;
-    const reads = brokerRole(roles.get(edge.from)!) && !edge.dlq && !edge.deny;
-    if (reads) readers.add(edge.to);
-    else if (there.has(edge.from)) fits = false;
-  }
-  const reads = nodes.every((n) => readers.has(n.id) && roles.get(n.id) !== "source");
+  /** Who reads each topic and queue. */
+  const readers = new Map<string, string[]>();
+  for (const { id, from, to, dlq, deny } of compileTopology(next, roleOf).edges)
+    if (brokerRole(roles.get(from)!) && !dlq && !deny) readers.set(from, [...(readers.get(from) ?? []), to]);
+    else if (!drawn.has(id) && there.has(from)) fits = false;
+  const read = [...readers.values()].filter((by) => by.some((id) => !there.has(id)));
+  const reads =
+    read.every((by) => by.length === 1) &&
+    nodes.every((n) => read.some(([by]) => by === n.id) && roles.get(n.id) !== "source");
   return { reads, ...(fits && reads && { joins: { nodes, edges } }) };
 }
 
-/** Whether `next` only calls some components of `of` by other names, and all messages go where they went. */
+/**
+ * Whether `next` only calls some components of `of` by other names. Not a topic, queue or store: its name can make it a
+ * dead-letter queue, and its connections other ones (isDlqEdge).
+ */
 export function onlyRenames(was: DiagramFile, next: DiagramFile, of: (id: string) => boolean): boolean {
   const names = new Map(was.nodes.map((n) => [n.id, n]));
-  const same = {
-    ...next,
-    nodes: next.nodes.map((n) => {
-      const { label, sublabel } = (of(n.id) && names.get(n.id)) || n;
-      return { ...n, label, sublabel };
-    }),
-  };
-  // A name can make a queue a dead-letter queue (isDlqEdge).
-  const routes = (d: DiagramFile) => JSON.stringify(compileTopology(d).edges);
-  return key(same) === key(was) && routes(same) === routes(next);
+  const nodes = next.nodes.map((n) => {
+    const role = stencilRole(n.stencil);
+    const { label, sublabel } = (!brokerRole(role) && role !== "store" && of(n.id) && names.get(n.id)) || n;
+    return { ...n, label, sublabel };
+  });
+  return key({ ...next, nodes }) === key(was);
 }

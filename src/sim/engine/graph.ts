@@ -8,7 +8,6 @@ import type { CacheRuntime } from "../cache/cacheBridge";
 import { callPolicy } from "../callPolicy";
 import { resolveProps } from "../defaults";
 import { Deque } from "../deque";
-import { JOINS } from "../joins";
 import { createRetryWindow } from "../retryPolicy";
 import { compileFilter, compileMix, compileTable, type CompiledRoute } from "../routeMatching";
 import { ShedQueue } from "../shedQueue";
@@ -264,7 +263,7 @@ export function createGraph(
 
   /**
    * Joins the built nodes with their edges and consumer groups, once the request routes are compiled. In a running
-   * graph, only those of the components in `added` are new: a group that exists keeps what it holds.
+   * graph, only those of the components in `added` are new: what reads from a broker already stays as it is.
    */
   function connectNodes(diagram: DiagramFile, compiled: CompiledTopology, added?: ReadonlySet<Node>): void {
     const planning = getPlanning(),
@@ -327,16 +326,8 @@ export function createGraph(
     }
     for (const [id, groups] of compiled.groups) {
       const node = nodes.get(id)!;
-      node.groups = groups.map((group) => {
-        const made = newGroup(group, edgeById);
-        const was = node.groups.find(({ name }) => name === group.name);
-        if (!JOINS || !was) return made;
-        const { edges, members, travelTo } = made;
-        // Who comes to a group has the next turn, if the others just finished a round.
-        if (edges.length > was.edges.length && was.edges.some((edge) => edge.delivered))
-          was.cursor ||= was.edges.length;
-        return Object.assign(was, { edges, members, travelTo });
-      });
+      // Nobody joins a group that is there (src/sim/additions.ts).
+      if (!node.groups.length) node.groups = groups.map((group) => newGroup(group, edgeById));
     }
   }
 

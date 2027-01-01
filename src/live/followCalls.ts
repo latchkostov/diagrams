@@ -1,6 +1,7 @@
 // Nothing else loads what plays caches, scaling and deployments in this worker.
 import "../sim/cache/cacheRuntime";
 import { CallPaths, type PathReport } from "../sim/callPath";
+import { playedDiagram } from "../sim/playedDiagram";
 import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../sim/headless";
 
 // Plays a finished run again, on the same seed and with everything done by hand, and follows the calls whose time is
@@ -29,7 +30,8 @@ export const FOLLOW_LIMITS = {
 
 /** One report per budget; undefined where the second run didn't measure the same percentile, or nothing ended there. */
 export function followCalls({ context, untilMs, budgets }: FollowRequest): (PathReport | undefined)[] {
-  const { diagram, simulation } = context.origin;
+  const { simulation } = context.origin;
+  const diagram = playedDiagram(context);
   if (startWork(diagram, simulation) > FOLLOW_LIMITS.startWork) return budgets.map(() => undefined);
   const paths = new CallPaths(budgets);
   const run = createHeadlessRun(diagram, simulation, { remaining: FOLLOW_LIMITS.messages }, context, paths);

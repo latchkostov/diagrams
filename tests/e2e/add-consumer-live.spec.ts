@@ -116,7 +116,7 @@ test("what can't join says why the run started again", async ({ page, consoleErr
   await page.getByTestId("node-in").click();
   await page.keyboard.press("ControlOrMeta+d");
   await expect(page.getByTestId("live-notice")).toContainText(
-    "The diagram changed, so the simulation restarted. Only a component that reads from a topic or queue can be added without a restart.",
+    "The diagram changed, so the simulation restarted. Only the first reader of a topic or queue can be added without a restart.",
   );
   expectNoErrors(consoleErrors);
 });

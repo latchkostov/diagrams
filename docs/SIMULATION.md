@@ -920,27 +920,26 @@ without edge counters or event-log copies. Use it for animation; call `snapshot(
 
 ## A component joins a run
 
-In Free play, a component that is added and **reads from a topic or queue** joins the run as it goes on, with its
+In Free play, a component that is added as **the first reader of a topic or queue** joins the run as it goes on, with its
 connections. It may call or send to what is there. `additionOf` (`src/sim/additions.ts`) decides, and
 `SimEngine.extend` does it.
 
-- **The first reader gets what the topic kept**, in order, as a group that starts at the earliest message does. Kafka's
-  own default is the latest. A group that comes **beside** others gets what is published from then on: what the others have
-  read isn't kept.
-- **A further reader in a group** takes over some of its partitions, and has the next turn on a queue.
+- **It gets what the topic kept**, in order, as a group that starts at the earliest message does. Kafka's own default is
+  the latest. A further reader, in the same group or its own, restarts the run.
 - It starts like any component: an autoscaled one with its minimum, and its clocks start when it joins. A boundary that is
   down is down for it, too.
 - **Its name is only words** until the next restart: messages keep the type they had when it joined, and a rename doesn't
-  restart the run. A name that makes a queue a dead-letter queue does.
+  restart the run. That of a topic, queue or store does: it can make it a dead-letter queue.
 - **Undo** goes back to the moment before it joined, and what was done by hand since is dropped. So does deleting it. If a
-  setting or an input has changed since and stays, or the state kept for it had to go (48 MiB for all of them), the run
-  restarts.
+  setting or an input has changed since and stays, or the state is too big to keep (48 MiB for all of them, about 170,000
+  waiting messages), the run restarts. So does Redo when the Inputs say something of the component.
 - It is a control of the run with its time, `extend` (`src/sim/replayControls.ts`), so a replay of the run has it at the same
-  moment. The run's origin stays the diagram from before.
+  moment. The run's origin stays the diagram from before; whoever plays it again looks components up in `playedDiagram`
+  (`src/sim/playedDiagram.ts`). Fixes are only tried on what was there from the start.
 
-Everything else that is added, removed or reconnected restarts the run: a source, a component that only an existing
-service would call, one with a cache, and a connection drawn later. So does any addition in a saved simulation or a
-shared run. Live says why when it is the kind of run, or a component that reads from no topic or queue. The viewers have none of this code (`src/sim/joins.ts`).
+Everything else that is added, removed or reconnected restarts the run: a source, a second reader, a component that only
+an existing service would call, one with a cache, and a connection drawn later. So does any addition in a saved simulation or a
+shared run. Live says why when it is the kind of run, or a component that isn't a first reader. The viewers have none of this code (`src/sim/joins.ts`).
 
 `src/sim/additions.test.ts` compares a reader that joins with the same reader in the diagram from the start, down until
 that moment: every 10 ms, over random designs.

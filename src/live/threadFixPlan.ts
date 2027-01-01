@@ -3,6 +3,7 @@ import type { Trouble, TroubleAction } from "./observedTrouble";
 import { planScaling } from "../sim/scalingPlanner";
 import { estimateTotalMs } from "../sim/simulation";
 import { realSnapshot } from "../sim/units";
+import { joinedLater, playedDiagram } from "../sim/playedDiagram";
 import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../sim/headless";
 import { planDescriptor } from "../planning/scalingPlan";
 import type { DiagramFile } from "../model/types";
@@ -127,15 +128,14 @@ export function confirmedThreadFix(
   const { trouble, context } = request;
   if (trouble.action.kind !== "add-timeout" && trouble.action.kind !== "free-thread") return;
   const edge = trouble.action.edge;
-  const d = context.origin.diagram;
+  if (joinedLater(context, edge)) return;
+  const d = playedDiagram(context);
   const resolved = context.origin.simulation;
   const horizon = Math.min(60000, estimateTotalMs(resolved));
   if (request.time > horizon) return;
   const sim = { ...resolved, durationMs: horizon };
   if (threadFixWork(d.nodes.length, d.edges.length, horizon) > THREAD_FIX_WORK) return;
   const messages = { remaining: THREAD_FIX_LIMITS.messages };
-  // Calls of a consumer that joined the run wait too.
-  const edges = [...d.edges, ...context.controls.flatMap(({ op }) => (op.kind === "extend" ? op.edges : []))];
   if (startWork(d, sim) > THREAD_FIX_LIMITS.startWork) return;
   const measure = (candidate: Simulation) => {
     const run = createHeadlessRun(d, candidate, messages, context);
@@ -144,7 +144,7 @@ export function confirmedThreadFix(
     const n = snapshot.nodes[trouble.node];
     const waiting = n?.threads?.waiting ?? 0;
     const queued = Object.values(snapshot.nodes).reduce((sum, n) => sum + n.backlog, 0);
-    const pooled = edges.reduce((sum, e) => sum + run.engine.queuedCalls(e.id) * (snapshot.scale ?? 1), 0);
+    const pooled = d.edges.reduce((sum, e) => sum + run.engine.queuedCalls(e.id) * (snapshot.scale ?? 1), 0);
     return { waiting, queued: queued + pooled };
   };
   try {

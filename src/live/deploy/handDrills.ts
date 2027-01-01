@@ -3,6 +3,7 @@ import type { Fault } from "../../model/faults";
 import type { DrillWindow } from "../../sim/drillReport";
 import { startWork, type VerificationContext } from "../../sim/headless";
 import { loadScaling } from "../../sim/scalingBridge";
+import { playedDiagram } from "../../sim/playedDiagram";
 import { simulationSetup } from "../../sim/topology";
 import type { NodeStatus } from "../../sim/types";
 import { playInSlices, replayLive } from "./replay";
@@ -21,7 +22,8 @@ export async function drillsByHand(
   stopped: () => boolean,
   budget = { remaining: MESSAGES },
 ): Promise<DrillWindow[] | undefined> {
-  const { diagram, simulation } = context.origin;
+  const { simulation } = context.origin;
+  const diagram = playedDiagram(context);
   if (startWork(diagram, simulation) > START_WORK) return;
   await loadScaling();
   try {

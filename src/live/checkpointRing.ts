@@ -3,6 +3,8 @@
  * payloads are charged in full; the cap is on retention, not on transient allocation.
  */
 export const CHECKPOINT_BYTES = 48 * 1024 * 1024;
+/** About what a message that waits takes of it: copying 180,000 of them takes up to half a second. */
+export const MESSAGE_BYTES = 290;
 
 /** Keep dense recent samples and progressively wider old gaps. Under pressure, remove
  * the smallest added replay area relative to squared age plus a one-minute recent window.

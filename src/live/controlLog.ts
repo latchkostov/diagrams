@@ -43,7 +43,7 @@ export type LiveOp =
       nodes?: Record<string, Record<string, unknown>>;
     }
   | { kind: "reload" }
-  // Components that read from a topic or queue joined the run while it went on (src/sim/additions.ts).
+  // The first reader of a topic or queue joined the run while it went on (src/sim/additions.ts).
   | ({ kind: "extend" } & Addition)
   // Engine tweaks: what a tick does from here on. A replay applies these again on their tick.
   | { kind: "traffic"; on: boolean }

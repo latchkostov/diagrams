@@ -73,7 +73,7 @@ import { hasCacheRules } from "../model/caching";
 import { DEFAULT_SEED } from "./storm";
 import { snapshotContinuity } from "./snapshotContinuity";
 import { HealthWindow } from "./healthWindow";
-import { CHECKPOINT_BYTES, trimCheckpoints } from "./checkpointRing";
+import { CHECKPOINT_BYTES, MESSAGE_BYTES, trimCheckpoints } from "./checkpointRing";
 import { own, replayed, tickTime, timeTick, type LiveOp, type LogEntry, type OpOrigin } from "./controlLog";
 
 export const SPEEDS = [0.25, 0.5, 1, 2, 4, 8] as const;
@@ -153,7 +153,7 @@ type TraceIntent = { kind: "idle" } | { kind: "root"; rootId: number } | { kind:
 
 /** `joined`: what was added is in the run, which goes on. `back`: it was taken out again, and the run is where it was then. */
 export type DiagramUpdate = "none" | "patched" | "joined" | "back" | "reloaded" | "refused";
-/** Why a component that was added didn't join the run: it reads from no topic or queue, or this run takes none. */
+/** Why a component that was added didn't join the run: it isn't the first reader of a topic or queue, or this run takes none. */
 export type JoinRefusal = "reader" | "saved" | "shared";
 export type SimulationSelection = "rejected" | "selected" | "selected-refused";
 
@@ -1679,10 +1679,31 @@ export class LiveController {
     if (!JOINS || !added) return false;
     this.joinRefusal = this.#base ? "saved" : this.#opListeners.size ? "shared" : added.reads ? undefined : "reader";
     if (this.joinRefusal || !added.joins || this.busy) return false;
+    // Added again by Redo, with what the Inputs say of it: a new run starts with that.
+    if (added.joins.nodes.some(({ id }) => id in this.#inputs.props || id in this.#inputs.rates)) return false;
     this.#release?.();
     if (this.#held) return false;
     const op = { kind: "extend" as const, ...added.joins };
-    // Free play as it is now, and the way back to it.
+    // Free play as it is now, and the way back to it: with too much on its way, Undo starts a new run.
+    const back = this.engine.metrics().inSystem * MESSAGE_BYTES > CHECKPOINT_BYTES ? undefined : this.#wayBack();
+    const point = { key: freeKey(this.#diagram, this.#inputs), bytes: 0, ...back };
+    try {
+      this.#mutate(op);
+    } catch (error) {
+      if (error instanceof LifecycleBudgetError) return false;
+      throw error;
+    }
+    this.#record(op);
+    this.#structKey = key;
+    for (const n of op.nodes) this.#nodeProps.set(n.id, propsKey(n.props));
+    this.#joins.push(point);
+    // The same room as the checkpoints of a saved simulation. The oldest go first, and undoing those is a restart.
+    let bytes = 0;
+    for (const join of [...this.#joins].reverse()) if ((bytes += join.bytes) > CHECKPOINT_BYTES) join.back = undefined;
+    return true;
+  }
+
+  #wayBack() {
     const cp = this.engine.checkpoint();
     const health = this.#health.checkpoint();
     const credits = this.#injector.checkpoint();
@@ -1691,8 +1712,7 @@ export class LiveController {
     const traffic = this.#traffic;
     const tweaks = this.#tweaks;
     const free = this.#freeApplied;
-    const point = {
-      key: freeKey(this.#diagram, this.#inputs),
+    return {
       bytes: cp.bytes,
       back: () => {
         this.engine.restore(cp);
@@ -1710,20 +1730,6 @@ export class LiveController {
         this.#resourceError = undefined;
       },
     };
-    try {
-      this.#mutate(op);
-    } catch (error) {
-      if (error instanceof LifecycleBudgetError) return false;
-      throw error;
-    }
-    this.#record(op);
-    this.#structKey = key;
-    for (const n of op.nodes) this.#nodeProps.set(n.id, propsKey(n.props));
-    this.#joins.push(point);
-    // The same room as the checkpoints of a saved simulation. The oldest go first, and undoing those is a restart.
-    let bytes = 0;
-    for (const join of [...this.#joins].reverse()) if ((bytes += join.bytes) > CHECKPOINT_BYTES) join.back = undefined;
-    return true;
   }
 
   /**

@@ -114,7 +114,10 @@ describe("a consumer added in Free play", () => {
   });
 
   it("is undone one by one, or two at once", () => {
-    const more = { nodes: [node("second", "service.java")], edges: [line("bus", "second")] };
+    // A queue reads the topic, and then somebody reads the queue.
+    const added = { nodes: [node("mails", "aws.sqs")], edges: [line("bus", "mails")] };
+    const more = { nodes: [node("second", "service.java")], edges: [line("mails", "second")] };
+    const plus = (d: DiagramFile, what = added) => whole({ diagram: d, added: what });
     const c = live();
     play(c, 3000);
     c.updateDiagram(plus(shop()));
@@ -151,6 +154,28 @@ describe("a consumer added in Free play", () => {
     expect(full.joinRefusal).toBeUndefined();
   });
 
+  it("takes its Inputs with it when it's added again", () => {
+    const c = live();
+    play(c, 3000);
+    c.updateDiagram(plus(shop()));
+    c.setInputs({ ...emptyInputs(), props: { worker: { replicas: 6 } } });
+    expect(c.updateDiagram(shop())).toBe("reloaded");
+    play(c, 3000);
+    expect(c.updateDiagram(plus(shop()))).toBe("reloaded");
+    expect(c.effectiveProps("worker").replicas).toBe(6);
+  });
+
+  it("doesn't copy a run that is too big to keep: undoing it starts a new one", () => {
+    const c = live();
+    play(c, 1000);
+    c["engine"].inject("bus", 180_000);
+    play(c, 200);
+    const copied = vi.spyOn(c["engine"], "checkpoint");
+    expect(c.updateDiagram(plus(shop()))).toBe("joined");
+    expect(copied).not.toHaveBeenCalled();
+    expect(c.updateDiagram(shop())).toBe("reloaded");
+  });
+
   it("is named without a restart, unless the name makes a queue a dead-letter queue", () => {
     const c = live();
     play(c, 3000);
@@ -169,6 +194,12 @@ describe("a consumer added in Free play", () => {
     play(q, 3000);
     expect(q.updateDiagram(plus(shop(), audit))).toBe("joined");
     expect(q.updateDiagram(renamed(plus(shop(), audit), "audit", "Orders DLQ"))).toBe("reloaded");
+    // Nothing can make such a name mean more later, either: a queue's name always starts the run again.
+    const bare = { nodes: [node("jobs", "aws.sqs")], edges: [line("bus", "jobs", "async", { dlq: false })] };
+    const named2 = live();
+    play(named2, 3000);
+    expect(named2.updateDiagram(plus(shop(), bare))).toBe("joined");
+    expect(named2.updateDiagram(renamed(plus(shop(), bare), "jobs", "Orders DLQ"))).toBe("reloaded");
   });
 
   it("keeps the dots' size when an input changes, and takes edits of any component", () => {
@@ -228,6 +259,12 @@ describe("what starts the run again, and why", () => {
       undefined,
     ],
     ["a connection between two that are there", { ...shop(), edges: [...shop().edges, line("bus", "api")] }, undefined],
+    ["a second reader of a topic", plus({ ...shop(), edges: [...shop().edges, line("bus", "api")] }), "reader"],
+    [
+      "two readers at once",
+      plus(plus(shop()), { nodes: [node("x", "service.java")], edges: [line("bus", "x")] }),
+      "reader",
+    ],
     ["something removed", { ...shop(), nodes: shop().nodes.filter((n) => n.id !== "db") }, undefined],
     [
       "a reader, with a connection less",
@@ -236,7 +273,12 @@ describe("what starts the run again, and why", () => {
     ],
   ];
   it.each(cases)("%s", (_, next, why) => {
-    const c = live();
+    // The one with a second reader has its first from the start.
+    const c = live(
+      next.edges.some((e) => e.id === "bus-api") && why
+        ? { ...next, nodes: shop().nodes, edges: next.edges.filter((e) => !e.id.includes("worker")) }
+        : shop(),
+    );
     play(c, 3000);
     expect(c.updateDiagram(next)).toBe("reloaded");
     expect(c.joinRefusal).toBe(why);

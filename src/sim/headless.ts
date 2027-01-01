@@ -1,4 +1,5 @@
 import type { DiagramFile, Simulation } from "../model/types";
+import { playedDiagram } from "./playedDiagram";
 import { createSimulationRun } from "./simulation";
 import type { EngineOptions, SimulationRun } from "./types";
 import {
@@ -133,7 +134,7 @@ export function advanceHeadless(run: SimulationRun, horizon: number, sample?: ()
 
 /**
  * A run of `sim` that replays `context`'s controls as `advanceHeadless` reaches them: the origin's traffic switch,
- * then every recorded control at its time. Every allocation consumes the caller's shared budget.
+ * then every recorded control at its time. `d` is then the run's whole diagram (playedDiagram). Every allocation consumes the caller's shared budget.
  */
 export function createHeadlessRun(
   d: DiagramFile,
@@ -142,7 +143,11 @@ export function createHeadlessRun(
   context?: VerificationContext,
   paths?: EngineOptions["paths"],
 ): SimulationRun {
-  const run = createSimulationRun(d, sim, { messageBudget, paths });
+  const run = createSimulationRun(context?.origin.diagram ?? d, sim, {
+    messageBudget,
+    paths,
+    played: context && playedDiagram(context),
+  });
   run.setTraceActions(false);
   run.engine.setTraffic(context?.origin.initialTraffic ?? false);
   if (context?.controls.length)

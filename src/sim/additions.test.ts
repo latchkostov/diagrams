@@ -22,7 +22,7 @@ const shop = (revision = "p3-w1", bus = "kafka.topic", rate = 60): DiagramFile =
   ({
     format: "diagrams/v2",
     title: "Shop",
-    planning: { revision, assumptions: [] },
+    planning: { revision },
     nodes: [
       node("src", "client.user", { ratePerSec: rate }),
       node("bus", bus, { partitions: 6 }),
@@ -43,7 +43,7 @@ const start = (d: DiagramFile, options: EngineOptions = {}) => {
 
 describe("a reader that is added to a run", () => {
   // Every component, connection, counter and random number, over brokers, planning settings, dot sizes, hot keys,
-  // further readers, calls, retries, dead-letter queues, bursts and changes by hand (src/test/additionWorlds.ts).
+  // calls, retries, dead-letter queues, bursts and changes by hand (src/test/additionWorlds.ts).
   it.each(Array.from({ length: 60 }, (_, i) => i + 1))("is one that was down until then (design %i)", (seed) => {
     const world = additionWorld(seed);
     const until = world.at + 8000;
@@ -62,62 +62,10 @@ describe("a reader that is added to a run", () => {
     const said = Array.from({ length: 60 }, (_, i) => JSON.parse(additionWorld(i + 1).said) as Record<string, unknown>);
     const count = (test: (of: Record<string, unknown>) => unknown) => said.filter(test).length;
     for (const broker of ["kafka.topic", "aws.sqs", "aws.kinesis"])
-      expect(count((w) => w.broker === broker && !w.second)).toBeGreaterThan(1);
+      expect(count((w) => w.broker === broker)).toBeGreaterThan(1);
     for (const scale of [1, 5]) expect(count((w) => w.hot && w.scale === scale)).toBeGreaterThan(0);
-    for (const key of ["second", "dead", "calls"]) expect(count((w) => w[key])).toBeGreaterThan(9);
+    for (const key of ["dead", "calls"]) expect(count((w) => w[key])).toBeGreaterThan(9);
     expect(new Set(said.map((w) => w.revision)).size).toBe(6);
-  });
-
-  // Where the twin isn't the same thing: a group of its own gets what comes from now on, and with fewer partitions than
-  // readers, one that is down would have kept some of them.
-  it.each([
-    ["in a group of its own", "two", 6, 1],
-    ["in a group of its own, 5 messages a dot", "two", 6, 5],
-    ["in a group with too few partitions", "one", 3, 1],
-    ["in a group with too few partitions, 5 messages a dot", "one", 3, 5],
-  ] as const)("loses nothing and counts nothing twice %s", (_, group, partitions, scale) => {
-    const d = shop("p3-w1", "kafka.topic", 50);
-    d.nodes[1].props = { partitions };
-    d.nodes[2].props = { ...d.nodes[2].props, replicas: 3, concurrency: 1 };
-    const engine = start(d);
-    engine.setScale(scale);
-    engine.step(8000);
-    const before = engine.snapshot().nodes;
-    expect(before.bus.backlog).toBeGreaterThan(5);
-    engine.extend({
-      nodes: [node("added", "service.dotnet", { concurrency: 2, latencyMs: 100, replicas: 2 })],
-      edges: [line("bus", "added", "async", { group })],
-    });
-    /** What a group's readers had, or what is on its way to them. */
-    const had = (ids: readonly string[]) => {
-      const { nodes, edges } = engine.snapshot();
-      return ids.reduce((sum, id) => {
-        const { processed, inFlight, backlog } = nodes[id];
-        return sum + processed + inFlight + backlog + edges[`bus-${id}`].active;
-      }, 0);
-    };
-    const groups: [string, string[], number][] =
-      group === "one"
-        ? [["one", ["first", "added"], 0]]
-        : [
-            ["one", ["first"], 0],
-            ["two", ["added"], before.bus.processed],
-          ];
-    const agree = () => {
-      const { bus } = engine.snapshot().nodes;
-      for (const [name, ids, from] of groups)
-        expect(had(ids) + bus.lag[name], name).toBeCloseTo(bus.processed - from, 6);
-    };
-    for (let second = 0; second < 20; second++) {
-      engine.step(1000);
-      // Parts of a dot on their way aren't told apart: with larger dots, the end says.
-      if (scale === 1) agree();
-    }
-    engine.setTraffic(false);
-    engine.step(120_000);
-    expect(engine.snapshot().inSystem).toBe(0);
-    agree();
-    expect(engine.snapshot().nodes.added.processed).toBeGreaterThan(20 / scale);
   });
 
   it("is scaled by what waits, from the moment it joins", () => {
@@ -204,6 +152,17 @@ describe("a reader that is added to a run", () => {
     for (const e of [engine, without]) e.step(5000);
     expect(digest(engine)).toBe(digest(without));
     expect(Object.keys(engine.snapshot().nodes)).toEqual(["src", "bus"]);
+  });
+
+  it("asks nothing of a message budget, so it can't stop halfway", () => {
+    const messageBudget = { remaining: 1000 };
+    const engine = start(unread(), { messageBudget });
+    engine.step(5000);
+    expect(engine.snapshot().nodes.bus.backlog).toBeGreaterThan(100);
+    messageBudget.remaining = 0;
+    engine.extend({ nodes: [node("added", "service.dotnet")], edges: [line("bus", "added")] });
+    expect(messageBudget.remaining).toBe(0);
+    expect(Object.keys(engine.snapshot().nodes)).toContain("added");
   });
 
   it("opens the journey of a message that was kept, and ends it", () => {

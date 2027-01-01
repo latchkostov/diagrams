@@ -135,7 +135,8 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
     blocked = 0,
     rejected = 0,
     fallbacks = 0;
-  const kept: string[] = [];
+  /** By copy, until it goes on: somebody reads the topic by then. */
+  const kept = new Map<number, string>();
 
   const visit = (id: number, node: string, t: number): Visit => {
     const v: Visit = { id, node, at: t };
@@ -148,6 +149,7 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
   };
 
   trace.steps.forEach((step, i) => {
+    kept.delete(step.id);
     const t = rel(step.t);
     const key = `${i}`;
     const copy = step.id !== trace.rootId;
@@ -344,7 +346,7 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
         break;
       }
       case "park":
-        if (step.node && !kept.includes(step.node)) kept.push(step.node);
+        if (step.node) kept.set(step.id, step.node);
         break;
       case "end":
         break;
@@ -376,7 +378,7 @@ export function buildJourney(trace: MessageTrace, diagram: DiagramLike, now = tr
     ...(fallbacks ? { fallbacks } : {}),
     blocked,
     ...(rejected ? { rejected } : {}),
-    kept,
+    kept: [...new Set(kept.values())],
     nodes,
     edges: edgeList,
   };
