@@ -114,22 +114,33 @@ export class Links {
     if (!this.flows.has(id)) this.setFlow(id, { ...old, props });
   }
 
+  /** Without a `stated` relationship the stencils at its ends say what it is (and that's marked), else Depends on. */
   dep(
     from: string,
     to: string,
-    relation: EdgeRelation,
+    stated: EdgeRelation | undefined,
     evidence: Evidence,
     props?: Record<string, unknown>,
     label?: string,
   ) {
     this.budget();
     if (from === to) return;
+    const implied = stated ?? inferRelation(this.components.stencilOf(from), this.components.stencilOf(to));
+    const relation = implied === "flow" ? "depends" : implied;
+    const inferred = !stated && implied !== "flow";
     const id = `${from}\u0001${to}\u0001${relation}`;
     const known = this.deps.get(id);
     if (!known) {
-      this.deps.set(id, { from, to, relation, evidence, ...(props ? { props } : {}), ...(label ? { label } : {}) });
+      const link: ImportLink = { from, to, relation, evidence };
+      this.deps.set(id, {
+        ...link,
+        ...(inferred ? { inferred } : {}),
+        ...(props ? { props } : {}),
+        ...(label ? { label } : {}),
+      });
       return;
     }
+    if (!inferred) delete known.inferred;
     // One dependency per pair and relation, enriched by what a later source adds: a label it didn't have (how it
     // signs in), settings it didn't name, and evidence a person can trace (a resource or a setting) over the file's
     // bare structure.
@@ -142,8 +153,7 @@ export class Links {
   /** A connection to `to`, as its stencil suggests: a dependency for typed stencils and brokers, else a Request. */
   connect(from: string, to: string, evidence: Evidence) {
     const relation = inferRelation(this.components.stencilOf(from), this.components.stencilOf(to));
-    if (relation !== "flow") this.dep(from, to, relation, evidence);
-    else if (this.isBroker(to)) this.dep(from, to, "depends", evidence);
+    if (relation !== "flow" || this.isBroker(to)) this.dep(from, to, undefined, evidence);
     else this.flow(from, to, "sync", evidence);
   }
 

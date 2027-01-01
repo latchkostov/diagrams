@@ -323,18 +323,21 @@ export function readTraces(files: readonly SourceFile[]): ImportGraph {
     props: Record<string, unknown>,
     label: string | undefined,
     sample: ImportLink["sample"],
-  ) =>
+  ) => {
+    // Into a secret or config store: read now and then, not on every request.
+    const relation = inferRelation(stencilOf(components.get(from)!), stencilOf(components.get(to)!));
     links.push({
       from,
       to,
-      // Into a secret or config store: read now and then, not on every request.
-      relation: inferRelation(stencilOf(components.get(from)!), stencilOf(components.get(to)!)),
+      relation,
+      ...(relation === "flow" ? {} : { inferred: true as const }),
       kind: async ? "async" : "sync",
       ...(Object.keys(props).length ? { props } : {}),
       ...(label ? { label } : {}),
       evidence: { source: "spec" },
       ...(sample ? { sample } : {}),
     });
+  };
   for (const c of calls) {
     const from = keyOf(c.from);
     const to = keyOf(c.to);

@@ -2,6 +2,7 @@
 // rules (capacity's fixed point can take a few hundred milliseconds on a big diagram with a feedback loop),
 // so typing and dragging never wait on them. Same engine, same result as the main-thread fallback.
 
+import { flowEdges } from "../model/relations";
 import type { DiagramFile, Simulation } from "../model/types";
 import type { NodeStatus } from "../sim/types";
 import type { SelectedCache } from "../planning/selectedCache";
@@ -76,7 +77,7 @@ function execute(request: CheckWork) {
       const { node, simulation, status } = e.data.cacheTarget;
       const demand = analyzePlanningCapacity(diagram, simulation, { status }).cacheDemand?.[node];
       const nodes = new Map(diagram.nodes.map((n) => [n.id, n.label]));
-      const origin = diagram.edges
+      const origin = flowEdges(diagram.edges)
         .filter((edge) => edge.from === node && edge.kind === "sync")
         .map((edge) => nodes.get(edge.to) ?? edge.to)
         .join(", ");

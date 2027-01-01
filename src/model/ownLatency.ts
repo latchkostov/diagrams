@@ -1,4 +1,5 @@
 import { stencilRole } from "../stencils/roles";
+import { flowEdges } from "./relations";
 import { revisionAtLeast } from "./revisions";
 import type { DiagramFile } from "./types";
 
@@ -10,6 +11,6 @@ export function hasOwnLatency({ nodes, edges, planning }: DiagramFile, id: strin
   const node = nodes.find((n) => n.id === id);
   const role = node && stencilRole(node.stencil);
   return role === "source"
-    ? revisionAtLeast(planning?.revision, "p3-w1") && edges.some((e) => e.from === id && e.kind === "sync")
+    ? revisionAtLeast(planning?.revision, "p3-w1") && flowEdges(edges).some((e) => e.from === id && e.kind === "sync")
     : !!role && !/topic|queue|stream|none/.test(role);
 }

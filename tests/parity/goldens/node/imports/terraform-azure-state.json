@@ -109,7 +109,7 @@
         { "id": "e4", "from": "billing-inbox", "to": "billing-func", "kind": "async" },
         { "id": "e5", "from": "billing-func", "to": "billing-events", "kind": "async" },
         { "id": "e6", "from": "billing-func", "to": "billingfuncstore", "relation": "depends" },
-        { "id": "e7", "from": "billing-func", "to": "shop-kv", "relation": "secret", "label": "managed identity" }
+        { "id": "e7", "from": "billing-func", "to": "shop-kv", "relation": "secret", "kind": "sync", "relationOrigin": "inferred", "label": "managed identity" }
       ]
     }
   },
@@ -138,7 +138,7 @@
       { "id": "e4", "from": "billing-inbox", "to": "billing-func", "kind": "async" },
       { "id": "e5", "from": "billing-func", "to": "billing-events", "kind": "async" },
       { "id": "e6", "from": "billing-func", "to": "billingfuncstore", "relation": "depends" },
-      { "id": "e7", "from": "billing-func", "to": "shop-kv", "relation": "secret", "label": "managed identity" }
+      { "id": "e7", "from": "billing-func", "to": "shop-kv", "relation": "secret", "kind": "sync", "relationOrigin": "inferred", "label": "managed identity" }
     ]
   }
 }

@@ -123,6 +123,8 @@ export function graphToDiagram(g: ImportGraph, total?: number): { diagram: Diagr
       from,
       to,
       ...(l.relation === "flow" ? { kind: l.kind ?? "async" } : { relation: l.relation }),
+      // As for one that's drawn: it follows when a wrong guess at either end is corrected, and is a Request then.
+      ...(l.inferred ? { kind: l.kind ?? "sync", relationOrigin: "inferred" as const } : {}),
       ...(l.label ? { label: l.label } : {}),
       ...(Object.keys(props).length ? { props } : {}),
     });

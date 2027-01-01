@@ -17,6 +17,7 @@ import {
 import { shopTraces } from "../../lab/shopTraces";
 import type { DiagramFile } from "../../model/types";
 import { createEngine } from "../../sim/engine";
+import { reinferRelations } from "../../stencils/relations";
 import { state, type Catalog } from "../../i18n";
 import { importFiles, importText } from "../formats";
 import { LIMITS, validateDiagram } from "../native";
@@ -1122,4 +1123,27 @@ describe("odd and large files", () => {
       5_000,
     );
   }, 60_000);
+});
+
+it("marks a relationship it inferred: corrected, the calls are Requests again", () => {
+  const { diagram } = imported(
+    otlp([
+      { id: "a", service: "api", at: [0, 100] },
+      {
+        id: "b",
+        parent: "a",
+        service: "api",
+        kind: "client",
+        at: [10, 40],
+        values: { "server.address": "legacy-vault", "http.request.method": "GET" },
+      },
+    ]),
+  );
+  const read = diagram.edges.find((e) => e.to === "legacy-vault")!;
+  expect(read).toMatchObject({ kind: "sync", relation: "secret", relationOrigin: "inferred" });
+  expect(reinferRelations(diagram.edges, () => "generic.service", new Set(["legacy-vault"]))).toEqual([
+    expect.objectContaining({ id: read.id, to: "flow" }),
+  ]);
+  // What carries traffic needs no mark.
+  expect(diagram.edges.filter((e) => !e.relation && e.relationOrigin)).toEqual([]);
 });

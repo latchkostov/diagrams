@@ -342,6 +342,23 @@ describe("LiveController", () => {
     expect(c.updateDiagram(rewired)).toBe("reloaded");
   });
 
+  it("starts again when a consumer is added: what the topic kept isn't carried over", () => {
+    const d = kafka as DiagramFile;
+    const topic = d.nodes.find((n) => n.stencil === "kafka.topic")!;
+    const unread = { ...d, edges: d.edges.filter((e) => e.from !== topic.id) };
+    const c = new LiveController(unread);
+    c.inject(topic.id, 5);
+    c.step(3000);
+    expect(c.snapshot()).toMatchObject({ time: 3000, nodes: { [topic.id]: { noConsumer: true } } });
+    const reader = { id: "reader", stencil: "generic.service", label: "Reader", x: 0, y: 0 };
+    const edge = { id: "reads", from: topic.id, to: reader.id, kind: "async" as const };
+    expect(c.updateDiagram({ ...unread, nodes: [...unread.nodes, reader], edges: [...unread.edges, edge] })).toBe(
+      "reloaded",
+    );
+    expect(c.snapshot()).toMatchObject({ time: 0, inSystem: 0 });
+    c.dispose();
+  });
+
   it("rebuilds the run when a call's fallback is added or removed, as for its other caller settings", () => {
     const on = fallbackFixture();
     on.nodes[0].props!.ratePerSec = 1; // One dot per message.

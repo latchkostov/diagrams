@@ -581,8 +581,11 @@ export interface SimEngine {
   /** Inject `count` sampled messages. For real counts use SimulationRun.inject. */
   inject(nodeId: string, count: number, opts?: InjectOptions): void;
   setFault(fault: import("../model/faults").Fault): void;
-  /** Drills discard latency samples on each effective fault change; Free play stays cumulative. */
-  setLatencySinceFault(on: boolean): void;
+  /**
+   * Drills discard latency samples on each effective fault change; Free play stays cumulative. `"sources"`: only what
+   * the sources measured, which a drill's report reads, so a run of Free play goes as it did.
+   */
+  setLatencySinceFault(on: boolean | "sources"): void;
   setNodeStatus(nodeId: string, status: NodeStatus): void;
   setNodeProps(nodeId: string, patch: NodeSimProps): void;
   /** Preflight ordered lifecycle edits without copying or mutating playback state. */

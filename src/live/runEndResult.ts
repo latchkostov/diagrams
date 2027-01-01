@@ -1,6 +1,7 @@
 import { isolate } from "./bidi";
 import { formatNumber } from "../i18n/number";
 import { t } from "../i18n";
+import { flowEdges } from "../model/relations";
 import type { DiagramFile } from "../model/types";
 import type { LiveState } from "./controller";
 import { simulationEdges } from "../sim/topology";
@@ -44,7 +45,8 @@ function budgetRecoveryEvidence(state: LiveState, diagram: DiagramFile): BudgetR
 /** The final run evidence, in real units. Authored expectation labels and IDs are never parsed as prose. */
 export function runEndResult(state: LiveState, diagram: DiagramFile): string | undefined {
   if (!state.run?.done) return;
-  const effective = simulationEdges(diagram, state.running ?? undefined);
+  const configured = simulationEdges(diagram, state.running ?? undefined);
+  const effective = { ...configured, edges: flowEdges(configured.edges) };
   const most = Math.max(
     0,
     ...diagram.nodes.map(({ id }) => {

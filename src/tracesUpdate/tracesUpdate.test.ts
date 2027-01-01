@@ -6,6 +6,7 @@ import { LIMITS, parseNative, serializeNative } from "../interop/native";
 import { importTraces } from "../interop/traces/import";
 import { readTraces } from "../interop/traces/graph";
 import { SHOP, systemTraces, type Call, type TracedSystem } from "../lab/systemTraces";
+import { otlp } from "../test/traceFixtures";
 import { prng } from "../lab/generators";
 import type { DiagramEdge, DiagramFile, DiagramNode } from "../model/types";
 import { matchParts, overlap, type Choice } from "./match";
@@ -829,4 +830,31 @@ it("writes nothing of the file to the console, nor into the diagram what the imp
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
   }
+});
+
+it("marks a new relationship as inferred, as an import does", () => {
+  const api = { id: "a", service: "api", at: [0, 100] as [number, number] };
+  const graph = readTraces([
+    {
+      name: "traces.json",
+      text: otlp([
+        api,
+        {
+          id: "b",
+          parent: "a",
+          service: "api",
+          kind: "client",
+          at: [10, 40],
+          values: { "server.address": "legacy-vault", "http.request.method": "GET" },
+        },
+      ]),
+    },
+  ]);
+  const d = imported([{ name: "traces.json", text: otlp([api]) }]);
+  const after = applyRows(d, graph, planUpdate(d, graph, matchParts(d, graph)).rows);
+  expect(after.edges.find((e) => e.to === "legacy-vault")).toMatchObject({
+    kind: "sync",
+    relation: "secret",
+    relationOrigin: "inferred",
+  });
 });

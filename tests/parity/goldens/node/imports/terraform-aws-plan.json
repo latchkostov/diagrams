@@ -143,14 +143,14 @@
         { "id": "e10", "from": "orders_queue", "to": "order-events", "relation": "depends" },
         { "id": "e11", "from": "orders_queue", "to": "orders-queue", "relation": "depends" },
         { "id": "e12", "from": "audit_webhook", "to": "order-events", "relation": "depends" },
-        { "id": "e13", "from": "order-handler", "to": "order-handler-role", "relation": "identity" },
+        { "id": "e13", "from": "order-handler", "to": "order-handler-role", "relation": "identity", "kind": "sync", "relationOrigin": "inferred" },
         { "id": "e14", "from": "order-handler", "to": "orders-2", "relation": "depends" },
-        { "id": "e15", "from": "order-handler", "to": "orders-db-credentials", "relation": "secret" },
+        { "id": "e15", "from": "order-handler", "to": "orders-db-credentials", "relation": "secret", "kind": "sync", "relationOrigin": "inferred" },
         { "id": "e16", "from": "order-handler", "to": "events-msk", "relation": "depends" },
         { "id": "e17", "from": "orders_queue-2", "to": "orders-queue", "relation": "depends" },
         { "id": "e18", "from": "orders_queue-2", "to": "order-handler", "relation": "depends" },
-        { "id": "e19", "from": "orders-projector", "to": "order-handler-role", "relation": "identity" },
-        { "id": "e20", "from": "orders-projector", "to": "orders-projector-config", "relation": "config" },
+        { "id": "e19", "from": "orders-projector", "to": "order-handler-role", "relation": "identity", "kind": "sync", "relationOrigin": "inferred" },
+        { "id": "e20", "from": "orders-projector", "to": "orders-projector-config", "relation": "config", "kind": "sync", "relationOrigin": "inferred" },
         { "id": "e21", "from": "orders_stream", "to": "orders-2", "relation": "depends" },
         { "id": "e22", "from": "orders_stream", "to": "orders-projector", "relation": "depends" },
         { "id": "e23", "from": "order-handler-2", "to": "order-handler-role", "relation": "depends" },
@@ -164,11 +164,11 @@
         { "id": "e31", "from": "nightly_rollup", "to": "orders-projector", "relation": "depends" },
         { "id": "e32", "from": "events-msk", "to": "msk", "relation": "depends" },
         { "id": "e33", "from": "events-msk", "to": "msk-brokers", "relation": "depends" },
-        { "id": "e34", "from": "analytics", "to": "order-handler-role", "relation": "identity" },
+        { "id": "e34", "from": "analytics", "to": "order-handler-role", "relation": "identity", "kind": "sync", "relationOrigin": "inferred" },
         { "id": "e35", "from": "analytics-2", "to": "events-msk", "relation": "depends" },
         { "id": "e36", "from": "analytics-2", "to": "analytics", "relation": "depends" },
-        { "id": "e37", "from": "orders-projector", "to": "orders-db-credentials", "relation": "secret" },
-        { "id": "e38", "from": "analytics", "to": "orders-db-credentials", "relation": "secret" }
+        { "id": "e37", "from": "orders-projector", "to": "orders-db-credentials", "relation": "secret", "kind": "sync", "relationOrigin": "inferred" },
+        { "id": "e38", "from": "analytics", "to": "orders-db-credentials", "relation": "secret", "kind": "sync", "relationOrigin": "inferred" }
       ]
     }
   },
@@ -209,15 +209,15 @@
         "props": { "group": "orders-analytics" }
       },
       { "id": "e7", "from": "orders-queue", "to": "orders-dlq", "kind": "async", "props": { "dlq": true } },
-      { "id": "e8", "from": "order-handler", "to": "order-handler-role", "relation": "identity" },
+      { "id": "e8", "from": "order-handler", "to": "order-handler-role", "relation": "identity", "kind": "sync", "relationOrigin": "inferred" },
       { "id": "e9", "from": "order-handler", "to": "orders", "relation": "depends" },
-      { "id": "e10", "from": "order-handler", "to": "orders-db-credentials", "relation": "secret" },
+      { "id": "e10", "from": "order-handler", "to": "orders-db-credentials", "relation": "secret", "kind": "sync", "relationOrigin": "inferred" },
       { "id": "e11", "from": "order-handler", "to": "events-msk", "relation": "depends" },
-      { "id": "e12", "from": "orders-projector", "to": "order-handler-role", "relation": "identity" },
-      { "id": "e13", "from": "orders-projector", "to": "orders-projector-config", "relation": "config" },
-      { "id": "e14", "from": "analytics", "to": "order-handler-role", "relation": "identity" },
-      { "id": "e15", "from": "orders-projector", "to": "orders-db-credentials", "relation": "secret" },
-      { "id": "e16", "from": "analytics", "to": "orders-db-credentials", "relation": "secret" }
+      { "id": "e12", "from": "orders-projector", "to": "order-handler-role", "relation": "identity", "kind": "sync", "relationOrigin": "inferred" },
+      { "id": "e13", "from": "orders-projector", "to": "orders-projector-config", "relation": "config", "kind": "sync", "relationOrigin": "inferred" },
+      { "id": "e14", "from": "analytics", "to": "order-handler-role", "relation": "identity", "kind": "sync", "relationOrigin": "inferred" },
+      { "id": "e15", "from": "orders-projector", "to": "orders-db-credentials", "relation": "secret", "kind": "sync", "relationOrigin": "inferred" },
+      { "id": "e16", "from": "analytics", "to": "orders-db-credentials", "relation": "secret", "kind": "sync", "relationOrigin": "inferred" }
     ]
   }
 }

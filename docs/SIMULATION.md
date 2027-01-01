@@ -374,12 +374,13 @@ Service time is resolved centrally by `hasServiceTime` in `src/sim/defaults.ts`:
 - **A stencil change re-infers its edges** (`reinferRelations`, `src/stencils/relations.ts`), in the same undo step,
   with a toast that says what changed and offers Undo ("2 connections are now Config: no messages flow over them").
   `edge.relationOrigin` says who set the relationship:
-  - `inferred` (from the stencils: an edge drawn into a typed stencil, or a stencil change): it follows its ends.
+  - `inferred` (from the stencils: an edge drawn into a typed stencil, a stencil change, or an import from Terraform,
+    Kubernetes, Compose or traces whose file only says that there is a connection): it follows its ends.
     A node that stops being a config store, a secret store, an identity, a telemetry backend, a deployer or a
     depends-on stencil turns its inferred dependencies back into flows (or into what its new stencil implies).
   - `explicit` (someone chose it: Relationship ▸, the inspector, Ctrl+K, Make it a flow, the inspector's Apply): it
     never changes by itself. A connection made a flow with Make it a flow stays a flow.
-  - Absent (older files, imports, files written by hand): a flow becomes the dependency its ends now imply; a
+  - Absent (older files, what an imported file states itself, files written by hand): a flow becomes the dependency its ends now imply; a
     dependency stays as it is, since nothing says it was inferred.
 
   The same holds for every way a stencil changes: the inspector (one node or a bulk edit), the node's right-click and

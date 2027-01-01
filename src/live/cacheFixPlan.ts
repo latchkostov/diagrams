@@ -1,5 +1,6 @@
 import type { Simulation } from "../model/types";
 import type { CacheTable } from "../model/caching";
+import { flowEdges } from "../model/relations";
 import { stencilRole } from "../stencils/roles";
 import { simulationEdges } from "../sim/topology";
 import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../sim/headless";
@@ -87,7 +88,7 @@ export function confirmedCacheFix({
   const ladder = cacheLadder(table, rule);
   if (!ladder.length) return;
   const origins = [
-    ...effective.edges.filter((e) => e.from === node && e.kind === "sync"),
+    ...flowEdges(effective.edges).filter((e) => e.from === node && e.kind === "sync"),
     ...cacheAsideOrigins(effective, node),
   ];
   const origin = origins.find((e) => !edge || e.id === edge)?.to;
