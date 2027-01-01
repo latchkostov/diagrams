@@ -26,7 +26,7 @@ export function storyAgrees(c: LiveController): string[] {
 export function jumpsAgree(c: LiveController): number {
   const request = storyRequest(c);
   const moments = tellStory(structuredClone(request))!;
-  const can = moments.filter(jumpable(request.context, c.getState().run!));
+  const can = moments.filter(jumpable(c));
   const end = c.realSnapshot().nodes;
   for (const moment of can) {
     jumpTo(c, moment);
@@ -35,7 +35,6 @@ export function jumpsAgree(c: LiveController): number {
     expect({ at, nodes, edges }).toEqual({ at: moment.atMs, nodes: played.nodes, edges: played.edges });
     const { totalMs, time } = c.getState().run!;
     c.seek(Math.round(Math.max(totalMs, time) / 10) * 10);
-    while (c.getState().run!.waiting) c.resume();
     expect(c.getState().run!.done).toBe(true);
     expect(c.realSnapshot().nodes).toEqual(end);
     expect(tellStory(structuredClone(storyRequest(c)))).toEqual(moments);

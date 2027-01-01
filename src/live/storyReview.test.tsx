@@ -163,8 +163,8 @@ it("1. a jump never drops what was done by hand later", async () => {
   };
   const told = await jumpsAreTrue(ui, again);
   expect(told.map((l) => l.text)).toEqual([expect.stringMatching(/goes down$/), expect.stringMatching(/is up again$/)]);
-  // The last action can be jumped to: nothing by hand came after it.
-  expect(told.map((l) => l.jumps)).toEqual([false, true]);
+  // Not even the last action can be jumped to: a run that was touched has no buttons.
+  expect(told.map((l) => l.jumps)).toEqual([false, false]);
 });
 
 it("2. a jump never shows a diagram the run didn't have", async () => {
@@ -336,4 +336,134 @@ it("12. tells nothing of a run whose actions or setup the replay doesn't have", 
   const origin = structuredClone(asked.context.origin);
   origin.diagram.nodes[2].props!.latencyMs = 200;
   expect(tellStory({ ...asked, context: { ...asked.context, origin } })).toBeUndefined();
+});
+
+// The second review. A to E were wrong lines or jumps; F was a missing one.
+
+const note = (atMs: number) => ({ atMs, action: { do: "note" as const, text: "Look", pause: true } });
+const busy = (durationMs: number, extra: Partial<Simulation> = {}) =>
+  sim(durationMs, { traffic: [steady("caller", 5, durationMs)], ...extra });
+/** The same drill, with the calling service made to send by itself when the traffic switch is on. */
+const sending = () => {
+  const d = faultDrillFixture();
+  d.nodes.find((n) => n.id === "caller")!.props = { ratePerSec: 20 };
+  return d;
+};
+
+it("A. lines are words only once the traffic was switched on by hand", async () => {
+  const outage = fault(1200, { kind: "node", node: "worker", down: true });
+  const ui = await live(sending(), busy(4000, { timeline: [outage] }));
+  play(ui.controller, 500);
+  ui.controller.setTraffic(true);
+  play(ui.controller);
+  await ui.show();
+  expect(ui.lines().map(({ at, jumps }) => [at, jumps])).toEqual([[1200, false]]);
+
+  // Back to before the switch, as on the timeline: the run from there on has the traffic that is on now.
+  ui.controller.seek(300);
+  play(ui.controller);
+  await ui.show();
+  expect(ui.lines().map(({ at, jumps }) => [at, jumps])).toEqual([[1200, false]]);
+});
+
+it("B. the last and the first moment are read once their pausing notes are passed", async () => {
+  const d = faultDrillFixture();
+  const last = busy(4000, {
+    timeline: [
+      fault(1000, { kind: "slow", node: "worker", factor: 2 }),
+      fault(4000, { kind: "node", node: "worker", down: true }),
+      note(4000),
+      fault(4000, { kind: "node", node: "worker", down: false }),
+    ],
+  });
+  const ui = await live(d, last);
+  play(ui.controller);
+  await ui.show();
+  expect(ui.controller.snapshot().nodes.worker.status).toBe("up");
+  expect(ui.lines().map((l) => l.text)).toEqual([expect.stringMatching(/slows down/)]);
+  // End would stop at that note, without the story.
+  expect(ui.lines().map((l) => l.jumps)).toEqual([false]);
+
+  const first = [
+    fault(0, { kind: "node", node: "worker", down: true }),
+    note(0),
+    fault(0, { kind: "node", node: "worker", down: false }),
+  ];
+  expect(facts(d, busy(2000, { timeline: first })).moments).toEqual([]);
+  // What is done by hand while the last note waits is part of the run.
+  const { controller } = await live(d, busy(3000, { timeline: [note(3000)] }));
+  play(controller, 3000);
+  expect(controller.getState().run!.waiting).toBe(true);
+  controller.setNodeStatus("worker", "down");
+  controller.resume();
+  expect(controller.getState().run!.done).toBe(true);
+  controller.setNodeStatus("store", "down");
+  expect(words(storyOf(controller), d)).toEqual(["3000 Worker goes down"]);
+});
+
+it("C. failures that start where the component's own failures end in the same moment aren't told", () => {
+  const d = faultDrillFixture();
+  d.nodes.find((n) => n.id === "worker")!.props!.failureRate = 1;
+  const own = (failureRate: number) => ({
+    atMs: 2000,
+    action: { do: "props" as const, node: "worker", props: { failureRate } },
+  });
+  const fewer = [own(0), fault(2000, { kind: "fail", node: "worker", rate: 0.1 })];
+  expect(facts(d, busy(4000, { timeline: fewer })).moments).toEqual([]);
+  expect(facts(d, busy(4000, { timeline: [...fewer].reverse() })).moments).toEqual([]);
+});
+
+it("D. a first try that only ran out of time waiting for a connection isn't the first of two", () => {
+  // Of sixty calls, thirty leave in time, and two of those again. The others leave for the first time as second tries.
+  const d: DiagramFile = { ...waitingFixture(), planning: { revision: "p3-w2" } };
+  d.nodes[1].props = { replicas: 1, concurrency: 100, latencyMs: 1, jitter: 0 };
+  d.nodes[2].props = { latencyMs: 20, api: { latencyMs: 20 }, jitter: 0 };
+  const retry = { maxAttempts: 2, backoffMs: 50, strategy: "fixed", retryOn: ["transient", "timeout", "throttled"] };
+  d.edges[1].props = { travelMs: 10, caller: { deadlineMs: 300, poolConnections: 2, retry } };
+  const burst = { id: "all", node: "source", shape: { kind: "burst" as const, count: 60, atMs: 0 } };
+  const { moments } = facts(d, sim(12_000, { traffic: [burst] }));
+  expect(moments!.filter((m) => m.kind === "retries")).toEqual([]);
+});
+
+it("E. a moment the scrubber shows as the end isn't jumped to", async () => {
+  const late = [
+    fault(1000, { kind: "node", node: "worker", down: true }),
+    fault(29_990, { kind: "node", node: "worker", down: false }),
+  ];
+  const ui = await live(faultDrillFixture(), sim(30_000, { timeline: late }));
+  play(ui.controller);
+  await ui.show();
+  expect(ui.lines().map(({ at, jumps }) => [at, jumps])).toEqual([
+    [1000, true],
+    [29_990, false],
+  ]);
+});
+
+it("F. a queue that grows from the start is told after ten seconds", () => {
+  const d = waitingFixture();
+  const overload = (ms: number) => facts(d, sim(ms, { traffic: [steady("source", 60, ms)] }));
+  const told = overload(10_000);
+  expect(told.c.realSnapshot().nodes.caller.backlog).toBeGreaterThan(300);
+  const queue = told.moments!.find((m) => m.kind === "queue");
+  expect(queue).toBeDefined();
+  expect(queue!.atMs).toBeLessThan(500);
+  expect(overload(9_990).moments!.find((m) => m.kind === "queue")).toBeUndefined();
+});
+
+it("G. the end of something that wasn't told isn't told either", () => {
+  const d = faultDrillFixture();
+  const { moments } = facts(
+    d,
+    busy(6000, {
+      timeline: [
+        fault(1000, { kind: "node", node: "worker", down: true }),
+        fault(2000, { kind: "slow", node: "worker", factor: 5 }),
+        fault(2000, { kind: "fail", node: "worker", rate: 0.5 }),
+        fault(3000, { kind: "node", node: "worker", down: false }),
+        fault(4000, { kind: "slow", node: "worker", factor: 1 }),
+        fault(4000, { kind: "fail", node: "worker", rate: 0 }),
+      ],
+    }),
+  );
+  expect(words(moments, d)).toEqual(["1000 Worker goes down", "3000 Worker is up again"]);
 });

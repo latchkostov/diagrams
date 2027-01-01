@@ -4314,7 +4314,6 @@ const en = {
   "runStory.slowAgain": "{name} now takes {factor} times as long as normal",
   "runStory.slowEnds": "{name} is back to its normal speed",
   "runStory.fail": "{name} starts failing {percent}% of its work",
-  "runStory.failAgain": "{name} now fails {percent}% of its work",
   "runStory.failEnds": "The extra failures at {name} end",
   // {from} and {to} are components.
   "runStory.cut": "The connection from {from} to {to} is cut",

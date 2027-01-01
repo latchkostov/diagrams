@@ -4,18 +4,22 @@ import { loadScaling } from "../sim/scalingBridge";
 import { jumpsAgree, storyAgrees } from "../test/storyAgrees";
 import { playAs, storySystem } from "../test/storySystems";
 
-// The wide version of ./storyAgrees.test.ts: two hundred made-up systems, and every simulation of every example on
-// its own seed, some on another with somebody's hands on it. STORY_SEED plays one system again, and
-// STORY_ALL plays every example twice.
+// The wide version of ./storyAgrees.test.ts, in about a minute: made-up systems that are others every week, and a
+// quarter of the examples, so that four weeks have them all. A failing test has its week and its system in its name:
+//
+//   STORY_WEEK=2973 npx vitest run --project heavy src/live/storyAgrees.heavy.test.ts   the same week again
+//   STORY_SEED=2973007 …                                                                one system
+//   STORY_ALL=1 STORY_COUNT=300 …                                                       every example, and more systems
 
 beforeAll(() => loadScaling());
 
+const week = Number(process.env.STORY_WEEK ?? Math.floor(Date.now() / (7 * 24 * 3600 * 1000)));
 const one = Number(process.env.STORY_SEED ?? 0);
-const from = Number(process.env.STORY_FROM ?? 1000);
-const SEEDS = one ? [one] : Array.from({ length: Number(process.env.STORY_COUNT ?? 200) }, (_, i) => from + i);
+const count = Number(process.env.STORY_COUNT ?? 50);
+const SEEDS = one ? [one] : Array.from({ length: count }, (_, i) => week * 1000 + i);
 
-describe("made-up systems", () => {
-  it.each(SEEDS)("system %i", { timeout: 30_000 }, (seed) => {
+describe(`made-up systems of week ${week}`, () => {
+  it.each(SEEDS)("STORY_SEED=%i", { timeout: 30_000 }, (seed) => {
     const { diagram, simulation } = storySystem(seed);
     const c = playAs(seed, diagram, simulation);
     storyAgrees(c);
@@ -25,10 +29,12 @@ describe("made-up systems", () => {
 });
 
 const files = import.meta.glob<DiagramFile>("../examples/*.json", { eager: true, import: "default" });
-describe.skipIf(one)("the examples", () => {
-  const runs = Object.entries(files).flatMap(([path, diagram]) =>
-    (diagram.simulations ?? []).map((s) => [path.slice("../examples/".length, -5), s.id, diagram, s] as const),
-  );
+describe.skipIf(one)(`the examples of week ${week}`, () => {
+  const runs = Object.entries(files)
+    .flatMap(([path, diagram]) =>
+      (diagram.simulations ?? []).map((s) => [path.slice("../examples/".length, -5), s.id, diagram, s] as const),
+    )
+    .filter((_, i) => process.env.STORY_ALL || i % 4 === week % 4);
   it.each(runs)("%s: %s", { timeout: 120_000 }, (_, __, diagram, simulation) => {
     // The judge writes the whole state down a hundred times a second: twenty seconds have every fault and first time.
     const short = { ...simulation, durationMs: Math.min(20_000, simulation.durationMs ?? 20_000) };
@@ -38,7 +44,7 @@ describe.skipIf(one)("the examples", () => {
     own.dispose();
     // Another seed, and hands on it, for some of them: the made-up systems above have most of that.
     if (!process.env.STORY_ALL && simulation.id.length % 3) return;
-    const other = playAs(3, diagram, { ...short, seed: (short.seed ?? 1) + 101 });
+    const other = playAs(week, diagram, { ...short, seed: (short.seed ?? 1) + week });
     storyAgrees(other);
     other.dispose();
   });

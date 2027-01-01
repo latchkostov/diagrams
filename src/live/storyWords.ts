@@ -26,8 +26,7 @@ export function storyWords(event: StoryEvent, diagram: DiagramFile): string {
     }
     case "fail": {
       const params = { name: named(event.node), percent: formatNumber(event.rate * 100) };
-      if (!event.rate) return t("runStory.failEnds", params);
-      return event.again ? t("runStory.failAgain", params) : t("runStory.fail", params);
+      return event.rate ? t("runStory.fail", params) : t("runStory.failEnds", params);
     }
     case "link": {
       const edge = diagram.edges.find((e) => e.id === event.edge);

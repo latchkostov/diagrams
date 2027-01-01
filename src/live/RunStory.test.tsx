@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { ReactFlowProvider } from "@xyflow/react";
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import data from "../examples/bad-release.json";
@@ -10,6 +10,7 @@ import { LiveContext, type LiveUi } from "./context";
 import { LiveController } from "./controller";
 import { findStory } from "./followCallsClient";
 import { NoteCallout } from "./NoteCallout";
+import { setRecordingActive } from "./record/framing";
 import { StoryList } from "./RunStory";
 import type { StoryMoment, StoryRequest } from "./storyFacts";
 
@@ -34,6 +35,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   stops.splice(0).forEach((stop) => stop());
+  setRecordingActive(false);
   window.history.replaceState(null, "", "/");
 });
 
@@ -67,11 +69,17 @@ function live() {
   const controller = new LiveController({ ...diagram, simulations: [quiet] });
   controller.selectSimulation(quiet);
   stops.push(() => controller.dispose());
-  let capturing = false;
+  let recording = false;
+  // As in Live: the recorder comes after the note and says so in an effect, after everything was drawn.
+  function Recorder({ on }: { on: boolean }) {
+    useEffect(() => setRecordingActive(on), [on]);
+    return null;
+  }
   const note = () => (
     <ReactFlowProvider>
       <LiveContext value={{ controller } as unknown as LiveUi}>
-        <NoteCallout state={controller.getState()} docked capturing={capturing} />
+        <NoteCallout state={controller.getState()} docked />
+        <Recorder on={recording} />
       </LiveContext>
     </ReactFlowProvider>
   );
@@ -91,7 +99,7 @@ function live() {
       { timeout: 10_000 },
     );
   const record = async (on: boolean) => {
-    capturing = on;
+    recording = on;
     ui.show(note());
     await settle();
   };

@@ -37,7 +37,7 @@ export function RunStory({
     <StoryList
       moments={told.moments}
       diagram={controller.currentDiagram}
-      jumpable={jumpable(controller.verificationContext(), state.run!)}
+      jumpable={jumpable(controller)}
       onJump={(moment) => {
         onJump();
         jumpTo(controller, moment);

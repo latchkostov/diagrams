@@ -17,7 +17,6 @@ import { useLive } from "./context";
 import { formatClock } from "./format";
 import { LiveIcon } from "./icons";
 import { RunStory } from "./lazyRunStory";
-import { inChallenge } from "../challenges/route";
 import { NOTE_GAP, freeNoteOffset, placeNote, type Box } from "./notePlacement";
 
 /** Keep clear of the control bar at the bottom. */
@@ -31,14 +30,11 @@ const BOTTOM_RESERVE = 170;
 export function NoteCallout({
   state,
   docked = false,
-  capturing = false,
   subject: troubleSubject,
   report,
 }: {
   state: LiveState;
   docked?: boolean;
-  /** A recording is being made: what loads only once the run has ended stays out of it. */
-  capturing?: boolean;
   subject?: string;
   /** A deployment's report in Free play, which has no end of a run to tell it at (./deploy/HandReport.tsx). */
   report?: { text: string; context(): VerificationContext; close(): void };
@@ -277,10 +273,7 @@ export function NoteCallout({
         <p className="lv-note-text" data-testid={result ? "live-run-result" : "live-note-text"}>
           {note.text}
         </p>
-        {/* A puzzle's run never says what went wrong, nor when (src/challenges/sealed.ts). */}
-        {result && !report && !capturing && !inChallenge() && (
-          <RunStory controller={ui.controller} state={state} onJump={() => setExpanded(false)} />
-        )}
+        {result && !report && <RunStory controller={ui.controller} state={state} onJump={() => setExpanded(false)} />}
         {result && ended.run?.drills && (
           <DrillReport
             key={state.generation}

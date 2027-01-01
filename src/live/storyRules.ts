@@ -89,6 +89,8 @@ export class FullThreads {
  * growth in ten seconds (./healthWindow.ts), so at least two messages. It began at the last moment at which it was still
  * near the lowest level of the slice it rose from. A queue that first settles at a few messages began with the first
  * rise that is at least a tenth of the largest of the five.
+ * Nothing comes before the run's first slice. It counts as the first of the five when it ends clearly above its own
+ * lowest level, so a queue that grows from the start is known after ten seconds, like any other.
  */
 export const QUEUE_SLICE_MS = 2_000;
 export const QUEUE_RISES = 5;
@@ -101,7 +103,7 @@ export interface Span {
 
 export class GrowingQueue {
   readonly growths: Span[] = [];
-  #slice = 0;
+  #slice = 1;
   #levels: number[] = [];
   /** The slice it rose from and those that rose: their lowest level, and when it was last near that. */
   #rising: { low: number; at: number }[] = [];
@@ -110,8 +112,8 @@ export class GrowingQueue {
     this.#scale = scale;
   }
   read(now: number, level: number): void {
-    // A slice ends with the moment on its boundary, so the start of the run is one by itself.
-    const slice = Math.ceil(now / QUEUE_SLICE_MS);
+    // A slice ends with the moment on its boundary. The start of the run belongs to the first.
+    const slice = Math.max(1, Math.ceil(now / QUEUE_SLICE_MS));
     if (slice !== this.#slice) this.#close();
     this.#slice = slice;
     this.#levels.push(level);
@@ -132,7 +134,9 @@ export class GrowingQueue {
     while (this.#levels[this.#levels.length - 1 - after] > near) after++;
     const last = this.#rising.at(-1);
     if (last && low < last.low + this.#step(last.low) - EPS) this.#rising = [];
-    this.#rising.push({ low, at: end - after * MOMENT_MS });
+    const from = { low, at: end - after * MOMENT_MS };
+    if (this.#slice === 1 && after) this.#rising.push(from);
+    this.#rising.push(from);
     this.#levels = [];
     if (this.#rising.length > QUEUE_RISES + 1) this.growths.at(-1)!.end = end;
     else if (this.#rising.length === QUEUE_RISES + 1) {
@@ -144,9 +148,10 @@ export class GrowingQueue {
 }
 
 /**
- * Retries that double the calls from one component to another. At the first moment at which, of the calls that left in
- * the ten seconds up to it, the second and later tries are
- * - at least as many as the first tries of any ten seconds so far, these included: a few late retries after the traffic
+ * Retries that double the calls from one component to another. A retry is a call that leaves again, after an earlier try
+ * of the same call left. One whose earlier tries only waited, for a connection say, is a first call. Told at the first
+ * moment at which, of the calls that left in the ten seconds up to it, the retries are
+ * - at least as many as the first calls of any ten seconds so far, these included: a few late retries after the traffic
  *   has stopped or dropped aren't "double";
  * - at least ten, and at least three animated messages.
  */
@@ -183,12 +188,16 @@ class Rolling {
 /**
  * Faults: how things are at the end of a moment against the end of the one before. So what several changes in one moment
  * cancel out isn't told, nor a change that something else hides.
+ * - An end is told only when its start was: up again, the end of an outage, a slowdown or failures. So nothing is said
+ *   when something starts that was paused from the beginning, as a dead-letter queue's reader is meant to be.
  * - A component goes down, is paused or is up again when its status is another than before. Under a boundary whose
  *   outage begins or ends in that moment, the boundary is told instead, if any component in it changed.
- * - What is paused from the start, and its first start, aren't told: a dead-letter queue's reader is meant to be so.
  * - A slowdown is told for a component that is up and whose work takes time.
- * - Failures are told for a component that is up and fails nothing by itself: a fault replaces its own failure rate, so
- *   otherwise it could even fail less than before. Nor while another version of it is out, which has failures of its own.
+ * - Failures start when a component that is up failed nothing before and fails now, and end when it fails nothing again.
+ *   A change of the share in between isn't told. Nor is anything of one that fails by itself: a fault replaces its own
+ *   failure rate, so it could even fail less than before.
+ * - Neither is told of a component whose own settings changed in that moment, or while another version of it is out: it
+ *   can then be slower or fail more for that reason, or less.
  * - A connection is cut or back. A cache is purged. A new version starts to go out.
  */
 export interface FaultReading {

@@ -25,9 +25,9 @@ export type StoryEvent =
   /** `start`: it was so when the run began. */
   | { kind: "status"; node: string; status: NodeStatus; start?: true }
   | { kind: "boundary"; boundary: string; down: boolean }
-  /** `again`: it was slowed (or failing) already, by another amount. */
+  /** `again`: that it was slow was told already, by another amount. */
   | { kind: "slow"; node: string; factor: number; again?: true }
-  | { kind: "fail"; node: string; rate: number; again?: true }
+  | { kind: "fail"; node: string; rate: number }
   | { kind: "link"; edge: string; cut: boolean }
   /** `part`: one rule of its cache. */
   | { kind: "purge"; node: string; part?: true }
@@ -77,7 +77,13 @@ class Faults {
   /** Purged in this moment: a whole cache, or only parts of it. */
   #purged = new Map<string, boolean>();
   #released = new Set<string>();
-  readonly #pausedFromStart = new Set<string>();
+  /** Whose own settings were set in this moment, and what they were before. */
+  readonly #before = new Map<string, string>();
+  /** Versions that were out at the last moment. */
+  #deployed: ReadonlySet<string> = new Set();
+  /** What was told to have begun and hasn't ended since, so that its end can be told. */
+  readonly #begun = { status: new Set<string>(), slow: new Set<string>(), fail: new Set<string>() };
+  readonly #outages = new Set<string>();
   readonly #members: ReadonlyMap<string, readonly string[]>;
   readonly #run: SimulationRun;
   readonly #diagram: DiagramFile;
@@ -90,7 +96,10 @@ class Faults {
     const { members, ranges } = faultTopology(diagram);
     this.#members = new Map([...ranges].map(([id, { start, end }]) => [id, members.slice(start, end)]));
     const { engine } = run;
-    const { setFault, setNodeStatus } = engine;
+    const keep = (node: string) => {
+      if (!this.#before.has(node)) this.#before.set(node, this.#settings(node));
+    };
+    const { setFault, setNodeStatus, setNodeProps, setNodePropsBatch } = engine;
     engine.setFault = (fault, applying) =>
       setFault(fault, () => {
         applying?.();
@@ -101,6 +110,14 @@ class Faults {
     engine.setNodeStatus = (node, status) => {
       setNodeStatus(node, status);
       this.#changed = true;
+    };
+    engine.setNodeProps = (node, patch) => {
+      keep(node);
+      setNodeProps(node, patch);
+    };
+    engine.setNodePropsBatch = (patches, capacity) => {
+      Object.keys(patches).forEach(keep);
+      setNodePropsBatch(patches, capacity);
     };
     // The run is at its start, and what its timeline does there is done. Nothing of that shows a purge any more.
     for (const { atMs, action } of [...(simulation.timeline ?? [])].sort((a, b) => a.atMs - b.atMs)) {
@@ -117,7 +134,13 @@ class Faults {
 
   /** A moment is over. */
   read(atMs: number): void {
-    if (!this.#changed) return;
+    if (this.#changed) this.#compare(atMs);
+    this.#before.clear();
+  }
+  #settings(node: string): string {
+    return JSON.stringify(this.#run.engine.effectiveProps(node)) ?? "";
+  }
+  #compare(atMs: number): void {
     // A deployment takes instances down and up by itself, from its start on.
     this.#changed = this.#deploying ||= this.#released.size > 0;
     const frame = this.#run.engine.frame();
@@ -131,15 +154,21 @@ class Faults {
       fail: new Map(faults.flatMap((f) => (f.kind === "fail" ? [[f.node, f.rate]] : []))),
     };
     this.#was = is;
-    const deployed = new Set(faults.flatMap((f) => (f.kind === "deploy" ? [f.node] : [])));
+    const wasDeployed = this.#deployed;
+    const deployed = (this.#deployed = new Set(faults.flatMap((f) => (f.kind === "deploy" ? [f.node] : []))));
     const tell = (event: StoryEvent) => this.told.push({ atMs, ...event });
     const changed = (node: string) => (was.status.get(node) ?? "up") !== is.status.get(node);
+    const begun = this.#begun;
 
     const explained = new Set<string>();
     for (const [boundary, members] of this.#members) {
       const down = is.outages.has(boundary);
       if (down === was.outages.has(boundary)) continue;
-      if (members.some(changed)) tell({ kind: "boundary", boundary, down });
+      // An end whose start wasn't told isn't either, nor does it explain anything.
+      if (!down && !this.#outages.delete(boundary)) continue;
+      if (!members.some(changed)) continue;
+      if (down) this.#outages.add(boundary);
+      tell({ kind: "boundary", boundary, down });
       for (const node of members) explained.add(node);
     }
     // What is down by itself from the start is so under a boundary's outage too.
@@ -150,29 +179,42 @@ class Faults {
       const status = (first ? own : is.status).get(node) as NodeStatus | undefined;
       if (!status) continue;
       if (first) {
-        if (status === "paused") this.#pausedFromStart.add(node);
-        if (status === "down") tell({ kind: "status", node, status, ...(!broken.has(node) && { start: true }) });
+        if (status !== "down" || is.status.get(node) !== "down") continue;
+        begun.status.add(node);
+        tell({ kind: "status", node, status, ...(!broken.has(node) && { start: true }) });
         continue;
       }
-      if (!changed(node) || explained.has(node)) continue;
-      if (status === "up" && was.status.get(node) === "paused" && this.#pausedFromStart.delete(node)) continue;
+      const ends = status === "up" && begun.status.delete(node);
+      if (!changed(node) || explained.has(node) || (status === "up" && !ends)) continue;
+      if (status !== "up") begun.status.add(node);
       tell({ kind: "status", node, status });
     }
 
     for (const { id: node, stencil } of this.#diagram.nodes) {
       const [slow, slower] = [was.slow.get(node) ?? 1, is.slow.get(node) ?? 1];
       const [fail, fails] = [was.fail.get(node) ?? 0, is.fail.get(node) ?? 0];
-      if ((slow === slower && fail === fails) || is.status.get(node) !== "up") continue;
+      if (slow === slower && fail === fails) continue;
+      const wasSlow = begun.slow.has(node);
+      const failed = begun.fail.has(node);
+      if (slower === 1) begun.slow.delete(node);
+      if (!fails) begun.fail.delete(node);
+      if (is.status.get(node) !== "up") continue;
+      if (!first && this.#before.has(node) && this.#before.get(node) !== this.#settings(node)) continue;
+      if (deployed.has(node) || wasDeployed.has(node)) continue;
       if (!["processor", "gateway", "store", "sink"].includes(stencilRole(stencil))) continue;
       const props = resolveNodeProps(
         this.#diagram,
         { id: node, stencil, label: "", x: 0, y: 0 },
         this.#run.engine.effectiveProps(node),
       );
-      if (slow !== slower && takesTime(props))
-        tell({ kind: "slow", node, factor: slower, ...(slow !== 1 && { again: true }) });
-      if (fail !== fails && !failsByItself(props) && !deployed.has(node))
-        tell({ kind: "fail", node, rate: fails, ...(fail !== 0 && { again: true }) });
+      if (slow !== slower && takesTime(props) && (slower !== 1 || wasSlow)) {
+        if (slower !== 1) begun.slow.add(node);
+        tell({ kind: "slow", node, factor: slower, ...(wasSlow && slower !== 1 && { again: true }) });
+      }
+      if (fail !== fails && !failsByItself(props) && (fails ? !fail : failed)) {
+        if (fails) begun.fail.add(node);
+        tell({ kind: "fail", node, rate: fails });
+      }
     }
     for (const { id: edge } of this.#diagram.edges)
       if (is.cuts.has(edge) !== was.cuts.has(edge)) tell({ kind: "link", edge, cut: is.cuts.has(edge) });
@@ -189,16 +231,19 @@ class Faults {
       ({ atMs, action }) => atMs > 0 || action.do !== "fault" || action.fault.kind !== "boundary",
     );
     const run = createHeadlessRun(diagram, { ...simulation, timeline }, { remaining: FOLLOW_LIMITS.messages });
+    while (run.state().waiting) run.resume();
     return new Map(Object.entries(run.engine.frame().nodes).map(([id, n]) => [id, n.status]));
   }
 }
 
-/** Calls as they leave, which are first tries and which are retries. Scheduled ones that never leave don't count. */
+/** Calls as they leave, for the first time or again. A try that is due but never leaves doesn't count. */
 class SentCalls extends CallPaths {
   /** By caller and callee: what left since the last moment. */
   readonly #pairs = new Map<string, { from: string; to: string; first: number; again: number; rule: DoubledCalls }>();
   readonly told: StoryMoment[] = [];
   readonly #scale: number;
+  /** The connections each call has left over already. */
+  readonly #left = new WeakMap<object, Set<string>>();
   #moment = 0;
   constructor(scale: number) {
     super([]);
@@ -213,8 +258,11 @@ class SentCalls extends CallPaths {
     if (!pair) this.#pairs.set(key, (pair = { from, to, first: 0, again: 0, rule: new DoubledCalls(this.#scale) }));
     const branch = call.branches.get(edge.id)!;
     const count = representedOf(branch.represented === undefined ? call.work.message : branch, this.#scale);
-    if ((branch.attempt ?? 1) > 1) pair.again += count;
+    let left = this.#left.get(call);
+    if (!left) this.#left.set(call, (left = new Set()));
+    if (left.has(edge.id)) pair.again += count;
     else pair.first += count;
+    left.add(edge.id);
   }
   read(atMs: number): void {
     const moment = this.#moment++;
@@ -238,7 +286,6 @@ export function tellStory({ context, untilMs, mark }: StoryRequest): StoryMoment
   const calls = new SentCalls(scale);
   // What was done once the run had ended isn't part of it.
   const during = context.controls.filter(({ time }) => time < untilMs);
-  const later = context.controls.slice(during.length);
   const budget = { remaining: FOLLOW_LIMITS.messages };
   const run = createHeadlessRun(diagram, simulation, budget, { ...context, controls: during }, calls);
   const { engine } = run;
@@ -294,15 +341,19 @@ export function tellStory({ context, untilMs, mark }: StoryRequest): StoryMoment
     step(ms);
   };
   advanceHeadless(run, untilMs, undefined, MOMENT_MS);
-  read();
-  // A story of any other run would tell something nobody has seen.
-  for (const { op } of later)
+  // A note may pause in the last step too: the run is over once it is passed, with what was done while it waited.
+  const later = context.controls.slice(during.length);
+  const apply = ({ op }: (typeof later)[number]) =>
     dispatchReplayControl(op, {
       engine,
       resume: () => run.resume(),
       inject: (node, count, opts) => run.inject(node, count, opts),
       setMultipliers: (patch) => run.setMultipliers(patch),
     });
+  while (!run.state().done && later.length) apply(later.shift()!);
+  read();
+  // A story of any other run would tell something nobody has seen.
+  later.forEach(apply);
   if (endMark(run.units.realSnapshot(), context) !== mark) return;
 
   const moments = [...faults.told, ...calls.told];

@@ -18,8 +18,10 @@ interface Moment {
   /** Per component: requests or messages that wait there. */
   backlog: Record<string, number>;
   threads: Record<string, { slots: number; working: number; waiting: number } | undefined>;
-  /** Real calls that left during it: caller, callee, first try or not. */
-  sent: { pair: string; retry: boolean; count: number }[];
+  /** Real calls that left during it: which call, over which connection. */
+  sent: { call: object; edge: string; pair: string; count: number }[];
+  /** Every component's own settings. */
+  settings: Record<string, string>;
   purged: string[];
   released: string[];
 }
@@ -72,7 +74,7 @@ export function watchRun(context: VerificationContext, untilMs: number): Moment[
     if (state !== "there") return;
     const branch = call.branches.get(edge.id)!;
     const count = branch.represented ?? call.work.message.represented ?? scale;
-    sent.push({ pair: `${edge.from.id}>${edge.to.id}`, retry: (branch.attempt ?? 1) > 1, count });
+    sent.push({ call, edge: edge.id, pair: `${edge.from.id}>${edge.to.id}`, count });
   };
   const moments: Moment[] = [];
   steps(context, untilMs, paths, (run) => {
@@ -96,6 +98,7 @@ export function watchRun(context: VerificationContext, untilMs: number): Moment[
         }),
       ),
       sent,
+      settings: Object.fromEntries(ids.map((id) => [id, JSON.stringify(engine.effectiveProps(id)) ?? ""])),
       purged: events.filter((e) => /\(cache (purge|deploy)\)$/.test(e.text)).map((e) => e.nodeId),
       released: faults.flatMap((f) => (f.kind === "deploy" && !was.includes(JSON.stringify(f)) ? [f.node] : [])),
     });
@@ -108,17 +111,18 @@ const EPS = 1e-6;
 const role = (d: DiagramFile, id: string) => stencilRole(d.nodes.find((n) => n.id === id)!.stencil);
 const isQueue = (d: DiagramFile, id: string) => ["queue", "topic", "stream"].includes(role(d, id));
 const into = (d: DiagramFile, id: string) =>
-  d.edges.filter((e) => e.to === id && (!e.relation || e.relation === "flow") && !e.props?.deadLetter);
+  d.edges.filter((e) => e.to === id && (!e.relation || e.relation === "flow") && !e.props?.dlq);
 
 /** When a queue grew, as [from, to]. */
 function growths(moments: readonly Moment[], node: string, scale: number): [number, number][] {
   const end = moments.at(-1)!.at;
-  const slices: { low: number; near: number; end: number }[] = [];
+  const slices: { low: number; last: number; near: number; end: number }[] = [];
   const clear = (level: number) => Math.max(10, 3 * scale, level / 5) / 5;
-  for (let to = 0; to <= end; to += 2000) {
-    const inside = moments.filter((m) => m.at > to - 2000 && m.at <= to);
+  for (let to = 2000; to <= end; to += 2000) {
+    const inside = moments.filter((m) => (m.at > to - 2000 || to === 2000) && m.at <= to);
     const low = Math.min(...inside.map((m) => m.backlog[node]));
-    slices.push({ low, end: to, near: inside.filter((m) => m.backlog[node] <= low + clear(low) + EPS).at(-1)!.at });
+    const near = inside.filter((m) => m.backlog[node] <= low + clear(low) + EPS).at(-1)!.at;
+    slices.push({ low, end: to, near, last: inside.at(-1)!.backlog[node] });
   }
   const rises = (i: number) => slices[i + 1].low >= slices[i].low + clear(slices[i].low) - EPS;
   const found: [number, number][] = [];
@@ -126,8 +130,11 @@ function growths(moments: readonly Moment[], node: string, scale: number): [numb
     if (from > 0 && rises(from - 1)) continue;
     let to = from;
     while (to + 1 < slices.length && rises(to)) to++;
-    if (to - from < 5) continue;
-    const steps = [0, 1, 2, 3, 4].map((i) => slices[from + i + 1].low - slices[from + i].low);
+    // From the start of the run on, the first slice is one of the five if it grew itself.
+    const grew = from === 0 && slices[0].last > slices[0].low + clear(slices[0].low) + EPS;
+    const needed = grew ? 4 : 5;
+    if (to - from < needed) continue;
+    const steps = Array.from({ length: needed }, (_, i) => slices[from + i + 1].low - slices[from + i].low);
     const first = steps.findIndex((s) => s >= Math.max(...steps) / 10);
     found.push([slices[from + first].near, slices[to].end]);
   }
@@ -158,10 +165,24 @@ function firstFull(d: DiagramFile, moments: readonly Moment[], node: string, sca
   }
 }
 
+/** Per connection and call, every time it left, in order. All but the first are retries. */
+function retriesOf(moments: readonly Moment[], pair: string): { first: number[]; again: number[] } {
+  const sends = new Map<object, string[]>();
+  const first = moments.map(() => 0);
+  const again = moments.map(() => 0);
+  moments.forEach((m, i) => {
+    for (const s of m.sent) {
+      if (s.pair !== pair) continue;
+      const before = sends.get(s.call) ?? [];
+      (before.includes(s.edge) ? again : first)[i] += s.count;
+      sends.set(s.call, [...before, s.edge]);
+    }
+  });
+  return { first, again };
+}
+
 function firstDoubled(moments: readonly Moment[], pair: string, scale: number): number | undefined {
-  const count = (retry: boolean) =>
-    moments.map((m) => m.sent.reduce((sum, s) => sum + (s.pair === pair && s.retry === retry ? s.count : 0), 0));
-  const [first, again] = [count(false), count(true)];
+  const { first, again } = retriesOf(moments, pair);
   const lastTen = (list: number[], i: number) => list.slice(Math.max(0, i - 999), i + 1).reduce((a, b) => a + b, 0);
   if (!again.some(Boolean)) return;
   let most = 0;
@@ -182,7 +203,14 @@ export function judge(context: VerificationContext, untilMs: number): string[] {
     ...d.nodes.filter((n) => n.group === group).map((n) => n.id),
     ...(d.groups ?? []).filter((g) => g.group === group).flatMap((g) => members(g.id)),
   ];
-  const startsPaused = new Set<string>();
+  // Where something was told to begin. Its end is told if that was in the same stretch of moments without normal ones.
+  const begun = new Map<string, number[]>();
+  const begins = (what: string, i: number) => void begun.set(what, [...(begun.get(what) ?? []), i]);
+  const wasTold = (what: string, i: number, normal: (m: Moment) => boolean) => {
+    let from = i - 1;
+    while (from >= 0 && !normal(moments[from])) from--;
+    return (begun.get(what) ?? []).some((at) => at > from && at < i);
+  };
   moments.forEach((m, i) => {
     const was = moments[i - 1] as Moment | undefined;
     const status = (id: string, x = was) => x?.status[id] ?? "up";
@@ -193,32 +221,51 @@ export function judge(context: VerificationContext, untilMs: number): string[] {
       const [before, now] = [!!has(was, "boundary", g.id), !!has(m, "boundary", g.id)];
       if (before === now) continue;
       const inside = members(g.id);
+      if (!inside.some((id) => status(id) !== m.status[id])) continue;
+      if (now) begins(`outage ${g.id}`, i);
+      else if (!wasTold(`outage ${g.id}`, i, (x) => !has(x, "boundary", g.id))) continue;
       inside.forEach((id) => hidden.add(id));
-      if (inside.some((id) => status(id) !== m.status[id])) lines.push(say(m.at, "boundary", g.id, now));
+      lines.push(say(m.at, "boundary", g.id, now));
     }
     for (const n of d.nodes) {
       const now = m.status[n.id];
-      if (!was && now === "paused") startsPaused.add(n.id);
       if (!was) {
         // Down by itself at the start, whatever its boundary does: nobody does that by hand in these runs.
         const scripted = (simulation.timeline ?? []).filter((s) => s.atMs === 0).map((s) => s.action);
         const set = scripted.filter((a) => a.do === "status" && a.node === n.id).at(-1);
         const own = set?.do === "status" ? set.status : (simulation.setup?.status?.[n.id] ?? n.props?.status);
-        if (hidden.has(n.id) ? own === "down" || has(m, "node", n.id) : now === "down")
+        if (now === "down" && (!hidden.has(n.id) || own === "down" || has(m, "node", n.id))) {
+          begins(`status ${n.id}`, i);
           lines.push(say(m.at, "status", n.id, "down"));
+        }
       } else if (!hidden.has(n.id) && now !== status(n.id)) {
-        if (now === "up" && status(n.id) === "paused" && startsPaused.delete(n.id)) continue;
-        lines.push(say(m.at, "status", n.id, now));
+        if (now !== "up") begins(`status ${n.id}`, i);
+        if (now !== "up" || wasTold(`status ${n.id}`, i, (x) => x.status[n.id] === "up"))
+          lines.push(say(m.at, "status", n.id, now));
       }
-      const api = n.props?.api as { latencyMs?: number; errorRate?: number } | undefined;
       const factor = (x?: Moment) => (has(x, "slow", n.id) as { factor: number } | undefined)?.factor ?? 1;
       const rate = (x?: Moment) => (has(x, "fail", n.id) as { rate: number } | undefined)?.rate ?? 0;
       if (now !== "up" || ["source", "queue", "topic", "stream"].includes(role(d, n.id))) continue;
-      const takes = ((n.props?.latencyMs as number | undefined) ?? (role(d, n.id) === "processor" ? 120 : 0)) > 0;
-      if (factor(was) !== factor(m) && (takes || (api?.latencyMs ?? 0) > 0))
-        lines.push(say(m.at, "slow", n.id, factor(m)));
-      const itself = ((n.props?.failureRate as number | undefined) ?? 0) + (api?.errorRate ?? 0);
-      if (rate(was) !== rate(m) && !itself && !has(m, "deploy", n.id)) lines.push(say(m.at, "fail", n.id, rate(m)));
+      if (has(was, "deploy", n.id) || has(m, "deploy", n.id)) continue;
+      if (was && was.settings[n.id] !== m.settings[n.id]) continue;
+      const own = JSON.parse(m.settings[n.id] || "{}") as {
+        latencyMs?: number;
+        failureRate?: number;
+        api?: { latencyMs?: number; errorRate?: number };
+      };
+      const takes = (own.latencyMs ?? (role(d, n.id) === "processor" ? 120 : 0)) + (own.api?.latencyMs ?? 0) > 0;
+      if (factor(was) !== factor(m) && takes) {
+        const ended = factor(m) === 1;
+        if (!ended) begins(`slow ${n.id}`, i);
+        if (!ended || wasTold(`slow ${n.id}`, i, (x) => factor(x) === 1))
+          lines.push(say(m.at, "slow", n.id, factor(m)));
+      }
+      if (rate(was) !== rate(m) && !(own.failureRate ?? 0) && !(own.api?.errorRate ?? 0)) {
+        const starts = !rate(was);
+        if (starts) begins(`fail ${n.id}`, i);
+        if (starts || (!rate(m) && wasTold(`fail ${n.id}`, i, (x) => !rate(x))))
+          lines.push(say(m.at, "fail", n.id, rate(m)));
+      }
     }
     for (const e of d.edges)
       if (!!has(was, "link", e.id) !== !!has(m, "link", e.id))
@@ -228,7 +275,7 @@ export function judge(context: VerificationContext, untilMs: number): string[] {
   });
   for (const n of d.nodes) {
     const kind = role(d, n.id);
-    const parked = d.edges.some((e) => e.to === n.id && e.props?.deadLetter);
+    const parked = d.edges.some((e) => e.to === n.id && e.props?.dlq);
     if (kind === "processor" || kind === "gateway" || (isQueue(d, n.id) && !parked)) {
       const [grew] = growths(moments, n.id, scale);
       if (grew) lines.push(say(grew[0], "queue", n.id));
