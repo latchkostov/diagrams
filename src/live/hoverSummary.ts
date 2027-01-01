@@ -81,7 +81,7 @@ export function nodeHealthy(s: NodeSimState): string {
     ? t("hover.unreadVerdict")
     : currentHealth(s).degraded
       ? t("fallback.verdict", { rate, count: Math.round(s.degraded!) })
-      : t("hover.healthyVerdict", { rate });
+      : t("hover.healthyNow", { rate });
 }
 
 export function nodeSummary(s: NodeSimState, calls = currentHealth(s).calls, growing?: boolean): HoverSummary {

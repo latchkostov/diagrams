@@ -153,31 +153,35 @@ export function runEndResult(state: LiveState, diagram: DiagramFile): string | u
   const gatewayEdge =
     call && effective.edges.find((e) => e.to === call.from && (e.props?.caller as EdgeSimProps["caller"])?.deadlineMs);
   const gatewayDeadline = (gatewayEdge?.props?.caller as EdgeSimProps["caller"])?.deadlineMs;
-  const name = (call && nodes.get(call.from)?.label) ?? call?.from ?? "";
-  if (call && status && statusNode && callPolicy("", policy).pool)
-    return t("runResult.poolLesson", {
-      name,
+  // These say what the run measured, in the diagram's own names: any diagram of this shape gets them.
+  const label = (id: string) => nodes.get(id)?.label || t("fault.unnamedTarget");
+  const other = statusNode && status && { status: label(statusNode.id), count: Math.round(status.processed) };
+  const pool = callPolicy("", policy).pool;
+  if (call && other && pool)
+    return t("runResult.poolLimit", {
+      ...other,
+      name: label(call.from),
+      target: label(call.to),
+      pool,
       mode: callPolicy(nodes.get(call.from)?.stencil ?? "", policy).blocking ? "held" : "free",
-      status: statusNode.label,
-      count: status.processed,
     });
-  if (call && status && statusNode && caller?.threads && gatewayEdge && gatewayDeadline) {
-    if (policy?.deadlineMs && state.snapshot.edges[call.id]?.calls?.timedOut)
-      return t("runResult.timeoutLesson", {
-        name,
+  const timedOut = (edge: { id: string }) => Math.round(state.snapshot.edges[edge.id]?.calls?.timedOut ?? 0);
+  if (call && other && caller?.threads && gatewayEdge && gatewayDeadline) {
+    const { slots, working, waiting } = caller.threads;
+    const ended = { ...other, name: label(call.from), slots, free: Math.max(0, Math.round(slots - working - waiting)) };
+    if (policy?.deadlineMs && timedOut(call))
+      return t("runResult.callsTimedOut", {
+        ...ended,
+        target: label(call.to),
         seconds: policy.deadlineMs / 1000,
-        gatewaySeconds: gatewayDeadline / 1000,
-        free: Math.max(0, caller.threads.slots - caller.threads.working - caller.threads.waiting),
-        status: statusNode.label,
-        count: status.processed,
+        timeouts: timedOut(call),
       });
-    if (state.snapshot.edges[gatewayEdge.id]?.calls?.timedOut)
-      return t("runResult.stalledLesson", {
-        name,
-        gateway: effective.nodes.find((n) => n.id === gatewayEdge.from)?.label ?? gatewayEdge.from,
+    if (timedOut(gatewayEdge))
+      return t("runResult.gatewayTimedOut", {
+        ...ended,
+        gateway: label(gatewayEdge.from),
         seconds: gatewayDeadline / 1000,
-        status: statusNode.label,
-        count: status.processed,
+        timeouts: timedOut(gatewayEdge),
       });
   }
   const scaled = effective.nodes.find(
@@ -197,16 +201,22 @@ export function runEndResult(state: LiveState, diagram: DiagramFile): string | u
     const outgoing = effective.edges.find((e) => e.from === scaled.id && e.kind === "sync");
     const free = outgoing && !callPolicy(scaled.stencil, outgoing.props?.caller as EdgeSimProps["caller"]).blocking;
     const a = state.configuration[scaled.id]?.autoscaling as import("../sim/types").NodeSimProps["autoscaling"];
-    const busy =
-      a?.mode === "on" &&
-      "settings" in a.controller &&
-      a.controller.settings.metrics.some((m) => m.source.kind === "pods");
-    return t("runResult.busyLesson", {
-      name: scaled.label,
-      mode: free ? "free" : busy ? "busy" : "cpu",
+    const metrics = a?.mode === "on" && "settings" in a.controller ? a.controller.settings.metrics : [];
+    // Only what it scaled on for certain: one kind of metric, and one this sentence has a word for.
+    const only = (test: (source: (typeof metrics)[number]["source"]) => boolean) =>
+      metrics.length > 0 && metrics.every((m) => test(m.source));
+    return t("runResult.scaled", {
+      name: label(scaled.id),
+      mode: free
+        ? "free"
+        : only((s) => s.kind === "pods")
+          ? "busy"
+          : only((s) => s.kind === "resource" && s.resource === "cpu")
+            ? "cpu"
+            : "other",
       peak: Math.max(fleet.ready, ...fleet.history.map((p) => p.ready)),
-      broker: broker.label,
-      count: state.snapshot.nodes[broker.id].backlog,
+      broker: label(broker.id),
+      count: Math.round(state.snapshot.nodes[broker.id].backlog),
     });
   }
   for (const node of effective.nodes) {

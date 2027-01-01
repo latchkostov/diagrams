@@ -3897,14 +3897,15 @@ const en = {
   "admission.rejectedMetric": "rejected",
   "threads.simulationOverride": "In this simulation · diagram: {value}",
   "threads.exhaustedTimeout": "{cause} {name} gave up after {seconds, number} s (504).",
-  "runResult.timeoutLesson":
-    "Payments failed in {seconds, number} s instead of {gatewaySeconds, number} s. {name} kept {free, number} threads free; {status} completed {count, number} order-status requests.",
-  "runResult.stalledLesson":
-    "{name} ran out of threads; {gateway} gave up after {seconds, number} s (504). Order status slowed too: {status} completed {count, number} requests.",
-  "runResult.poolLesson":
-    "{name}: {mode, select, held {threads held while waiting for the pool} other {threads freed while waiting for the pool}}. {status} completed {count, number} order-status requests.",
-  "runResult.busyLesson":
-    "{name}: {mode, select, free {freed threads while waiting} busy {scaled on busy threads} other {scaled on CPU}}; reached {peak, number} pods. {broker} ended with {count, number} waiting.",
+  // What a run measured, when it ends. {name}, {target}, {status}, {gateway} and {broker} are component names.
+  "runResult.callsTimedOut":
+    "{timeouts, plural, one {# call} other {# calls}} from {name} to {target} timed out after {seconds, number} s. {name} ended with {free, number} of {slots, number} threads free; {status} completed {count, number} requests.",
+  "runResult.gatewayTimedOut":
+    "{gateway} gave up on {timeouts, plural, one {# request} other {# requests}} to {name} after {seconds, number} s. {name} ended with {free, number} of {slots, number} threads free; {status} completed {count, number} requests.",
+  "runResult.poolLimit":
+    "{name} makes up to {pool, number} calls to {target} at once; those that wait {mode, select, held {hold a thread} other {hold no thread}}. {status} completed {count, number} requests.",
+  "runResult.scaled":
+    "{name} {mode, select, free {held no thread while its calls waited} busy {scaled on busy threads} cpu {scaled on CPU} other {scaled by itself}} and reached {peak, plural, one {# replica} other {# replicas}}. {broker} ended with {count, number} waiting.",
   "threads.addedTimeoutSimulation": "Added a {ms, number} ms timeout to {from} → {to} in “{simulation}”",
   "threads.addedTimeoutDiagram": "Added a {ms, number} ms timeout to {from} → {to} in the diagram",
   "threads.lostCount": "{count, plural, one {# message lost} other {# messages lost}}",
@@ -4740,7 +4741,7 @@ const en = {
   "hover.failoverVerdict": "Failing over: traffic waits for the standby.",
   "hover.pausedVerdict": "Paused: work resumes when this node is restored.",
   // {rate} is requests per second, like "4.1k/s". Earlier failures may still be listed below it.
-  "hover.healthyVerdict": "Handling {rate}; no failures or losses in the last 10 seconds.",
+  "hover.healthyNow": "Handling {rate}; no failures or losses in the last 10 seconds.",
   // A connection's card, when the component {name} it leads to is in trouble: "Payments: 3 messages lost."
   "hover.receiver": "{name}: {problem}",
   "hover.throughput": "Throughput",
