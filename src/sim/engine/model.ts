@@ -273,10 +273,11 @@ export interface Node {
   targets: Map<string, Edge>;
 }
 export interface Call extends LogicalCall {
-  deferred?: { edge: Edge; lookup: string }[];
+  deferred?: Map<string, Edge[]>;
   aside?: Map<string, import("../cache/cacheAside").AsideFetch>;
+  /** Lookup replies and eligible failures await resume. Failures retain the dots charged on arrival. */
+  pausedReplies?: [Logical, number?][];
   /** Cache writes and reader notifications belong to the caller, so wait out its pause. */
-  pausedLookups?: Logical[];
   pausedAside?: [Edge, boolean, OutcomeKind, number][];
   attempt: Attempt<Message>;
   replyMs?: number;

@@ -423,6 +423,99 @@ describe("a fetch several readers share is lost unless every reader was answered
     expect(read(e).inSystem).toBe(0);
   });
 
+  it("a non-blocking cache hit on resume accounts for its sibling's partial fallback", () => {
+    const d = cacheAsideFixture();
+    props(d, "cache").latencyMs = 500;
+    (props(d, "cache").cache as CacheTable).default!.ttlMs = 60000;
+    const policy = { wait: "non-blocking", replyMs: 20 };
+    for (const id of ["lookup", "fetch"]) Object.assign(callerOf(d, id), policy);
+    d.nodes.push({
+      ...node(d, "service"),
+      id: "backend",
+      props: { jitter: 0, concurrency: 1, latencyMs: 100, queue: { limit: 4 } },
+    });
+    d.edges.push({
+      id: "side",
+      from: "service",
+      to: "backend",
+      kind: "sync",
+      props: { networkDelayMs: 50, caller: { ...policy, fallback: {} } },
+    });
+    const e = start(d, 10, { cache: { "": { rate: 1000, fetchMs: 100 } } });
+    e.inject("source", 1);
+    e.step(3000);
+    e.inject("source", 2);
+    e.step(20);
+    e.setNodeStatus("service", "paused");
+    e.step(3000);
+    expect(call(e, "side").failed).toBeGreaterThan(0);
+    e.setNodeStatus("service", "up");
+    e.step(3000);
+    expect(call(e, "side").fallback).toBeCloseTo(call(e, "side").failed, 6);
+    expect(read(e).nodes.service.degraded).toBeCloseTo(call(e, "side").failed, 6);
+    expect(read(e).inSystem).toBe(0);
+  });
+
+  it("a delayed miss starts its fetch clock and window on resume", () => {
+    const d = cacheAsideFixture();
+    props(d, "database").latencyMs = 80; // Plus one tick from resume to dispatch.
+    const e = start(d);
+    e.inject("source", 1);
+    e.step(20);
+    e.setNodeStatus("service", "paused");
+    e.step(12000);
+    e.setNodeStatus("service", "up");
+    e.step(500);
+    expect.soft(read(e).nodes.cache.cacheDetails!.window).toMatchObject({ requests: 0, fetches: 1 });
+    const watch = watchCheckpoints();
+    try {
+      e.checkpoint();
+      const { count, sum } = watch.sources[0][0].get("cache")!.cache!.rules[0].fetchMs;
+      expect(sum / count).toBe(90);
+    } finally {
+      watch.stop();
+    }
+  });
+
+  it("resume retires a failed fetch before an older call acts on its delayed miss", () => {
+    const d = cacheAsideFixture();
+    (props(d, "cache").cache as CacheTable).default!.coalesce = true;
+    props(d, "cache").latencyMs = 250;
+    props(d, "database").latencyMs = 100;
+    Object.assign(callerOf(d, "fetch"), { deadlineMs: 150 });
+    const e = start(d);
+    e.inject("source", 1);
+    e.step(30);
+    e.setNodeProps("cache", { latencyMs: 10 });
+    e.setNodeStatus("database", "paused");
+    e.inject("source", 1);
+    e.step(50);
+    expect(read(e).nodes.cache.cache!.fetches).toBe(1);
+    e.setNodeStatus("service", "paused");
+    e.step(400);
+    e.setNodeStatus("database", "up");
+    e.step(200);
+    e.setNodeStatus("service", "up");
+    e.step(500);
+    expect(read(e).nodes.cache.cache).toMatchObject({ fetches: 2, fills: 1 });
+    expect(read(e).nodes.service).toMatchObject({ processed: 1, failed: 1 });
+    expect(read(e).inSystem).toBe(0);
+  });
+
+  it("an unshared read-through fetch releases its original size after scale drops", () => {
+    const d = cacheFixture();
+    (props(d, "cache").cache as CacheTable).default = { ttlMs: 1000, keys: 1 };
+    const e = start(d, 10, { cache: { "": { rate: 5000, fetchMs: 100 } } });
+    e.setFault({ kind: "purge", node: "cache", mode: "hard" });
+    e.inject("source", 1);
+    e.step(20);
+    expect(e.observeCacheItem("cache", "", 1)!.fetches).toBe(10);
+    e.setScale(1);
+    e.step(500);
+    expect(e.observeCacheItem("cache", "", 1)!.fetches).toBe(0);
+    expect(read(e).inSystem).toBe(0);
+  });
+
   it("cache-aside, two services", () => {
     const run = (mine: Caller, theirs: Caller) => {
       const e = start(twoReaders(mine, theirs));

@@ -23,8 +23,10 @@ implicitly writes back. A reader joining another caller's fetch starts its own o
 it joins. This applies to both a service's `onMiss` request and a read-through cache that joins
 the same fetch. On expiry the reader uses its own fallback or fails. Only the fetch owner
 uses origin connections, counts attempts, retries or feeds the breaker. Other readers can still
-receive the fill. Caller thread holds include the miss share. All replicas share one cache;
-there are no per-location caches, eviction, storage limits or stale-if-error guarantees.
+receive the fill. A fetch enters the cache window and starts its latency clock when the origin call
+starts. Its recorded size stays fixed across scale changes. Caller thread holds include the miss share.
+All replicas share one cache. There are no per-location caches, eviction, storage limits or stale-if-error
+guarantees.
 Statistical tail warm-up and soft purge are approximations; stores report rate and never queue.
 
 Checks use one Cold cache probe per caching node (at most three): configured free-play traffic,
@@ -501,8 +503,10 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
   are pushed to. The `capacity` check calls a node saved down **down**, not one that can't keep up.
 - `paused` nodes accept and hold messages (backlog grows) but don't process or pull. A reply can
   settle a downstream call during the pause, and deadlines still run. The caller must resume before
-  it can send a queued call, retry, act on a cache miss, fill the cache or answer waiting readers.
-  If it goes down first, its unfinished work fails with `callee-down` regardless of the reply.
+  it can send a queued call, spend retry budget, act on a cache miss, fill the cache or answer waiting
+  readers. On resume it retires completed fetches before acting on delayed lookups. A replica whose
+  termination grace has expired loses its unfinished work first. If the caller goes down during the
+  pause, its unfinished work fails with `callee-down` regardless of the reply.
 
 ## Traffic & injection
 

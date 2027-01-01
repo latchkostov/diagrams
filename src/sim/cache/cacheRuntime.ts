@@ -161,11 +161,12 @@ export const cacheRuntime: CacheRuntime = {
   },
   flight(work, now, id, refresh = false) {
     const lookup = work.cache!;
+    const size = refresh && lookup.item < 0 ? lookup.revalidate! : 1;
     const fetch: import("../engine/model").Work = {
       message: {
         ...work.message,
         id,
-        represented: refresh && lookup.item < 0 ? lookup.revalidate! : 1,
+        represented: size,
         width: undefined,
         returnCall: undefined,
         family: {
@@ -178,7 +179,7 @@ export const cacheRuntime: CacheRuntime = {
       },
       remaining: 0,
       route: work.route,
-      cache: refresh ? { ...lookup, outcome: "stale" } : { ...lookup },
+      cache: { ...lookup, size, outcome: refresh ? "stale" : lookup.outcome },
       cacheOwner: work.cacheOwner,
       cacheFlight: {
         key: cacheRuntime.flightKey(lookup.rule!.id, lookup.item, refresh && lookup.item < 0 ? id : undefined),

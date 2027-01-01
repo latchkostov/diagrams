@@ -1,3 +1,4 @@
+import { watchCheckpoints } from "../test/checkpointProbe";
 import { expect, it } from "vitest";
 import type { RetryPolicy } from "../model/admission";
 import type { DiagramFile } from "../model/types";
@@ -233,5 +234,76 @@ it("a connection freed during a pause cannot send the next request until resume"
   e.step(500);
   expect(e.snapshot().edges["side-call"].delivered).toBe(2);
   expect(e.snapshot().nodes.source.processed).toBe(2);
+  expect(e.snapshot().inSystem).toBe(0);
+});
+
+it.each(["up", "down"] as const)("a paused caller spends no retry budget on a new failure before %s", (status) => {
+  const d = continuationChain();
+  d.nodes[1].props = { latencyMs: 10, jitter: 0 };
+  d.edges[1].props = { networkDelayMs: 50, caller: { retry: transientOnly, fallback: {} } };
+  const e = engine(1);
+  e.load(d);
+  e.setNodeStatus("side", "down");
+  e.inject("source", 1);
+  e.step(30);
+  e.setNodeStatus("caller", "paused");
+  e.step(500);
+  expect.soft(e.snapshot().edges["side-call"].calls).toMatchObject({ failed: 1, retried: 0 });
+  expect.soft(retryReasons(e)).toEqual([]);
+  e.setNodeStatus("side", "up");
+  e.setNodeStatus("caller", status);
+  e.step(3000);
+  const calls = e.snapshot().edges["side-call"].calls!;
+  expect(calls.retried).toBe(status === "up" ? 1 : 0);
+  expect(calls.unanswered ?? 0).toBe(status === "up" ? 0 : 1);
+  expect(e.snapshot().inSystem).toBe(0);
+});
+
+it("an outage supersedes a timeout's legacy code and origin during a pause", () => {
+  const d = continuationChain();
+  d.nodes[1].props = { latencyMs: 10, jitter: 0 };
+  d.nodes[2].props = { api: { latencyMs: 500 }, jitter: 0 };
+  d.edges[0].props = { networkDelayMs: 50 };
+  d.edges[1].props = { caller: { deadlineMs: 50 } };
+  const e = engine(1);
+  e.load(d);
+  e.inject("source", 1);
+  e.step(80);
+  e.setNodeStatus("caller", "paused");
+  e.step(100);
+  e.setNodeStatus("caller", "down");
+  const watch = watchCheckpoints();
+  try {
+    e.checkpoint();
+    const reply = watch.sources[0][8].find((event) => event.edge?.id === "input" && event.ok === false)!;
+    expect.soft(reply.code).toBeUndefined();
+    expect(reply.timeoutOrigin).toBeUndefined();
+  } finally {
+    watch.stop();
+  }
+});
+
+it("a paused replica with no termination grace cannot finish a held reply after scale-down", () => {
+  const d = continuationChain();
+  d.edges[0].props = { travelMs: 10 };
+  d.edges[1].props = { caller: { wait: "blocking" } };
+  d.nodes[1].props!.resources = {
+    ...resourceLesson(),
+    cpuMsPerMessage: 5,
+    terminationGraceMs: 0,
+    startup: { delayMs: 0, jitterFraction: 0 },
+  };
+  d.nodes[2].props = { api: { latencyMs: 100 }, jitter: 0 };
+  const e = engine(1);
+  e.load(d);
+  e.inject("source", 2);
+  e.step(50);
+  expect(e.snapshot().edges["side-call"].delivered).toBe(2);
+  e.setNodeStatus("caller", "paused");
+  e.step(400);
+  e.setNodeProps("caller", { replicas: 1 });
+  e.setNodeStatus("caller", "up");
+  e.step(500);
+  expect(e.snapshot().nodes.caller).toMatchObject({ processed: 1, failed: 1 });
   expect(e.snapshot().inSystem).toBe(0);
 });

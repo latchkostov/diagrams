@@ -381,6 +381,74 @@ it("a shared fetch costs nothing when every reader was answered, and its readers
   expect(Math.min(spared, lost)).toBeGreaterThan(5);
 });
 
+it("two paused calls replay overlapping cache replies and partial refusals at scale 10", () => {
+  fc.assert(
+    fc.property(
+      fc.boolean(),
+      fc.boolean(),
+      fc.integer({ min: 1, max: 8 }),
+      fc.integer({ min: 20, max: 60 }),
+      fc.integer({ min: 1100, max: 1500 }),
+      (warm, resumes, limit, slow, ticks) => {
+        const d = cacheAsideFixture();
+        d.nodes[2].props!.cache = { rules: [], default: { ttlMs: 60000, keys: 1, coalesce: true } };
+        const policy = { wait: "non-blocking", replyMs: 20 };
+        d.edges[1].props!.caller = policy;
+        d.edges[2].props!.caller = { ...policy, onMiss: "lookup", deadlineMs: 150 };
+        d.nodes.push({
+          ...d.nodes[1],
+          id: "backend",
+          props: { concurrency: 1, jitter: 0, latencyMs: 100, queue: { limit } },
+        });
+        d.edges.push({
+          id: "side",
+          from: "service",
+          to: "backend",
+          kind: "sync",
+          props: { networkDelayMs: 50, caller: { ...policy, fallback: {} } },
+        });
+        const e = engine(d, 10, 5000);
+        e.setFault({ kind: "purge", node: "cache", mode: "hard" });
+        if (warm) {
+          e.inject("source", 1);
+          e.step(3000);
+        }
+        // An older slow lookup arrives after its sibling's hit or failed origin fetch.
+        e.setNodeProps("cache", { latencyMs: slow * 10 });
+        e.inject("source", 1);
+        e.step(30);
+        e.setNodeProps("cache", { latencyMs: 10 });
+        e.setNodeStatus("database", "paused");
+        e.inject("source", 1);
+        e.step(50);
+        e.setNodeStatus("service", "paused");
+        e.step(ticks * 10);
+        e.setNodeStatus("database", "up");
+        e.step(1500);
+        const token = e.checkpoint();
+        const finish = () => {
+          e.setNodeStatus("service", resumes ? "up" : "down");
+          e.step(3000);
+          return realSnapshot(e.snapshot());
+        };
+        const result = finish();
+        expect(result.inSystem).toBe(0);
+        const side = result.edges.side.calls!;
+        expect(side.failed).toBeGreaterThan(0);
+        expect((side.fallback ?? 0) + (side.unanswered ?? 0)).toBeCloseTo(side.failed, 6);
+        const { cache, service } = result.nodes;
+        expect(service.failed + service.processed).toBeCloseTo(warm ? 30 : 20, 6);
+        expect(cache.cache!.fetches).toBe(!warm && resumes ? 2 : 1);
+        expect(cache.cacheDetails!.window!.fetches).toBe(!warm && resumes ? 1 : 0);
+        expect(cache.cache!.fills).toBe(warm || resumes ? 1 : 0);
+        e.restore(token);
+        expect(finish()).toEqual(result);
+      },
+    ),
+    { numRuns: propertyRuns(100) },
+  );
+});
+
 const settings = fc.record({
   /** Per origin: whether this service's request to it has a fallback. */
   covered: fc.tuple(fc.boolean(), fc.boolean()),
@@ -643,9 +711,13 @@ it("the refused part of a cohort is answered once, by a caller that runs, and on
         e.step(ticks * 10);
         const paused = read();
         expect(paused.edges.call.calls!.fallback).toBe(before.fallback);
-        if (probes && paused.edges.call.calls!.retried && ticks > 40) {
-          // A due retry cannot probe the breaker or have any of its cohort refused during the pause.
-          expect(paused.edges.call.calls!).toMatchObject({ backingOff: scale, failed: scale });
+        if (probes && paused.edges.call.calls!.failed && ticks > 40) {
+          // Pausing holds a due retry and defers any new retry decision.
+          expect(paused.edges.call.calls!).toMatchObject({
+            retried: before.retried,
+            backingOff: before.backingOff,
+            failed: scale,
+          });
           seen.probeHeld++;
         }
         const held = refusals(e).filter((v) => v.refused > v.answered);

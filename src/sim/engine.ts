@@ -597,19 +597,25 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       shutdownOwner(node);
     }
     if (status === "up") {
+      // Retire completed leases before any delayed lookup can join one.
+      for (const call of node.calls.values()) {
+        if (node.fleet) {
+          const at = executionGraceDeadline(node, call.work);
+          if (at <= time) {
+            settleAttempt(call, ended(node), true);
+            continue;
+          }
+          if (Number.isFinite(at)) scheduleLogical({ id: nextLogical++, end: at, call: call.id, grace: at });
+        }
+        for (const args of call.pausedAside?.splice(0) ?? []) settleAside(call, ...args);
+      }
       for (const edge of node.outgoing) if (edge.poolPending.length) dispatchCalls(edge);
       for (const call of [...node.calls.values()]) {
-        for (const args of call.pausedAside?.splice(0) ?? []) settleAside(call, ...args);
-        for (const event of call.pausedLookups?.splice(0) ?? [])
-          if (!call.attempt.outcome) settleBranch(call, event.edge!, event, "success");
+        resumeReplies(call);
         if (call.attempt.committed) continue;
         resumeCallEvents(call);
         if (call.attempt.outcome) settleAttempt(call);
         else if (call.held && !call.blockingRemaining && call.outstanding.size) detachCallThread(call);
-        else if (node.fleet) {
-          const at = executionGraceDeadline(node, call.work);
-          if (Number.isFinite(at)) scheduleLogical({ id: nextLogical++, end: at, call: call.id, grace: at });
-        }
       }
     }
     if (status === "up" && usesLedger(node) && !callerReservations(node)) {
@@ -1276,8 +1282,11 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       if (joinCacheLease && requests.length) continue;
       const lookup = !work.cacheFlight && edge.onMiss;
       if (lookup && !outgoing.some((e) => e.id === lookup)) continue;
-      if (lookup && !joinCacheLease) (deferred ??= []).push({ edge, lookup });
-      else requests.push(edge);
+      if (lookup && !joinCacheLease) {
+        const origins = (deferred ??= new Map()).get(lookup);
+        if (origins) origins.push(edge);
+        else deferred.set(lookup, [edge]);
+      } else requests.push(edge);
       if (edge.policy?.blocking) blockingRemaining++;
       else replies++;
       replyMs += edge.policy?.replyMs ?? 0;
@@ -1297,7 +1306,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
     if (work.cacheOwner && work.cache) {
       work.cache.origin = requests[0].id;
-      const herd = !joinCacheLease && cacheRuntime!.start(work.cacheOwner, work.cache, sizeOf(work.message), time);
+      const herd = !joinCacheLease && cacheRuntime!.start(work.cacheOwner, work.cache, work.cache.size, time);
       if (herd) log("status", node, undefined, "cache herd", { ...cacheTrace(node, work), fetches: herd });
     }
     const branches = new Map<string, LogicalBranch>(),
@@ -1341,11 +1350,15 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       const covers = shareCovers(requests, readerCover(work, requests));
       (cache.leases ??= new Map()).set(work.cacheFlight.key, { owner: call, waiting: 0, waiters: new Map(), covers });
       const { key } = work.cacheFlight;
-      const fetch: AsideFetch = { cache, lookup: work.cache, size: sizeOf(work.message), key, covers };
-      if (requests.length > 1) {
-        fetch.edges = requests;
-        fetch.pending = requests.length;
-      }
+      const fetch: AsideFetch = {
+        cache,
+        lookup: work.cache,
+        size: work.cache.size,
+        key,
+        covers,
+        edges: requests,
+        pending: requests.length,
+      };
       call.aside = new Map(requests.map((edge) => [edge.id, fetch]));
     }
     node.calls.set(call.id, call);
@@ -1370,12 +1383,11 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       if (joinCacheLease) {
         cacheRuntime!.prepareAside(
           call,
-          edge,
+          requests,
           { cache: work.cacheOwner!, lookup: { ...work.cache!, outcome: "miss" } },
           time,
           cacheRuntime!,
-          undefined,
-          readerCover(work, [edge]),
+          readerCover(work, requests),
         );
         leasedBranch(call, edge);
       } else startCallBranch(call, edge, message, admissibleActive);
@@ -1478,7 +1490,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     const real = ok && degraded < 1 && !fetch.causes?.has(edge.id);
     const waiters = cacheRuntime.finishAside(call, edge, real, time, cacheRuntime);
     // Every reader is known now: what dropped below the shared fetch is theirs to answer for.
-    if (!(fetch.pending! > 0)) {
+    if (!fetch.pending) {
       const flight = call.work.cacheFlight;
       fetch.covers?.forEach((cover) => {
         // A failed refresh that nobody waited for was no reader itself.
@@ -1487,52 +1499,43 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       });
     }
     for (const [reader, waiter] of waiters) {
-      if (waiter.call.attempt.outcome) continue;
-      const origins = reader.edges ?? [waiter.edge];
+      if (waiter.attempt.outcome) continue;
+      const origins = reader.edges;
       let failure: OutcomeKind | undefined,
         applied = false;
       for (const origin of origins) {
         // An earlier deadline may already have taken this branch out of a multi-origin wait.
         // A deadline due now beats the fill even if the owner's event came off the heap first.
-        const branch = waiter.call.branches.get(origin.id)!;
-        if (!waiter.call.aside!.has(origin.id) || branch.expiresAt <= time) continue;
+        const branch = waiter.branches.get(origin.id)!;
+        if (!waiter.aside!.has(origin.id) || branch.expiresAt <= time) continue;
         applied = true;
-        cancelDeadline(waiter.call, origin);
-        cacheRuntime.finishAside(waiter.call, origin, real, time, cacheRuntime);
+        cancelDeadline(waiter, origin);
+        cacheRuntime.finishAside(waiter, origin, real, time, cacheRuntime);
         // The fetching caller's fallback answered only that caller: each reader answers from its own, or fails.
         const failed = ok
-          ? waiter.edge.from === call.node
+          ? waiter.node === call.node
             ? fetch.causes?.get(origin.id)
             : fetch.causes?.values().next().value
           : cause;
-        if (failed && startFallback(waiter.call, origin, failed)) {
-          if (LUCK) opts.paths?.branch(waiter.call, origin, "fallback", time);
+        if (failed && startFallback(waiter, origin, failed)) {
+          if (LUCK) opts.paths?.branch(waiter, origin, "fallback", time);
           continue;
         }
         failure ??= failed;
-        skipAside(waiter.call, origin);
+        skipAside(waiter, origin);
       }
       if (!applied) continue;
-      if (fetch.degraded) waiter.call.attempt.degraded = Math.max(waiter.call.attempt.degraded ?? 0, fetch.degraded);
-      waiter.call.work.failureCode = call.work.failureCode;
-      waiter.call.work.timeoutOrigin = call.work.timeoutOrigin;
-      if (failure || !waiter.call.outstanding.size) settleAttempt(waiter.call, failure ?? "success");
+      if (fetch.degraded) waiter.attempt.degraded = Math.max(waiter.attempt.degraded ?? 0, fetch.degraded);
+      waiter.work.failureCode = call.work.failureCode;
+      waiter.work.timeoutOrigin = call.work.timeoutOrigin;
+      if (failure || !waiter.outstanding.size) settleAttempt(waiter, failure ?? "success");
     }
   }
 
   /** Reuse the caller's selected branches: lookup renames, addresses and later edits cannot reselect them. */
-  function asideOrigins(call: Call, lookup: string): NonNullable<Call["deferred"]> {
-    const pending = call.deferred ?? [];
-    return pending.length === 1 && pending[0].lookup === lookup
-      ? pending
-      : pending.filter((item) => item.lookup === lookup);
-  }
-
-  function continueAside(call: Call, edge: Edge, event: Logical): void {
-    const pending = call.deferred!;
-    const matching = asideOrigins(call, edge.id).map((item) => item.edge);
-    if (!matching.length) return;
-    call.deferred = matching.length === pending.length ? undefined : pending.filter((e) => e.lookup !== edge.id);
+  function continueAside(call: Call, matching: Edge[], event: Logical): void {
+    call.deferred!.delete(event.edge!.id);
+    if (!call.deferred!.size) call.deferred = undefined;
     // A lookup answered by its fallback has its value, as a hit does.
     const hit =
       !!event.fallback || event.cacheReply?.lookup.outcome === "hit" || event.cacheReply?.lookup.outcome === "stale";
@@ -1544,11 +1547,10 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     const action = event.cacheReply
       ? cacheRuntime!.prepareAside(
           call,
-          matching[0],
+          matching,
           event.cacheReply,
           time,
           cacheRuntime!,
-          matching.length > 1 ? matching : undefined,
           readerCover(call.work, matching),
         )
       : event.fallback
@@ -1755,6 +1757,11 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     const policy = retry.policy;
     const kind = event.outcome?.class;
     if (!kind || !policy.retryOn.includes(kind) || branch.attempt! >= Math.min(policy.maxAttempts, 10)) return false;
+    if (call.node.status === "paused") {
+      // The failure already counted. Only the caller can spend budget and schedule the retry.
+      (call.pausedReplies ??= []).push([event, dotsOf(event)]);
+      return true;
+    }
     const message = call.work.message;
     // Only a narrowed probe's own requests failed and may retry: the rest of its cohort short-circuited.
     const sized = branchSized(call, edge);
@@ -1942,7 +1949,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   function settleAttempt(call: Call, cause?: OutcomeKind, releaseNow = false): void {
     const { node, work } = call;
     const a = call.attempt;
-    const interrupted = !!a.outcome && node.status === "down";
+    const interrupted = !!a.outcome && (releaseNow || node.status === "down");
+    if (interrupted) work.failureCode = work.timeoutOrigin = undefined;
     decide(a, cause ?? "error", work.failureCode);
     const hasDeadline = [...call.branches.values()].some((branch) => Number.isFinite(branch.expiresAt));
     for (const id of call.branches.keys()) {
@@ -1960,6 +1968,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       return;
     }
     if (node.status === "paused") return;
+    resumeReplies(call);
     // A reply received during a pause settles the downstream call. The caller still has to
     // resume to finish its own work, even when the call held a thread.
     let ok = a.outcome!.ok && !interrupted;
@@ -1967,7 +1976,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       for (const id of [...call.aside.keys()])
         settleAside(call, faultEdges.get(id)!, false, interrupted ? ended(node) : settledCause(a));
     if (work.cacheOwner && work.cache)
-      cacheRuntime!.settle(work.cacheOwner, work.cache, time, sizeOf(work.message), ok && a.degraded !== 1);
+      cacheRuntime!.settle(work.cacheOwner, work.cache, time, work.cache.size, ok && a.degraded !== 1);
     const retry =
       !ok || ((call.replies ?? 0) > 0 && (node.status === "down" || releaseNow))
         ? retryFor(node, work, !releaseNow)
@@ -1994,6 +2003,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       );
       if (LUCK) opts.paths?.answer(node, work, call, a.outcome!.at - call.startedAt, a.outcome!.at);
     }
+    settleParts(call, ok);
     if (node.role === "processor" && (call.replies ?? 0) > 0 && node.status !== "down" && !releaseNow) {
       // A continuation may take over its own unexpired capacity, never more
       // than its request lease. Retire it as a new logical step on that ownership.
@@ -2056,7 +2066,6 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       commitAttempt(attempt(node, work), ended(node));
       ok = false;
     }
-    settleParts(call, ok);
     wakeDelivery(work);
     if (retry !== "inplace") {
       // Direct expiry precedes admission; a propagated 504 can arrive after a
@@ -2091,15 +2100,16 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
 
   /** One branch's final answer, a reply's or its fallback's: it leaves the join, which settles on a failure or its last. */
   function settleBranch(call: Call, edge: Edge, event: Logical, cause: OutcomeKind): void {
-    if (call.node.status === "paused" && event.ok && call.deferred?.some((item) => item.lookup === edge.id)) {
-      (call.pausedLookups ??= []).push(event);
+    const origins = event.ok && call.deferred?.get(edge.id);
+    if (call.node.status === "paused" && origins) {
+      (call.pausedReplies ??= []).push([event]);
       return;
     }
     const branch = call.branches.get(edge.id)!;
     call.outstanding.delete(edge.id);
     if (LUCK) opts.paths?.settled(call, edge, event.timeout ? branch.expiresAt : time);
     if (event.degraded) degradedReply(call, edge, event.degraded);
-    if (event.ok && call.deferred?.length) continueAside(call, edge, event);
+    if (origins) continueAside(call, origins, event);
     if (call.aside) settleAside(call, edge, !!event.ok, cause, event.degraded);
     if (event.ok && edge.retry && !event.fallback) retryCount(edge, "succeeded", branchSized(call, edge));
     releaseCallEdge(call, edge);
@@ -2112,6 +2122,27 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       call.work.outputMessage.visualAt = Math.max(call.work.outputMessage.visualAt ?? 0, event.visualAt ?? time);
     if (event.timeout) decide(call.attempt, cause, 504, branch.expiresAt);
     if (!event.ok || !call.outstanding.size) settleAttempt(call, cause);
+  }
+
+  /** A join that ended before resume still owes every deferred failure its unanswered count. */
+  function resumeReplies(call: Call) {
+    for (const args of call.pausedReplies?.splice(0) ?? []) applyReply(call, ...args);
+  }
+
+  function applyReply(call: Call, event: Logical, dots?: number): void {
+    const edge = event.edge!;
+    const cause = event.ok ? "success" : event.timeout ? "deadline" : (event.outcome?.kind ?? "error");
+    if (!event.ok) {
+      if (dots !== undefined && maybeRetry(call, edge, event)) return;
+      if (startFallback(call, edge, cause, dots)) {
+        if (LUCK) opts.paths?.branch(call, edge, "fallback", time);
+        return;
+      }
+      if (call.attempt.outcome) return;
+      call.work.failureCode = event.code;
+      call.work.timeoutOrigin = event.timeout ? edge.id : event.timeoutOrigin;
+    }
+    if (!call.attempt.outcome) settleBranch(call, edge, event, cause);
   }
 
   /** Idle work is O(1): only due arrivals, replies and drain expiries visit call records. */
@@ -2153,7 +2184,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           continue;
         }
         const waiting = edge?.retry && call?.branches.get(edge.id)?.state;
-        if (edge && (waiting === "backoff" || waiting === "fallback")) {
+        if (
+          edge &&
+          (waiting === "backoff" ||
+            waiting === "fallback" ||
+            call?.pausedReplies?.some(([reply]) => reply.edge === edge))
+        ) {
           edge.calls.late += dotsOf(event);
           continue;
         }
@@ -2191,24 +2227,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         cancelDeadline(call, edge!);
         if (event.backoffMs !== undefined)
           call.work.message.backoffMs = Math.max(call.work.message.backoffMs ?? 0, event.backoffMs);
-        // The join's cause is this branch's: its own deadline, or the reply's classification (a child's outcome).
-        const cause: OutcomeKind = event.ok ? "success" : event.timeout ? "deadline" : (event.outcome?.kind ?? "error");
-        if (!event.ok) {
-          // A shared reader can time out, but only the fetch owner made a call to count or retry.
-          const reader = call.aside?.get(edge!.id)?.waiting;
-          if (!reader) {
-            if (event.timeout) edge!.calls.timedOut += dotsOf(event);
-            edge!.calls.failed += dotsOf(event);
-            if (maybeRetry(call, edge!, event)) continue;
-          }
-          if (startFallback(call, edge!, cause, reader ? undefined : dotsOf(event))) {
-            if (LUCK) opts.paths?.branch(call, edge!, "fallback", time);
-            continue;
-          }
-          call.work.failureCode = event.code;
-          call.work.timeoutOrigin = event.timeout ? edge!.id : event.timeoutOrigin;
+        // A shared reader can time out, but only the fetch owner made a call to count or retry.
+        let dots: number | undefined;
+        if (!event.ok && !call.aside?.get(edge!.id)?.waiting) {
+          dots = dotsOf(event);
+          if (event.timeout) edge!.calls.timedOut += dots;
+          edge!.calls.failed += dots;
         }
-        settleBranch(call, edge!, event, cause);
+        applyReply(call, event, dots);
       } else if (edge && event.message) {
         arrived(edge.to, event.message);
         if (cut(edge)) {
@@ -2483,7 +2509,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       const cache = work.cacheOwner!;
       const caller =
         work.cache.aside && work.message.returnCall !== undefined ? calls.get(work.message.returnCall) : undefined;
-      const origins = caller && asideOrigins(caller, work.via!.id).map((item) => item.edge);
+      const origins = caller?.deferred?.get(work.via!.id);
       // An ended caller no longer owns the pre-lookup request. Do not invent a refresh from its lookup.
       if (
         (!work.cache.aside || (caller?.work.outputMessage && origins?.length)) &&
