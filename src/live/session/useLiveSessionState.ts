@@ -74,7 +74,8 @@ export function useLiveSessionState({
   const flash = useCallback((text: string) => {
     setNotice(text);
     window.clearTimeout(noticeTimer.current);
-    noticeTimer.current = window.setTimeout(() => setNotice(null), 3200);
+    // Long enough to read it.
+    noticeTimer.current = window.setTimeout(() => setNotice(null), Math.max(3200, text.length * 55));
   }, []);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
   const [sync] = useState(() => new LiveSync(controller));

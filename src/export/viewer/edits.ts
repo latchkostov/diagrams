@@ -14,3 +14,6 @@ export const editsFor =
 export const editsWaiting = () => false;
 export { none as forgetEdits, none as preloadEdits };
 export const sayDropped = () => void notify(t("liveSession.askedChanged"));
+
+/** Nothing adds to a file's diagram. */
+export const addedHere = () => false;

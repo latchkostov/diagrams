@@ -1,5 +1,6 @@
 import type { DiagramFile, Simulation } from "../model/types";
 import type { Fault } from "../model/faults";
+import type { Addition } from "./additions";
 import type { InjectOptions, NodeSimProps, NodeStatus, SimEngine, SimulationRun } from "./types";
 
 // The replay contract shared by live playback and headless verification (PR #225).
@@ -23,6 +24,8 @@ export type ReplayControl =
   | { kind: "fault"; fault: Fault }
   | { kind: "status"; node: string; status: NodeStatus }
   | { kind: "props"; node: string; patch: NodeSimProps }
+  /** The first reader of a topic or queue joined the run, as they were then (src/sim/additions.ts). */
+  | ({ kind: "extend" } & Addition)
   /**
    * An input or diagram change patched into the running engine without a rebuild (Inputs & capacity, a saved
    * simulation's props, a diagram property edit, Save): statuses, then props (with the engine's Capacity × when
@@ -89,6 +92,8 @@ export function dispatchReplayControl(op: ReplayControl, target: ReplayTarget): 
       return engine.setNodeStatus(op.node, op.status);
     case "props":
       return engine.setNodeProps(op.node, op.patch);
+    case "extend":
+      return engine.extend(op);
     case "configuration":
       for (const [id, status] of Object.entries(op.statuses ?? {})) engine.setNodeStatus(id, status);
       engine.setNodePropsBatch(op.patches, op.capacity);

@@ -6,6 +6,7 @@ import { faultTopology } from "../model/faultRuntime";
 import type { DiagramFile } from "../model/types";
 import { CallPaths } from "../sim/callPath";
 import { resolveNodeProps } from "../sim/defaults";
+import { playedDiagram } from "../sim/playedDiagram";
 import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../sim/headless";
 import { dispatchReplayControl, type ReplayControl } from "../sim/replayControls";
 import { brokerRole, compileTopology, deadLetterRoutes } from "../sim/topology";
@@ -100,7 +101,8 @@ class Faults {
 
   constructor(run: SimulationRun, context: VerificationContext) {
     this.#context = context;
-    const { diagram, simulation } = context.origin;
+    const { simulation } = context.origin;
+    const diagram = playedDiagram(context);
     this.#run = run;
     this.#diagram = diagram;
     const { members, ranges } = faultTopology(diagram);
@@ -294,7 +296,8 @@ class SentCalls extends CallPaths {
 
 /** The story, in order of time; empty for a run with nothing to tell, undefined when it can't be told. */
 export function tellStory({ context, untilMs, mark }: StoryRequest): StoryMoment[] | undefined {
-  const { diagram, simulation } = context.origin;
+  const { simulation } = context.origin;
+  const diagram = playedDiagram(context);
   if (startWork(diagram, simulation) > FOLLOW_LIMITS.startWork) return;
   const scale = resolveScale(simulation.scale);
   const calls = new SentCalls(scale);

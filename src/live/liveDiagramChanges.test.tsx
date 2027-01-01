@@ -7,6 +7,7 @@ import type { EditorApi } from "../editor/types";
 import type { DiagramFile, Simulation } from "../model/types";
 import { t } from "../i18n";
 import { LiveController } from "./controller";
+import { editsFor, type EditHost } from "./session/edits";
 import { useLiveDiagramChanges } from "./session/useLiveDiagramChanges";
 import { LiveSync } from "./session/liveSync";
 import type { LiveSessionState } from "./session/useLiveSessionState";
@@ -58,15 +59,21 @@ describe("says that the simulation restarted when a run could have lost somethin
     traffic: [{ id: "t", node: "user", shape: { kind: "constant", ratePerSec: 5, fromMs: 5000, durationMs: 10_000 } }],
   };
   /** A component is added to what runs. What was said of it. */
-  const edited = (start: DiagramFile, before: (c: LiveController) => void) => {
+  const edited = (
+    start: DiagramFile,
+    before: (c: LiveController) => void,
+    change = (d: DiagramFile): DiagramFile => ({
+      ...d,
+      nodes: [...d.nodes, { id: "new", stencil: "service.node", label: "New", x: 600, y: 0 }],
+    }),
+  ) => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.useFakeTimers();
     const controller = new LiveController(start, { replayDelayMs: 0 });
     controller.setTraffic(true);
     controller.setPlaying(true);
     before(controller);
-    const d = controller.currentDiagram;
-    const next = { ...d, nodes: [...d.nodes, { id: "new", stencil: "service.node", label: "New", x: 600, y: 0 }] };
+    const next = change(controller.currentDiagram);
     const flash = vi.fn();
     const session = {
       controller,
@@ -85,14 +92,15 @@ describe("says that the simulation restarted when a run could have lost somethin
     const root = createRoot(document.createElement("div"));
     act(() => root.render(<ReactFlowProvider children={<Probe />} />));
     act(() => void vi.advanceTimersByTime(300));
-    expect(controller.currentDiagram.nodes).toHaveLength(3);
+    expect(controller.currentDiagram).toBe(next);
     act(() => root.unmount());
     controller.dispose();
     vi.useRealTimers();
     vi.unstubAllGlobals();
     return flash.mock.calls.map(([text]) => text);
   };
-  const restarted = [t("liveSession.restarted")];
+  // Nothing reads from "New".
+  const restarted = [t("liveSession.restartedReader")];
 
   it("a simulation whose traffic starts later", () => {
     const said = edited(shop(0), (c) => {
@@ -101,7 +109,7 @@ describe("says that the simulation restarted when a run could have lost somethin
       expect(c.snapshot().time).toBeGreaterThan(2000);
       expect(c.snapshot().events).toEqual([]);
     });
-    expect(said).toEqual(restarted);
+    expect(said).toEqual([t("liveSession.restartedSaved")]);
   });
 
   it("Free play with a source whose first message is still to come", () => {
@@ -132,5 +140,58 @@ describe("says that the simulation restarted when a run could have lost somethin
 
   it("not in Free play with nothing that sends and nothing that moves", () => {
     expect(edited(shop(0), (c) => c.advance(3000))).toEqual([]);
+  });
+
+  it("without a word about additions when something else changed", () => {
+    const said = edited(
+      shop(50),
+      (c) => c.advance(1000),
+      (d) => ({ ...d, edges: [] }),
+    );
+    expect(said).toEqual([t("liveSession.restarted")]);
+  });
+
+  it("without a word about additions after a fix in Live, which nobody asked more of; once", async () => {
+    const queue = { id: "new", stencil: "aws.sqs", label: "Failed orders", x: 600, y: 0 };
+    let d = shop(50);
+    const host = {
+      controller: { getState: () => ({ simulation: null }) },
+      getDiagram: () => d,
+      view: () => null,
+      locked: () => false,
+    } as unknown as EditHost;
+    await new Promise<void>((made) =>
+      editsFor(host)({ id: "dlq:web", components: ["web"] }, () => {
+        d = { ...d, nodes: [...d.nodes, queue] };
+        made();
+      }),
+    );
+    const run = () =>
+      edited(
+        shop(50),
+        (c) => c.advance(1000),
+        () => ({ ...d }),
+      );
+    expect(run()).toEqual([t("liveSession.restarted")]);
+    // The same one, drawn by hand.
+    expect(run()).toEqual(restarted);
+  });
+
+  it("nothing when a consumer joins, and that the run went back when that is undone", () => {
+    const topic: DiagramFile = { ...shop(50), edges: [] };
+    topic.nodes[1] = { id: "web", stencil: "kafka.topic", label: "Topic", x: 300, y: 0 };
+    topic.edges.push({ id: "e", from: "user", to: "web" });
+    const more = (d: DiagramFile): DiagramFile => ({
+      ...d,
+      nodes: [...d.nodes, { id: "new", stencil: "service.node", label: "New", x: 600, y: 0 }],
+      edges: [...d.edges, { id: "n", from: "web", to: "new" }],
+    });
+    expect(edited(topic, (c) => c.advance(2000), more)).toEqual([]);
+    const undone = (c: LiveController) => {
+      c.advance(2000);
+      c.updateDiagram(more(topic));
+      c.advance(2000);
+    };
+    expect(edited(topic, undone, () => ({ ...topic }))).toEqual([t("liveSession.wentBack")]);
   });
 });

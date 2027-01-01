@@ -1,5 +1,6 @@
 import type { VerificationContext } from "../../sim/headless";
 import { applyDue, dispatchReplayControl, type TimedReplayControl } from "../../sim/replayControls";
+import { playedDiagram } from "../../sim/playedDiagram";
 import { requireScalingRuntime } from "../../sim/scalingBridge";
 import { SIM_TICK_MS } from "../../sim/scheduler";
 import { createSimulationRun } from "../../sim/simulation";
@@ -19,13 +20,14 @@ const SLICE_MS = 12;
  */
 export function replayLive(context: VerificationContext, budget: { remaining: number }) {
   const { diagram, simulation, initialTraffic } = context.origin;
-  const run = createSimulationRun(diagram, simulation, { messageBudget: budget });
+  const played = playedDiagram(context);
+  const run = createSimulationRun(diagram, simulation, { messageBudget: budget, played });
   run.setTraceActions(false);
   const { engine } = run;
   engine.setTraffic(initialTraffic);
   const scale = resolveScale(simulation.scale);
   const recorder = requireScalingRuntime().drills(
-    simulationSetup(diagram, simulation).diagram,
+    simulationSetup(played, simulation).diagram,
     diagram.nodes.filter((n) => stencilRole(n.stencil) === "source").map((n) => n.id),
     engine,
     (dots) => toRealUnits(dots, scale),

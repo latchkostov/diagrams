@@ -3,6 +3,7 @@ import type { CacheTable } from "../model/caching";
 import { flowEdges } from "../model/relations";
 import { stencilRole } from "../stencils/roles";
 import { simulationEdges } from "../sim/topology";
+import { joinedLater, playedDiagram } from "../sim/playedDiagram";
 import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../sim/headless";
 import { estimateTotalMs } from "../sim/simulation";
 import { realSnapshot } from "../sim/units";
@@ -80,7 +81,8 @@ export function confirmedCacheFix({
   baseline?: CacheFixEvidence;
   step?: "coalesce" | "stale";
 }): Extract<TroubleAction, { kind: "cache" }> | undefined {
-  const d = context.origin.diagram,
+  if (joinedLater(context, node) || (edge && joinedLater(context, edge))) return;
+  const d = playedDiagram(context),
     base = context.origin.simulation;
   const horizon = Math.min(60000, estimateTotalMs(base));
   const cost = threadFixWork(d.nodes.length, d.edges.length, horizon);

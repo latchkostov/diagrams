@@ -158,7 +158,8 @@ export function createSimulationRun(
     capacity: resolveMultiplier(simulation.multipliers?.capacity),
   };
   const injectionCredits = new Map<string, number>();
-  const inputs = new Map(diagram.nodes.map((node) => [node.id, node]));
+  const { played = diagram } = opts;
+  const inputs = new Map(played.nodes.map((node) => [node.id, node]));
   const sourceIds = diagram.nodes
     .filter((node) => (opts.roleOf ?? stencilRole)(node.stencil) === "source")
     .map((node) => node.id);
@@ -190,7 +191,7 @@ export function createSimulationRun(
   const drilled = timeline.some((step) => step.action.do === "fault");
   engine.setLatencySinceFault(drilled);
   const drills = drilled
-    ? requireScalingRuntime().drills(simulationSetup(diagram, simulation).diagram, sourceIds, engine, (n) =>
+    ? requireScalingRuntime().drills(simulationSetup(played, simulation).diagram, sourceIds, engine, (n) =>
         toRealUnits(n, scale),
       )
     : undefined;

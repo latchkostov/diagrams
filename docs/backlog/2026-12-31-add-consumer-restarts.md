@@ -1,16 +1,20 @@
-## Add a consumer without restarting the run
+## Add a consumer without restarting: what is left
 
-Checked on 2026-12-31: **Add a consumer** in Live still starts the run again at 0 s, as any new component or connection does, and
-Live says so ("The diagram changed, so the simulation restarted."). `structuralKey` (`src/live/controller.ts`) differs, so `updateDiagram`
-builds a new engine. What the topic kept is gone, so nobody sees the new consumer work off the backlog.
+In Free play, the first reader of a topic or queue joins the run as it goes on
+([how](../SIMULATION.md#a-component-joins-a-run)). The [plan](../research/live-additions.md) has the details of what still restarts:
 
-It isn't a small fix. To keep the run going:
+- **Saved simulations** (step 2). Seeking to before and after the addition, "Joins at 0:42" on its card, and the whole diagram
+  for the story, reports, slow calls and size limits. Until then a new component restarts the run, and Live says so.
+- **Shared runs** (step 3). Followers and people who join late need the addition at its moment.
+- **A second reader**, in the same group or its own. Whose turn it is with a message already on its way isn't settled.
+- **A connection drawn later**, for example from the new consumer to its database, and a consumer added together with one.
+  It may have to stay a restart: no exact comparison is known.
 
-- **The engine** has to take nodes and connections while it runs. `load` (`src/sim/engine.ts`) compiles the topology, routes, groups,
-  fault index and budgets at once, and clears everything that is under way.
-- **Checkpoints** belong to one topology, so a seek to before the edit needs the diagram as it was then.
-- **A run's origin** holds one diagram. Checks, the reports of deployments by hand and the slow calls play the run again from it, so an
-  edit has to become one of its controls.
-- **Shared runs** send `reload` for such an edit. Followers would need it as an edit at a moment, as `patch` is.
+Small ends from the last review of #601:
 
-Start with additions only (a component and its connections). Removing something that has messages in it is harder.
+- **A fix for one component can run out of budget because of another.** While it is tried, `planScaling`
+  (`src/live/threadFixPlan.ts`) spends some on an autoscaled component that joined the run, which it can't advise on.
+- **Undo clears the chart's earlier samples** (`#wayBack` in `src/live/controller.ts` resets the history). The run goes back to
+  the moment before the addition, but its chart starts there.
+
+Live has about 4 kB left under its size limit.

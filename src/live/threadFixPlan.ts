@@ -3,6 +3,7 @@ import type { Trouble, TroubleAction } from "./observedTrouble";
 import { planScaling } from "../sim/scalingPlanner";
 import { estimateTotalMs } from "../sim/simulation";
 import { realSnapshot } from "../sim/units";
+import { joinedLater, playedDiagram } from "../sim/playedDiagram";
 import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../sim/headless";
 import { planDescriptor } from "../planning/scalingPlan";
 import type { DiagramFile } from "../model/types";
@@ -127,7 +128,8 @@ export function confirmedThreadFix(
   const { trouble, context } = request;
   if (trouble.action.kind !== "add-timeout" && trouble.action.kind !== "free-thread") return;
   const edge = trouble.action.edge;
-  const d = context.origin.diagram;
+  if (joinedLater(context, edge)) return;
+  const d = playedDiagram(context);
   const resolved = context.origin.simulation;
   const horizon = Math.min(60000, estimateTotalMs(resolved));
   if (request.time > horizon) return;

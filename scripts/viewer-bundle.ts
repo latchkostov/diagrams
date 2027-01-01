@@ -77,6 +77,8 @@ export async function buildViewerBundle(
         __TEST_ORACLES__: "false",
         // Nor does it play What breaks first (src/sim/luck.ts).
         __MESSAGE_LUCK__: "false",
+        // And nothing is added to the diagram it shows (src/sim/joins.ts).
+        __RUN_JOINS__: "false",
         ...deploymentDefines({}),
       },
       build: {

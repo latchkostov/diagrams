@@ -3,6 +3,7 @@ import { faultTarget, type DeployFault } from "../../model/faults";
 import { deployStrategies, type DeployStrategy } from "../../model/deploy";
 import type { DeployOutcome, DrillWindow } from "../../sim/drillReport";
 import { startWork, type VerificationContext } from "../../sim/headless";
+import { playedDiagram } from "../../sim/playedDiagram";
 import { drillsByHand, MESSAGES, START_WORK } from "./handDrills";
 import { AFTER_MS, replayByHand, starts } from "./handRun";
 import { FREE_PLAY, playInSlices } from "./replay";
@@ -88,7 +89,8 @@ export async function compareStrategies(
   window: Pick<DrillWindow, "fault" | "startMs"> & Partial<Pick<DrillWindow, "endMs" | "deploy">>,
   stopped: () => boolean,
 ): Promise<Comparison | undefined> {
-  const { diagram, simulation } = context.origin;
+  const { simulation } = context.origin;
+  const diagram = playedDiagram(context);
   if (window.fault.kind !== "deploy") return;
   const { node } = window.fault;
   const stencil = diagram.nodes.find((n) => n.id === node)?.stencil;

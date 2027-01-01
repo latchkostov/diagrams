@@ -465,6 +465,13 @@ const en = {
   "liveSession.recordedFor": "Recorded for {duration} of simulated time: {summary}.",
   "liveSession.longReplay": "This slow motion runs {duration}: → skips to the next hop.",
   "liveSession.restarted": "The diagram changed, so the simulation restarted.",
+  "liveSession.restartedReader":
+    "The diagram changed, so the simulation restarted. Only the first reader of a topic or queue can be added without a restart.",
+  "liveSession.restartedSaved":
+    "The diagram changed, so the simulation restarted. In a simulation, a new component means a restart.",
+  "liveSession.restartedShared":
+    "The diagram changed, so the simulation restarted. In a shared run, a new component means a restart.",
+  "liveSession.wentBack": "The run is back where it was just before the addition.",
   "liveSession.addedDeadLetter":
     "Added a dead-letter queue: messages that run out of deliveries go there (undo with Ctrl+Z).",
   "liveSession.askedChanged":

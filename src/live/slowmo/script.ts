@@ -195,6 +195,8 @@ export function buildScript(input: ScriptInput): SlowScript {
   const words = routeWords(diagram);
   const t0 = trace.startedAt;
   const steps = trace.steps;
+  /** A copy a topic kept stays there, unless somebody came to read it. */
+  const stays = (s: TraceStep, i: number) => s.kind === "park" && !steps.some((x, j) => j > i && x.id === s.id);
   // The trace card's rows (back-to-back failures fold into one): a beat names the row it tells.
   const rowOf = buildJourney(trace, diagram).rowOf;
   const beats: Beat[] = [];
@@ -552,7 +554,7 @@ export function buildScript(input: ScriptInput): SlowScript {
             sink: store ? (reduced ? PACING.reducedFade : PACING.sink) : undefined,
           });
         } else {
-          const parked = steps.some((x, j) => j > i && x.id === s.id && x.kind === "park" && x.node === s.node);
+          const parked = steps.some((x, j) => j > i && x.id === s.id && x.node === s.node && stays(x, j));
           atNode(tr, "append", PACING.append, r, r, {
             // A topic or stream nobody reads keeps it (lag is per consumer group, and it has none); a queue holds it.
             caption: parked
@@ -752,7 +754,7 @@ export function buildScript(input: ScriptInput): SlowScript {
       case "end": {
         flushCollapse(tr);
         flushReplies(tr, tr.ready, tr.real);
-        tr.ended = true;
+        tr.ended = s.kind === "end" || stays(s, i);
         break;
       }
     }
@@ -792,7 +794,7 @@ export function buildScript(input: ScriptInput): SlowScript {
   const blocked = steps.some((s) => s.kind === "block");
   const rejected = steps.some((s) => s.kind === "reject" && !s.returned && !recovered.has(s.id));
   const answered = steps.some((s) => s.kind === "fallback");
-  const keptAt = steps.find((s) => s.kind === "park" && s.node && roleOf(s.node) !== "queue")?.node;
+  const keptAt = steps.find((s, i) => stays(s, i) && s.node && roleOf(s.node) !== "queue")?.node;
   const facts = [
     formatDuration(realTotal),
     copies > 0 ? t("liveView.copies", { count: copies }) : "",
