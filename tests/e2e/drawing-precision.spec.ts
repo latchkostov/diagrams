@@ -266,7 +266,7 @@ test.describe("smart guides and snapping (D6)", () => {
         await waitForStableViewport(page);
       }
       await pauseClock(page);
-      const nodes = page.getByTestId(/^node-(?!tooltip$|editor)/);
+      const nodes = page.getByTestId(/^node-(?!tooltip|editor)/);
       const before = await nodes.count();
       const a = await box(page.getByTestId("node-a"));
       const b = await box(page.getByTestId("node-b"));

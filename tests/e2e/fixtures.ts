@@ -857,6 +857,8 @@ export async function openExample(page: Page, slug: string) {
     return page.getByTestId(`library-open-${slug}`).click();
   }
   await page.getByTestId("picker-browse-examples").click();
+  // The dialog is a download of its own, and says "Loading…" until it is here.
+  await expect(page.getByTestId("examples-search")).toBeVisible({ timeout: pageLoadTimeout() });
   await page.getByTestId("examples-search").fill(slug);
   await page.getByTestId(`example-open-${slug}`).click();
 }

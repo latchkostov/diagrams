@@ -22,6 +22,7 @@ import {
   expect,
   expectNoErrors,
   gotoCanvas,
+  livePaint,
   pageLoadTimeout,
   fitDiagram,
   pauseClock,
@@ -2252,7 +2253,8 @@ for (const [id, steps] of [
       await openTutorial(page, id);
       await expect(page.getByTestId("tutorial-start")).toContainText("Continue");
       await page.getByTestId("tutorial-start").click();
-      await expect(strip(page)).toHaveAttribute("data-step", steps[index]);
+      // Rebuilding the earlier steps opens what they use (Live, its panels), each a download of its own.
+      await expect(strip(page)).toHaveAttribute("data-step", steps[index], { timeout: pageLoadTimeout() });
       await expect(strip(page)).toHaveAttribute("data-state", "active");
       await finishSolution(page);
       await expectNothingSaved(page);
@@ -2616,6 +2618,9 @@ test("where-time-goes: a late reader can still inspect the held waiting comparis
   await expect(strip(page)).toHaveAttribute("data-step", "run");
   for (const action of await page.evaluate(() => window.__tutorial?.solution() ?? [])) await play(page, action);
   await page.getByTestId("tutorial-step").hover();
+  // The particle worker has 10 s on the page's clock for its first answer, and below that clock jumps further while
+  // the worker starts in real time. It answers in order, so this answer comes after its first frame's.
+  await livePaint(page, "base");
   await pauseClock(page);
   await advanceTutorialClock(
     page,

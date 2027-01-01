@@ -30,7 +30,7 @@ const SLUG = "kafka-order-pipeline";
 const KEY = STORAGE_KEYS.autosavePrefix + SLUG;
 const MOD = "ControlOrMeta";
 /** Nodes, not their tooltip or inline editor. */
-const NODES = /^node-(?!tooltip$|editor)/;
+const NODES = /^node-(?!tooltip|editor)/;
 
 /**
  * Known geometry (cards 220 × 72): api → db in a row with a rich edge (a request, a label, a setting); a

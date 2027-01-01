@@ -327,11 +327,13 @@ const nearMisses: { id: string; name?: string; index: number; step: string; acti
     { id: "cache-stampede", index: 2, step: "one-fetch" },
     { id: "cache-stampede", index: 3, step: "replay" },
     { id: "cold-cache", index: 3, step: "soft-purge" },
-    { id: "cold-cache", index: 4, step: "soft-result" },
-  ].map((example) => ({
+    // Continue replays the comparison at once, and its first 9 s pass the step: held until the rules are changed.
+    { id: "cold-cache", index: 4, step: "soft-result", held: true },
+  ].map(({ held, ...example }) => ({
     ...example,
     name: `${example.id} ${example.step} with both rules set to Don't store`,
     actions: [
+      ...(held ? [{ playing: false }] : []),
       { dblclick: "node-cdn" },
       { open: "dock-edit-properties" },
       { open: "inspector-section-node-cache" },
@@ -339,6 +341,7 @@ const nearMisses: { id: string; name?: string; index: number; step: string; acti
       { click: "cache-rule-launch-no-store" },
       { click: "cache-rule-products" },
       { click: "cache-rule-products-no-store" },
+      ...(held ? [{ playing: true }] : []),
     ] satisfies ResolvedUiStep[],
   })),
   {

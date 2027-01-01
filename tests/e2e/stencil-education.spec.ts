@@ -8,6 +8,7 @@ import {
   expect,
   fitDiagram,
   gotoCanvas,
+  goToNode,
   openLibrary,
   setTheme,
   STORAGE_KEYS,
@@ -247,7 +248,8 @@ test("inspector About and library drawer read cleanly on a phone viewport", asyn
   );
 
   await gotoCanvas(page, "kafka-order-pipeline");
-  await waitForStableViewport(page);
+  // A phone opens on the first card, and what is off the screen is hidden once the view has settled.
+  await goToNode(page, "n-4");
   await page.getByTestId("node-n-4").click();
   await expect(page.getByTestId("inspector-about-limits")).toContainText(msg("awsDynamodb", "limits"));
   await page.getByTestId("inspector-about-content").scrollIntoViewIfNeeded();

@@ -96,7 +96,7 @@ function selectedIds(page: Page) {
     for (const el of document.querySelectorAll<HTMLElement>("[data-testid]")) {
       const id = el.dataset.testid ?? "";
       if (
-        /^(node|group)-(?!tooltip$|editor)/.test(id) &&
+        /^(node|group)-(?!tooltip|editor)/.test(id) &&
         el.closest(".react-flow__node")?.classList.contains("selected")
       )
         out.push(id);
@@ -110,7 +110,7 @@ const focusedNode = (page: Page) =>
   page.evaluate(() => document.activeElement?.closest(".react-flow__node")?.getAttribute("data-id") ?? null);
 /** The nodes in the page's Tab order (the canvas is one Tab stop). */
 const tabStops = (page: Page) =>
-  page.getByTestId(/^(node|group)-(?!tooltip$|editor)/).evaluateAll((els) =>
+  page.getByTestId(/^(node|group)-(?!tooltip|editor)/).evaluateAll((els) =>
     els
       .map((el) => el.closest(".react-flow__node"))
       .filter((n) => n?.getAttribute("tabindex") === "0")

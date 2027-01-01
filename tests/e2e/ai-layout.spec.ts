@@ -14,7 +14,7 @@ const box = async (page: Page, testId: string) => must(await page.getByTestId(te
 /** Every node box lies inside the canvas (1 px of rounding). */
 async function allNodesInView(page: Page) {
   const wrap = await box(page, "canvas-wrap");
-  const nodes = page.getByTestId(/^node-(?!tooltip$|editor-)/);
+  const nodes = page.getByTestId(/^node-(?!tooltip|editor-)/);
   const n = await nodes.count();
   for (let i = 0; i < n; i++) {
     const b = await nodes.nth(i).boundingBox();

@@ -74,7 +74,7 @@ test("a client going around the gateway: the fix goes through it, a chip adds an
 
   // A chip, from the keyboard: one new node, inserted on the connection, and the suggestion goes. Focus moves on to
   // the finding that's left (its row's head), never to the page.
-  const nodes = page.getByTestId(/^node-(?!tooltip$|editor-)/);
+  const nodes = page.getByTestId(/^node-(?!tooltip|editor-)/);
   const before = await nodes.count();
   await page.getByTestId(`check-fix-option-1-${BYPASS}`).focus();
   await page.keyboard.press("Enter");
@@ -125,7 +125,7 @@ test("Avro without a schema registry: Add Schema Registry, in one undo step", as
   await expect(warning).toContainText("(writers: Payments API; readers: Ledger writer)");
   await expect(page.getByTestId("check-marker-payments")).toHaveAttribute("data-severity", "warning");
 
-  const nodes = page.getByTestId(/^node-(?!tooltip$|editor-)/);
+  const nodes = page.getByTestId(/^node-(?!tooltip|editor-)/);
   const before = await nodes.count();
   await page.getByTestId(`check-fix-${REGISTRY}`).click();
   await expect(page.getByTestId("toast")).toContainText("Added Schema Registry");
@@ -155,7 +155,7 @@ test("services reading secrets without an identity: the fix gives each its own; 
   await expect(page.getByTestId(`check-fix-option-0-${IDENTITY}`)).toHaveText("One shared identity");
 
   // The button, from the keyboard: an identity for each service (least privilege).
-  const nodes = page.getByTestId(/^node-(?!tooltip$|editor-)/);
+  const nodes = page.getByTestId(/^node-(?!tooltip|editor-)/);
   const before = await nodes.count();
   await page.getByTestId(`check-fix-${IDENTITY}`).focus();
   await page.keyboard.press("Enter");

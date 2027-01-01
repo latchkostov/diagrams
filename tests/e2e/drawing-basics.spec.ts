@@ -21,7 +21,7 @@ import type { Locator, Page } from "@playwright/test";
 const SLUG = "kafka-order-pipeline";
 const MOD = "ControlOrMeta";
 /** Nodes, not their tooltip or inline editor. */
-const NODES = /^node-(?!tooltip$|editor)/;
+const NODES = /^node-(?!tooltip|editor)/;
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -100,7 +100,7 @@ async function selectedIds(page: Page) {
     const out: string[] = [];
     for (const el of document.querySelectorAll<HTMLElement>("[data-testid]")) {
       const id = el.dataset.testid ?? "";
-      if (/^node-(?!tooltip$|editor)/.test(id) && el.closest(".react-flow__node")?.classList.contains("selected"))
+      if (/^node-(?!tooltip|editor)/.test(id) && el.closest(".react-flow__node")?.classList.contains("selected"))
         out.push(id);
       if (/^edge-(?!label-|glyph-|settings?-)/.test(id) && el.classList.contains("is-selected")) out.push(id);
     }

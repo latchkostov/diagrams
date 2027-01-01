@@ -16,7 +16,7 @@ export function must<T>(value: T | null | undefined, what: string): T {
 export { savedDiagram } from "./fixtures";
 
 /** Nodes on the canvas (not their tooltips or editors). */
-export const nodeCount = (page: Page) => page.getByTestId(/^node-(?!tooltip$|editor-)/).count();
+export const nodeCount = (page: Page) => page.getByTestId(/^node-(?!tooltip|editor-)/).count();
 
 /** Waits for the view to stop moving (opening or folding the dock refits the diagram; a move closes menus). */
 export function settle(page: Page, testId = "node-payments") {

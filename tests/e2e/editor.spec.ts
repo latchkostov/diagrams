@@ -277,7 +277,7 @@ test.describe("editor", () => {
     await expect(page.getByTestId("edge-orders-to-order-events-1")).toBeAttached();
     // Only the edge between the two copied nodes came along.
     await expect(page.getByTestId("edge-gateway-to-orders-1")).toHaveCount(0);
-    await expect(page.getByTestId(/^node-(?!tooltip$|editor-)/)).toHaveCount(17);
+    await expect(page.getByTestId(/^node-(?!tooltip|editor-)/)).toHaveCount(17);
     // The pasted copy is the new selection; Ctrl+D duplicates it again.
     await page.keyboard.press(`${MOD}+d`);
     await expect(page.getByTestId("node-orders-2")).toBeVisible();

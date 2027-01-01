@@ -497,7 +497,7 @@ const testIds = (page: Page, pattern: RegExp) =>
   page.getByTestId(pattern).evaluateAll((els) => els.map((el) => el.getAttribute("data-testid") ?? "").sort());
 /** Edit-mode nodes and edges (not their labels, tooltips or inline editors). */
 const topology = async (page: Page) => ({
-  nodes: await testIds(page, /^node-(?!tooltip$|editor-)/),
+  nodes: await testIds(page, /^node-(?!tooltip|editor-)/),
   edges: await testIds(page, /^edge-(?!label-)/),
 });
 
