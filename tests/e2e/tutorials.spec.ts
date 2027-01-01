@@ -36,6 +36,9 @@ import { tutorialEntries } from "../../src/tutorials/catalog/ids";
 
 import { expectNoViolations } from "./a11y-helpers";
 
+// This mixed suite alone measured 1,674 worker-seconds on Windows, beyond one shard's deadline.
+test.describe.configure({ mode: "parallel" });
+
 test("example Tutorial chip opens its lesson and Exit returns to its chapter", async ({ page, consoleErrors }) => {
   await page.addInitScript(() => localStorage.setItem("diagrams.locale", "cs"));
   await gotoCanvas(page, "retry-storm");
@@ -2250,12 +2253,17 @@ for (const [id, steps] of [
           ),
         { id, index },
       );
+      const timedPause = id === "author-a-simulation" && steps[index] === "pause";
+      if (timedPause) await page.clock.install();
       await openTutorial(page, id);
       await expect(page.getByTestId("tutorial-start")).toContainText("Continue");
+      // The rebuilt run reaches the waiting note after 500 ms and advances to Continue.
+      if (timedPause) await pauseClock(page);
       await page.getByTestId("tutorial-start").click();
       // Rebuilding the earlier steps opens what they use (Live, its panels), each a download of its own.
       await expect(strip(page)).toHaveAttribute("data-step", steps[index], { timeout: pageLoadTimeout() });
       await expect(strip(page)).toHaveAttribute("data-state", "active");
+      if (timedPause) await page.clock.resume();
       await finishSolution(page);
       await expectNothingSaved(page);
       expectNoErrors(consoleErrors);

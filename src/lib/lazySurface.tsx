@@ -149,7 +149,11 @@ export function defineLazySurface<P extends object>(options: Options<P>): LazySu
       />
     );
   }
-  Surface.preload = () => void ensureLoaded().catch(() => {});
+  Surface.preload = () => {
+    // An idle or hover preload must not withdraw a mounted surface's Retry.
+    if (clients.size && machine.state.value === "failed") return;
+    void ensureLoaded().catch(() => {});
+  };
   Surface.ensureLoaded = ensureLoaded;
   Surface.getSnapshot = getSnapshot;
   Surface.subscribe = subscribe;

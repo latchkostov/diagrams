@@ -130,6 +130,9 @@ it("shares a held request, preserves focus, and reports one failure across multi
   const failure = toast.current;
   expect(host.querySelector('[data-testid="pending"]')?.getAttribute("aria-busy")).toBe("false");
   expect(failure?.action?.testId).toBe("lazy-load-retry");
+  // An idle preload arriving after the failure must leave the offered Retry in place.
+  await act(() => Surface.preload());
+  expect(load).toHaveBeenCalledTimes(1);
   await act(() => root.render(<Surface />));
   expect(toast.current?.id).toBe(failure?.id);
   await act(() => {

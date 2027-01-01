@@ -7,6 +7,7 @@ import {
   gotoCanvas,
   gotoLive,
   openInspectorLiveDetails,
+  pageLoadTimeout,
   savedCurrentDiagram,
   waitForCameraIdle,
 } from "./fixtures";
@@ -143,6 +144,8 @@ test("after a deployment, its report and the budget's stand side by side", async
   await page.getByTestId("latency-budget-save").click();
   await expect(page.getByTestId("latency-budget")).toHaveCount(0);
   await toEnd(page);
+  // Vite serves the replay worker's module graph after End. Its own watchdog is 20 s.
+  await expect(page.getByTestId("live-latency-budget-0-calls")).toBeVisible({ timeout: pageLoadTimeout() });
   await expect(page.getByTestId("live-latency-budget-0-calls")).toContainText(/Checkout\W* handling it/);
   await expect(page.getByTestId("live-drill-report")).toBeVisible();
   await page.getByTestId("live-latency-budget-0-where-toggle").click();

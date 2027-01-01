@@ -130,6 +130,27 @@ it("shows the annotation lesson's steps without a blank drawing board", async ()
   expect(host.querySelectorAll('[data-testid="tutorial-handoff-step-title"]')).toHaveLength(3);
 });
 
+it("keeps the pinned library inert when its lazy contents replace the loading panel", async () => {
+  const render = (key: string) =>
+    act(() =>
+      root.render(
+        <div data-testid="tutorial-app">
+          <aside key={key} data-testid="palette" />
+          <FinishHandoff tutorial={quickAdd} catalog={[quickAdd]} before={{}} progress={{}} />
+        </div>,
+      ),
+    );
+  await render("loading");
+  const loading = host.querySelector("aside")!;
+  expect(loading.inert).toBe(true);
+  await render("loaded");
+  const loaded = host.querySelector("aside")!;
+  expect(loaded).not.toBe(loading);
+  expect(loaded.inert).toBe(true);
+  await act(() => host.querySelector<HTMLButtonElement>('[data-testid="tutorial-handoff-dismiss"]')!.click());
+  expect(loaded.inert).toBeFalsy();
+});
+
 it("isolates dimmed regions and wraps both sheet boundaries, restoring previous inertness", async () => {
   await act(() =>
     root.render(

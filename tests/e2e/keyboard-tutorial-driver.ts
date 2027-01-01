@@ -289,10 +289,15 @@ export async function activate(page: Page, id: string) {
         : null;
   });
   if (input && !["checkbox", "radio", "button", "submit"].includes(input)) return;
+  const openingMore = id === "live-more" && (await page.getByTestId(id).getAttribute("aria-expanded")) === "false";
   await page.keyboard.press(input === "checkbox" || input === "radio" ? "Space" : "Enter");
   // The rail opens a lazy panel whose effect owns the next keyboard destination.
   // Starting another Tab route before that handoff can revisit already-seen controls.
   if (id === "ai-rail-open") await expect(page.getByTestId("ai-panel")).toBeFocused();
+  if (openingMore) {
+    // The menu shell appears before its independently loaded keyboard stops.
+    await expect(page.getByTestId("live-more-menu")).toHaveAttribute("tabindex", "-1", { timeout: pageLoadTimeout() });
+  }
 }
 
 async function menuItem(page: Page, id: string) {
@@ -507,6 +512,9 @@ export async function play(page: Page, action: ResolvedKeyboardStep) {
     if (action.press === "ControlOrMeta+d")
       await expect.poll(() => page.evaluate(() => window.__historyProbe?.().pending)).toBe(false);
     await page.keyboard.press(tutorialKey(action.press));
+    // Group starts a rename. Until the field takes focus, type-ahead owns the
+    // keyboard and Shift+Tab leaves the canvas instead of visiting the boundary.
+    if (action.press === "ControlOrMeta+g") await expect(page.getByTestId("inspector-field-label")).toBeFocused();
     if (action.press === "Escape") {
       await animationFrames(page);
       if (await page.evaluate(() => window.__tutorial?.snapshot().state.value === "finished"))

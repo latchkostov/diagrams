@@ -305,14 +305,37 @@ it("collects final native shard counts once, falls back on truncated JSON, and r
   expect(JSON.parse(readFileSync(output, "utf8"))).toEqual(collectNative(missing));
 });
 
+it("fits the measured Windows files into the native step with two workers", () => {
+  const { jobs } = parse(readFileSync(".github/workflows/nightly.yml", "utf8"));
+  const job = jobs["native-e2e"];
+  const windows = job.strategy.matrix.include.filter((entry: { os: string }) => entry.os === "windows-latest");
+  const profile = "tests/e2e-timings-windows.json";
+  const { seconds } = JSON.parse(readFileSync(profile, "utf8"));
+  vi.stubEnv("E2E_TIMINGS", profile);
+  try {
+    for (const shard of planShards(windows.length)) {
+      // Check the average load and any single file that must run on one worker.
+      // Reserve three minutes for builds and 20% for variation between machines.
+      const serial = shard.files.filter((file) => file !== "tutorials.spec.ts");
+      const longest = Math.max(...serial.map((file) => seconds[file] ?? 0));
+      expect(Math.max(longest, shard.seconds / 2) * 1.2 + 180).toBeLessThan(25 * 60);
+    }
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 it("Nightly covers each OS's shards exactly once and leaves time to upload reports after a step timeout", () => {
   const { jobs } = parse(readFileSync(".github/workflows/nightly.yml", "utf8"));
   const native = jobs["native-e2e"];
   expect(native.strategy["fail-fast"]).toBe(false);
   const shardRun = native.steps.find((step: { run?: string }) => step.run?.startsWith("pnpm gate"));
   expect(shardRun.run).toContain("--shard ${{ matrix.shard }}/${{ matrix.total }}");
+  expect(shardRun.run).toContain("runner.os == 'Windows' && '--workers 2' || ''");
+  expect(shardRun.env.E2E_FILE_WORKERS).toContain("runner.os == 'Windows'");
+  expect(shardRun.env.E2E_TIMINGS).toContain("tests/e2e-timings-windows.json");
   for (const [os, total] of [
-    ["windows-latest", 10],
+    ["windows-latest", 15],
     ["macos-latest", 16],
   ] as const) {
     const entries = native.strategy.matrix.include.filter((entry: { os: string }) => entry.os === os);

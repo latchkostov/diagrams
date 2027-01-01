@@ -60,13 +60,24 @@ export function FinishHandoff({
     // Only the dimmed workbench is covered. The tutorial strip, app bar and their
     // dialogs remain usable, including a palette opened as the lesson finishes.
     const background = new Map<HTMLElement, boolean>();
-    for (const region of document.querySelectorAll<HTMLElement>(
-      '[data-testid="canvas-wrap"], [data-testid="inspector"], .live-transport-mount, [data-testid="palette"], [data-testid="palette-annotate-flyout"]',
-    )) {
-      background.set(region, region.inert);
+    const covered =
+      '[data-testid="canvas-wrap"], [data-testid="inspector"], .live-transport-mount, [data-testid="palette"], [data-testid="palette-annotate-flyout"]';
+    const cover = (region: HTMLElement) => {
+      if (!background.has(region)) background.set(region, region.inert);
       region.inert = true;
+    };
+    // A lazy panel can replace its loading shell while the sheet is open.
+    // Watch the siblings of covered regions, leaving changes inside the canvas alone.
+    const replacements = new MutationObserver((changes) => {
+      for (const change of changes)
+        for (const node of change.addedNodes) if (node instanceof HTMLElement && node.matches(covered)) cover(node);
+    });
+    for (const region of document.querySelectorAll<HTMLElement>(covered)) {
+      cover(region);
+      if (region.parentElement) replacements.observe(region.parentElement, { childList: true });
     }
     const release = () => {
+      replacements.disconnect();
       background.forEach((inert, element) => (element.inert = inert));
       background.clear();
     };

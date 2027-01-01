@@ -65,7 +65,9 @@ async function drawBox(page: Page, from: { x: number; y: number }, to: { x: numb
   if (shift) await page.keyboard.down("Shift");
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+  // React Flow auto-pans on each frame from the first move inside its 40 px edge band.
+  // The leftmost card can be 32 px from the rail. Move straight to the centre of the box.
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2);
   await page.mouse.move(to.x, to.y, { steps: 6 });
   await page.mouse.up();
   if (shift) await page.keyboard.up("Shift");
@@ -77,6 +79,7 @@ async function boxAround(page: Page, testId: string, shift = false) {
   // Fit before measuring so the box's starting corner is on canvas too.
   await fitDiagram(page);
   await waitForCameraIdle(page);
+  await settledCanvas(page);
   const n = await box(page, testId);
   const start = { x: n.x - 14, y: n.y - 14 };
   expect(

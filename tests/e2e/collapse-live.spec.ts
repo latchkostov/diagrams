@@ -11,6 +11,8 @@ import {
   test,
   viewportTransform,
   waitForCameraIdle,
+  waitForDetail,
+  waitForStableViewport,
 } from "./fixtures";
 import { encodeShare } from "../../src/interop/share";
 import type { DiagramFile } from "../../src/model/types";
@@ -265,7 +267,10 @@ test("a message can be clicked to follow it, zoomed out too", async ({ page }) =
     await expect(wrap).toHaveAttribute("data-low-zoom", /.*/, { timeout: 300 });
   }).toPass();
   await page.keyboard.up("Control");
-  await waitForCameraIdle(page);
+  // A wheel zoom is manual. Its final transform and detail pass can lag camera idle.
+  await waitForStableViewport(page);
+  await expect(wrap).not.toHaveAttribute("data-viewport-moving");
+  await waitForDetail(page);
   // Any drawn message, clear of the cards.
   const dots = await page.evaluate(async () => {
     const canvas = document.querySelector('[data-testid="live-canvas"]');

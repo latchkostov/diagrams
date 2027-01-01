@@ -411,7 +411,9 @@ workflow). It covers what pull requests skip for speed, with no retries:
 - **Native portability:** Windows and macOS each run five unit coverage shards and three serial
   heavy-file shards. Vitest partitions each project independently; coverage and heavy work no longer
   share a 15-minute step. Production E2E uses `pnpm gate full --no-docker --only e2e --shard i/n`
-  across ten Windows shards and sixteen macOS shards, with auto workers and no retries. Together
+  across fifteen Windows shards (two workers on separate files, except the mixed tutorials suite)
+  and sixteen macOS shards (auto workers), with no retries. Windows uses its own measurements
+  (`E2E_TIMINGS=tests/e2e-timings-windows.json`), refreshed from native Windows reports. Together
   each OS covers all five browser projects once. E2E steps retain 25 minutes inside 35-minute jobs;
   unit/heavy steps retain 15 minutes inside 25-minute jobs. Matrices use `fail-fast: false` and
   unique per-project/OS/shard reports, with interrupted counts explicitly marked.

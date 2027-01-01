@@ -376,11 +376,27 @@ test.describe("live view", () => {
     page,
     consoleErrors,
   }) => {
-    await gotoLive(page, `./?view=canvas&example=${KAFKA}&live=1&present=1&sim=black-friday`);
+    // Hold the opening note while the presentation and its controls load.
+    await page.clock.install();
+    await pauseClock(page);
+    await page.goto(`./?view=canvas&example=${KAFKA}&live=1&present=1&sim=black-friday`);
+    // Startup needs animation frames, but downloading the controls must not consume
+    // the first six seconds of playback.
+    await expect
+      .poll(
+        async () => {
+          await page.clock.runFor(50);
+          return page.getByTestId("live-controls").isVisible();
+        },
+        { timeout: pageLoadTimeout() },
+      )
+      .toBe(true);
+    await page.clock.runFor(100);
     await expect(page.getByTestId("present-exit")).toBeVisible();
     await expect(page.getByTestId("topbar")).toHaveCount(0);
     await expect(page.getByTestId("live-controls")).toBeVisible();
     await expect(page.getByTestId("live-note")).toContainText("20,000 checkouts");
+    await page.clock.resume();
     await expect(page.getByTestId("live-edit-sims")).toHaveCount(0);
     await expect(page.getByTestId("live-play")).toHaveAttribute("data-state", "playing");
 
