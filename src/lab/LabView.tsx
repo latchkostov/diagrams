@@ -584,6 +584,7 @@ export async function labWhenReady() {
     "inspector",
     "checks",
     "exports",
+    "imports",
     "shortcuts",
     "collab",
     "ai",

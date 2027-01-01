@@ -10,10 +10,10 @@ import { unexpected, type FormatId, type ImportFile, type ImportOutcome } from "
 // Mermaid converters load when a file needs them (or when the File menu opens: preloadReaders), and so do the
 // infrastructure importers (docker-compose, Kubernetes, AsyncAPI, Terraform) with their YAML reader.
 
-const drawioReader = loadOnce(() => import("./drawio/import"));
+const drawioReader = loadOnce(() => withCatalogs(["imports"], import("./drawio/import")));
 const mermaidReader = loadOnce(() => withCatalogs(["mermaid"], import("./mermaid/import")));
-const infraReader = loadOnce(() => import("./infra/pipeline"));
-const tracesReader = loadOnce(() => import("./traces/import"));
+const infraReader = loadOnce(() => withCatalogs(["imports"], import("./infra/pipeline")));
+const tracesReader = loadOnce(() => withCatalogs(["imports"], import("./traces/import")));
 
 /** Warms the readers a file may need. */
 export function preloadReaders() {

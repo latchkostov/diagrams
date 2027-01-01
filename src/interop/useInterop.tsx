@@ -213,6 +213,8 @@ const loadFileMessages = (valid: () => boolean = () => true, quiet = false) =>
   import("./ui/fileMessages").catch(() => {
     if (!quiet && valid()) toast.error(t("fileDialog.loadFailed"));
   });
+/** What an import's report says, with the texts its reader brought already. */
+const loadReportMessages = () => withCatalogs(["imports"], import("./ui/importMessages"));
 
 /** Why no link was made (or a link dialog closed), with the safe way to share instead: Interactive HTML…. */
 function refuseLink(exportHtml: () => void) {
@@ -764,9 +766,15 @@ export function useInterop({
       // Resolve messages before changing the document. A failed chunk leaves a paste/page dialog available to retry.
       // One of our own files opens without them, and what is wrong with a file needs none of them.
       const optional = outcome.ok === false || (outcome.ok === true && outcome.format === "native");
+      const reporting = optional ? undefined : loadReportMessages().catch(() => undefined);
       const words = await loadFileMessages(valid, optional);
+      const reportWords = await reporting;
       if (!valid()) return { status: "cancelled" };
       if (!words && !optional) return { status: "failure" };
+      if (!reportWords && !optional) {
+        toast.error(t("fileDialog.loadFailed"));
+        return { status: "failure" };
+      }
       if (outcome.ok === false) {
         toast.error(t("fileToast.couldntImportValue0Value1", { value0: source.name, value1: outcome.error }));
         return { status: "failure" };
@@ -779,7 +787,7 @@ export function useInterop({
       const now = outcome.traces && !importDestination ? canvasRef.current?.getDiagram() : undefined;
       if (now?.nodes.length) {
         // Traces of what's drawn here? Then the open diagram can be brought up to date instead.
-        const found = await import("../tracesUpdate/match").then(
+        const found = await withCatalogs(["imports"], import("../tracesUpdate/match")).then(
           (m) => m.overlap(now, outcome.traces!),
           () => undefined,
         );
@@ -816,10 +824,9 @@ export function useInterop({
         return { status: "success" };
       }
       const r = outcome.report;
-      if (r && created) {
+      if (r && created && reportWords) {
         setImported({ slug: created, report: r, replay: outcome.replay });
-        const { formatImportMessage } = words;
-        toast.info(formatImportMessage(r.summary), {
+        toast.info(reportWords.formatImportMessage(r.summary), {
           action: {
             label: t("fileToast.details"),
             run: () => setDialog({ kind: "report" }),

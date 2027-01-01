@@ -8,8 +8,10 @@ import { gzipSync } from "node:zlib";
 // 132,500 B for the Live view, traces, Checks and cost hints (Russian then measured 155,341 B). Raised again on
 // 2026-12-25 from 158,000 B after translating the remaining ~960 tutorial strings per language (1,609 tutorial messages
 // in all, loaded only with the tutorials). The largest language, Greek, then measured 203,484 B, plus about 1.5%. No
-// session downloads it all: each surface fetches its own part.
-export const LOCALE_BUDGET = 207_000;
+// session downloads it all: each surface fetches its own part. Raised on 2027-01-01 from 207,000 B, as about 1,950
+// messages per language for the features since 2026-12-24 were translated. The largest, Russian, then measured
+// 273,657 B, plus about 1.5%. The core download stays under its own limit.
+export const LOCALE_BUDGET = 278_000;
 // A separate limit keeps the initial translation download small as optional surfaces grow.
 export const CORE_LOCALE_BUDGET = 38_000;
 

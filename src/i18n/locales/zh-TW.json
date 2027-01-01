@@ -7192,7 +7192,7 @@
   "tracesUpdate.updateDesc": "查看變更，再選擇要採用的項目",
   "tracesUpdate.matchByHand": "手動對應",
   "tracesUpdate.matchByHandDesc": "指定每個服務對應的元件",
-  "tracesUpdate.new": "新圖表",
+  "tracesUpdate.new": "新增圖表",
   "tracesUpdate.newDesc": "單獨繪製這些追蹤，保留目前圖表不變",
   "tracesUpdate.choose": "選擇追蹤檔案",
   "tracesUpdate.dropHint": "或拖放到這裡。支援 OpenTelemetry、Jaeger、Tempo 與 Zipkin 匯出的檔案。",
