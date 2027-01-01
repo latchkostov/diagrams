@@ -409,6 +409,43 @@ describe("production bundle split", () => {
       expect([...closure([image], build)].map((chunk) => chunk.name)).not.toContain("live-shared");
     }
   });
+  it("leaves what only a running canvas needs out of what opens without one, whoever else uses it", () => {
+    // By module and not by chunk name: one more view that imports Live or the canvas moves their code into the shared
+    // chunks without a new name anywhere, and everything that loads those downloads it (canvasChunks, vite.config.ts).
+    const controller: [string, RegExp] = ["Live's controller", /[/\\]src[/\\]live[/\\]controller\.ts$/];
+    const drawing: [string, RegExp][] = [
+      ["Live's frame loop", /[/\\]src[/\\]live[/\\]session[/\\](?:RendererLoop|useFrameLoop)\.tsx$/],
+      ["Live's badges", /[/\\]src[/\\]live[/\\]NodeBadges\.tsx$/],
+    ];
+    const engine: [string, RegExp] = ["the simulation engine", /[/\\]src[/\\]sim[/\\]engine\.ts$/];
+    const camera: [string, RegExp] = [
+      "the open canvas's camera",
+      /[/\\]src[/\\]canvas[/\\]camera[/\\](?:useModeFit|useMoveHandlers|usePaneCamera|useReveal)\.ts$/,
+    ];
+    const incident: [string, RegExp] = [
+      "an incident and its answer",
+      /[/\\]src[/\\]challenges[/\\](?:sealed|investigation|incidents[/\\](?!cards\.ts$)\w+)\.ts$/,
+    ];
+    for (const b of [plain(), rooms]) {
+      // A room follows a run that somebody shares, with or without a canvas. So with Edit together, Live's shared part
+      // has the controller. It never has what draws.
+      const running = b === rooms ? drawing : [controller, ...drawing];
+      const loads = (file: string) => {
+        const home = b.chunks.filter((chunk) => bundled([chunk]).some((id) => id.replaceAll("\\", "/").endsWith(file)));
+        expect(home, file).toHaveLength(1);
+        return bundled(closure(home, b));
+      };
+      // React Flow's one module is in the shared part, with the routing that a gallery card's picture needs.
+      expect(found(loads("/palette/PaletteDialog.tsx"), [...running, camera, engine, incident])).toEqual([]);
+      for (const view of ["/GalleryView.tsx", "/tutorials/TutorialsView.tsx", "/challenges/ChallengeApp.tsx"])
+        expect(found(loads(view), [...running, camera, incident]), view).toEqual([]);
+      // Edit and the checks: the canvas itself, what runs the checks, and the panels that say what a setting does.
+      expect(found(bundled(closure([canvasChunk(b)], b)), [...running, engine, incident])).toEqual([]);
+      expect(found(loads("/canvas/checks/runner.ts"), [...running, engine])).toEqual([]);
+      for (const panel of ["/NodeSettings.tsx", "/inspector/MultiPanel.tsx", "/ai/ui/AiPanel.tsx"])
+        expect(found(loads(panel), running), panel).toEqual([]);
+    }
+  });
   it("opens Edit settings without downloading the LiveSession implementation", () => {
     for (const build of [plain(), rooms]) {
       for (const name of ["Disclosure", "NodeSettings"]) {

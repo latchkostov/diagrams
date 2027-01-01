@@ -18,6 +18,8 @@ plays the same run in Live. When every goal holds you read what fixed it and how
 | Everyone asks again   | A cache that empties sends every waiting reader to the API | A longer lifetime, more API servers |
 | The outage that stays | Retries can keep an overload alive after its cause is gone | More payment servers, more attempts |
 
+A second group, **On call**, asks for the cause and not for a fix: [on-call-practice.md](on-call-practice.md).
+
 Each was tried in the engine first. Two ideas were dropped because the engine can't show them: **duplicates after
 redelivery** (messages have no identity a consumer could check) and a **hot partition** (messages have no keys). Idle
 trackers takes the hot partition's place.

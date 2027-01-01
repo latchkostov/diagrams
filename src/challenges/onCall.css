@@ -1,0 +1,126 @@
+/* An incident on call (src/challenges/OnCallApp.tsx), on top of a challenge's panel (./challenges.css). */
+
+.on-call-select {
+  inline-size: 100%;
+  min-block-size: 32px;
+  padding-inline: 8px;
+  border: 1px solid var(--control-line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+.challenge-words .on-call-hint {
+  margin-block-start: 4px;
+}
+
+.on-call-readings {
+  margin: 10px 0 0;
+  border-block: 1px solid var(--line);
+}
+.on-call-readings > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 4px;
+}
+.on-call-readings dt {
+  color: var(--text-2);
+}
+.on-call-readings dd {
+  flex: none;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.on-call-trouble {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+.on-call-trouble legend {
+  margin-block-end: 8px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+.on-call-trouble label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.on-call-trouble input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.challenge-panel .challenge-result {
+  scroll-margin-block: 12px;
+}
+.challenge-note p + p {
+  margin-block-start: 4px;
+}
+.challenge-words .on-call-kept {
+  margin-block-start: 14px;
+}
+.challenge-solved p + p {
+  margin-block-start: 8px;
+}
+
+.on-call-tools {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+/* What you look at, over Live's own marks: a shape, not only a colour. */
+.on-call-ring {
+  position: absolute;
+  inset-block-start: 0;
+  left: 0; /* in every language: the canvas's own coordinates */
+  box-sizing: border-box;
+  border: 3px solid var(--accent);
+  border-radius: 16px;
+  pointer-events: none;
+}
+.on-call-line {
+  position: absolute;
+  inset-block-start: 0;
+  left: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.on-call-line path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-opacity: 0.45;
+}
+
+@media (max-width: 639px) {
+  .on-call-select,
+  .on-call-trouble label,
+  .on-call-tools .btn {
+    min-block-size: 44px;
+  }
+  .on-call-tools .btn {
+    min-inline-size: 44px;
+  }
+  .on-call-trouble {
+    gap: 0;
+  }
+  /* A control's text below 16 px makes iOS zoom the page in. */
+  .on-call-select {
+    font-size: 16px;
+  }
+  .challenge-words .on-call-kept {
+    margin-block-start: 0;
+  }
+}

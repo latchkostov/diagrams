@@ -10,6 +10,7 @@ import { copyText } from "../interop/ui/copyText";
 import { notify, toast } from "../interop/ui/toast";
 import { useInterop, useInteropCanvasActions } from "../interop/useInterop";
 import { getDiagramIdentity, TUTORIAL_SLUG } from "../lib/diagramIO";
+import { lazyComponent } from "../lib/lazyLoad";
 import { diagramOpenActions } from "../lib/openDiagram";
 import { CommandPalette } from "../palette/CommandPalette";
 import { paletteHost } from "../palette/host";
@@ -23,7 +24,8 @@ import { ChallengePanel } from "./ChallengePanel";
 import { CHALLENGE } from "./route";
 import { lastOpened, readDraft, recordSolved, saveDraft, solvedChallenges } from "./progress";
 import { challengeStart } from "./rules";
-import type { Challenge } from "./types";
+import { incidentCards } from "./incidents/cards";
+import type { Challenge, IncidentId } from "./types";
 import "../tutorials/tutorials.css";
 import "./challenges.css";
 
@@ -40,8 +42,30 @@ export function ChallengeApp({ id }: { id: string }) {
   useLocale();
   const name = id.slice(CHALLENGE.length);
   const challenge = challenges.find((c) => c.id === name);
-  return challenge ? <Playing key={challenge.id} challenge={challenge} /> : <Unknown id={name} />;
+  if (challenge) return <Playing key={challenge.id} challenge={challenge} />;
+  const incident = incidentCards.find((i) => i.id === name);
+  return incident ? <OnCall key={incident.id} id={incident.id} /> : <Unknown id={name} />;
 }
+
+/**
+ * It draws a running system, so it comes with a part of Live, which the other challenges only need once they play. Not
+ * a registered surface (src/lib/lazySurfaces.ts): exported pages hold that list, and no challenge.
+ */
+const OnCall = lazyComponent<{ id: IncidentId }>(
+  () => import("./OnCallApp").then((m) => m.onCallWhenReady()),
+  (_props, { failed }) => (
+    <div className="app tutorial-app" data-testid="on-call-loading" aria-busy={!failed}>
+      <header className="topbar tutorial-bar">
+        <span role="status">{t("common.loading")}</span>
+        <div className="topbar-spacer" />
+        <button className="btn" onClick={tutorialRoute.close} data-testid="tutorial-exit">
+          {t("common.close")}
+        </button>
+      </header>
+    </div>
+  ),
+  true,
+);
 
 function Playing({ challenge }: { challenge: Challenge }) {
   useTutorialLayout();

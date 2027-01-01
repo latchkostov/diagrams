@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DiagramFile } from "../model/types";
 import { answered, type Answer } from "./answers.fixture";
 import { challenges } from "./catalog";
+import { incidents } from "./incidents";
 import { message, request } from "./catalog/parts";
 import { challengeMetadata } from "./metadata";
 import { alsoHit, answersFrom, challengeRun, challengeStart, problems, replicasOf, restore } from "./rules";
@@ -21,7 +22,9 @@ const after = (challenge: Challenge, answer: Answer) => {
 const node = (diagram: DiagramFile, id: string) => diagram.nodes.find((n) => n.id === id)!;
 
 it("keeps the titles the palette shows in step with the challenges", () => {
-  expect(challengeMetadata.map((c) => [c.id, c.title()])).toEqual(challenges.map((c) => [c.id, c.title()]));
+  expect(challengeMetadata.map((c) => [c.id, c.title()])).toEqual(
+    [...challenges, ...incidents].map((c) => [c.id, c.title()]),
+  );
 });
 
 it.each(challenges.map((c) => [c.id, c] as const))("%s starts with nothing to put back and no shortcut", (_, c) => {

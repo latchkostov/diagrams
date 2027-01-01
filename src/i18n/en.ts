@@ -9370,6 +9370,24 @@ const en = {
   "challenge.part.api": "News API",
   "challenge.part.articles": "Articles",
   "challenge.part.payments": "Payments",
+  "challenge.part.search": "Search",
+  "challenge.part.catalogue": "Catalogue",
+  "challenge.part.stock": "Stock",
+  "challenge.part.basket": "Basket",
+  // Looks for stolen cards and the like, before a payment goes through.
+  "challenge.part.fraudCheck": "Fraud check",
+  "challenge.part.bank": "Bank",
+  // The database of Fraud check: cards that aren't accepted.
+  "challenge.part.blocklist": "Blocked cards",
+  // A hotel: its guests, and its own people at the desk, both book rooms.
+  "challenge.part.guests": "Guests",
+  "challenge.part.frontDesk": "Front desk",
+  "challenge.part.booking": "Booking",
+  "challenge.part.backOffice": "Back office",
+  "challenge.part.prices": "Prices",
+  "challenge.part.rooms": "Rooms",
+  // The database of Rooms: which room is taken when.
+  "challenge.part.calendar": "Calendar",
   "challenge.afterTheSale.title": "After the sale",
   "challenge.afterTheSale.problem":
     "A 15-second sale brings eight times the usual orders. They wait in a queue, and the packers are still far behind long after it ends.",
@@ -9470,6 +9488,117 @@ const en = {
     "Send fewer repeats, or let Payments refuse work it can't do in time. The connection to Payments and Payments itself both have settings for that, under Simulation.",
   "challenge.outageThatStays.lesson":
     "Retries turned a short slowdown into three times the load, and that load kept Payments too busy to recover. Limit how much a caller may repeat, stop calling for a while when most calls fail, or refuse early. Then the system recovers by itself.",
+  // On call (src/challenges/incidents): a second group of challenges. A system runs and something in it is wrong; the
+  // person looks at its numbers and says which component or connection is the cause. No text that's shown before the
+  // answer may name the cause or hint at it more than the English does: titles and problems say what users notice.
+  "challenge.onCall.section": "On call",
+  "challenge.onCall.sectionIntro":
+    "The system runs, and something in it is wrong. Nobody tells you what: find the cause.",
+  "challenge.onCall.chip": "On call",
+  "challenge.onCall.fold": "Fold the problem",
+  "challenge.onCall.unfold": "Unfold the problem",
+  // The button that folds the panel away. Short: a phone shows it in full.
+  "challenge.onCall.panel": "Problem",
+  "challenge.onCall.canvas": "The running system",
+  "challenge.onCall.look": "Look at",
+  "challenge.onCall.lookHint": "Click it in the diagram, or choose it here.",
+  "challenge.onCall.choose": "Choose one…",
+  "challenge.onCall.components": "Components",
+  "challenge.onCall.connections": "Connections",
+  // Names the list of measurements for a screen reader.
+  "challenge.onCall.numbers": "Its numbers now",
+  // Measurements at the component or connection someone looks at: a short label, then a number.
+  "challenge.onCall.handled": "Handled per second",
+  "challenge.onCall.answered": "Answers received per second",
+  "challenge.onCall.busy": "Requests in hand",
+  // How many requests are in hand, and how many there's room for.
+  "challenge.onCall.of": "{count} of {max}",
+  "challenge.onCall.waiting": "Waiting for {name}",
+  "challenge.onCall.line": "In line, not started",
+  "challenge.onCall.out": "Waiting for an answer",
+  "challenge.onCall.across": "Got across in the last 10 seconds",
+  "challenge.onCall.failed": "Failed in the last 10 seconds",
+  "challenge.onCall.time": "95% answered within",
+  "challenge.onCall.trouble": "What's wrong with it?",
+  // The three answers. "It" is the component or connection the person chose.
+  "challenge.onCall.slow": "It works, but too slowly",
+  "challenge.onCall.errors": "It answers with errors",
+  "challenge.onCall.cut": "Nothing gets through it",
+  "challenge.onCall.answer": "This is the cause",
+  "challenge.onCall.missingPlace":
+    "First choose what you think is the cause: click it in the diagram, or use the list.",
+  "challenge.onCall.missingTrouble": "Say what's wrong with {name}, too.",
+  "challenge.onCall.wrong": "{name} isn't the cause.",
+  "challenge.onCall.found": "You found it",
+  "challenge.onCall.shown": "What it was",
+  // {name} is a component or a connection ("Shop → Search").
+  "challenge.onCall.cause": "The cause: {name}.",
+  "challenge.onCall.opened":
+    "You looked at {count, plural, one {# component or connection} other {# components and connections}}.",
+  "challenge.onCall.show": "Show me what happened",
+  "challenge.onCall.watch": "Watch it go wrong",
+  "challenge.onCall.watching": "This is from just before it went wrong. The mark on the diagram shows the cause.",
+  "challenge.onCall.next": "Next incident",
+  "challenge.onCall.allFound": "You've found every cause.",
+  "challenge.onCall.sandbox": "How far you got is kept in this browser.",
+  "challenge.slowPages.title": "Slow pages",
+  "challenge.slowPages.problem":
+    "Pages take more than a second to open. They were quick this morning, and no more visitors come than usual.",
+  "challenge.slowPages.clueVisitors": "They only see slow pages. Follow their requests inwards.",
+  "challenge.slowPages.clueShop": "It has many requests in hand, but it isn't working on them: it waits. Who for?",
+  "challenge.slowPages.clueCatalogue": "Its requests wait too. Follow what they wait for.",
+  "challenge.slowPages.clueLines": "Requests do get across this connection. Look at who has them now.",
+  "challenge.slowPages.clueOthers":
+    "{name} keeps up: it only has a few requests in hand at a time. Another component has many more.",
+  "challenge.slowPages.nearly":
+    "Right, it's Stock. But every request does get a proper answer in the end. So what's wrong with the answers?",
+  "challenge.slowPages.hint1": "Start at Visitors and go inwards. Which components have many requests in hand?",
+  "challenge.slowPages.hint2": "A component with many requests may only be waiting. Open it and see who it waits for.",
+  "challenge.slowPages.hint3": "Look for the component that has many requests in hand and waits for nobody.",
+  "challenge.slowPages.lesson":
+    "Stock took ten times longer than usual. Shop and Catalogue had as many requests in hand as Stock, but they only waited: Shop for Catalogue, and Catalogue for Stock. Follow who waits for whom, until you reach the one that waits for nobody.",
+  "challenge.failingCheckouts.title": "Failing checkouts",
+  "challenge.failingCheckouts.problem":
+    "One checkout in five ends with an error. The others go through as quickly as always.",
+  "challenge.failingCheckouts.clueShoppers": "They only see the errors. Follow them inwards.",
+  "challenge.failingCheckouts.clueCheckout":
+    "It fails, but does it begin there? Payments, which it asks, fails just as often.",
+  "challenge.failingCheckouts.cluePayments":
+    "It fails as often as something it asks, so it only passes the errors on. Who does it ask?",
+  "challenge.failingCheckouts.clueLines":
+    "Requests get across, and every answer comes back, the errors too. Who gives those answers?",
+  "challenge.failingCheckouts.clueOthers": "{name} hasn't failed once. Look at the ones that have.",
+  "challenge.failingCheckouts.nearly":
+    "Right, it's Fraud check. But it isn't slow, and requests do reach it. What comes back?",
+  "challenge.failingCheckouts.hint1": "Which components have failed requests, and which have none?",
+  "challenge.failingCheckouts.hint2":
+    "When a component asks another one and gets an error, it fails too. So errors travel back towards the shoppers.",
+  "challenge.failingCheckouts.hint3": "Look for the component that fails while everything it asks works.",
+  "challenge.failingCheckouts.lesson":
+    "A new version of Fraud check failed one request in five. Payments and Checkout passed the errors on, so all three failed equally often. Errors travel back to whoever asked. They begin at the component that fails while everything it asks works.",
+  "challenge.stuckBookings.title": "Stuck bookings",
+  "challenge.stuckBookings.problem":
+    "Guests can't book a room: the page keeps loading and never finishes. At the front desk, booking a room works as always.",
+  "challenge.stuckBookings.clueGuests": "They only wait. Follow their requests inwards.",
+  "challenge.stuckBookings.clueBooking":
+    "It looks worst, but all its requests in hand wait for Rooms. Is Rooms working on them?",
+  "challenge.stuckBookings.clueRooms":
+    "It answers Back office without trouble, and has room for many more requests. Do the ones from Booking reach it?",
+  "challenge.stuckBookings.cluePrices":
+    "It has nothing to do, because nobody asks it any more. Who stopped asking, and why?",
+  "challenge.stuckBookings.clueGuestsLine":
+    "Requests get across this one: they stand in line at Booking. What happens to them after that?",
+  "challenge.stuckBookings.clueLines":
+    "Nothing is stuck on this connection. Look for one where requests leave and no answer comes back.",
+  "challenge.stuckBookings.clueOthers": "{name} does its work. Find out who is stuck, and what for.",
+  "challenge.stuckBookings.nearly": "Right, it's this connection. But look at how many requests got across it.",
+  "challenge.stuckBookings.hint1": "Guests are stuck and the front desk isn't. Where do their two ways differ?",
+  "challenge.stuckBookings.hint2":
+    "Open Booking and see who it waits for. Then open that component. Does it have much to do?",
+  "challenge.stuckBookings.hint3":
+    "One side waits for answers, and the other has almost nothing to do. What's between them?",
+  "challenge.stuckBookings.lesson":
+    "Nothing got from Booking to Rooms any more. Booking waits without a time limit, so all 40 of its threads ended up waiting, and the line behind them kept growing. That made Booking look worst, while Rooms had little to do. When one side waits and the other is idle, look at what's between them.",
   // File ▸ Versions ▸ Version history…: earlier versions of the open diagram, kept in this browser. "Version" is always
   // an earlier state of the person's own diagram, never of the app.
   // The one sentence that explains when versions are kept.
