@@ -52,6 +52,7 @@ export class LiveSync {
   #choice?: { sim: Chosen; run: (sim: Simulation | null) => void };
   /** Out of the wait for the runtimes. */
   #withdraw?: () => void;
+  #ended = false;
   readonly #known = new Set<string>();
   #draftId: () => string | undefined = () => undefined;
 
@@ -115,9 +116,19 @@ export class LiveSync {
     this.#settle();
   }
 
+  /**
+   * The session is mounted. Returns its end. What waits is kept past that end: React's development double mount ends
+   * a session and mounts the same one again.
+   */
+  mount(): () => void {
+    this.#ended = false;
+    this.#settle();
+    return () => this.dispose();
+  }
+
   /** The session ended: nothing that waits reaches its run. */
   dispose(): void {
-    this.#diagram = this.#simulations = this.#save = this.#choice = undefined;
+    this.#ended = true;
     this.#release();
   }
 
@@ -128,6 +139,7 @@ export class LiveSync {
 
   /** The run takes all it can of what it hasn't yet; the rest waits for the runtimes. */
   #settle = (): void => {
+    if (this.#ended) return;
     if (this.#following && this.#diagram) this.#controller.updateBeside(this.#diagram.read());
     if (!this.#following && this.#take()) this.#withdraw ??= whenRuntimes(this.#settle);
     else this.#release();

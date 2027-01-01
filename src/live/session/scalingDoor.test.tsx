@@ -660,6 +660,21 @@ describe("the one door into a session's run", () => {
     expect(s.controller.getState()).toMatchObject({ simulation: null, traffic: true });
   });
 
+  it("a session mounted twice, as React does in development, still takes what it was asked before", async () => {
+    have(false);
+    const s = session();
+    // Play this outage: the choice is made while Live mounts, before its policies are here.
+    const end = s.sync.mount();
+    s.sync.diagram(() => DIAGRAMS[3]);
+    s.commands.runDraft(scaled("new"));
+    end();
+    const endForGood = s.sync.mount();
+    await arrive();
+    expect(s.controller.currentDiagram).toBe(DIAGRAMS[3]);
+    expect(s.controller.getState().simulation?.id).toBe("new");
+    endForGood();
+  });
+
   it("a session that ended takes nothing", async () => {
     have(false);
     const s = session();
