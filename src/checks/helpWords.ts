@@ -3,8 +3,8 @@ import { formatDuration } from "../i18n/format";
 import { formatList } from "../i18n/list";
 import { formatNumber } from "../i18n/number";
 import { isolate } from "../live/bidi";
-import { SMALL_SHARE, wholeShare, type OutageMeasure } from "./outagePlan";
-import { NAMES, percent } from "./outageWords";
+import { wholeShare, type OutageMeasure } from "./outagePlan";
+import { NAMES, shareShort } from "./outageWords";
 import { helpDone, type HelpView } from "./helpRuns";
 import {
   helpDifference,
@@ -69,12 +69,7 @@ function gives({ kind, limitOnly, repeats }: HelpChange): string {
   }
 }
 
-const share = ({ share }: OutageMeasure) =>
-  share === null
-    ? t("whatBreaks.shareNone")
-    : share === 0 || share >= SMALL_SHARE
-      ? percent(wholeShare(share))
-      : t("whatBreaks.shareSmall", { percent: percent(SMALL_SHARE) });
+const share = ({ share }: OutageMeasure) => shareShort(share && wholeShare(share));
 const back = ({ recoveredMs }: OutageMeasure, watchedMs: number) =>
   recoveredMs === null
     ? t("whatHelps.backNot", { time: time(watchedMs) })

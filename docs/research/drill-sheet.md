@@ -36,11 +36,33 @@ When to stop comes before the measurements, as it is what somebody looks for in 
 4. **The app never invents a step.** Who, where, which command and whom to call are empty lines. The place where the drill
    runs is the first of them, and the steps say to take something down only there.
 5. **Stop conditions are comparisons with the simulation**, as that is all it measured: more traffic missing than it showed,
-   trouble at a component where it showed none, something that doesn't recover the way it did. They aren't safe limits for a
+   more trouble than normally at a component where it showed none, something that doesn't recover the way it did. Every name
+   somebody needs to judge one is on the sheet, in full. They aren't safe limits for a
    real system, so there are lines for your own, and the sheet says so.
 6. **The simulated outage lasts 10 s.** The sheet gives shares and times, and says that a longer outage can lose more and pile
    up more.
 7. **Private diagrams** as in the review report: nothing leaves the device, and the sheet says at the top that it is private.
+
+## Whose trouble, since when, and until when
+
+Everything the sheet says about trouble goes by one definition, written down in `src/checks/outageTrouble.ts`:
+
+- **What.** A message is lost, turned away by a limit or set aside in a dead-letter queue, or a call about it is given up on
+  or answered from a fallback. Only what goes beyond normal counts: each message is compared with itself in the run with
+  nothing down. Where that run has trouble of its own, the sheet says "3 more than the usual 37".
+- **Whose.** The component's where it goes wrong. While something is down nobody is there to notice it, so then it is the
+  trouble of whoever sent the message, also when that component fails some on a normal day. A caller that sent nothing
+  during the outage isn't named. Once the component is back, what goes wrong there is its own again.
+- **When.** At the reading that first shows it, twice a second.
+- **Back to normal.** Once nobody has trouble any more, nothing is late or held up, and no queue is longer than usual. When
+  the last message is through before the last queue is, the sheet has a line for each.
+
+What can't be told is left out: how long answers took when there are fewer than 20 before the outage or in it, and a share to
+stop at when nearly all of the traffic is missing already.
+
+A second count checks it (`src/test/plainCount.ts`): it subtracts the engine's own counters of the two runs, component by
+component, follows no message, and reads the finished sheet back. `drillSheet.count.test.ts` runs it on small systems, and
+`drillSheet.count.heavy.test.ts` on every example and on random systems.
 
 ## Left out
 

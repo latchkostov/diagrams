@@ -23,6 +23,16 @@ Tried at 1440×900 and 390×800, light and dark, in Arabic, on A4 and Letter, wi
 - **Try again** goes away when it is pressed, so focus moves to the sentence that says what happened.
 - Somebody else's edit while the dialog is open changes the sentence and the sheet, and Undo takes both back.
 
+After an independent review:
+
+- A boundary with something that keeps running said "Everything in East". It now names exactly what goes down and what to
+  leave running, in the first lines and in the step.
+- A reason to stop pointed at a list that ended in "and 2 more". The list now has every name, and tells two with one name
+  apart.
+- When the diagram changed while the dialog was open, closing it left the keyboard nowhere, as the button is off then. The
+  row takes the focus.
+- On a phone, a 20-letter word reached into the column to write in. Every cell now breaks a word that is too wide for it.
+
 ### Where it isn't
 
 Live, Present and read-only views don't have the Checks card, so they don't have this either. Somebody who may only view a

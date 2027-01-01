@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, expectNoErrors, gotoCanvas, gotoLab, pageLoadTimeout, test } from "./fixtures";
+import { callTool, installFakeModelContext, toolNames } from "./ai-helpers";
 import { watchedPage } from "./html-viewer";
 
 // Drill sheet… in the open row of an outage (docs/research/drill-sheet.md): made from the real sweep, saved, and on paper.
@@ -31,6 +32,17 @@ async function save(page: Page, id: string, to: string) {
   await file.saveAs(to);
   return { name: file.suggestedFilename(), text: readFileSync(to, "utf8") };
 }
+
+/** Cells of the sheet's tables whose text reaches outside them: into the cell to write in, or out of the table. */
+const overflowing = (sheet: Locator) =>
+  sheet.locator("th, td").evaluateAll((cells) =>
+    cells.flatMap((cell) => {
+      const text = cell.ownerDocument.createRange();
+      text.selectNodeContents(cell);
+      const [own, room] = [text.getBoundingClientRect(), cell.getBoundingClientRect()];
+      return own.width && (own.left < room.left - 0.5 || own.right > room.right + 0.5) ? [cell.textContent] : [];
+    }),
+  );
 
 test("a cut connection's sheet: saved as a page that fits one sheet of paper, and as Markdown", async ({
   page,
@@ -82,6 +94,7 @@ test("a cut connection's sheet: saved as a page that fits one sheet of paper, an
   await reader.page.emulateMedia({ media: "print" });
   for (const width of [700, 720]) {
     await reader.page.setViewportSize({ width, height: 900 });
+    expect(await overflowing(reader.page.getByRole("main"))).toEqual([]);
     expect(await reader.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     const lines = await reader.page
       .getByRole("img")
@@ -117,6 +130,28 @@ test("by keyboard alone, and back to the button; an edit switches it off until U
   await expect(breaks(page, "sheet-kafka")).toBeEnabled();
 });
 
+test("closed after an assistant changed the diagram, it gives the focus to the row: its button is off", async ({
+  page,
+}) => {
+  await installFakeModelContext(page);
+  await gotoCanvas(page, "optional-reviews");
+  await expect.poll(async () => (await toolNames(page)).length).toBeGreaterThan(0);
+  await rank(page);
+  await openRow(page, "catalog");
+  await breaks(page, "sheet-catalog").press("Enter");
+  await ready(page);
+  const edit = await callTool(page, "edit_diagram", {
+    ops: [{ op: "add_node", kind: "Redis cache", label: "late" }],
+    summary: "Added a cache",
+  });
+  expect(edit.isError).toBe(false);
+  await expect(status(page)).toHaveAttribute("data-changed", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("drill-sheet-dialog")).toHaveCount(0);
+  await expect(breaks(page, "sheet-catalog")).toBeDisabled();
+  await expect(breaks(page, "head-catalog")).toBeFocused();
+});
+
 test("a worker that can't be downloaded is a failure to try again, not an empty sheet", async ({ page }) => {
   await gotoCanvas(page, "optional-reviews");
   await rank(page);
@@ -141,7 +176,7 @@ for (const [locale, theme] of [
     test.use({ colorScheme: theme, hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
     test("fits, with buttons a finger can hit, and passes axe", async ({ page }) => {
       await page.addInitScript((l) => localStorage.setItem("diagrams.locale", l), locale);
-      await gotoLab(page, "drill-sheet", { kind: "boundary" });
+      await gotoLab(page, "drill-sheet", { kind: "boundary", unbroken: true });
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await ready(page);
       const dialog = page.getByTestId("drill-sheet-dialog");
@@ -164,6 +199,8 @@ for (const [locale, theme] of [
         return { by: root.scrollWidth - root.clientWidth, dir: root.dir };
       });
       expect(over).toEqual({ by: 0, dir: locale === "ar" ? "rtl" : "ltr" });
+      await expect(sheet.locator("td").filter({ hasText: "InventoryAllocation" }).first()).toBeAttached();
+      expect(await overflowing(sheet)).toEqual([]);
       const axe = await new AxeBuilder({ page })
         .include('[data-testid="drill-sheet-dialog"]')
         .exclude('[data-testid="report-page"]')

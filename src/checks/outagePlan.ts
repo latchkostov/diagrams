@@ -92,7 +92,7 @@ export interface OutageOutcome {
   callers: string[];
   /** Callers that answered from a fallback, and how many requests more that completed. They count as arrived. */
   fallback: { node: string; requests: number }[];
-  /** From coming back until nothing more was lost and nothing was late; null: not by the end of the run. */
+  /** From coming back until nothing more was lost, set aside or turned away, and nothing was late; null: not by the end of the run. */
   recoveredMs: number | null;
   /** Saved expectations that hold with nothing down and fail with this down. */
   failed: string[];
@@ -112,17 +112,27 @@ export interface OutageMeasure {
 /** When things happen in one outage, for the drill sheet: times from its start, unless they say otherwise. Real messages. */
 export interface OutageMoments {
   /**
-   * Who notices: each component that stayed up and lost, gave up on or turned away more than normally, or answered from a
-   * fallback, and when that began, to the next reading. The callers that were hit are always among them. Soonest first.
+   * Each component that had trouble (src/checks/outageTrouble.ts), and when that began, soonest first. One that was down
+   * can have it too, once it is back.
    */
   noticed: { node: string; fromMs: number }[];
+  /**
+   * How long after the end of the outage everything was back to normal: nobody had trouble, nothing was late and no queue
+   * was longer than usual. Never before OutageOutcome.recoveredMs. Null: not by the end of the run.
+   */
+  normalMs: number | null;
+  /** What the run with nothing down loses, sets aside and turns away all the same. */
+  usual: { lost: number; deadLettered: number; refused: number };
   /**
    * Where more waited than with nothing down, most first: the most that waits normally and in the outage, and how long
    * after the end of the outage that was over. Null: not by the end of the run.
    */
   queues: { node: string; usual: number; most: number; mostMs: number; clearMs: number | null }[];
-  /** How long 95 of 100 answers took at most, in ms, at the slowest source. Missing: too few answers to tell. */
-  answers?: { before: number; during: number };
+  /**
+   * How long 95 of 100 answers to one source took at most, in ms: the slowest in the outage. Missing: none had enough
+   * answers both before and during it to tell.
+   */
+  answers?: { node: string; before: number; during: number };
   /** How many real messages a simulated one stands for. */
   scale: number;
 }
@@ -131,8 +141,21 @@ export interface OutageMoments {
 export const watchedMs = ({ simulation, startMs }: Pick<OutagePlan, "simulation" | "startMs">) =>
   (simulation.durationMs ?? 0) - startMs - OUTAGE_MS;
 
-/** A whole percentage, or what there is below 1. */
-export const wholeShare = (percent: number) => (percent >= 1 ? Math.round(percent) : percent);
+/** Nearly all of it: what rounds to 100% and isn't. */
+export const NEARLY_ALL = 99.5;
+/** Less than this much of a percent is rounding. */
+const EXACT = 1e-6;
+/** A whole percentage, or what there is below 1. All and nothing are only ever exactly that: see outageShareShort. */
+export const wholeShare = (percent: number) =>
+  percent > 100 - EXACT
+    ? 100
+    : percent >= NEARLY_ALL
+      ? NEARLY_ALL
+      : percent >= 1
+        ? Math.round(percent)
+        : percent > EXACT
+          ? percent
+          : 0;
 
 export const targetOf = (o: Pick<OutageOutcome, "node" | "boundary" | "connection">): OutageTarget => ({
   kind: o.boundary ? "boundary" : o.connection ? "connection" : "component",

@@ -12,3 +12,12 @@
 It works for components, whole boundaries and cut connections. The numbers come from a simulation of the diagram, and the
 sheet says so, with its date, length and traffic. The real system can behave differently. If the diagram has changed since,
 run What breaks first? again to make a new one.
+
+## What breaks first? and the review report: counted more strictly
+
+- **Back to normal** now also waits until nothing is turned away by a limit or set aside any more. Some outages take longer
+  to recover than the list said before.
+- **Callers hit** names only callers whose own messages met the outage, not every caller there is.
+- **Over 99%** and **under 1%** are told from all and nothing.
+- **Traffic assumed**, in the review report too, includes the messages a simulation starts by itself, such as 2,000 events of
+  a replay.

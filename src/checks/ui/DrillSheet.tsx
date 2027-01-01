@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t, useLocale } from "../../i18n";
 import type { DiagramFile } from "../../model/types";
 import { DrillSheetDialog } from "../../report/lazyDrillSheetDialog";
@@ -21,9 +21,18 @@ export interface DrillSheetProps {
 export function DrillSheet({ outcome, within, traffic, stale, current }: DrillSheetProps) {
   useLocale();
   const [diagram, setDiagram] = useState<DiagramFile>();
+  const button = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  // The dialog gives the focus back to the button, which can't take it once the diagram has changed: then its row does.
+  useEffect(() => {
+    if (wasOpen.current && !diagram && button.current?.disabled)
+      button.current.closest("li")?.querySelector<HTMLElement>("[data-breaks-head]")?.focus();
+    wasOpen.current = !!diagram;
+  }, [diagram]);
   return (
     <>
       <button
+        ref={button}
         type="button"
         className="btn checks-breaks-play"
         data-testid={`checks-breaks-sheet-${outcome.node}`}

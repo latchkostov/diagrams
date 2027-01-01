@@ -34,6 +34,7 @@ const account = (stories: Story[]): Account => ({
     }),
   ),
   lost: stories.map(({ lost }) => lost?.map((at) => ({ at, node: "db", dots: 1 }))),
+  hurt: [],
   done: stories.map(({ done }) => done),
   still: stories.map(({ done, still = ["queue"] }) => (done === undefined ? new Set(still) : undefined)),
   visits: new Map([

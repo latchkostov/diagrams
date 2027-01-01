@@ -1371,7 +1371,9 @@ const en = {
   // The same for traffic that changes: {rate} is its peak.
   "report.trafficUpTo": "up to {rate} from {names}",
   "report.trafficUpToMany": "{count, plural, one {up to {rate} from # source} other {up to {rate} from # sources}}",
-  // After one of the four above: "up to 80/s from Shoppers · simulation “The sale opens”".
+  // Messages that the simulation starts by itself at a moment of its own: "2,000 messages started at Event store".
+  "report.trafficStarted": "{count, plural, one {# message started at {names}} other {# messages started at {names}}}",
+  // After one of those above: "up to 80/s from Shoppers · simulation “The sale opens”".
   "report.trafficIn": "simulation “{simulation}”",
   // Under the picture. {names} are boundaries, each drawn as one card instead of what's in it.
   "report.collapsed":
@@ -5199,6 +5201,9 @@ const en = {
   "whatBreaks.missing": "{percent} of the traffic didn't arrive",
   "whatBreaks.missingSmall": "Under {percent} of the traffic didn't arrive",
   "whatBreaks.shareSmall": "under {percent}",
+  // Nearly all of it, and not all: the same two for {percent} = 99%.
+  "whatBreaks.missingLarge": "Over {percent} of the traffic didn't arrive",
+  "whatBreaks.shareLarge": "over {percent}",
   // In the place of a percentage of the traffic, when there is none: "no part". Not about sharing.
   "whatBreaks.shareNone": "no percentage",
   "whatBreaks.noShare": "No percentage: in this diagram, its messages aren't on the way to where traffic ends",
@@ -5399,7 +5404,9 @@ const en = {
   "drillSheet.happened": "What really happened",
   "drillSheet.targetComponent": "“{name}”: all of it, at once.",
   "drillSheet.targetBoundary": "Everything in “{name}”, at once: {names}.",
-  "drillSheet.keeps": "Keeps going: {names}.",
+  // When something in the boundary keeps going: {names} is everything that goes down, then everything that doesn't.
+  "drillSheet.targetPart": "Not all of “{name}”, only this, at once: {names}.",
+  "drillSheet.keeps": "Leave this running: {names}.",
   "drillSheet.targetConnection": "Only the connection {name}. Both ends keep running, and neither is told.",
   // Before you start: each is followed by an empty line.
   "drillSheet.where": "Where this drill runs (which environment)",
@@ -5413,6 +5420,9 @@ const en = {
   "drillSheet.stepPlace": "Check that you are in the place written above.",
   "drillSheet.stepNormal": "Write down what is normal now, under “{section}”.",
   "drillSheet.stepDown": "Take down “{name}” there, the way written above.",
+  // {title}: "What is taken down", which names it.
+  "drillSheet.stepDownPart":
+    "Take down only what is named at the top under “{title}”, all at once, the way written above. Leave the rest of “{name}” running.",
   "drillSheet.stepCut": "Cut {name} there, the way written above.",
   "drillSheet.stepCompare": "Compare with the simulation, and write down what you see.",
   "drillSheet.stepBack": "Bring it back when you have seen enough, or at once if something under “{section}” happens.",
@@ -5429,22 +5439,34 @@ const en = {
   "drillSheet.longer":
     "Times are from the start of the outage. It lasted {seconds} s in the simulation. In a longer one, more can be lost and more can pile up.",
   "drillSheet.atDown": "“{name}” goes down",
+  // {names}: what in the boundary keeps going.
+  "drillSheet.atDownPart": "“{name}” goes down, except {names}",
   "drillSheet.atCut": "The connection {name} is cut",
   // {names}: components that lose messages, time out or answer from a fallback from that moment on.
   "drillSheet.atNoticed": "First trouble at {names}",
+  // The last of these rows, when there are too many: {names} have trouble from that moment on or later.
+  "drillSheet.atNoticedLater": "From here on, trouble also at {names}",
   "drillSheet.atMost":
     "{count, plural, one {Most waiting at {name}: # message} other {Most waiting at {name}: # messages}}",
   "drillSheet.atBack": "It comes back",
   "drillSheet.atBackNormal": "It comes back, and everything is back to normal at once",
+  // Before that, when somebody still has trouble or a queue is still longer than usual.
+  "drillSheet.atNothingMore": "No more is lost, turned away or late than normally",
   "drillSheet.atNormal": "Everything is back to normal",
   "drillSheet.atEnd": "The simulation ends, and not everything is back to normal",
   // What to watch: the first column, then what the simulation had.
+  // {share}: a percentage, or words such as "under 1%".
+  "drillSheet.shareOfNormal": "{share} of what normally arrives",
   "drillSheet.lost": "Messages lost",
+  // {count}: messages over the {usual} that are lost, set aside or turned away in the same run with nothing down.
+  "drillSheet.moreThanUsual": "{count} more than the usual {usual}",
   "drillSheet.deadLettered": "Messages set aside in a dead-letter queue",
   "drillSheet.refused": "Messages turned away by a limit",
   "drillSheet.heldUp": "Messages still held up at the end",
   "drillSheet.noticed": "Who has trouble",
   "drillSheet.nobody": "Nobody else",
+  // In a list of names: {count} of the {total} components that are called {name}.
+  "drillSheet.someNamed": "{count, number} of the {total, number} called “{name}”",
   "drillSheet.fallback": "Who answers from a fallback",
   "drillSheet.waiting": "Messages waiting at {name}",
   // {most}, {usual}: numbers of messages.
@@ -5453,7 +5475,7 @@ const en = {
   "drillSheet.waitingGone": "normal again {seconds} s after the outage",
   "drillSheet.waitingGoneAtOnce": "normal again once the outage is over",
   "drillSheet.waitingLeft": "still more than usual at the end",
-  "drillSheet.answers": "95 of 100 answers take at most",
+  "drillSheet.answers": "95 of 100 answers to {name} take at most",
   "drillSheet.answersTook": "{before} ms before, {during} ms in the outage",
   "drillSheet.answersFaster": "Faster isn't better here: an error comes back sooner than an answer.",
   "drillSheet.expectation": "Expectation: {label}",
@@ -5463,12 +5485,14 @@ const en = {
     "{count, plural, one {The counts are exact: each message was played.} other {The counts are rough: the simulation played one message for every #.}}",
   // When to stop: the sentence before each list, then its lines.
   "drillSheet.stopNow": "Bring it back at once if it gets worse than in the simulation:",
-  "drillSheet.stopShare": "More than {percent} of the traffic doesn't arrive.",
-  "drillSheet.stopAnyShare": "Any traffic doesn't arrive. In the simulation all of it did in the end.",
-  "drillSheet.stopAnyLost": "Messages are lost. In the simulation none were.",
-  "drillSheet.stopOthers": "Anything other than {names} has trouble.",
-  "drillSheet.stopOthersListed": "Something has trouble that isn't on the list under “{section}”.",
-  "drillSheet.stopAnybody": "Anything else has trouble. In the simulation nothing did.",
+  "drillSheet.stopShare": "More than {percent} of the traffic that normally arrives doesn't.",
+  "drillSheet.stopAnyShare": "Less arrives than normally. In the simulation, all that normally arrives did in the end.",
+  "drillSheet.stopAnyLost": "More messages are lost than normally. In the simulation no more were.",
+  "drillSheet.stopOthers": "Anything other than {names} has more trouble than normally.",
+  // {list}: the row of that table which names them all.
+  "drillSheet.stopOthersListed":
+    "Something that isn't named beside “{list}”, under “{section}”, has more trouble than normally.",
+  "drillSheet.stopAnybody": "Anything else has more trouble than normally. In the simulation nothing did.",
   "drillSheet.ownLimit": "Our own limit",
   "drillSheet.afterwards": "Once it is back, get help if:",
   "drillSheet.slowRecovery": "Recovery takes much longer than the simulation's {seconds} s.",
@@ -5484,7 +5508,7 @@ const en = {
   "drillSheet.toChange": "What to change, and who does it",
   // Explains two rows of What to watch.
   "drillSheet.aboutWords":
-    "Arrived means stored, answered, or handled at the last stop. Trouble means losing, giving up on or turning away more than usual, or using a fallback.",
+    "Arrived means stored, answered, or handled at the last stop. Trouble means losing, giving up on or turning away more than usual, or using a fallback. What goes wrong at something that is down is the trouble of whoever sent it.",
   "drillSheet.aboutDown":
     "The simulated outage is sudden and complete, and it ends at once. A real failure can be slow or partial.",
   "drillSheet.aboutCut":

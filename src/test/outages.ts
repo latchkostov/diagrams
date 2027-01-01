@@ -1,7 +1,13 @@
 import { arrivalsOf } from "../checks/arrivals";
 import { buildContext } from "../checks/context";
 import { damage, SAMPLE_MS, watch, type Account } from "../checks/outageDamage";
-import { outageSimulation, type OutageOutcome, type OutagePlan } from "../checks/outagePlan";
+import {
+  outageSimulation,
+  targetsOf,
+  type OutageOutcome,
+  type OutagePlan,
+  type OutageTarget,
+} from "../checks/outagePlan";
 import { sweepOutages, type SweepOptions } from "../checks/outageSweep";
 import type { DiagramEdge, DiagramFile, DiagramNode, TrafficShape } from "../model/types";
 
@@ -76,6 +82,13 @@ export function planOf(d: DiagramFile, simulation?: string): OutagePlan {
   throw new Error("Nothing to play");
 }
 
+/** Everything the sweep would take down or cut, without doing it. */
+export function outageTargets(d: DiagramFile, simulation?: string): OutageTarget[] {
+  for (const step of sweepOutages(d, { wallMs: Infinity, simulation }))
+    if (step.kind === "plan") return targetsOf(step.plan);
+  return [];
+}
+
 /** Some of an account's messages, by number, as if they were all there were. */
 const only = (account: Account, messages: readonly number[]): Account => {
   const some = <T>(all: readonly T[]) => messages.map((i) => all[i]);
@@ -84,6 +97,7 @@ const only = (account: Account, messages: readonly number[]): Account => {
     messages: some(account.messages),
     arrived: some(account.arrived),
     lost: some(account.lost),
+    hurt: some(account.hurt),
     done: some(account.done),
     still: some(account.still),
     visits: new Map(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DiagramFile } from "../model/types";
 import { drillSource, replayOf } from "../test/drillSource";
+import { lossy, quiet, quota } from "../test/drillCases";
 import { edge, fast, node } from "../test/outages";
 import type { OutageOutcome } from "./outagePlan";
 import { sweepOutages } from "./outageSweep";
@@ -75,6 +76,25 @@ describe("the moments of an outage", () => {
   it("doesn't blame the far end of a cut, which hears nothing of it", () => {
     const { moments } = replayOf(calls, { kind: "connection", id: "api-db" });
     expect(moments.noticed.map((n) => n.node)).not.toContain("db");
+  });
+
+  it("calls being turned away by a limit trouble, for whoever turns away, and recovery waits for it", () => {
+    const { moments, outcome } = replayOf(quota, { kind: "component", id: "worker" });
+    expect(outcome.refused).toBe(45);
+    expect(moments.noticed).toEqual([{ node: "mail", fromMs: 11_000 }]);
+    expect(outcome.recoveredMs).toBe(1000);
+  });
+
+  it("names only callers whose own messages met it, here and in the ranking", () => {
+    const { moments, outcome } = replayOf(quiet, { kind: "component", id: "api" }, "s");
+    expect(moments.noticed.map((n) => n.node)).toEqual(["busy"]);
+    expect(outcome.callers).toEqual(["busy"]);
+  });
+
+  it("is back to normal only once every queue is", () => {
+    const { moments, outcome } = replayOf(lossy, { kind: "component", id: "worker" }, "s");
+    expect(moments.normalMs).toBe(Math.max(outcome.recoveredMs!, ...moments.queues.map((q) => q.clearMs!)));
+    expect(moments.noticed).toEqual([]);
   });
 
   it("counts real messages when one stands for several", () => {

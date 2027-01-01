@@ -150,3 +150,35 @@ it("isn't offered from a ranking that is out of date", async () => {
   await act(async () => button().click());
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
+
+it("gives the focus to the row when the button it came from can't be used any more", async () => {
+  const show = (over: Partial<DrillSheetProps> = {}) =>
+    act(async () =>
+      root.render(
+        <ol>
+          <li>
+            <button type="button" data-breaks-head data-testid="head" />
+            <DrillSheet {...{ outcome }} traffic={null} stale={false} current={() => diagram} {...over} />
+          </li>
+        </ol>,
+      ),
+    );
+  const close = async () => {
+    expect(at("drill-sheet-dialog")).not.toBeNull();
+    await act(async () =>
+      at("drill-sheet-dialog").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+    );
+    expect(at("drill-sheet-dialog")).toBeNull();
+  };
+  await show();
+  const button = at<HTMLButtonElement>("checks-breaks-sheet-db");
+  button.focus();
+  await act(async () => button.click());
+  await close();
+  expect(document.activeElement).toBe(button);
+  await act(async () => button.click());
+  await show({ stale: true });
+  await close();
+  expect(button.disabled).toBe(true);
+  expect((document.activeElement as HTMLElement).dataset.testid).toBe("head");
+});

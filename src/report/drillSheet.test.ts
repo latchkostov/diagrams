@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import badRelease from "../examples/bad-release.json";
-import type { OutageOutcome, OutageTarget } from "../checks/outagePlan";
+import cqrs from "../examples/cqrs-event-sourcing.json";
+import { wholeShare, type OutageOutcome, type OutageTarget } from "../checks/outagePlan";
 import type { DiagramFile } from "../model/types";
 import { drillSource } from "../test/drillSource";
+import { east, injected, lossy, many, quiet, quota } from "../test/drillCases";
 import { edge, fast, node } from "../test/outages";
 import type { Block } from "./document";
 import { buildDrillSheet, type DrillSource } from "./drillSheet";
@@ -128,8 +130,128 @@ describe("says what the simulation measured", () => {
     );
     expect(sheet({ ...s, moments: { ...s.moments, scale: 10 } })).toContain("one message for every 10");
     // Errors come back sooner than answers: that isn't good news.
-    const answers = { before: 90, during: 11 };
+    const answers = { node: "web", before: 90, during: 11 };
     expect(sheet({ ...s, moments: { ...s.moments, answers } })).toContain("Faster isn't better here");
+  });
+});
+
+// Each of these once said something the simulation didn't.
+describe("says nothing the simulation didn't", () => {
+  const rows = (text: string) =>
+    [...section(text, "What should happen").matchAll(/^\| ([\d.]+) s \| (.+?) \|/gm)].map(
+      ([, s, what]) => [Number(s), what] as const,
+    );
+  const at = (text: string, what: string) => rows(text).find(([, row]) => row.includes(what))?.[0];
+
+  it("isn't back to normal before the last message is turned away", () => {
+    const text = sheet(drillSource(quota, component("worker")));
+    expect(row(text, "Messages turned away by a limit")![0]).toBe("45");
+    expect(row(text, "Who has trouble")![0]).toBe("mail");
+    expect(at(text, "First trouble at mail")).toBe(11);
+    expect(at(text, "back to normal")).toBeGreaterThanOrEqual(11);
+  });
+
+  it("isn't back to normal while a queue is still longer than usual", () => {
+    const s = drillSource(lossy, component("worker"), { traffic: "s" });
+    const text = sheet(s);
+    const last = Math.max(...s.moments.queues.map((q) => q.clearMs!));
+    expect(s.outcome.recoveredMs).toBeLessThan(last);
+    expect(at(text, "Everything is back to normal")).toBe((10_000 + last) / 1000);
+    expect(at(text, "No more is lost")).toBe((10_000 + s.outcome.recoveredMs!) / 1000);
+  });
+
+  it("compares with what is lost anyway, in every number and every reason to stop", () => {
+    const s = drillSource(lossy, component("worker"), { traffic: "s" });
+    const text = sheet(s);
+    expect(s.outcome).toMatchObject({ missing: 0, lost: 0 });
+    expect(s.moments.usual.lost).toBeGreaterThan(30);
+    expect(row(text, "Traffic that didn't arrive")![0]).toBe("0% of what normally arrives");
+    expect(row(text, "Messages lost")![0]).toBe(`0 more than the usual ${s.moments.usual.lost}`);
+    const stop = section(text, "When to stop");
+    expect(stop).toContain(
+      "- Less arrives than normally. In the simulation, all that normally arrives did in the end.",
+    );
+    expect(stop).toContain("- Anything else has more trouble than normally.");
+    expect(text).toContain("loses messages even with nothing down");
+  });
+
+  it("doesn't name a caller that sent nothing then", () => {
+    const text = sheet(drillSource(quiet, component("api"), { traffic: "s" }));
+    expect(row(text, "Who has trouble")![0]).toBe("busy");
+    expect(text).not.toMatch(/trouble.*\bdone\b/);
+  });
+
+  it("names everybody a reason to stop goes by", () => {
+    const text = sheet(drillSource(many(), component("api")));
+    const all = Array.from({ length: 8 }, (_, i) => `Client ${i + 1}`);
+    for (const name of all) expect(row(text, "Who has trouble")![0]).toContain(name);
+    expect(row(text, "Who has trouble")![0]).not.toContain("more");
+    expect(section(text, "When to stop")).toContain(
+      "Something that isn't named beside “Who has trouble”, under “What to watch”, has more trouble",
+    );
+  });
+
+  it("tells those with one name apart, or says how many of them it is", () => {
+    const named = (d: DiagramFile) => row(sheet(drillSource(d, component("api"))), "Who has trouble")![0];
+    expect(named(many(3, () => "Till"))).toMatch(/Till.*3|3.*Till/);
+    const idle = { ...node("idle", "client.browser", { ratePerSec: 0 }), label: "Till" };
+    const d = many(2, () => "Till");
+    expect(named({ ...d, nodes: [...d.nodes, idle] })).toBe("2 of the 3 called “Till”");
+    const grouped = {
+      ...d,
+      nodes: [...d.nodes.map((n) => (n.id === "client1" ? { ...n, group: "shop" } : n)), { ...idle, group: "shop" }],
+      groups: [{ id: "shop", label: "Shop", x: 0, y: 0, width: 9, height: 9 }],
+    };
+    expect(named(grouped)).toBe("Till and 1 of the 2 called “Till, in Shop”");
+  });
+
+  it("counts what a timeline starts as traffic, and names the simulation", () => {
+    const only = sheet(drillSource(injected, component("api"), { traffic: "s" }));
+    expect(only).toContain("Traffic assumed: 50 messages started at web · simulation “Quiet hour”");
+    const rebuild = sheet(
+      drillSource(cqrs as unknown as DiagramFile, component("statement-proj"), { traffic: "rebuild" }),
+    );
+    expect(rebuild).toContain(
+      "Traffic assumed: 140/s from Banking app · 2,000 messages started at Statement projection · simulation “Rebuild a read model”",
+    );
+  });
+
+  it("takes down only what went down, and says what didn't wherever it says what did", () => {
+    const text = sheet(drillSource(east, { kind: "boundary", id: "east" }));
+    expect(text).toContain("Not all of “East”, only this, at once: api and stock. Leave this running: web.");
+    expect(section(text, "Step by step")).toContain(
+      "3. Take down only what is named at the top under “What is taken down”, all at once, the way written above. Leave the rest of “East” running.",
+    );
+    expect(at(text, "“East” goes down, except web")).toBe(0);
+    expect(text).not.toContain("Everything in “East”");
+  });
+
+  it("keeps nearly all apart from all, and hardly any from none", () => {
+    const share = (missing: number) =>
+      row(
+        sheet(measured(drillSource(shop(), component("db")), { missing: wholeShare(missing) })),
+        "Traffic that didn't arrive",
+      )![0];
+    expect([100, (300 / 301) * 100, 0.2, 0].map(share)).toEqual(["100%", "over 99%", "under 1%", "0%"]);
+  });
+
+  it("leaves out how long answers took where there are too few to tell", () => {
+    const few = {
+      ...shop(),
+      nodes: shop().nodes.map((n) => (n.id === "web" ? { ...n, props: { ratePerSec: 1 } } : n)),
+    };
+    expect(sheet(drillSource(few, component("db")))).not.toContain("95 of 100");
+    expect(sheet(drillSource(shop(), component("db")))).toContain("95 of 100 answers to Shoppers");
+  });
+
+  it("has at most four moments of trouble of their own, and puts the rest together", () => {
+    const s = drillSource(many(), component("api"));
+    const noticed = s.moments.noticed.map((n, i) => ({ ...n, fromMs: 500 * (i + 1) }));
+    const trouble = rows(sheet({ ...s, moments: { ...s.moments, noticed } })).filter(([, what]) =>
+      /trouble/.test(what),
+    );
+    expect(trouble.map(([s]) => s)).toEqual([0.5, 1, 1.5, 2]);
+    expect(trouble.at(-1)![1]).toMatch(/^From here on, trouble also at .*Client 8/);
   });
 });
 
@@ -138,28 +260,30 @@ describe("when to stop", () => {
   const stops = (s: DrillSource) => section(sheet(s), "When to stop");
 
   it("compares with the share the simulation had, when there can be more", () => {
-    expect(stops(measured(s, { missing: 33 }))).toContain("- More than 33% of the traffic doesn't arrive.");
-    expect(stops(measured(s, { missing: 0.4 }))).toContain("- More than 1% of the traffic doesn't arrive.");
-    expect(stops(measured(s, { missing: 0 }))).toContain("- Any traffic doesn't arrive.");
-    expect(stops(measured(s, { missing: 100 }))).not.toContain("traffic doesn't arrive");
-    expect(stops(measured(s, { missing: null }))).not.toContain("traffic doesn't arrive");
+    expect(stops(measured(s, { missing: 33 }))).toContain(
+      "- More than 33% of the traffic that normally arrives doesn't.",
+    );
+    expect(stops(measured(s, { missing: 0.4 }))).toContain(
+      "- More than 1% of the traffic that normally arrives doesn't.",
+    );
+    expect(stops(measured(s, { missing: 0 }))).toContain("- Less arrives than normally.");
+    // No more than all of it can go missing, and nobody can tell more than nearly all from it.
+    for (const missing of [wholeShare(99.67), 100, null])
+      expect(stops(measured(s, { missing })), String(missing)).not.toMatch(/normally arrives|arrives than/);
     expect(stops(measured(s, { missing: null, lost: 0 }))).toContain(
-      "- Messages are lost. In the simulation none were.",
+      "- More messages are lost than normally. In the simulation no more were.",
     );
   });
 
   it("names who had trouble, and nobody else", () => {
-    expect(stops(s)).toContain("- Anything other than Orders API and Shoppers has trouble.");
-    const noticed = Array.from({ length: 5 }, () => ({ node: "api", fromMs: 500 }));
-    expect(stops({ ...s, moments: { ...s.moments, noticed } })).toContain("isn't on the list under “What to watch”");
+    expect(stops(s)).toContain("- Anything other than Orders API and Shoppers has more trouble than normally.");
     expect(stops({ ...s, moments: { ...s.moments, noticed: [] } })).toContain("In the simulation nothing did.");
   });
 
+  const back = (normalMs: number | null) => ({ ...s, moments: { ...s.moments, normalMs } });
   it("says how long recovery took, and asks for a time where the simulation has none", () => {
-    expect(stops(measured(s, { recoveredMs: 2500 }))).toContain("much longer than the simulation's 2.5 s.");
-    expect(stops(measured(s, { recoveredMs: null }))).toMatch(
-      /wasn't either, 15 s after the outage\. Agreed time: _{20}/,
-    );
+    expect(stops(back(2500))).toContain("much longer than the simulation's 2.5 s.");
+    expect(stops(back(null))).toMatch(/wasn't either, 15 s after the outage\. Agreed time: _{20}/);
   });
 
   it("always has lines for limits of your own, and says that these aren't safe ones", () => {
@@ -211,7 +335,7 @@ describe("boundaries and connections", () => {
     expect(sheet(s)).toMatch(/^# Drill sheet: Zone A down/);
     expect(sheet(s)).toContain("**What is taken down**: Everything in “Zone A”, at once: Orders API and Orders.");
     const keeps = { down: ["api", "db"], keeps: ["psp"] };
-    expect(sheet(measured(s, { boundary: keeps }))).toContain("Keeps going: Card company.");
+    expect(sheet(measured(s, { boundary: keeps }))).toContain("Leave this running: Card company.");
     expect(row(sheet(s), "Who has trouble")![0]).toBe("Shoppers");
   });
 

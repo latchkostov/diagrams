@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import badRelease from "../examples/bad-release.json";
+import cqrs from "../examples/cqrs-event-sourcing.json";
 import longPolling from "../examples/long-polling-cost.json";
 import optionalReviews from "../examples/optional-reviews.json";
 import outbox from "../examples/outbox-saga-checkout.json";
@@ -246,6 +247,11 @@ describe("for somebody who has only the document", () => {
     const quiet = shop();
     quiet.nodes[0].props = { ratePerSec: 0 };
     expect(summary(quiet)).toBe("");
+    // What a simulation's timeline starts by itself is traffic too.
+    const rebuild = example(cqrs);
+    expect(summary(rebuild, { traffic: "rebuild" })).toBe(
+      "140/s from Banking app · 2,000 messages started at Statement projection · simulation “Rebuild a read model”",
+    );
   });
 
   it("links the summary to the sections, in the page only", () => {

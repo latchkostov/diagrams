@@ -16,6 +16,7 @@ import { startWork } from "./evidence";
 import { EVIDENCE_LIMITS } from "./evidenceLimits";
 import { damage, SAMPLE_MS, SOME, watch, type Account } from "./outageDamage";
 import { recordMoments } from "./outageMoments";
+import { troubleOf, type Trouble } from "./outageTrouble";
 import {
   AFTER_MS,
   MOST,
@@ -328,7 +329,7 @@ export function* playOutage(
   outage: Down,
   outOfTime: () => boolean,
   record?: Recorder,
-): Generator<Slice, { outcome: OutageOutcome; measure: OutageMeasure } | undefined, void> {
+): Generator<Slice, { outcome: OutageOutcome; measure: OutageMeasure; trouble: Trouble } | undefined, void> {
   const endMs = plan.simulation.durationMs!;
   const { node, boundary, connection } = outage;
   const watched = watch(ctx, ends, outageSimulation(plan, outage));
@@ -356,13 +357,14 @@ export function* playOutage(
   const extra = (field: Field) => counted.reduce((sum, { id }) => sum + Math.max(0, more(id, field)), 0);
   const scale = run.state().scale ?? 1;
   const real = (dots: number) => (dots > SOME ? Math.max(1, Math.round(dots * scale)) : 0);
-  const worse = (id: string, ...fields: Field[]) => fields.reduce((sum, field) => sum + more(id, field), 0) > SOME;
-  // As the drill report: what the component drops is every caller's loss; a caller's own troubles name it alone.
-  const into = connection
-    ? [{ from: connection.from, to: connection.to }]
-    : down.flatMap((id) => ctx.incoming(id).filter((e) => !e.dlq && normal.used.has(e.id) && !isDown.has(e.from)));
-  const callers = new Set(into.map((e) => e.from));
-  const dropping = new Set(into.flatMap((e) => (worse(e.to, "dropped") ? [e.from] : [])));
+  const callers = new Set(
+    connection
+      ? [connection.from]
+      : down.flatMap((id) =>
+          ctx.incoming(id).flatMap((e) => (!e.dlq && normal.used.has(e.id) && !isDown.has(e.from) ? [e.from] : [])),
+        ),
+  );
+  const trouble = troubleOf(ctx, usually, account, outage);
   // Whether anything that goes by here still has a place to arrive: for a call, also in the caller that waits for it.
   const by = connection
     ? [ctx.edges.get(node)!.kind === "sync" && usually.answering.has(connection.to) ? connection.from : connection.to]
@@ -377,12 +379,10 @@ export function* playOutage(
     deadLettered: real(extra("deadLettered")),
     refused: real(extra("rejected")),
     waiting: real(waiting),
-    callers: [...callers].filter(
-      (id) => dropping.has(id) || worse(id, "dropped", "timedOut", "shortCircuited", "fallback"),
-    ),
+    callers: [...callers].filter((id) => trouble.by.has(id)),
     recoveredMs,
     fallback: ctx.diagram.nodes.flatMap(({ id }) =>
-      worse(id, "fallback") ? [{ node: id, requests: real(more(id, "degraded")) }] : [],
+      more(id, "fallback") > SOME ? [{ node: id, requests: real(more(id, "degraded")) }] : [],
     ),
     failed: expectations.filter((e) => e.status === "fail" && normal.passed.has(e.id)).map((e) => e.label),
   };
@@ -394,7 +394,7 @@ export function* playOutage(
       status === "pass" || status === "fail" ? [{ id, label, met: status === "pass" }] : [],
     ),
   };
-  return { outcome, measure };
+  return { outcome, measure, trouble };
 }
 
 /**
@@ -475,8 +475,8 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
       if (i % of !== part) continue;
       const played = yield* playOutage(ctx, ends, plan, normal, outage, outOfTime, kept?.record);
       if (!played) return "time";
-      const { outcome } = played;
-      const moments = kept?.moments(outcome, plan.startMs);
+      const { outcome, trouble } = played;
+      const moments = kept?.moments(plan, outcome, trouble, totals);
       yield { kind: "outcome", outcome, ...(moments && { moments }) };
     }
     return "complete";

@@ -34,13 +34,15 @@ const presets: Preset[] = [
         ],
       },
       { type: "boolean", key: "private", label: "Private diagram", default: false },
+      { type: "boolean", key: "unbroken", label: "Names without spaces", default: false },
     ],
     render: (v) => (
       <DrillSheetLab
-        key={`${v.state}-${v.kind}-${v.private}`}
+        key={`${v.state}-${v.kind}-${v.private}-${v.unbroken}`}
         state={String(v.state)}
         kind={String(v.kind)}
         isPrivate={!!v.private}
+        unbroken={!!v.unbroken}
       />
     ),
   },

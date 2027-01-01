@@ -15,10 +15,24 @@ const play: Record<string, PlayReplay | undefined> = {
   failed: () => Promise.reject(new ReplayFailure("Couldn't play the outages.")),
 };
 
+interface DrillSheetLabProps {
+  state: string;
+  kind: string;
+  isPrivate: boolean;
+  /** Each name is one word of 20 letters: wider than a column on a phone. */
+  unbroken: boolean;
+}
+
 /** The drill sheet's dialog over a small shop with awkward names, played for real. */
-export function DrillSheetLab({ state, kind, isPrivate }: { state: string; kind: string; isPrivate: boolean }) {
+export function DrillSheetLab({ state, kind, isPrivate, unbroken }: DrillSheetLabProps) {
   const [open, setOpen] = useState(true);
-  const [diagram] = useState(() => ({ ...reportShop, ...(isPrivate && { private: true as const }) }));
+  const [diagram] = useState(() => ({
+    ...reportShop,
+    ...(isPrivate && { private: true as const }),
+    ...(unbroken && {
+      nodes: reportShop.nodes.map((n, i) => ({ ...n, label: `InventoryAllocation${i + 1}` })),
+    }),
+  }));
   const outcome: OutageOutcome = {
     missing: 100,
     lost: 0,

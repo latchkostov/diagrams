@@ -1,7 +1,7 @@
 import type { Simulation } from "../model/types";
 import type { CompiledEdge } from "../sim/topology";
 import { createSimulationRun } from "../sim/simulation";
-import type { SimulationRun } from "../sim/types";
+import type { Hurt, SimulationRun } from "../sim/types";
 import type { Arrivals } from "./arrivals";
 import { createLuck, type Sent } from "./commonLuck";
 import type { CheckContext } from "./context";
@@ -23,12 +23,18 @@ export const SOME = 1e-6;
 const FIELDS = ["deadLettered", "rejected", "dropped", "timedOut", "shortCircuited", "processed", "degraded"] as const;
 type Field = (typeof FIELDS)[number];
 
-interface Event {
+export interface Event {
   at: number;
   dots: number;
   node: string;
   /** The share of the job a fallback answered: what didn't get to the stores on its way was answered all the same. */
   degraded?: number;
+  /** Of what was dropped: the connection it came along. */
+  via?: string;
+  /** Of what was dropped: because something was down, or cut, at that moment. */
+  out?: boolean;
+  /** What else went wrong with it than being dropped. */
+  what?: Hurt;
 }
 
 type Lists = readonly (readonly Event[] | undefined)[];
@@ -51,6 +57,8 @@ export interface Account {
   /** By message number, as `lost`, `done` and `still`. */
   arrived: Lists;
   lost: Lists;
+  /** What else went wrong with it, and with its calls. What a caller answered for after all isn't here. */
+  hurt: Lists;
   /** When none of its copies was on its way any more, to the next reading. Missing: some still were at the end. */
   done: readonly (number | undefined)[];
   /** Where those that still were are, or get to next. */
@@ -81,6 +89,7 @@ export function watch(
   const arrivals = ends.counter();
   const arrived: Event[][] = [];
   const lost: Event[][] = [];
+  const hurt: Event[][] = [];
   const lostAt = new Map<string, number>();
   const done: number[] = [];
   const visits = new Map<string, Visits>();
@@ -118,7 +127,20 @@ export function watch(
       const { met } = seenAt(ways, way, origin, at);
       if (isDown(at)) met[origin] ||= 1;
     },
-    answered: (node, dots) => refusedThenAnswered.set(node, (refusedThenAnswered.get(node) ?? 0) + dots),
+    hurt({ family: { origin } }, node, what, dots, at) {
+      if (origin !== undefined) (hurt[origin] ??= []).push({ at, dots, node, what });
+    },
+    answered({ family: { origin } }, node, dots) {
+      refusedThenAnswered.set(node, (refusedThenAnswered.get(node) ?? 0) + dots);
+      const events = (origin !== undefined && hurt[origin]) || [];
+      for (let i = events.length - 1, left = dots; i >= 0 && left > SOME; i--) {
+        const e = events[i];
+        if (e.node !== node || e.what !== "refused") continue;
+        const some = Math.min(left, e.dots);
+        e.dots -= some;
+        left -= some;
+      }
+    },
   });
   const run = createSimulationRun(ctx.diagram, simulation, {
     seed,
@@ -139,8 +161,9 @@ export function watch(
         if (way?.first[origin]) way.met[origin] ||= e.sync && h.answers && isDown(at) ? THERE : 2;
       }
     },
-    onLoss({ origin, at = 0, node, dots }) {
-      if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node });
+    onLoss({ origin, at = 0, node, dots, connection, intentional }) {
+      const out = intentional === "down";
+      if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node, via: connection, ...(out && { out }) });
       lostAt.set(node, (lostAt.get(node) ?? 0) + dots);
     },
   });
@@ -176,6 +199,7 @@ export function watch(
         arrived,
         // Reported once it's known that no caller answered for it, which can be later than it was dropped.
         lost: lost.map((events) => events.sort((a, b) => a.at - b.at)),
+        hurt,
         done,
         still,
         visits,
@@ -193,6 +217,13 @@ export function watch(
     },
   };
 }
+
+/** What keeps a message, or a copy of it, from arriving: dropped, turned away by a limit or set aside. */
+const stopped = ({ lost, hurt }: Account, origin: number): readonly Event[] => {
+  const others = hurt[origin]?.filter(({ what, dots }) => (what === "refused" || what === "setAside") && dots > SOME);
+  const dropped = lost[origin] ?? [];
+  return others?.length ? [...dropped, ...others].sort((a, b) => a.at - b.at) : dropped;
+};
 
 const sum = (events: readonly Event[]) => events.reduce((all, e) => all + e.dots, 0);
 
@@ -212,8 +243,8 @@ function answered(events: readonly Event[] = [], other: readonly Event[] = []): 
   });
 }
 
-/** The last `dots` of a message's losses, by the reading that first shows them. */
-function* lastOf(events: readonly Event[], dots: number): Generator<[reading: number, dots: number]> {
+/** The last `dots` of what went wrong with a message, by the reading that first shows them. */
+export function* lastOf(events: readonly Event[], dots: number): Generator<[reading: number, dots: number]> {
   for (let i = events.length - 1, left = dots; i >= 0 && left > 0; i--) {
     const some = Math.min(left, events[i].dots);
     yield [Math.ceil(events[i].at / SAMPLE_MS), some];
@@ -315,7 +346,7 @@ interface Kind {
   spared: number;
   /** Held up at the end, less those that normally are, by where they would arrive: how much of it, and messages. */
   held: Map<string, { short: number; messages: number }>;
-  /** By reading: how many more are late than one reading before, and how many more were lost, or were spared. */
+  /** By reading: how many more are late than one reading before, and how many more were stopped, or were spared. */
   lateAt: Map<number, number>;
   lostAt: Map<number, number>;
   sparedAt: Map<number, number>;
@@ -510,16 +541,17 @@ export function damage(
     }
 
     const lostBefore = normal.lost[origin] ?? [];
-    const lostNow = now.lost[origin] ?? [];
     if (all > got + SOME) {
       kind.gone += all - got - later;
       kind.short += all - got;
       // Only a message that normally doesn't get through (all the way) can take the place of one that now doesn't.
     } else if (got > all + SOME && (!all || lostBefore.length)) kind.spared += got - all - sooner;
 
-    const extra = sum(lostNow) - sum(lostBefore);
+    const stoppedBefore = stopped(normal, origin);
+    const stoppedNow = stopped(now, origin);
+    const extra = sum(stoppedNow) - sum(stoppedBefore);
     if (Math.abs(extra) <= SOME) continue;
-    for (const [reading, dots] of lastOf(extra > 0 ? lostNow : lostBefore, Math.abs(extra)))
+    for (const [reading, dots] of lastOf(extra > 0 ? stoppedNow : stoppedBefore, Math.abs(extra)))
       add(extra > 0 ? kind.lostAt : kind.sparedAt, Math.min(last, reading), dots);
   }
 
@@ -527,7 +559,7 @@ export function damage(
   let missing = 0;
   let waiting = 0;
   let sent = 0;
-  /** The last reading at which something was still late, or had just been lost. */
+  /** The last reading at which something was still late, or had just been lost or turned away. */
   let behindAt = 0;
   /** Whether something is late at the end, or was lost in the last second. */
   let stillBehind = false;

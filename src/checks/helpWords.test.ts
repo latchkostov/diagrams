@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { HelpChange } from "./helpPlan";
 import { helpLine, helpTitle } from "./helpWords";
-import type { OutageMeasure } from "./outagePlan";
+import { wholeShare, type OutageMeasure } from "./outagePlan";
 
 const plain = (text: string) => text.replace(/[\u2066-\u2069]/g, "");
 const title = (kind: HelpChange["kind"], value: number) => plain(helpTitle({ kind, edits: [], value }));
@@ -65,6 +65,7 @@ it("rounds a share only to show it", () => {
     spoken: "20% of the traffic didn't arrive, down from 33%",
   });
   expect(line(o(40), o(0.4)).result).toBe("40% → under 1%");
+  expect(line(o(40), o(wholeShare((300 / 301) * 100))).result).toBe("40% → over 99%");
   expect(line(o(1.667), o(0)).result).toBe("no clear difference");
   expect(line(o(100), o(null))).toMatchObject({
     result: "the share couldn't be measured",

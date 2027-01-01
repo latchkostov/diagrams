@@ -5,6 +5,7 @@ import { formatNumber } from "../i18n/number";
 import { isolate } from "../live/bidi";
 import type { DiagramFile } from "../model/types";
 import {
+  NEARLY_ALL,
   OUTAGE_MS,
   outagesTried,
   shownShare,
@@ -83,21 +84,28 @@ export function outageNames(diagram: DiagramFile) {
 export const outageHead = (name: string, boundary?: string) =>
   boundary === undefined ? name : t("whatBreaks.inBoundary", { name: isolate(name), boundary: isolate(boundary) });
 
+/** A share in a column of percentages. Nearly all and nearly nothing are never said to be all or nothing. */
+export const shareShort = (missing: number | null) =>
+  missing === null
+    ? t("whatBreaks.shareNone")
+    : missing === NEARLY_ALL
+      ? t("whatBreaks.shareLarge", { percent: percent(Math.floor(NEARLY_ALL)) })
+      : missing === 0 || missing >= SMALL_SHARE
+        ? percent(missing)
+        : t("whatBreaks.shareSmall", { percent: percent(SMALL_SHARE) });
+
 /** The percentage as a sentence, or why there isn't one. */
 export const outageShare = (o: OutageOutcome) =>
   o.missing === null
     ? t("whatBreaks.noShare")
-    : o.missing === 0 || shownShare(o)
-      ? t("whatBreaks.missing", { percent: percent(o.missing) })
-      : t("whatBreaks.missingSmall", { percent: percent(SMALL_SHARE) });
+    : o.missing === NEARLY_ALL
+      ? t("whatBreaks.missingLarge", { percent: percent(Math.floor(NEARLY_ALL)) })
+      : o.missing === 0 || shownShare(o)
+        ? t("whatBreaks.missing", { percent: percent(o.missing) })
+        : t("whatBreaks.missingSmall", { percent: percent(SMALL_SHARE) });
 
 /** The same in a column of percentages. */
-export const outageShareShort = (o: OutageOutcome) =>
-  o.missing === null
-    ? t("whatBreaks.shareNone")
-    : o.missing === 0 || shownShare(o)
-      ? percent(o.missing)
-      : t("whatBreaks.shareSmall", { percent: percent(SMALL_SHARE) });
+export const outageShareShort = (o: OutageOutcome) => shareShort(o.missing);
 
 /** The names of several components, for a list. */
 export function someNames(ids: readonly string[], name: (id: string) => string): string[] {
@@ -115,9 +123,9 @@ export function someNames(ids: readonly string[], name: (id: string) => string):
 }
 
 /** Those that answered from a fallback, each with how many requests. */
-export const fallbackNames = (o: OutageOutcome, name: (id: string) => string) =>
+export const fallbackNames = (o: OutageOutcome, name: (id: string) => string, most = NAMES) =>
   o.fallback
-    .slice(0, NAMES)
+    .slice(0, most)
     .map((f) => t("whatBreaks.fallbackCaller", { name: isolate(name(f.node)), count: f.requests }))
     .join("; ");
 

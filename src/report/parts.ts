@@ -56,14 +56,30 @@ export const joinedSentences = (...parts: (string | false | undefined)[]) => par
 export const madeWith = (build: string, model?: string) =>
   note(joinedSentences(build ? t("report.madeWithBuild", { build: isolate(build) }) : t("report.madeWith"), model));
 
-/** "5/s from Mobile checkout": what the summary's numbers were worked out with. */
+/** Names of the places a simulation starts messages at, before the rest is counted. */
+const PLACES = 3;
+
+/** "2,000 messages started at Event store": what the simulation sends by itself, on top of its rates. */
+function startedMessages(simulation: Simulation, times: number, name: (id: string) => string): string | undefined {
+  const at = new Map<string, number>();
+  for (const { atMs, action } of simulation.timeline ?? [])
+    if (action.do === "inject" && atMs < (simulation.durationMs ?? Infinity))
+      at.set(action.node, (at.get(action.node) ?? 0) + Math.max(0, action.count) * times);
+  const count = Math.round([...at.values()].reduce((sum, n) => sum + n, 0));
+  if (!count) return undefined;
+  const places = [...at].flatMap(([node, n]) => (n > 0 ? [name(node)] : []));
+  return t("report.trafficStarted", { count, names: nameList(places, PLACES) });
+}
+
+/** "5/s from Mobile checkout": what the summary's numbers were worked out with. Undefined: nothing is sent. */
 export function assumedTraffic(d: DiagramFile, simulation: Simulation, title?: string): string | undefined {
   const name = naming(d);
   const times = resolveMultiplier(simulation.multipliers?.traffic);
   const peaks = new Map<string, number>();
   for (const { node, shape } of simulation.traffic) peaks.set(node, (peaks.get(node) ?? 0) + peakRate(shape) * times);
   const from = [...peaks].filter(([, peak]) => peak > 0);
-  if (!from.length) return undefined;
+  const started = startedMessages(simulation, times, name);
+  if (!from.length && !started) return undefined;
   const steady = simulation.traffic.every(({ shape }) => shape.kind === "constant");
   const values = {
     rate: rate(from.reduce((sum, [, peak]) => sum + peak, 0)),
@@ -72,13 +88,15 @@ export function assumedTraffic(d: DiagramFile, simulation: Simulation, title?: s
   };
   const few = from.length <= 3;
   return joined([
-    steady
-      ? few
-        ? t("report.trafficFrom", values)
-        : t("report.trafficFromMany", values)
-      : few
-        ? t("report.trafficUpTo", values)
-        : t("report.trafficUpToMany", values),
+    !!from.length &&
+      (steady
+        ? few
+          ? t("report.trafficFrom", values)
+          : t("report.trafficFromMany", values)
+        : few
+          ? t("report.trafficUpTo", values)
+          : t("report.trafficUpToMany", values)),
+    started,
     title !== undefined && t("report.trafficIn", { simulation: theirs(title) }),
   ]);
 }

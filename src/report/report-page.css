@@ -202,6 +202,8 @@ ul:not(.tasks) > li:has(> .blank:last-child)::before {
 .sheet :is(th, td) {
   border: 1px solid var(--rule);
   padding: 6px 8px;
+  /* The columns have a width of their own, so a long name has to break: the cell beside it is for writing. */
+  overflow-wrap: anywhere;
 }
 .sheet .section-expected th:first-child {
   width: 8em;
