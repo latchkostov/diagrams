@@ -65,6 +65,7 @@ export function* playAlone(
   const refillMs = Math.min(REFILL_MS, Math.max(0, ...quotas.map((q) => q.windowMs / Math.max(1, q.amount)))) + 100;
   function* play(books: Books, messages: typeof order, restMs: number, mostMs: number) {
     const given: Given[number][] = [];
+    let counts = books.read(given, false);
     for (let ms = 0; given.length < messages.length && ms < mostMs;) {
       const { node, messageType } = messages[given.length];
       books.engine.inject(node, 1, { type: messageType });
@@ -75,8 +76,15 @@ export function* playAlone(
         ms += 10;
         if (ms % 1000 === 0) yield;
       } while (ms - from < restMs || (ms - from < ALONE.eachMs && books.underWay() > 0));
+      const now = books.read(given, false);
+      if (!books.underWay()) counts = now;
+      else {
+        // Another would no longer be alone. This one counts where it's lost already, and nowhere else: it may still finish.
+        for (const [id, c] of now) if (c.gone > (counts.get(id)?.gone ?? 0) + 1e-6) counts.set(id, c);
+        break;
+      }
     }
-    return books.read(given, false);
+    return counts;
   }
   const seed = seedOf(simulation);
   const first = start(seed);

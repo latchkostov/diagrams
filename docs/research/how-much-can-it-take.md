@@ -68,7 +68,7 @@ The first row that fits decides.
   Something was asked too much just then, there or at what it depends on: work waited for a slot, a connection or the
   processor (for more than one 10 ms step: the engine shows whatever has just come as waiting, with free slots too), a limit turned some away, or a breaker was open. (Just then: up to the longest deadline and a second before.) And
   it's clearly more than at the lightest load. For that, a separate run sends up to 400 messages **one at a time**, in the
-  proportions of the simulation and with its seed, and gives rate limits time to fill up again (a minute at most). Both shares
+  proportions of the simulation and with its seed, and gives rate limits time to fill up again (a minute at most). If one is still under way after 30 s, that run ends there, and it counts only where it was lost already. Both shares
   have a range that the true one is in, 99 times in a hundred; the ranges mustn't overlap. Where the separate run gets to only a
   few messages, its range is wide, and it can't be told. Ranges aren't needed when over 1% was turned away by a full queue or
   another limit, and the separate run lost none of at least 20: alone, nothing meets a full queue. What an open breaker cancelled isn't counted there. Where something has a failure rate, or refuses a message for what it is, only limits and late answers count.

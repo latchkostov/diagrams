@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { validateDiagram } from "../../interop/native";
 import type { DiagramFile, DiagramNode, Expectation, Simulation, TrafficShape } from "../../model/types";
 import { cacheAsideFixture } from "../../lab/cacheAsideFixture";
@@ -1362,4 +1362,38 @@ it("doesn't say that it isn't holding when all it saw is an attempt that failed 
   expect(lines.join(" ").replace(/[\u2066-\u2069]/g, "")).toBe(
     "At 1×, some attempts failed at ext. Whether messages were lost in the end can't be told from that.",
   );
+});
+
+describe("with work that takes longer than one message is waited for", () => {
+  const slow = (deadlineMs: number, api: Props = { maxInFlight: 1 }) => {
+    const d = diagram(
+      [source("in"), source("push"), node("ext", "generic.external-api", { latencyMs: 45_000, api })],
+      [],
+    );
+    d.edges = [
+      { id: "in-ext", from: "in", to: "ext", kind: "sync", props: { travelMs: 10, caller: { deadlineMs } } },
+      { id: "push-ext", from: "push", to: "ext", kind: "async", props: { travelMs: 10 } },
+    ];
+    return from(d, "p4-w4");
+  };
+  const sim = (traffic: number) => ({
+    ...saved(
+      [
+        ["in", { kind: "burst", count: 1 }],
+        ["push", { kind: "burst", count: 1, atMs: 60_000 }],
+      ],
+      { seed: 86291, durationMs: 120_000 },
+    ),
+    multipliers: { traffic },
+  });
+
+  it("doesn't send the next one into it and call that one at a time", () => {
+    const { unsure } = playOnce(slow(60_000), sim(5));
+    expect(unsure).toMatchObject({ why: "lost", node: "ext" });
+    expect(says(slow(60_000), sim(5))).not.toMatch(/one at a time/);
+  });
+
+  it("still counts one that is lost before the work ends", () => {
+    expect(playOnce(slow(300, {}), sim(1)).unsure).toMatchObject({ why: "anyway", node: "in" });
+  });
 });
