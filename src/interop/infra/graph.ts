@@ -105,6 +105,8 @@ export interface ImportLink {
   from: string;
   to: string;
   relation: EdgeRelation;
+  /** The stencils at its ends gave the relationship; the file only says there is a connection. */
+  inferred?: true;
   /** Shown on the connection: how a dependency is reached ("managed identity"). */
   label?: string;
   /** Flows only: Message (async) or Request (sync). */

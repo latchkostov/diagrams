@@ -111,9 +111,9 @@
       },
       { "id": "e10", "from": "payments-worker", "to": "topic-payments.completed.v1", "kind": "async" },
       { "id": "e11", "from": "shipping-worker", "to": "postgres", "kind": "sync" },
-      { "id": "e12", "from": "orders-api", "to": "schema-registry", "relation": "depends" },
+      { "id": "e12", "from": "orders-api", "to": "schema-registry", "relation": "depends", "kind": "sync", "relationOrigin": "inferred" },
       { "id": "e13", "from": "orders-api", "to": "compose-secrets", "relation": "secret" },
-      { "id": "e14", "from": "payments-worker", "to": "schema-registry", "relation": "depends" },
+      { "id": "e14", "from": "payments-worker", "to": "schema-registry", "relation": "depends", "kind": "sync", "relationOrigin": "inferred" },
       { "id": "e15", "from": "shipping-worker", "to": "kafka", "relation": "depends" },
       { "id": "e16", "from": "schema-registry", "to": "kafka", "relation": "depends" },
       { "id": "e17", "from": "postgres", "to": "compose-secrets", "relation": "secret" }

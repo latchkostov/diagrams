@@ -1098,7 +1098,7 @@ export function readTerraform(files: readonly SourceFile[], options: { everythin
   // A supporting resource runs as nothing and reads nothing: what it refers to is a plain dependency, never
   // Identity, Secret or Config (which would also count it as a service reading secrets).
   const dependOn = (r: Resource, t: Resource) => {
-    if (drawn(t) && t !== r) links.dep(r.key, t.key, extras.has(r) ? "depends" : relationTo(r.key, t.key), spec);
+    if (drawn(t) && t !== r) links.dep(r.key, t.key, extras.has(r) ? "depends" : undefined, spec);
   };
   /**
    * The resources `r` refers to, each reference and each target once however often the plan repeats them, a pass-
@@ -1217,7 +1217,7 @@ export function readTerraform(files: readonly SourceFile[], options: { everythin
     const evidence = resourceEvidence(via, { note: `as ${labelFor(role)}` });
     for (const user of runsAs.get(role.key) ?? []) {
       if (!spend(1)) break;
-      links.dep(user, store.key, relationTo(user, store.key), evidence);
+      links.dep(user, store.key, undefined, evidence);
     }
   }
 
@@ -1267,7 +1267,7 @@ export function readTerraform(files: readonly SourceFile[], options: { everythin
         if (u === t) continue;
         if (MESSAGING(t) && /receiver|reader|subscriber|listen/i.test(role)) links.flow(t, u, "async", evidence, group);
         else if (MESSAGING(t) && /sender|publisher|writer|send/i.test(role)) links.flow(u, t, "async", evidence);
-        else links.dep(u, t, relationTo(u, t), evidence, undefined, signsIn(u, relationTo(u, t)));
+        else links.dep(u, t, undefined, evidence, undefined, signsIn(u, relationTo(u, t)));
       }
     used.add(a);
   }
