@@ -6,12 +6,28 @@ import type { VerificationContext } from "./replayControls";
  * Whoever looks up a component or connection of such a run reads it here. Its engine starts with `origin.diagram`
  * alone, and takes what joined at its moment (createHeadlessRun, replayLive).
  */
-export function playedDiagram({ origin: { diagram }, controls }: Pick<VerificationContext, "origin" | "controls">) {
+export function playedDiagram({
+  origin: { diagram },
+  controls,
+}: Pick<VerificationContext, "controls"> & { origin: { diagram: DiagramFile } }) {
   return controls.reduce<DiagramFile>(
     (d, { op }) =>
       op.kind === "extend" ? { ...d, nodes: [...d.nodes, ...op.nodes], edges: [...d.edges, ...op.edges] } : d,
     diagram,
   );
+}
+
+/** `diagram` as such a run starts: without what joins it on the way. */
+export function withoutJoined(diagram: DiagramFile, controls: VerificationContext["controls"]): DiagramFile {
+  const joins = controls.flatMap(({ op }) => (op.kind === "extend" ? [op] : []));
+  if (!joins.length) return diagram;
+  const nodes = new Set(joins.flatMap((op) => op.nodes.map((n) => n.id)));
+  const edges = new Set(joins.flatMap((op) => op.edges.map((e) => e.id)));
+  return {
+    ...diagram,
+    nodes: diagram.nodes.filter((n) => !nodes.has(n.id)),
+    edges: diagram.edges.filter((e) => !edges.has(e.id)),
+  };
 }
 
 /**

@@ -82,6 +82,25 @@ describe("a run that a consumer joined, played again", () => {
     expect(playedDiagram(context)).toEqual({ ...start, nodes: all.nodes, edges: all.edges });
   });
 
+  it("plays a changed diagram when one is being tried, not the one it started with", () => {
+    const context = live({ 3000: join }, 4000).verificationContext();
+    const answered = (d: DiagramFile) => {
+      const run = createHeadlessRun(d, context.origin.simulation, { remaining: 1e7 }, context);
+      advanceHeadless(run, 12_000);
+      const { price, worker } = run.engine.snapshot().nodes;
+      expect(worker.processed).toBeGreaterThan(0);
+      return price.processed;
+    };
+    const played = playedDiagram(context);
+    const busy = (d: DiagramFile) => ({
+      ...d,
+      nodes: d.nodes.map((n) => (n.id === "src" ? { ...n, props: { ...n.props, ratePerSec: 40 } } : n)),
+    });
+    expect(answered(busy(played))).toBeGreaterThan(answered(played) * 1.5);
+    // With what joined in it or not.
+    expect(answered(busy(start))).toBe(answered(busy(played)));
+  });
+
   it("names it in the report of a deployment it calls, and compares one of its own", async () => {
     const c = live({ 3000: join, 6000: (c) => c.setFault(slow) }, 20_000);
     const rollout = c.realSnapshot().nodes.price.rollout!;
