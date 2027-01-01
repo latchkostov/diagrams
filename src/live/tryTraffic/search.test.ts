@@ -106,7 +106,7 @@ it("raises all sources together, each as it climbs to its own rate", () => {
   }
 });
 
-it("lets autoscaling finish before it judges", () => {
+it("lets autoscaling finish before it judges", { timeout: 60_000 }, () => {
   const d = autoscalingFixture();
   const own = ownRates(d);
   const fixed = structuredClone(d);

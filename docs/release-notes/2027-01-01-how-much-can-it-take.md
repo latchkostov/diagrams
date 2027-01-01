@@ -8,11 +8,13 @@ gave way first, and that what waited there kept growing.
   1% of its work and nothing keeps piling up.
 - **Only what was played:** the answer names settings of the Traffic slider that were run, never a limit between two of them.
   Both sides of the answer are played twice, with other luck. If the two disagree, you get the range.
-- **Or it says that it couldn't tell, and why:** the traffic is too big to play here, a small source hardly shows beside a
-  big one, an expectation is about something that's gone, work only began to pile up as the run ended, or the simulation
-  itself took the component down.
+- **Or it says that it couldn't tell, and why:** the traffic is too big to play here, a small source or a small rate limit
+  hardly shows beside a lot of traffic, an expectation had nothing to measure or is too close to its limit, or more waited at the end without plainly
+  piling up. If something did go wrong in such a run, it says what.
+- **A simulation that takes something down itself** needs an expectation that says what should still work. Without one, what
+  goes wrong may not be the traffic's doing, so it isn't tried.
 - **Play 2.5×** opens the very run whose numbers you read. Nothing is added to the diagram.
-- **What it doesn't tell you** is said too: how long a run lasted, which expectations were left out because they are about an
+- **What it doesn't tell you** is said too: how long the runs lasted, which expectations were left out because they are about an
   exact amount, and where very short work makes the simulation slower than the real thing.
 
 It runs in the background, for a minute at most. **Stop trying** or Esc ends it and keeps what it found. After a change to the

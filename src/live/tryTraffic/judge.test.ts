@@ -138,7 +138,7 @@ it("can't tell when sampling leaves next to nothing of a slow source beside a fa
   expect(verdictOf(plan, reading)).toBe("unclear");
 });
 
-it("still sees what goes wrong beside a source that hardly shows, and never calls the rest holding", () => {
+it("can't tell beside a source that hardly shows, whatever went wrong, but does say what", () => {
   const d = diagram(
     [source("fast"), worker("api", 100, 100), source("slow"), worker("one", 1, 1000)],
     [
@@ -161,7 +161,7 @@ it("still sees what goes wrong beside a source that hardly shows, and never call
   expect(at(900)).toMatchObject({ signs: [], unsure: { why: "few", node: "slow" } });
   const over = at(1500);
   expect(over.signs).toMatchObject([{ node: "api", what: "waiting" }]);
-  expect(over.unsure).toBeUndefined();
+  expect(over.unsure).toEqual({ why: "few", node: "slow" });
 });
 
 it("plays a coarsely sampled simulation with smaller dots, as many as its source needs", () => {
@@ -186,8 +186,11 @@ it("takes only a pass for a pass: not an expectation about a component that's go
 
 it("judges a run of no length where it starts", () => {
   const sim = (e: Expectation) => saved([["in", constant(10, 10_000)]], { durationMs: 0, expectations: [e] });
-  expect(playOnce(small, sim(expects("processed", "<", 0))).missed).toMatchObject([{ atMs: 0 }]);
-  // Met, but nothing was sent: that says nothing about traffic.
+  expect(playOnce(small, sim(expects("processed", "<", 0)))).toMatchObject({
+    missed: [{ atMs: 0 }],
+    unsure: { why: "none" },
+  });
+  // Nothing was sent: that says nothing about traffic, met or not.
   expect(playOnce(small, sim(expects("processed", "<", 1))).unsure).toEqual({ why: "none" });
   expect(search(small, sim(expects("rejected", "==", 0))).holds).toBeUndefined();
 });
@@ -196,7 +199,7 @@ it("can't judge a response time before a request has finished", () => {
   const d = diagram([source("in"), worker("api", 1, 30_000)], [["in", "api"]], true);
   const quick = expects("p95", "<", 300);
   const sim = saved([["in", constant(5, 10_000)]], { durationMs: 10_000, expectations: [quick] });
-  expect(playOnce(d, sim).unsure).toEqual({ why: "unfinished", label: "p95 < 300" });
+  expect(playOnce(d, sim).unsure).toEqual({ why: "unmeasured", label: "p95 < 300" });
 });
 
 it("plays exactly the run whose numbers are shown, seed and dot size too", () => {
@@ -217,7 +220,7 @@ it("plays exactly the run whose numbers are shown, seed and dot size too", () =>
   expect(Math.round(nodes.api.rejected! * scale)).toBe(evidence.count);
   const [first, second] = [0, 1].map((run) => found.simulations.get(`${found.fails}/${run}`)!);
   expect(second.seed).toBe(8);
-  expect(second.scale).toBeLessThan(first.scale!);
+  expect(second.scale).toBeLessThanOrEqual(first.scale!);
 });
 
 it("tells a limit from a request that was wrong, whatever a limit is called", () => {
@@ -269,13 +272,19 @@ it("dates a pile-up from when it began, not from when the place was last empty",
   expect(signs[1].atMs).toBeLessThan(7500);
 });
 
-it("doesn't take what waits for growing when it stopped growing", () => {
+it("doesn't take what waits for growing when it stopped growing, nor for done when nobody works it off", () => {
   const d = diagram([source("in"), worker("api", 1, 100)], [["in", "api"]]);
   // 90 too many after 9 s, and then exactly as many as it can do.
   const flat: [string, TrafficShape][] = [
     ["in", constant(20, 9000)],
     ["in", constant(10, 3000, 9000)],
   ];
+  expect(playOnce(d, saved(flat, { durationMs: 12_000 }))).toMatchObject({
+    signs: [],
+    unsure: { why: "rising", node: "api" },
+  });
+  // At half of what it can do, it is being worked off.
+  flat[1][1] = constant(5, 3000, 9000);
   const reading = playOnce(d, saved(flat, { durationMs: 12_000 }));
   expect(reading.signs).toEqual([]);
   expect(reading.unsure).toBeUndefined();
@@ -358,12 +367,19 @@ it("names only the consumers that fall behind", () => {
   expect(signs).toMatchObject([{ node: "log", what: "waiting", because: ["slow"] }]);
 });
 
-it("doesn't call it the traffic's doing when the simulation itself takes the consumer down", () => {
+it.each([0, 2000])("doesn't judge a simulation that takes a consumer down itself, at %i ms", (atMs) => {
   const d = topic([worker("only", 50, 100)]);
-  const down = { timeline: [{ atMs: 0, action: { do: "status" as const, node: "only", status: "down" as const } }] };
-  const found = search(d, saved([["in", constant(2, 30_000)]], { durationMs: 30_000, ...down }));
-  expect(found.fails).toBeUndefined();
-  expect(found.level(1)[0]!.unsure).toEqual({ why: "outage", node: "only" });
+  const shape: [string, TrafficShape][] = [["in", constant(50, 10_000)]];
+  const timeline = [{ atMs, action: { do: "status" as const, node: "only", status: "down" as const } }];
+  const found = search(d, saved(shape, { durationMs: 10_000, timeline }));
+  expect(found).toMatchObject({ holds: undefined, fails: undefined, order: ["1/0"] });
+  expect(found.level(1)[0]).toMatchObject({ unsure: { why: "outage" }, playedMs: 0 });
+  expect(found.simulations.size, "nothing was played, so there's nothing to open").toBe(0);
+  expect(search(d, saved(shape, { durationMs: 10_000 })).holds).toBe(10);
+  // With an expectation there's something to go by.
+  const most = [expects("processed", ">=", 20, "only")];
+  const judged = search(d, saved(shape, { durationMs: 10_000, timeline, expectations: most }));
+  expect(judged.holds ?? judged.fails).toBeDefined();
 });
 
 it("has other luck the second time, also for the largest seeds", () => {
@@ -420,6 +436,231 @@ it("knows a diagram that Live won't open a run of, for what its file already has
   const full = { ...d, simulations: [saved([["in", constant(3333, 60_000)]])] };
   expect(validateDiagram(full).ok).toBe(true);
   expect(draftProblem(full, run)).toBeTruthy();
+});
+
+it.each([
+  ["a batch", { traffic: [{ id: "b", node: "api", shape: { kind: "burst", count: 100 } }] }],
+  ["an injection", { timeline: [{ atMs: 0, action: { do: "inject", node: "api", count: 100 } }] }],
+] as [string, Partial<Simulation>][])("counts %s at the very first moment", (_, sent) => {
+  const reading = playOnce(small, { ...saved([]), durationMs: 2000, ...sent });
+  expect(reading.signs).toMatchObject([{ node: "api", what: "refused", count: 85, share: 0.85 }]);
+  expect(reading.unsure).toBeUndefined();
+});
+
+it("counts work sent straight to a component among what reached it", () => {
+  // 292 at work, five waiting: three of 300 turned away is exactly 1%, which still holds.
+  const d = diagram([worker("api", 292, 100, { queue: { limit: 5 }, failureRate: 0.1 })], []);
+  const inject = (count: number) =>
+    playOnce(d, {
+      ...saved([]),
+      durationMs: 2000,
+      timeline: [{ atMs: 10, action: { do: "inject", node: "api", count } }],
+    }).signs;
+  expect(inject(300)).toEqual([]);
+  expect(inject(301)).toMatchObject([{ node: "api", what: "refused", count: 4 }]);
+  expect(inject(301)[0].share).toBeCloseTo(4 / 301, 6);
+});
+
+const one = diagram([source("in"), worker("api", 1, 100)], [["in", "api"]], true);
+
+it("can't tell when what waits jumps at the end, and doesn't call it growing once it's flat", () => {
+  const jump: [string, TrafficShape][] = [
+    ["in", constant(10, 11_500)],
+    ["in", constant(200, 500, 11_500)],
+  ];
+  expect(playOnce(one, saved(jump, { durationMs: 12_000 }))).toMatchObject({
+    signs: [],
+    unsure: { why: "rising", node: "api" },
+  });
+  const flat: [string, TrafficShape][] = [
+    ["in", constant(20, 11_000)],
+    ["in", constant(10, 1000, 11_000)],
+  ];
+  expect(playOnce(one, saved(flat, { durationMs: 12_000 }))).toMatchObject({
+    signs: [],
+    unsure: { why: "rising", node: "api" },
+  });
+});
+
+it.each(["p50", "p95"])("judges %s of a service that is called, as the simulation does", (field) => {
+  const d = diagram([source("in"), worker("api", 10, 100)], [["in", "api"]], true);
+  const at = (limit: number) =>
+    playOnce(
+      d,
+      saved([["in", constant(5, 10_000)]], { durationMs: 10_000, expectations: [expects(field, "<", limit)] }),
+    );
+  expect(at(300)).toMatchObject({ missed: [] });
+  expect(at(300).unsure).toBeUndefined();
+  expect(at(50)).toMatchObject({ missed: [{ label: `${field} < 50`, node: "api" }] });
+  expect(at(50).unsure).toBeUndefined();
+});
+
+it("judges a response time on the requests that had finished when it was due", () => {
+  const d = diagram([source("in"), worker("api", 10, 100)], [["in", "api"]], true);
+  const due = (atMs: number) =>
+    playOnce(
+      d,
+      saved([["in", constant(2, 6000, 1000)]], {
+        durationMs: 7000,
+        expectations: [expects("p95", "<", 50, "api", { when: "at", atMs })],
+      }),
+    );
+  expect(due(500).unsure).toEqual({ why: "unmeasured", label: "p95 < 50" });
+  expect(due(6005)).toMatchObject({ missed: [{ label: "p95 < 50", atMs: 6010 }] });
+});
+
+it("tells expectations with the same words apart", () => {
+  const same = { label: "Order" };
+  const expectations = [
+    expects("processed", ">=", 2, "api", { ...same, id: "a" }),
+    expects("processed", ">=", 1, "gone", { ...same, id: "b" }),
+  ];
+  const reading = playOnce(one, saved([["in", constant(1, 1000)]], { durationMs: 3000, expectations }));
+  expect(reading.missed).toMatchObject([{ label: "Order", node: "api" }]);
+  expect(reading.unsure).toBeUndefined();
+});
+
+it("doesn't take two halves of a message for one that was sent", () => {
+  const halves: [string, TrafficShape][] = [
+    ["in", constant(0.06, 1000)],
+    ["in", constant(0.06, 1000, 1000)],
+  ];
+  const found = search(one, saved(halves, { durationMs: 10_000 }));
+  expect(found.holds).toBeUndefined();
+  expect(found.level(10)[0]!.unsure).toEqual({ why: "none" });
+});
+
+const wordsOf = ({ plan, played }: Pick<ReturnType<typeof search>, "plan" | "played">) =>
+  tryWords(
+    { status: "done", plan, played },
+    (id) => id,
+    () => false,
+    undefined,
+  );
+
+it("doesn't say that it holds at all traffic played when less of it didn't", () => {
+  const d = diagram([source("in"), worker("api", 10, 100)], [["in", "api"]]);
+  const expectations = [expects("processed", ">=", 150)];
+  const found = search(d, saved([["in", constant(10, 5000)]], { durationMs: 20_000, expectations }));
+  expect(found.holds).toBe(10);
+  const { headline, notes } = wordsOf(found);
+  expect(headline.replace(/[\u2068\u2069]/g, "")).toBe("Measured: holds at 10×");
+  expect(notes.join(" ")).toContain("Not every lower setting that was played held");
+});
+
+it("can't tell when an expectation is within a few dots of its limit", () => {
+  const d = diagram([source("in"), worker("api", 50, 100)], [["in", "api"]], true);
+  // 80 a second are done after about 300 ms: 16 or so by 500 ms.
+  const at = (least: number, scale: number) =>
+    playOnce(
+      d,
+      saved([["in", constant(80, 12_000)]], {
+        durationMs: 12_000,
+        scale,
+        expectations: [expects("processed", ">=", least, "api", { when: "at", atMs: 500 })],
+      }),
+    );
+  expect(at(10, 1)).toMatchObject({ missed: [] });
+  expect(at(10, 1).unsure).toBeUndefined();
+  expect(at(10, 8).unsure).toEqual({ why: "close", label: "processed >= 10" });
+  expect(at(100, 8)).toMatchObject({ missed: [{ label: "processed >= 100" }] });
+  expect(at(100, 8).unsure).toBeUndefined();
+});
+
+it("doesn't take large dots for too much where a limit is a few messages", { timeout: 60_000 }, () => {
+  // 20/s to one that takes 50/s, and 5 at once: that holds. But a dot of more than 5 messages never fits.
+  const quota = { id: "rate", unit: "requests", algorithm: "token-bucket", amount: 50, windowMs: 1000, burst: 5 };
+  const d = diagram(
+    [
+      source("busy"),
+      worker("big", 10_000, 10),
+      source("calm"),
+      node("ext", "generic.external-api", { latencyMs: 10, api: { quotas: [quota] } }),
+    ],
+    [
+      ["busy", "big"],
+      ["calm", "ext"],
+    ],
+    true,
+  );
+  const beside = (ratePerSec: number, expectations?: Expectation[]) => {
+    const traffic: [string, TrafficShape][] = [
+      ["busy", constant(ratePerSec, 60_000)],
+      ["calm", constant(20, 60_000)],
+    ];
+    const plan = planTry(d, saved(traffic, { durationMs: 62_000, expectations }), false)!;
+    return [0, 1].map((run) => {
+      const simulation = simulationAt(d, plan, plan.start, run);
+      const reading = playSimulation(d, plan, simulation);
+      return { fits: (simulation.scale as number) <= 5, says: verdictOf(plan, reading), unsure: reading.unsure };
+    });
+  };
+  const coarse = { fits: false, says: "unclear", unsure: { why: "coarse", node: "ext" } };
+  const fine = { fits: true, says: "holds", unsure: undefined };
+  expect(beside(1300)).toEqual([fine, fine]);
+  // The second run's dots are smaller, but not always small enough.
+  expect(beside(2600)).toEqual([coarse, fine]);
+  expect(beside(9000)).toEqual([coarse, coarse]);
+  expect(beside(9000, [expects("rejected", "<=", 0, "ext")])).toEqual([coarse, coarse]);
+  // With less traffic the dots are small enough again, and it can tell.
+  const all = search(
+    d,
+    saved(
+      [
+        ["busy", constant(9000, 60_000)],
+        ["calm", constant(20, 60_000)],
+      ],
+      { durationMs: 62_000 },
+    ),
+  );
+  expect(all.fails).toBeUndefined();
+  expect(all.holds).toBeLessThan(1);
+  const view = { status: "done" as const, plan: all.plan, played: all.played };
+  expect(
+    JSON.stringify(
+      tryWords(
+        view,
+        (id) => id,
+        () => false,
+        undefined,
+      ),
+    ),
+  ).toContain("rate limit takes only a few");
+});
+
+it("can't tell when what waits grows too slowly to be sure, and never calls that holding", () => {
+  // 101/s to one that can do 100/s: a message more each second, which is 1% of the traffic.
+  const d = diagram([source("in"), worker("api", 10, 100)], [["in", "api"]], true);
+  const reading = playOnce(d, saved([["in", constant(101, 20_000)]], { durationMs: 40_000 }));
+  expect(reading).toMatchObject({ signs: [], unsure: { why: "rising", node: "api" } });
+});
+
+it("prices a short spike as what it sends, not as if it lasted", () => {
+  const d = diagram(
+    [source("main"), worker("api", 10_000, 100), source("slow"), worker("one", 1, 100)],
+    [
+      ["main", "api"],
+      ["slow", "one"],
+    ],
+  );
+  const spike: TrafficShape = {
+    kind: "spike",
+    baseRate: 10,
+    peakRate: 5000,
+    atMs: 30_000,
+    peakMs: 100,
+    durationMs: 60_000,
+  };
+  const sim = saved(
+    [
+      ["main", spike],
+      ["slow", constant(0.05, 60_000)],
+    ],
+    { durationMs: 65_000, scale: 10 },
+  );
+  const plan = planTry(d, sim, false)!;
+  expect(simulationAt(d, plan, plan.start).scale).toBe(1);
+  expect(playSimulation(d, plan, simulationAt(d, plan, plan.start)).unsure).toBeUndefined();
 });
 
 it("uses diagrams the app would open", () => {

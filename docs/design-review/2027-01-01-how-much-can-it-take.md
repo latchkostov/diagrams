@@ -13,6 +13,8 @@ pipeline examples. The Lab has every state (How much can it take?).
   was measured**.
 - **"Couldn't tell" is an answer, with its reason.** One sentence says why, and names the source, component or expectation
   it's about. Where a level held and a higher one didn't, it goes with the details; otherwise it's part of the answer.
+- **It doesn't hide what it saw.** Where a run can't decide but something did go wrong in it, the answer gives the reason first
+  and then what went wrong. "Holds at all traffic played" is only said when every setting that was played held.
 - **Nothing unfinished reads as finished.** After Stop, or when time ran out, the headline starts with "So far", not with
   "Measured".
 - **Calculated and measured can differ.** Only then does one sentence name the calculated setting and say why.

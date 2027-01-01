@@ -8897,6 +8897,8 @@ const en = {
   "tryTraffic.stale": "This result is from before your last change.",
   "tryTraffic.holdsNot": "Measured: holds at {holds}, not at {fails}",
   "tryTraffic.holdsAll": "Measured: holds at all traffic played, up to {holds}",
+  // Some of the lower settings didn't, or can't be told.
+  "tryTraffic.holds": "Measured: holds at {holds}",
   "tryTraffic.holdsSoFar": "Measured: holds at {holds}. Above that isn't certain.",
   "tryTraffic.fails": "Measured: doesn't hold at {fails}",
   "tryTraffic.failsAll": "Measured: doesn't hold at any traffic played, from {lowest} to {highest}",
@@ -8907,22 +8909,29 @@ const en = {
   "tryTraffic.soFar.fails": "So far: didn't hold at {fails}",
   // Why a traffic level says nothing. {name} is a component, {label} one of the diagram's own expectations.
   "tryTraffic.unsure.tooBig": "{traffic} is too big to play here.",
-  "tryTraffic.unsure.few":
-    "At {traffic}, nothing went wrong in what was played. But {name} sends so little that too few of its messages were in it.",
+  "tryTraffic.unsure.few": "At {traffic}, too few messages from {name} were played to be sure.",
+  "tryTraffic.unsure.coarse":
+    "At {traffic}, {name}'s rate limit takes only a few messages at once, and each dot stands for several: too coarse to tell.",
   "tryTraffic.unsure.none": "At {traffic}, not one message was sent.",
   "tryTraffic.unsure.pending": "“{label}” can't be judged: what it's about isn't in the diagram.",
-  "tryTraffic.unsure.unfinished": "At {traffic}, “{label}” couldn't be judged: no request had finished.",
-  "tryTraffic.unsure.rising": "At {traffic}, what waited at {name} only began to grow near the end of the run.",
+  "tryTraffic.unsure.unmeasured":
+    "At {traffic}, “{label}” couldn't be judged: there was nothing to measure yet when it was due.",
+  "tryTraffic.unsure.close":
+    "At {traffic}, “{label}” is too close to its limit to tell: with this much traffic, each dot stands for several messages.",
+  "tryTraffic.unsure.rising":
+    "At {traffic}, more waited at {name} at the end than before, but it hadn't kept growing. A longer run might tell.",
   "tryTraffic.unsure.outage":
-    "At {traffic}, the trouble came after the simulation itself changed {name} or took it down: the traffic may not be why.",
+    "This simulation takes something down or changes it, so what goes wrong may not be the traffic's doing. Add an expectation that says what should still work, and it can be tried.",
   "tryTraffic.unsure.scaling":
     "At {traffic}, something gave way while replicas were still being added: a longer run might hold.",
+  // After one of the reasons above. What went wrong follows.
+  "tryTraffic.seen": "Something did go wrong in what was played:",
   // One of the diagram's own expectations, in its author's words.
   "tryTraffic.missed": "Expectation not met: {label}",
   // {name} is a component. Another sentence follows that says how it gave way.
   "tryTraffic.first": "First to give way: {name}, {seconds} s into the run.",
   "tryTraffic.firstAtOnce": "First to give way: {name}, from the start of the run.",
-  "tryTraffic.waiting": "What waited there kept growing, to {count, number} by the end.",
+  "tryTraffic.waiting": "What waited there kept growing, to {count, number} by the time the traffic ended.",
   "tryTraffic.refused": "It turned away {percent} of what reached it.",
   "tryTraffic.lost": "It gave up on {percent} of its work, because answers came too late.",
   "tryTraffic.lostFor":
@@ -8938,6 +8947,7 @@ const en = {
   // The expectations are met at {traffic}, but {name} gave way. {how} is a sentence, like "It turned away 5% of what reached it."
   "tryTraffic.allTheSame": "At {traffic} the expectations are met, but {name} gave way all the same. {how}",
   "tryTraffic.between": "Nothing between {holds} and {fails} was played.",
+  "tryTraffic.lower": "Not every lower setting that was played held: How it was measured lists them.",
   "tryTraffic.mixed": "At {levels}, one run held and one didn't.",
   "tryTraffic.early.time": "Time ran out before this was certain.",
   "tryTraffic.early.stop": "You stopped it before this was certain.",
@@ -8947,6 +8957,7 @@ const en = {
   "tryTraffic.brief":
     "Work at {name} is shorter than 50 ms, and the simulation rounds it up to steps of 10 ms: really it may hold more.",
   "tryTraffic.lasted": "Each run lasted {seconds} s; something that piles up slowly can need longer.",
+  "tryTraffic.lastedRange": "The runs lasted from {from} to {to} s; something that piles up slowly can need longer.",
   "tryTraffic.calculated":
     "The calculation puts the first overload at {traffic}: it compares peak rates with capacity, and leaves out queues, timeouts and retries.",
   "tryTraffic.calculatedNone":
@@ -8985,7 +8996,7 @@ const en = {
     "{count, plural, one {It holds if the saved expectation is met.} other {It holds if the # saved expectations are met.}}",
   // {labels} are expectations like “Exactly 300 orders arrive”.
   "tryTraffic.about.exact": "Left out, because they are about an exact amount of traffic: {labels}.",
-  "tryTraffic.about.luck": "The settings on both sides of the answer were played again with other luck.",
+  "tryTraffic.about.luck": "Each setting that the answer rests on was played again with other luck.",
   "tryTraffic.about.between": "Traffic between these settings, or beyond them, can do differently.",
   "tryTraffic.about.dots":
     "{count, plural, one {A dot stood for up to # message.} other {A dot stood for up to # messages.}}",

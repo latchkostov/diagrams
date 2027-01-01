@@ -117,12 +117,14 @@ it("looks below and above what can't be told", () => {
   expect(found).toMatchObject({ holds: 2, fails: 4, unsure: 2.5 });
 });
 
-it("goes on up where nothing went wrong but a source hardly showed, and never calls that holding", () => {
+it("looks for a slow source with more traffic, and for one lost in big dots with less", () => {
   const few = unsure({ why: "few", node: "slow" });
-  expect(play(plan(), (x) => (x <= 2 ? few : bad))).toMatchObject({ holds: undefined, unsure: 2, fails: 2.5 });
-  // What held below that is confirmed all the same.
-  expect(play(plan(), (x) => (x <= 1 ? true : x <= 4 ? few : bad))).toMatchObject({ holds: 1, unsure: 4, fails: 5 });
+  expect(play(plan(), (x) => (x <= 2 ? few : x <= 5))).toMatchObject({ holds: 5, fails: 6 });
   expect(play(plan(), () => few)).toMatchObject({ order: "1 2 4 8 10", holds: undefined, unsure: 10 });
+  const coarse: Reading = { ...few, scale: 20 };
+  const found = play(plan(), (x) => (x <= 0.25 ? true : coarse));
+  expect(found).toMatchObject({ holds: 0.25, fails: undefined, unsure: 0.3 });
+  expect(found.order).toMatch(/^1 0\.5 0\.25 /);
 });
 
 it("goes up for an expectation that needs more traffic, and down only when nothing above meets it", () => {

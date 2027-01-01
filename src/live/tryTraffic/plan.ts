@@ -28,18 +28,22 @@ export const LOST_SHARE = 0.01;
 export type Unsure =
   /** More messages than a run may make. */
   | { why: "tooBig" }
-  /** Nothing went wrong, but sampling leaves too few of what this one sends. */
+  /** Too few of what this one sends were played. */
   | { why: "few"; node: string }
+  /** Its rate limit takes only a few messages at once, and a dot stands for about as many: how it's played decides. */
+  | { why: "coarse"; node: string }
   /** So little traffic that not one message was sent. */
   | { why: "none" }
   /** An expectation the run never decided: what it's about isn't there. */
   | { why: "pending"; label: string }
-  /** One about response times, with no request finished. */
-  | { why: "unfinished"; label: string }
-  /** What waits there only began to grow near the end. */
+  /** One about a time or a share, with nothing to take it from when it was due. */
+  | { why: "unmeasured"; label: string }
+  /** One so close to its limit that the size of the dots decides it. */
+  | { why: "close"; label: string }
+  /** More waited there at the end than before, but it hadn't grown all the time. */
   | { why: "rising"; node: string }
-  /** The trouble came after the simulation itself took this one down, or changed it. */
-  | { why: "outage"; node: string }
+  /** The simulation itself takes things down or changes them, and has no expectations: not played. */
+  | { why: "outage" }
   /** Something gave way while replicas were still being added. */
   | { why: "scaling" };
 
@@ -146,9 +150,10 @@ export const verdictOf = (plan: Pick<TryPlan, "judged">, r: Reading): Verdict =>
 /** Whether it met too little traffic for an expectation. */
 const needsMore = (plan: TryPlan, r: Reading) =>
   !r.unsure && plan.judged.length > 0 && r.missed.length > 0 && r.missed.every((m) => m.more);
+/** Whether a source sent too little to be judged. With smaller dots than these it can't show more: it takes more traffic. */
+const tooLittle = ({ unsure, scale }: Reading) => unsure?.why === "none" || (unsure?.why === "few" && scale === 1);
 /** Whether nothing at all says that it was too much. */
-const notTooMuch = (plan: TryPlan, r: Reading) =>
-  r.unsure?.why === "none" || r.unsure?.why === "few" || needsMore(plan, r);
+const notTooMuch = (plan: TryPlan, r: Reading) => tooLittle(r) || needsMore(plan, r);
 
 /** How many levels below, or above, are played for a pair of runs that agree, after the first two disagreed. */
 const MORE = 3;
@@ -217,8 +222,8 @@ export function nextRun(plan: TryPlan, played: Played): Next | undefined {
   const { levels, start } = plan;
   const today = played.get(start)?.[0];
   if (!today) return { level: start, run: 0 };
-  // What an expectation is about isn't there at any traffic.
-  if (today.unsure?.why === "pending") return undefined;
+  // The same at any traffic.
+  if (today.unsure?.why === "pending" || today.unsure?.why === "outage") return undefined;
   let ends = bracket(plan, played, true);
   let next = towards(plan, ends);
   const under = played.get(ends.low)?.[0];
@@ -234,14 +239,12 @@ export function nextRun(plan: TryPlan, played: Played): Next | undefined {
       const now = verdictAt(plan, level);
       // One run against is enough to look further.
       if (now !== undefined && now !== want) {
-        const why = level!.find((r) => r?.unsure)?.unsure?.why;
-        // What is too big to play still is with more.
-        if (step > 0 && why === "tooBig") return undefined;
-        // A source that hardly shows mostly doesn't with less either: only what did hold is worth another run.
-        if (why === "few") {
-          if (step > 0) return undefined;
-          i = 1 + lastOf(levels, (_, below) => below < i && verdictAt(plan, played.get(below)) === 1);
-        }
+        const doubtful = level!.find((r) => r?.unsure);
+        // What is too big to play, or only with dots too big for a small source or limit, still is with more; and what
+        // sends too little still does with less.
+        const why = doubtful?.unsure?.why;
+        if (step > 0 ? why === "tooBig" || why === "few" || why === "coarse" : doubtful && tooLittle(doubtful))
+          return undefined;
         continue;
       }
       if (run === undefined) return undefined;

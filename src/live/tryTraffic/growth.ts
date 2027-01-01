@@ -6,57 +6,48 @@ export interface Waiting {
   waiting: number;
   handled: number;
 }
-export interface Growth {
-  /** It grew all through the time that is judged. If not, it only began to, and never came down again. */
-  whole: boolean;
-  /** When it began to grow, simulated ms. */
-  atMs: number;
-  /** What waited at the end. */
-  waiting: number;
-}
+/** grows: all through the time that is judged. rises: it did grow, and isn't being worked off: it may go on. */
+export type Trend = { how: "grows"; atMs: number; waiting: number } | { how: "rises" } | undefined;
 
 /** The time that is judged, in so many parts: it has to grow in each. */
 const PARTS = 4;
-/** In a part it has to grow by more than this share of what was handled meanwhile, and by more than a few in all. */
+/** In a part it has to grow by more than one, and this share of what was handled meanwhile; by more than a few in all. */
 const GROWS = 0.02;
 const FEW = 3;
 /** How often to read it, so each part has readings enough. Simulated ms, in the engine's own steps of 10. */
 export const steps = (fromMs: number, endMs: number) =>
-  Math.max(10, Math.floor((endMs - fromMs) / PARTS / 8 / 10) * 10);
+  Math.max(10, Math.floor((endMs - fromMs) / PARTS / 16 / 10) * 10);
 
 /**
- * Goes back from the end, part by part. What counts is the least that waited from a part's start to the end: a peak that
- * is worked off, and a level that only goes up and down, leave that as it was. `all` can go on after `endMs`, when
- * nothing more is sent. Undefined: it isn't growing at the end.
+ * Compares the least that waited in each part with the part before, so what only goes up and down doesn't count. `all`
+ * goes on after `endMs`, when nothing more is sent, to the end of the run. Undefined: no more waits than when it began, or
+ * it's being worked off.
  */
-export function growthOf(all: readonly Waiting[], fromMs: number, endMs: number): Growth | undefined {
-  const readings = all.filter((r) => r.at <= endMs);
+export function trendOf(all: readonly Waiting[], fromMs: number, endMs: number): Trend {
   const part = (endMs - fromMs) / PARTS;
-  const end = readings.at(-1);
-  if (!(part > 0) || !end) return undefined;
-  /** The least that waited after a moment, and what had been handled by then. */
-  const after = (ms: number) => ({
-    least: readings.reduce((least, r) => (r.at > ms || r === end ? Math.min(least, r.waiting) : least), Infinity),
-    handled: readings.reduce((handled, r) => (r.at <= ms ? r.handled : handled), 0),
-  });
-  // Half a part for the last step: it still has to grow at the very end.
-  let later = after(endMs - part / 2);
-  const now = later.least;
-  let steps = 0;
-  for (let back = 1; ; back++) {
-    const earlier = after(endMs - back * part);
-    if (!(later.least - earlier.least > GROWS * (later.handled - earlier.handled))) break;
-    steps++;
+  const within = (fromMs: number, toMs: number) => all.filter((r) => r.at > fromMs && r.at <= toMs);
+  const most = (toMs: number) => Math.max(0, ...within(-1, toMs).map((r) => r.waiting));
+  /** The least that waited in a part, counted back from the end, and what had been handled when it began. */
+  const at = (back: number) => {
+    const those = within(endMs - (back + 1) * part, endMs - back * part);
+    return { least: Math.min(...those.map((r) => r.waiting)), handled: those[0]?.handled ?? 0 };
+  };
+  let grown = 0;
+  for (let later = at(0); part > 0 && endMs - (grown + 1) * part > 0; grown++) {
+    const earlier = at(grown + 1);
+    if (!(later.least - earlier.least > 1 + GROWS * (later.handled - earlier.handled))) break;
     later = earlier;
-    if (endMs - back * part <= 0) break;
   }
-  if (!steps || now - later.least <= FEW) return undefined;
-  const began = readings.reduce((at, r, i) => (r.waiting <= later.least ? i : at), 0);
-  const whole = steps >= PARTS;
-  // It was as high before and came down again, or did so in what was played after: that is a peak, worked off.
-  const peak =
-    readings.slice(0, began).some((r) => r.waiting >= end.waiting) ||
-    all.some((r) => r.at > endMs && r.waiting <= later.least + FEW);
-  if (!whole && peak) return undefined;
-  return { whole, atMs: readings[began].at, waiting: end.waiting };
+  const end = within(-1, endMs).at(-1)!;
+  const { least } = at(grown);
+  const began = all.reduce((at, r) => (r.at <= endMs && r.waiting <= least ? r.at : at), 0);
+  // It has to go on to the very end: to more than there ever was.
+  if (grown >= PARTS - 1 && end.waiting - least > FEW && most(endMs) > most(endMs - part / 4))
+    return { how: "grows", atMs: began, waiting: end.waiting };
+  const before = part > 0 ? most(endMs - part) : 0;
+  // Less than that, but since before the last part, and not going down: it may be slow. Only the last part is a peak,
+  // and what comes after shows whether that is worked off.
+  const [last, previous, first] = [0, 1, PARTS - 1].map((back) => at(back).least);
+  const rising = last - first > 1 && previous > first && last >= previous - 1;
+  return !rising && all.at(-1)!.waiting <= before + FEW ? undefined : { how: "rises" };
 }

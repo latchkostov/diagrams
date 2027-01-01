@@ -66,16 +66,20 @@ function doubt(unsure: Unsure, traffic: string, name: NameOf): string {
       return t("tryTraffic.unsure.tooBig", { traffic });
     case "few":
       return t("tryTraffic.unsure.few", { traffic, name: isolate(name(unsure.node)) });
+    case "coarse":
+      return t("tryTraffic.unsure.coarse", { traffic, name: isolate(name(unsure.node)) });
     case "none":
       return t("tryTraffic.unsure.none", { traffic });
     case "pending":
       return t("tryTraffic.unsure.pending", { label: isolate(unsure.label) });
-    case "unfinished":
-      return t("tryTraffic.unsure.unfinished", { traffic, label: isolate(unsure.label) });
+    case "unmeasured":
+      return t("tryTraffic.unsure.unmeasured", { traffic, label: isolate(unsure.label) });
+    case "close":
+      return t("tryTraffic.unsure.close", { traffic, label: isolate(unsure.label) });
     case "rising":
       return t("tryTraffic.unsure.rising", { traffic, name: isolate(name(unsure.node)) });
     case "outage":
-      return t("tryTraffic.unsure.outage", { traffic, name: isolate(name(unsure.node)) });
+      return t("tryTraffic.unsure.outage");
     case "scaling":
       return t("tryTraffic.unsure.scaling", { traffic });
   }
@@ -115,6 +119,8 @@ export function tryWords(
   const traffic = (i: number) => levelOf(view, i);
   const levels = [...played.keys()].sort((a, b) => a - b);
   const at = { holds: holds === undefined ? "" : traffic(holds), fails: fails === undefined ? "" : traffic(fails) };
+  /** A lower one that was played didn't hold, or can't be told. */
+  const lower = levels.some((i) => i < (holds ?? 0) && played.get(i)!.some((r) => r && verdictOf(plan, r) !== "holds"));
   /** Not one level held or can't be told. */
   const never = levels.every((i) => played.get(i)!.every((r) => !r || verdictOf(plan, r) === "fails"));
   const headline =
@@ -127,7 +133,9 @@ export function tryWords(
           ? t("tryTraffic.soFar.holds", at)
           : mixed.length || unsure !== undefined
             ? t("tryTraffic.holdsSoFar", at)
-            : t("tryTraffic.holdsAll", at)
+            : lower
+              ? t("tryTraffic.holds", at)
+              : t("tryTraffic.holdsAll", at)
         : fails !== undefined
           ? !sure
             ? t("tryTraffic.soFar.fails", at)
@@ -176,21 +184,33 @@ export function tryWords(
         how: how(fine.signs[0], name),
       }),
     );
-  const why = (played.get(unsure ?? -1) ?? []).find((r) => r?.unsure)?.unsure;
-  const doubts = why && doubt(why, traffic(unsure!), name);
+  const unclear = (played.get(unsure ?? -1) ?? []).find((r) => r?.unsure);
+  const doubts = unclear && doubt(unclear.unsure!, traffic(unsure!), name);
   // Between a level that held and one that didn't it's a detail. Otherwise it's part of the answer.
   const between = holds !== undefined && fails !== undefined;
-  if (doubts && !between) lines.push(doubts);
+  if (doubts && !between) {
+    lines.push(doubts);
+    const wrong = gaveWay(unclear);
+    if (wrong.length && unclear.unsure!.why !== "scaling") lines.push(t("tryTraffic.seen"));
+    lines.push(...wrong);
+  }
   const notes: string[] = [];
   if (doubts && between) notes.push(doubts);
   if (mixed.length) notes.push(t("tryTraffic.mixed", { levels: formatList(mixed.map(traffic)) }));
   else if (!doubts && between) notes.push(t("tryTraffic.between", { holds: traffic(holds), fails: traffic(fails) }));
+  if (lower) notes.push(t("tryTraffic.lower"));
   if (!sure && early) notes.push(EARLY[early]?.() ?? "");
   if (!sure) notes.push(t("tryTraffic.once"));
   const [first] = broken?.signs ?? [];
   if (first?.brief) notes.push(t("tryTraffic.brief", { name: isolate(name(first.node)) }));
-  const longest = Math.max(...[...played.values()].flat().map((r) => r?.playedMs ?? 0));
-  notes.push(t("tryTraffic.lasted", { seconds: seconds(longest) }));
+  const lasted = [...played.values()].flat().flatMap((r) => (r?.playedMs ? [r.playedMs] : []));
+  const [from, to] = [Math.min(...lasted), Math.max(...lasted)];
+  if (lasted.length)
+    notes.push(
+      from === to
+        ? t("tryTraffic.lasted", { seconds: seconds(to) })
+        : t("tryTraffic.lastedRange", { from: seconds(from), to: seconds(to) }),
+    );
   const limit = fails === undefined ? undefined : plan.levels[fails];
   // "No overload" and "holds" agree, and so does a limit above what was played.
   if (calculated === null ? limit !== undefined : calculated !== undefined && calculated !== limit)
@@ -220,6 +240,7 @@ export const levelWords = ({ plan, played }: Done) =>
 
 /** How it was measured: what was played, what counted, and what the runs take for granted. */
 export function aboutWords({ plan, played }: Done, title: string | null): string[] {
+  const { holds, fails, sure } = answerOf(plan, played);
   const readings = [...played.values()].flat().filter((r): r is Reading => !!r);
   const biggest = Math.max(...readings.map((r) => r.scale));
   const rate = isolate(formatNumber(plan.peak, { maximumFractionDigits: plan.peak < 10 ? 1 : 0 }));
@@ -246,7 +267,7 @@ export function aboutWords({ plan, played }: Done, title: string | null): string
     ...(plan.exact.length
       ? [t("tryTraffic.about.exact", { labels: formatList(plan.exact.map((label) => `“${isolate(label)}”`)) })]
       : []),
-    ...(answerOf(plan, played).sure ? [t("tryTraffic.about.luck")] : []),
+    ...(sure && (holds ?? fails) !== undefined ? [t("tryTraffic.about.luck")] : []),
     t("tryTraffic.about.between"),
     ...(biggest > 1 ? [t("tryTraffic.about.dots", { count: Math.round(biggest) })] : []),
     t("tryTraffic.about.fresh"),

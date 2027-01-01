@@ -33,7 +33,7 @@ it("names only settings that were played, what gave way first and how that was s
   expect(text("result")).toBe(
     "Measured: holds at 3×, not at 4×" +
       "First to give way: Orders, 16.5 s into the run." +
-      "What waited there kept growing, to 1,240 by the end. Not keeping up: Order worker.",
+      "What waited there kept growing, to 1,240 by the time the traffic ended. Not keeping up: Order worker.",
   );
   expect(text("notes")).toContain("Nothing between 3× and 4× was played.");
   expect(text("notes")).toContain("Each run lasted 60 s; something that piles up slowly can need longer.");
@@ -95,14 +95,29 @@ it("says why it can't tell, where that is the answer and where it lies between",
     "Measured: holds at 3×. Above that isn't certain.4× is too big to play here.",
   );
   expect(show("scaling").text("result")).toContain("a longer run might hold");
-  expect(show("outage").text("result")).toContain("holds at 1×, not at 2×");
-  expect(show("outage").text("notes")).toContain("the simulation itself changed Order worker or took it down");
-  expect(show("outage").text("levels")).toContain("1.25×: couldn't tell");
+  expect(show("outage").text("result")).toMatch(/^Couldn't tell.*This simulation takes something down or changes it/);
+  expect(show("outage").part("about"), "nothing was played, so there's nothing to say about it").toBeNull();
+  expect(show("outage").host.textContent).not.toMatch(/lasted|[Pp]layed/);
   expect(show("few").text("result")).toBe(
-    "Measured: doesn't hold at 2×" +
-      "First to give way: Payments, 8 s into the run.It turned away 12% of what reached it." +
-      "At 1.5×, nothing went wrong in what was played. But Checkout sends so little that too few of its messages were in it.",
+    "Measured: holds at 0.25×. Above that isn't certain." +
+      "At 0.3×, too few messages from Checkout were played to be sure." +
+      "Something did go wrong in what was played:" +
+      "First to give way: Payments, 8 s into the run.It turned away 12% of what reached it.",
   );
+});
+
+it("says how long the runs really lasted, and only that what was played twice was", () => {
+  const { host, text } = show("rising");
+  expect(text("result")).toContain("more waited at Orders at the end than before, but it hadn't kept growing");
+  expect(text("notes")).toContain("The runs lasted from 41.2 to 48 s");
+  expect(host.textContent).toContain("Each setting that the answer rests on was played again with other luck.");
+  expect(show("more").host.textContent).toContain("other luck");
+  expect(show("outage").host.textContent).not.toContain("other luck");
+});
+
+it("doesn't claim the lower settings when only more traffic held", () => {
+  expect(show("above").text("result")).toBe("Measured: holds at 10×");
+  expect(show("above").text("notes")).toContain("Not every lower setting that was played held");
 });
 
 it("says so instead of offering a run that Live would refuse", () => {

@@ -8,5 +8,8 @@
 - **For agents:** the same search as a tool, as `rank_outages` is for What breaks first?
 - **On a phone** the panel covers most of the canvas, so after Play the run is seen only once the panel is closed. That goes
   for every control in Inputs & capacity.
-- **Small sources beside big ones.** A scheduler that sends three messages a minute beside 1,000/s can't be judged, so several
-  big examples only say where they stop holding, not where they hold. Dots of their own size per source would solve it.
+- **Small sources beside big ones.** A scheduler that sends three messages a minute beside 1,000/s can't be judged, so some big
+  examples have an answer only for less traffic than today's, or none. The same goes for a rate limit that takes only a few
+  messages at once: the engine lets a whole dot through or none. Dots of their own size per source would solve both.
+- **Simulations that take something down, without expectations,** aren't tried. What breaks first? compares such a run with one
+  where nothing is down; the same could tell the traffic's doing from the outage's here.

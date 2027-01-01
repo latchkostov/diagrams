@@ -72,17 +72,20 @@ export function TryResult(props: Props) {
               {t("tryTraffic.play", { traffic })}
             </button>
           )}
-          <details>
-            <summary data-testid="try-traffic-about">{t("tryTraffic.about")}</summary>
-            <ul data-testid="try-traffic-levels" aria-label={t("tryTraffic.levels")}>
-              {levelWords(view).map((line) => (
-                <li key={line}>{line}</li>
+          {/* Some are told without playing anything. */}
+          {[...view.played.values()].flat().some((r) => r?.playedMs) && (
+            <details>
+              <summary data-testid="try-traffic-about">{t("tryTraffic.about")}</summary>
+              <ul data-testid="try-traffic-levels" aria-label={t("tryTraffic.levels")}>
+                {levelWords(view).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              {aboutWords(view, title).map((line) => (
+                <p key={line}>{line}</p>
               ))}
-            </ul>
-            {aboutWords(view, title).map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-          </details>
+            </details>
+          )}
         </>
       )}
     </div>

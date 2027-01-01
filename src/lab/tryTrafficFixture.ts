@@ -145,10 +145,7 @@ export const tryTrafficStates: Record<string, TryTrafficState> = {
       status: "done",
       plan: { ...plan, own: false, fromMs: 0 },
       played: played({
-        1: [held, held],
-        1.25: [{ ...held, unsure: { why: "outage", node: "worker" } }, undefined],
-        1.5: [{ ...held, unsure: { why: "outage", node: "worker" } }, undefined],
-        2: [queue, queue],
+        1: [{ ...held, unsure: { why: "outage" }, playedMs: 0 }, undefined],
       }),
     },
   },
@@ -157,7 +154,33 @@ export const tryTrafficStates: Record<string, TryTrafficState> = {
     view: {
       status: "done",
       plan,
-      played: played({ 1: [few, undefined], 1.5: [few, undefined], 2: [refused, refused] }),
+      played: played({
+        0.25: [held, held],
+        0.3: [{ ...refused, unsure: few.unsure }, undefined],
+        0.5: [few, undefined],
+        1: [few, undefined],
+      }),
+    },
+  },
+  rising: {
+    title: "More waited at the end, and runs of different lengths",
+    simulation: "Sale",
+    view: {
+      status: "done",
+      plan: { ...plan, ...sale, judged: [] },
+      played: played({
+        1: [{ ...held, playedMs: 41_200 }, undefined],
+        2: [
+          { ...held, playedMs: 43_500 },
+          { ...held, playedMs: 43_600 },
+        ],
+        ...Object.fromEntries(
+          [2.5, 3, 4, 5].map((x) => [
+            x,
+            [{ ...held, unsure: { why: "rising", node: "orders" }, playedMs: 48_000 }, undefined],
+          ]),
+        ),
+      }),
     },
   },
   more: {
@@ -167,6 +190,15 @@ export const tryTrafficStates: Record<string, TryTrafficState> = {
       status: "done",
       plan: { ...plan, ...sale },
       played: played({ 0.1: [little, little], 1: [little, undefined], 10: [little, undefined] }),
+    },
+  },
+  above: {
+    title: "Holds with more traffic only",
+    simulation: "Sale",
+    view: {
+      status: "done",
+      plan: { ...plan, ...sale },
+      played: played({ 1: [little, undefined], 2: [little, undefined], 4: [held, undefined], 10: [held, held] }),
     },
   },
   stopped: {

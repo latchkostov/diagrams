@@ -1,7 +1,7 @@
 import type { DiagramFile, Simulation } from "../../model/types";
 import { WorkBudgetError } from "../../sim/engine";
-import { nextRun, TRY_LIMITS, TRY_RUNS, type Next, type Reading, type TryPlan } from "./plan";
-import { planTry, playLevel, simulationAt } from "./play";
+import { nextRun, TRY_LIMITS, TRY_RUNS, type Next, type Reading, type TryPlan, type Unsure } from "./plan";
+import { breaksThings, planTry, playLevel, simulationAt } from "./play";
 
 // The search of Try it in the simulation (docs/research/how-much-can-it-take.md): plays one level after another until
 // there's an answer. What to play next is decided in ./plan.ts, from the readings alone, so only how far it gets depends
@@ -24,6 +24,14 @@ export interface TryOptions {
   wallMs?: number;
 }
 
+const unplayed = (unsure: Unsure, { scale = 1 }: Simulation): Reading => ({
+  signs: [],
+  missed: [],
+  unsure,
+  scale,
+  playedMs: 0,
+});
+
 export function* searchTraffic(
   diagram: DiagramFile,
   simulation: Simulation,
@@ -39,18 +47,19 @@ export function* searchTraffic(
     if (outOfTime()) return "time";
     yield { kind: "playing", next };
     const sim = simulationAt(diagram, plan, next.level, next.run);
-    let reading: Reading | undefined;
-    try {
-      const steps = playLevel(diagram, plan, sim, outOfTime);
-      let step = steps.next();
-      for (; !step.done; step = steps.next()) yield { kind: "slice" };
-      reading = step.value;
-      if (!reading) return "time";
-    } catch (error) {
-      if (!(error instanceof WorkBudgetError)) throw error;
-      // It was cut short, so it says nothing, also not about what it had found by then.
-      reading = { signs: [], missed: [], unsure: { why: "tooBig" }, scale: sim.scale ?? 1, playedMs: 0 };
-    }
+    let reading: Reading | undefined = unplayed({ why: "outage" }, sim);
+    if (plan.judged.length || !breaksThings(simulation))
+      try {
+        const steps = playLevel(diagram, plan, sim, outOfTime);
+        let step = steps.next();
+        for (; !step.done; step = steps.next()) yield { kind: "slice" };
+        reading = step.value;
+        if (!reading) return "time";
+      } catch (error) {
+        if (!(error instanceof WorkBudgetError)) throw error;
+        // It was cut short, so it says nothing, also not about what it had found by then.
+        reading = unplayed({ why: "tooBig" }, sim);
+      }
     const runs = played.get(next.level) ?? Array.from({ length: TRY_RUNS }, () => undefined);
     played.set(
       next.level,
