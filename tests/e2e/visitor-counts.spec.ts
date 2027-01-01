@@ -65,7 +65,8 @@ async function serveSite(context: BrowserContext, script: "greedy" | "blocked" |
       if (script === "missing") return route.fulfill({ status: 404, contentType: "text/html", body: "Not found" });
       return route.fulfill({ contentType: "application/javascript", body: GREEDY });
     }
-    return route.fulfill({ response: await route.fetch({ url: local + url.pathname + url.search }) });
+    // Retries: a busy server sometimes drops an idle connection just as it is used again.
+    return route.fulfill({ response: await route.fetch({ url: local + url.pathname + url.search, maxRetries: 3 }) });
   });
   const counting = () => all.filter((r) => /visit-count|_vercel/.test(r.url));
   return { all, counting, views: () => all.filter((r) => r.url.endsWith("/insights/view")) };
@@ -395,6 +396,7 @@ test.describe("the counting page answers only to the app", () => {
         await page.context().route(/\/visit-count\.html/, async (route) => {
           const response = await route.fetch({
             url: `${String(test.info().config.metadata.productionBaseURL)}/visit-count.html`,
+            maxRetries: 3,
           });
           await route.fulfill({ contentType: "text/html", body: await response.text() });
         });
