@@ -9,6 +9,8 @@ the first step: the setting works in files and for agents, and has no control in
   Kinesis and event stores, in diagrams on planning `p4-w3` or later.
 - The one reader falls behind while the others have room. More readers help only until that partition has a reader of its
   own.
+- Show capacity works out whether more instances, or more partitions too, would be enough, and says how many. If not, it says
+  to spread the key.
 - Show capacity, the one-click fix, the scaling planner and Monthly use count with it. They don't offer instances or
   partitions that wouldn't help. Inputs says under Partitions that the key's messages stay in one partition.
 - Diagrams that don't use it play exactly as before.

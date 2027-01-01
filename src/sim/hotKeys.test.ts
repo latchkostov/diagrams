@@ -1,66 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { kedaLesson, resourceLesson } from "../model/autoscalingLessons";
 import type { DiagramFile, Simulation } from "../model/types";
+import { lag, run, start, world, type Props, type Reader } from "../test/hotKeyWorld";
 import { analyzeCapacity } from "./capacity";
 import { analyzePlanningCapacity, sizingFix } from "./capacityPlanning";
-import { createEngine } from "./engine";
 import { trafficOf } from "../cost/traffic";
 import { planScaling } from "./scalingPlanner";
 import { partitionShare, readerLoads } from "./hotKeys";
-import type { EdgeSimProps, NodeSimProps } from "./types";
-
-type Props = Partial<NodeSimProps>;
-interface Reader {
-  id?: string;
-  stencil?: string;
-  props?: Props;
-  edge?: Partial<EdgeSimProps> & { kind?: string };
-}
-/** A source, a topic, and its readers, all in one group. */
-function world(topic: Props, readers: Reader[], rate = 100, { stencil = "kafka.topic", revision = "p4-w4" } = {}) {
-  return {
-    format: "diagrams/v2",
-    title: "Hot",
-    planning: { revision },
-    nodes: [
-      { id: "source", stencil: "client.browser", label: "Shops", x: 0, y: 0, props: { ratePerSec: rate } },
-      { id: "topic", stencil, label: "Orders", x: 0, y: 0, props: topic },
-      ...readers.map(({ id = "reader", stencil = "service.dotnet", props }) => ({
-        id,
-        stencil,
-        label: id,
-        x: 0,
-        y: 0,
-        props: { jitter: 0, failureRate: 0, ...props },
-      })),
-    ],
-    edges: [
-      { id: "in", from: "source", to: "topic" },
-      ...readers.map(({ id = "reader", edge }) => ({
-        id: `to-${id}`,
-        from: "topic",
-        to: id,
-        props: { group: "g", ...edge },
-      })),
-    ],
-  } as unknown as DiagramFile;
-}
-function start(d: DiagramFile, scale = 1, seed = 1) {
-  const engine = createEngine({ seed, maxParticles: 0 });
-  engine.load(d);
-  engine.setScale(scale);
-  engine.setTraffic(true);
-  return engine;
-}
-function run(engine: ReturnType<typeof start>, ms: number) {
-  for (let at = 0; at < ms; at += 50) engine.step(50);
-  return engine.snapshot();
-}
-/** Messages that wait in the topic after `seconds`. */
-const lag = (d: DiagramFile, seconds: number, scale = 1) => {
-  const snapshot = run(start(d, scale), seconds * 1000);
-  return snapshot.nodes.topic.backlog * scale;
-};
+import type { NodeSimProps } from "./types";
 
 describe("where a topic with a hot key keeps its messages", () => {
   it("adds up to all of them, and the first partition has the key", () => {

@@ -11,9 +11,9 @@ import { Deque } from "../deque";
 import { createRetryWindow } from "../retryPolicy";
 import { compileFilter, compileMix, compileTable, type CompiledRoute } from "../routeMatching";
 import { ShedQueue } from "../shedQueue";
-import { callEligible, deadLetterRoutes, type CompiledTopology } from "../topology";
+import { callEligible, deadLetterRoutes, type CompiledGroup, type CompiledTopology } from "../topology";
 import type { EdgeSimProps, EngineOptions, QueuePriority, SimEventKind } from "../types";
-import type { Edge, Message, Node, Work } from "./model";
+import type { Edge, Group, Message, Node, Work } from "./model";
 
 function emptyRetryCounts(edge: Edge) {
   return {
@@ -239,6 +239,27 @@ export function createGraph(
     }
   }
 
+  /** A consumer group with nothing waiting. Its lines are made by `arrange`, its readers by `assignReplicas`. */
+  const newGroup = ({ name, edges, members }: CompiledGroup, edgeById: ReadonlyMap<string, Edge>): Group => ({
+    name,
+    edges: edges.map((edge) => edgeById.get(edge.id)!),
+    members,
+    spare: [],
+    limit: 0,
+    pending: new Deque(),
+    pendingUnits: 0,
+    active: 0,
+    cursor: 0,
+    allocations: new Map(),
+    drainOwners: new Map(),
+    activeByNode: Object.create(null),
+    offThread: 0,
+    offByNode: new Map(),
+    heldByNode: new Map(),
+    staged: new Map(),
+    travelTo: travelByConsumer(edges),
+  });
+
   /** Joins the built nodes with their edges and consumer groups, once the request routes are compiled. */
   function connectNodes(diagram: DiagramFile, compiled: CompiledTopology): void {
     const planning = getPlanning(),
@@ -300,25 +321,7 @@ export function createGraph(
     }
     for (const [id, groups] of compiled.groups) {
       const node = nodes.get(id)!;
-      node.groups = groups.map((group) => ({
-        name: group.name,
-        edges: group.edges.map((edge) => edgeById.get(edge.id)!),
-        members: group.members,
-        spare: [],
-        limit: 0,
-        pending: new Deque(),
-        pendingUnits: 0,
-        active: 0,
-        cursor: 0,
-        allocations: new Map(),
-        drainOwners: new Map(),
-        activeByNode: Object.create(null),
-        offThread: 0,
-        offByNode: new Map(),
-        heldByNode: new Map(),
-        staged: new Map(),
-        travelTo: travelByConsumer(group.edges),
-      }));
+      node.groups = groups.map((group) => newGroup(group, edgeById));
     }
   }
 

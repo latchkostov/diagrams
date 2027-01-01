@@ -8,11 +8,12 @@ import { revisionAtLeast } from "../model/revisions";
 import { compileWaitingPlan, waitingPlan as planWaiting, type CallPlans, type WaitCapacity } from "./waitingPlan";
 import { simulationEdges } from "./topology";
 import { callPolicy, replyCpuMs } from "./callPolicy";
+import { capacityAdvice } from "./capacityAdvice";
 import { partitionShare, readerLoads } from "./hotKeys";
 import { resolvedTiming } from "./timing";
 import { resourcePlan, type ResourcePlan } from "./resourcePlanning";
 import { replicaRange, resourceCapacity } from "../model/resourceRuntime";
-import { englishAssignmentLabel, recordAssignment, type ConsumerAssignment, type BrokerSpec } from "../model/brokers";
+import { recordAssignment, type ConsumerAssignment, type BrokerSpec } from "../model/brokers";
 import type { DiagramFile, DiagramNode, SimRole, Simulation } from "../model/types";
 import { stencilRole } from "../stencils/roles";
 import { resolveProps, type ResolvedProps } from "./defaults";
@@ -115,7 +116,7 @@ export interface CapacityAnalysis {
   /** Request routing: offered and refused demand per route at each node it reaches (routed documents only). */
   routeDemand?: Record<string, Record<string, RouteDemand>>;
 }
-interface Entry {
+export interface Entry {
   wait?: WaitCapacity;
   input: DiagramNode;
   role: SimRole;
@@ -130,7 +131,7 @@ interface Entry {
   table?: CompiledTable;
   mix?: CompiledMix;
 }
-interface ConsumerGroup {
+export interface ConsumerGroup {
   broker: Entry;
   edges: CompiledEdge[];
   allocations: Map<string, number>;
@@ -711,16 +712,18 @@ export function analyzeCapacity(
     ((group.allocations.get(target.input.id) ?? 0) * laneWidth(target.role, target.props) * 1000) /
     Math.max(1, resolvedTiming(target.props, target.wait?.callMs, endpointId).threadHoldMs);
   /** What one partition reader of `edge`'s consumer can take. */
-  const readerRate = (group: ConsumerGroup, edge: CompiledEdge) => {
+  const readerRate = (edge: CompiledEdge) => {
     const target = entries.get(edge.to)!;
-    const lane = laneRate(group, target, edge.endpointId) / group.allocations.get(edge.to)!;
-    return target.props.admission ? lane : Math.min(lane, serviceRate(target, 1, edge.endpointId));
+    const own = target.props.admission ? Infinity : serviceRate(target, 1, edge.endpointId);
+    const { threadHoldMs } = resolvedTiming(target.props, target.wait?.callMs, edge.endpointId);
+    // Nothing holds up what takes no time.
+    return threadHoldMs ? Math.min(own, (laneWidth(target.role, target.props) * 1000) / threadHoldMs) : own;
   };
   /** Which part of its messages each reader of a topic with a hot key gets; undefined for every other topic. */
-  const hotLoads = (group: ConsumerGroup, takes?: (id: string) => boolean, allocations = group.allocations) => {
+  const hotLoads = (group: ConsumerGroup, takes?: (id: string) => boolean) => {
     const { hotKeyShare, partitions } = group.broker.props;
     if (!hotKeyShare) return undefined;
-    const members = [...allocations]
+    const members = [...group.allocations]
       .filter(([id, n]) => n > 0 && entries.get(id)!.up && group.edges.some((edge) => edge.to === id && !edge.deny))
       .map(([id, readers]) => ({ id, readers }));
     return members.length ? readerLoads(hotKeyShare, partitions, members, takes) : undefined;
@@ -815,7 +818,7 @@ export function analyzeCapacity(
       loads &&
       edges.map((edge) => {
         const each = (rate * edges.length) / accepted;
-        const most = blocked ? readerRate(group, edge) : Infinity;
+        const most = blocked ? readerRate(edge) : Infinity;
         return (
           (loads.get(edge.to) ?? []).reduce((sum, load) => sum + Math.min(load * each, most), 0) /
           multiplicity.get(edge.to)!
@@ -1256,72 +1259,77 @@ export function analyzeCapacity(
   }
   /** The topics with a hot key: NodeCapacity.hotKey. */
   const hotKeys = new Map<string, NonNullable<NodeCapacity["hotKey"]>>();
-  /** What a topic with a hot key can take before one of the group's readers is full, as `drained`. */
-  const hotLimit = (
-    id: string,
-    group: ConsumerGroup,
-    offered: number,
-    even: number,
-    capacities: Map<string, number>,
-  ) => {
-    /** By reader: the part of everything the topic gets that it reads. */
-    const loadsOf = (allocations?: Map<string, number>) => {
-      const sum = new Map<string, number[]>();
-      const count = (part: number, loads?: Map<string, number[]>) => {
-        for (const [to, each] of loads ?? []) {
-          const so = sum.get(to);
-          sum.set(to, so ? so.map((load, i) => load + each[i] * part) : each.map((load) => load * part));
-        }
-      };
-      if (!offered) count(1, hotLoads(group, undefined, allocations));
-      else
-        for (const [key, rate] of rates.get(id) ?? []) {
-          const match = matchGroup(group, classOf(key));
-          // A deny rule always has room.
-          if (match && match.accepted === match.edges.length)
-            count(
-              rate / offered,
-              hotLoads(group, (to) => match.multiplicity.has(to), allocations),
-            );
-        }
-      return sum;
-    };
-    const perReader = (to: string) =>
-      Math.min(...group.edges.filter((edge) => edge.to === to && !edge.deny).map((edge) => readerRate(group, edge)));
-    const sum = (loads: number[]) => loads.reduce((a, b) => a + b, 0);
-    let limit = even;
-    for (const [to, loads] of loadsOf())
-      if (sum(loads)) limit = Math.min(limit, perReader(to) / Math.max(...loads), capacities.get(to)! / sum(loads));
-    // A consumer that scales out is measured at its largest: then the busiest reader has the fewest other partitions.
-    const { props } = group.broker;
-    const widest = allocateGroupReplicas(
+  type Most = (to: string, log: boolean) => number;
+  /** As `group`, with this many partitions and replicas. */
+  const resized = (group: ConsumerGroup, partitions: number, replicas: (id: string) => number): ConsumerGroup => ({
+    ...group,
+    broker: { ...group.broker, props: { ...group.broker.props, partitions } },
+    allocations: allocateGroupReplicas(
       group.broker.role,
-      props.partitions,
-      [...group.allocations.keys()].map((to) => {
-        const target = entries.get(to)!;
-        const plan = resourcePlan(target.props, 0, target.active, capacityMultiplier);
-        return {
-          id: to,
-          role: target.role,
-          replicas: plan?.max ?? target.replicas,
-          lanes: target.props.admission?.lanes,
-        };
+      partitions,
+      [...group.allocations.keys()].map((id) => {
+        const { role, props } = entries.get(id)!;
+        return { id, role, replicas: replicas(id), lanes: props.admission?.lanes };
       }),
-    );
-    const hot = hotKeys.get(id) ?? {
-      share: partitionShare(0, props.hotKeyShare!, props.partitions),
-      even,
-      readers: {},
+    ),
+  });
+  /** By consumer of a topic with a hot key: what its busiest reader can take, the part of everything that one gets, and
+   *  the part of everything that the consumer gets. */
+  const hotReaders = (group: ConsumerGroup, offered: number) => {
+    const sum = new Map<string, number[]>();
+    const count = (part: number, loads?: Map<string, number[]>) => {
+      for (const [to, each] of loads ?? []) {
+        const so = sum.get(to);
+        sum.set(to, so ? so.map((load, i) => load + each[i] * part) : each.map((load) => load * part));
+      }
     };
+    if (!offered) count(1, hotLoads(group));
+    else
+      for (const [key, rate] of rates.get(group.broker.input.id) ?? []) {
+        const match = matchGroup(group, classOf(key));
+        // A deny rule always has room.
+        if (match && match.accepted === match.edges.length)
+          count(
+            rate / offered,
+            hotLoads(group, (to) => match.multiplicity.has(to)),
+          );
+      }
+    return [...sum].flatMap(([id, loads]) => {
+      const all = loads.reduce((a, b) => a + b, 0);
+      const rate = Math.min(...group.edges.filter((edge) => edge.to === id && !edge.deny).map(readerRate));
+      return all ? [{ id, rate, busiest: Math.max(...loads), all }] : [];
+    });
+  };
+  /** What a topic with a hot key can take before one of the group's readers is full, and whose that is. */
+  const hotLimit = (group: ConsumerGroup, offered: number, most?: Most) => {
+    let limit = Infinity,
+      slowest: string | undefined;
+    for (const { id, rate, busiest, all } of hotReaders(group, offered)) {
+      const whole = Math.min(
+        ...group.edges.filter((edge) => edge.to === id && !edge.deny).map((edge) => groupRate(group, edge)),
+        most?.(id, true) ?? Infinity,
+      );
+      const own = Math.min(rate / busiest, whole / all);
+      if (own < limit) [limit, slowest] = [own, id];
+    }
+    return { limit, slowest };
+  };
+  const noteHotKey = (group: ConsumerGroup, offered: number, even: number) => {
+    const { id } = group.broker.input;
+    const { hotKeyShare, partitions } = group.broker.props;
+    const hot = hotKeys.get(id) ?? { share: partitionShare(0, hotKeyShare!, partitions), even, readers: {} };
     hot.even = Math.min(hot.even, even);
-    for (const [to, loads] of loadsOf(widest))
-      if (sum(loads))
-        hot.readers[to] = Math.min(hot.readers[to] ?? Infinity, (perReader(to) / Math.max(...loads)) * sum(loads));
+    // A consumer that scales out is measured at its largest: then the busiest reader has the fewest other partitions.
+    const widest = resized(group, partitions, (to) => {
+      const { props, active, replicas } = entries.get(to)!;
+      return resourcePlan(props, 0, active, capacityMultiplier)?.max ?? replicas;
+    });
+    for (const { id: to, rate, busiest, all } of hotReaders(widest, offered))
+      hot.readers[to] = Math.min(hot.readers[to] ?? Infinity, (rate / busiest) * all);
     hotKeys.set(id, hot);
-    return limit;
   };
   /** What a broker's consumers drain, each at `most` what its own limits leave it. */
-  const drained = (id: string, offered: number, most?: (to: string, log: boolean) => number): number => {
+  const drained = (id: string, offered: number, most?: Most): number => {
     const byClass = brokerPlans.get(id);
     const limits = (groups.get(id) ?? []).map((group) => {
       const log = !!group.broker.props.broker?.partitioned;
@@ -1344,7 +1352,9 @@ export function analyzeCapacity(
         : offered
           ? Infinity
           : [...capacities.values()].reduce((sum, rate) => sum + rate, 0);
-      return group.broker.props.hotKeyShare ? hotLimit(id, group, offered, even, capacities) : even;
+      if (!group.broker.props.hotKeyShare) return even;
+      noteHotKey(group, offered, even);
+      return Math.min(even, hotLimit(group, offered, most).limit);
     });
     return limits.length ? Math.min(...limits) : 0;
   };
@@ -1525,7 +1535,7 @@ export function analyzeCapacity(
   }
   // A broker drains no quicker than its managed consumers' shares of what they have in common with others. Rate budgets
   // count for a log, which waits for them (unless they can't cover a request at all: then it's refused, and read past).
-  const most = (to: string, log: boolean) => {
+  const most: Most = (to, log) => {
     const works = working.get(to) ?? Infinity;
     return log && plan.refusing.get(to)! > 0 ? Math.min(works, nodes[to].capacity) : works;
   };
@@ -1546,39 +1556,17 @@ export function analyzeCapacity(
     .filter((node) => node.offered > 0)
     .sort(byUse);
   const bottleneck = ranked[0];
-  let suggestion = bottleneck
-    ? `${bottleneck.label}: ${Math.round(bottleneck.utilization * 100)}% utilized`
-    : "Add entry traffic to analyze capacity.";
-  if (bottleneck && bottleneck.idleReplicas) {
-    const constraint = [...groups.values()]
-      .flat()
-      .find(
-        (group) =>
-          group.broker.props.broker?.partitioned &&
-          group.edges.some((edge) => edge.to === bottleneck.id) &&
-          (group.allocations.get(bottleneck.id) ?? 0) < bottleneck.replicas,
-      );
-    if (constraint) {
-      const broker = constraint.broker;
-      const desired = [...constraint.allocations.keys()].reduce((sum, id) => sum + entries.get(id)!.replicas, 0);
-      suggestion = revisionAtLeast(diagram.planning?.revision, "p2")
-        ? `${broker.input.sublabel ?? broker.input.label}: ${englishAssignmentLabel(broker.props.broker)} → ${desired}`
-        : `${bottleneck.label}: ${bottleneck.idleReplicas} of ${bottleneck.replicas} replicas idle - add partitions to ${broker.input.sublabel ?? broker.input.label} (${broker.props.partitions} -> ${desired})`;
-    }
-  } else if (bottleneck && bottleneck.utilization >= 1) {
-    if (bottleneck.managed) suggestion = `${bottleneck.label}: Increase allocation or Reduce calls.`;
-    else if (!Number.isFinite(bottleneck.utilization))
-      suggestion = `${bottleneck.label}: resume the node or add a ready consumer.`;
-    else if (bottleneck.role === "processor") {
-      const desired = Math.max(bottleneck.replicas + 1, Math.ceil(bottleneck.replicas * bottleneck.utilization));
-      suggestion = `${bottleneck.label}: raise replicas from ${bottleneck.replicas} to ${desired}.`;
-    } else if (entries.get(bottleneck.id)?.props.device)
-      suggestion = `${bottleneck.label}: pick a bigger size, or add units to an active-active cluster.`;
-    else if (bottleneck.hotKey && bottleneck.capacity < bottleneck.hotKey.even * (1 - 1e-9))
-      suggestion = `${bottleneck.label}: one partition gets ${Math.round(bottleneck.hotKey.share * 100)}% of the messages, and one reader has to keep up with it. Spread the key, or make that reader faster: more partitions or instances don't help it.`;
-    else suggestion = `${bottleneck.label}: reduce latency or increase downstream consumer capacity.`;
-  }
-  if (!converged) suggestion += " Cycle demand did not converge; inspect feedback routes.";
+  const suggestion = capacityAdvice({
+    bottleneck,
+    nodes,
+    groups,
+    entries,
+    hot: !!hotKeys.size,
+    limit: (group, offered) => hotLimit(group, offered, most),
+    resized,
+    named: revisionAtLeast(diagram.planning?.revision, "p2"),
+    converged,
+  });
   const offeredTypes: Record<string, string[]> = Object.create(null);
   for (const [id, types] of rates)
     offeredTypes[id] = [...new Set([...types].filter(([, rate]) => rate > 0).map(([key]) => classOf(key).type))];

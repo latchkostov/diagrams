@@ -18,6 +18,16 @@ export interface Keyed {
   waiting: Set<Reader>;
 }
 
+/** A message's place in a log it was published to. All copies of it, one for each group, have the same object. */
+export interface Seat {
+  /** Messages the topic had got by then. */
+  order: number;
+  /** Where its key puts it, 0 up to 1, if its own luck decides that (EngineOptions.luck). */
+  place?: number;
+  /** Only once the topic has a hot key, and then kept: a message doesn't move when the key's share changes. */
+  partition?: number;
+}
+
 /** One thread pool (a replica) of a consumer, or one call of a function, that reads some partitions alone. */
 export interface Reader {
   node: Node;
@@ -76,6 +86,16 @@ export class Lines<T> {
     if (line && !line.length) this.lines.delete(number);
     return item;
   }
+  /** What was taken from the lines comes back, before anything that is newer in the same line. */
+  putBack(items: readonly T[], order: (item: T) => number): void {
+    for (const item of items) this.push(item);
+    for (const number of new Set(items.map(this.lineOf))) {
+      const sorted = [...this.lines.get(number)!].sort((a, b) => order(a) - order(b));
+      const line = new Deque<T>();
+      for (const item of sorted) line.push(item);
+      this.lines.set(number, line);
+    }
+  }
   /** The next of any line. */
   shift(): T | undefined {
     for (const number of this.lines.keys()) return this.take(number);
@@ -95,7 +115,8 @@ export class Lines<T> {
   }
 }
 
-const partitionOf = (message: Message) => message.partition!;
+const partitionOf = (message: Message) => message.seat!.partition!;
+export const orderOf = (message: Message) => message.seat!.order;
 const readerOf = (work: Work) => work.delivery!.reader!.index;
 export const stagedLines = () => new Lines<Work>(readerOf, false);
 
@@ -103,13 +124,23 @@ export const stagedLines = () => new Lines<Work>(readerOf, false);
 export const partitionFor = (u: number, share: number, partitions: number): number =>
   u < share ? 0 : Math.min(partitions - 1, Math.floor(((u - share) / (1 - share)) * partitions));
 
-/**
- * The topic's next message's place between 0 and 1. A counter's golden-ratio steps, not the run's random numbers: any
- * stretch of messages then has nearly the exact share, and nothing else in the run draws differently.
- */
-export function nextPlace(topic: Node, seed: number): number {
+/** The topic's next message takes its place. `place`: by the message's own luck. */
+export function nextSeat(topic: Node, seed: number, place?: number): Seat {
   topic.keys ??= { start: drawStream(streamSeed(seed, topic.id, "key")).value, count: 0 };
-  return (topic.keys.start + ++topic.keys.count * 0.6180339887498949) % 1;
+  return { order: ++topic.keys.count, place, partition: undefined };
+}
+
+/**
+ * The message has one of the topic's partitions: the one it had, unless that is gone. Where its key puts it comes from a
+ * counter's golden-ratio steps, not the run's random numbers: any stretch of messages then has nearly the exact share, and
+ * nothing else in the run draws differently.
+ */
+export function seat({ keys, props: { hotKeyShare, partitions } }: Node, message: Message): void {
+  const own = message.seat!;
+  own.partition =
+    own.partition === undefined
+      ? partitionFor(own.place ?? (keys!.start + own.order * 0.6180339887498949) % 1, hotKeyShare!, partitions)
+      : own.partition % partitions;
 }
 
 export function readerAt(keyed: Keyed, node: Node, index: number): Reader {
@@ -121,37 +152,28 @@ export function readerAt(keyed: Keyed, node: Node, index: number): Reader {
 }
 
 /** A delivery that left before the topic had a key joins one of its consumer's readers. */
-export function adopt(group: Group, node: Node, work: Work, seat: (message: Message) => void): void {
+export function adopt(group: Group, node: Node, work: Work): void {
   const delivery = work.delivery!;
   if (delivery.reader) return;
-  seat(work.message);
-  delivery.original.partition = work.message.partition;
+  seat(delivery.broker, delivery.original);
   const readers = Math.max(1, group.allocations.get(node.id) ?? 1);
-  delivery.reader = readerAt(group.keyed!, node, work.message.partition! % readers);
+  delivery.reader = readerAt(group.keyed!, node, partitionOf(delivery.original) % readers);
   delivery.reader.active += delivery.units;
 }
 
 /** Gives the topic's groups a line for each partition, or one line again, as its settings say now. */
-export function arrangeLines(
-  topic: Node,
-  nodes: ReadonlyMap<string, Node>,
-  seat: (message: Message) => void,
-  drain: (group: Group) => void,
-): void {
+export function arrangeLines(topic: Node, nodes: ReadonlyMap<string, Node>, drain: (group: Group) => void): void {
   const { hotKeyShare, partitions } = topic.props;
   for (const group of topic.groups) {
     const keyed = group.keyed;
     if (hotKeyShare ? keyed?.partitions === partitions : !keyed) continue;
-    const waiting = [...group.pending];
+    // Lines that become one are read in the order of the topic.
+    const waiting = [...group.pending].sort((a, b) => orderOf(a) - orderOf(b));
     if (hotKeyShare) {
       group.pending = new Lines<Message>(partitionOf, true);
-      for (const message of waiting)
-        if (keyed) message.partition! %= partitions;
-        else seat(message);
+      for (const message of waiting) seat(topic, message);
       group.keyed = { partitions, members: [], total: 0, readers: keyed?.readers ?? new Map(), waiting: new Set() };
     } else {
-      // One line again, in the order they were published.
-      waiting.sort((a, b) => a.id - b.id);
       group.pending = new Deque();
       delete group.keyed;
     }
@@ -160,8 +182,10 @@ export function arrangeLines(
     for (const [id, queue] of group.staged) {
       const works = [...queue];
       const next = group.keyed ? stagedLines() : new Deque<Work>();
-      for (const work of group.keyed ? works : works.sort((a, b) => a.message.id - b.message.id)) {
-        if (group.keyed) adopt(group, nodes.get(id)!, work, seat);
+      for (const work of group.keyed
+        ? works
+        : works.sort((a, b) => orderOf(a.delivery!.original) - orderOf(b.delivery!.original))) {
+        if (group.keyed) adopt(group, nodes.get(id)!, work);
         else work.delivery!.reader = undefined;
         next.push(work);
       }

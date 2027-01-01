@@ -279,12 +279,16 @@ function analyze(diagram: DiagramFile, chosen: Simulation): Traffic {
             : Infinity;
       // Show capacity has the last word, but what it has room for may be for another mix of calls to a shared limit.
       // So does a topic with a hot key, and the one reader that gets it may be full while the others aren't.
-      const hot = design.topology.edges.some(
-        (e) =>
-          e.to === id &&
-          (counted.connections[e.id] ?? 0) * (real.offered ? work / real.offered : 1) >
-            (counted.nodes[e.from].hotKey?.readers[id] ?? Infinity) * 1.0005,
-      );
+      const hot = [...new Set(design.topology.edges.filter((e) => e.to === id).map((e) => e.from))].some((from) => {
+        const most = counted.nodes[from].hotKey?.readers[id];
+        if (most === undefined) return false;
+        // All its connections from the topic, in one group, share its readers.
+        const sent = new Map<string, number>();
+        for (const group of design.topology.groups.get(from) ?? [])
+          for (const e of group.edges)
+            if (e.to === id) sent.set(group.name, (sent.get(group.name) ?? 0) + (counted.connections[e.id] ?? 0));
+        return Math.max(0, ...sent.values()) * (real.offered ? work / real.offered : 1) > most * 1.0005;
+      });
       if ((over(n, work) && over(real, work)) || work > lanes * 1.0005 || hot) return [id];
       const going = (rate: number) => (rate * Math.max(1, threadHoldMs)) / 1000;
       if (over(real, work)) stuck.add(id);

@@ -18,7 +18,7 @@ import type { RetryPolicy, BreakerPolicy, FallbackPolicy } from "../../model/adm
 import type { BreakerState } from "../breaker";
 import type { NodeStatus, ParticleKind } from "../types";
 import type { Cover } from "../covers";
-import type { Keyed, Lines, Reader } from "../keyedLines";
+import type { Keyed, Lines, Reader, Seat } from "../keyedLines";
 
 export interface Message {
   /**
@@ -63,8 +63,8 @@ export interface Message {
   request?: CompiledRoute;
   /** Which of its message's copies this is, whatever the others do (EngineOptions.luck). */
   lane?: number;
-  /** The partition it is in, in the topic with a hot key that it left last (keyed.ts). */
-  partition?: number;
+  /** Its place in the log it was published to last (keyedLines.ts). */
+  seat?: Seat;
 }
 export interface Group {
   /** Only on a topic with a hot key: its lines and who reads them. */
@@ -166,7 +166,7 @@ export interface RouteDecision {
   quotas: QuotaRequirement[];
 }
 export interface Node {
-  /** A topic with a hot key: how many messages got a partition, from where it started. */
+  /** A log: how many messages it got, and where their places started (nextSeat). */
   keys?: { start: number; count: number };
   /** By thread, a slot of a reader that is taken until the last of a sampled dot's requests is done. */
   lanes?: Map<number, { group: Group; reader: Reader; weight: number }>;

@@ -13,12 +13,13 @@ import {
   adopt,
   arrangeLines,
   dealPartitions,
-  nextPlace,
-  partitionFor,
+  nextSeat,
+  orderOf,
   readerFor,
   stagedLines,
   type Lines,
   type Reader,
+  seat,
 } from "../keyedLines";
 import type { BrokerMetric, ScalerTrigger } from "../keda";
 import type { Lineage } from "../lineage";
@@ -316,7 +317,7 @@ export function createBroker(
    * fit runs on the slots that are free (or is cut there, by a managed component), and keeps them until all of it is done.
    */
   function holdLane(group: Group, node: Node, work: Work): boolean {
-    adopt(group, node, work, seat(group.edges[0].from));
+    adopt(group, node, work);
     const reader = work.delivery!.reader!;
     const holds = node.props.admission?.holds;
     const real = holds || node.role === "processor";
@@ -421,28 +422,26 @@ export function createBroker(
     d.group.activeByNode[d.edge.to.id] = settled((d.group.activeByNode[d.edge.to.id] ?? d.units) - d.units);
   }
 
-  /** Which partition a message of a topic with a hot key goes to. */
-  function partition(topic: Node, message: Message): number {
-    const { hotKeyShare, partitions } = topic.props;
-    return partitionFor(
-      LUCK && luck ? luck.draw(message, topic.id, "key", 0) : nextPlace(topic, seed()),
-      hotKeyShare!,
-      partitions,
-    );
-  }
-
-  const seat = (topic: Node) => (message: Message) => {
-    message.partition = partition(topic, message);
-  };
-
   /** The topic's lines follow its settings: on load, on reset and after an edit, never for a message. */
   function arrange(topic: Node): void {
-    if (topic.props.hotKeyShare || topic.groups.some((group) => group.keyed))
-      arrangeLines(topic, nodes, seat(topic), drainStaged);
+    if (topic.props.hotKeyShare || topic.groups.some((group) => group.keyed)) arrangeLines(topic, nodes, drainStaged);
+  }
+
+  /** A message waits for a group of the topic: a new one, one that comes back, or one that was kept until it had readers. */
+  function join(topic: Node, group: Group, message: Message): void {
+    if (group.keyed) seat(topic, message);
+    group.pending.push(message);
+    group.pendingUnits += dotsOf(message);
+    topic.brokerPending++;
   }
 
   function publish(node: Node, message: Message): void {
     processed(node, message);
+    if (node.props.broker?.partitioned) {
+      // Once for all groups, and also when there is none yet.
+      message.seat = nextSeat(node, seed(), LUCK && luck ? luck.draw(message, node.id, "key", 0) : undefined);
+      if (node.props.hotKeyShare) seat(node, message);
+    }
     if (!node.groups.length) {
       // A queue without a consumer (including a DLQ queue) retains its backlog.
       enqueue(node, { message, remaining: 0 });
@@ -458,14 +457,10 @@ export function createBroker(
       gone(node, message, "end", "no subscription accepts it");
       return;
     }
-    // Every group sees the same partition.
-    if (node.props.hotKeyShare) message.partition = partition(node, message);
     const copies = fanOut(node, message, accepting.length);
-    node.brokerPending += accepting.length;
     accepting.forEach((group, i) => {
       if (LUCK && luck) copies[i].lane = luck.lane(copies[i].lane, place(node, group));
-      group.pending.push(copies[i]);
-      group.pendingUnits += dotsOf(copies[i]);
+      join(node, group, copies[i]);
     });
   }
 
@@ -503,13 +498,17 @@ export function createBroker(
           `skipped after ${trip.message.attempts} ${trip.message.attempts === 1 ? "delivery" : "deliveries"}; offset committed`,
         );
       else drop(broker, trip.message, "delivery limit; no DLQ edge");
-    } else {
-      if (group.keyed && !trip.delivery!.reader) seat(broker)(trip.message);
-      else if (group.keyed) trip.message.partition! %= broker.props.partitions;
-      group.pending.push(trip.message);
-      broker.brokerPending++;
-      group.pendingUnits += dotsOf(trip.message);
-    }
+    } else join(broker, group, trip.message);
+  }
+
+  /** What a reader had and didn't start comes back, before anything newer: the last of `messages` is next. */
+  function giveBack(topic: Node, group: Group, messages: Message[]): void {
+    if (group.keyed) {
+      for (const message of messages) seat(topic, message);
+      (group.pending as Lines<Message>).putBack(messages, orderOf);
+    } else for (const message of messages) group.pending.unshift(message);
+    for (const message of messages) group.pendingUnits += dotsOf(message);
+    topic.brokerPending += messages.length;
   }
 
   /** Real requests `edge`'s consumer can still take from `group`: its prefetch window, and its partitions' (or `reader`'s). */
@@ -663,6 +662,8 @@ export function createBroker(
     surpluses.clear();
     // A deny rule always has room: with a full reader (or none at all) it gets what that one can't take.
     const denies = group.edges.some((edge) => edge.deny && !cut(edge));
+    // With filters, who takes a message isn't always the partition's reader: each one's first message says.
+    const filters = group.edges.some((edge) => edge.filter?.length || edge.requestFilter);
     if (!dealPartitions(group, nodes, cut)) {
       for (const number of denies ? lines.numbers() : []) while (lines.line(number) && handFrom(node, group, number));
       return;
@@ -671,8 +672,14 @@ export function createBroker(
       const { ready } = reader;
       let sent = false;
       for (let tries = ready.length; tries > 0;) {
-        const way = group.edges.find((edge) => edge.to === reader.node && !edge.deny && !cut(edge))!;
-        if (!denies && consumerRoom(node, group, way, reader) <= 1e-9) break;
+        if (
+          !denies &&
+          !filters &&
+          !group.edges.some(
+            (edge) => edge.to === reader.node && !cut(edge) && consumerRoom(node, group, edge, reader) > 1e-9,
+          )
+        )
+          break;
         const number = ready.shift()!;
         const went = handFrom(node, group, number, reader);
         if (lines.line(number)) ready.push(number);
@@ -701,8 +708,10 @@ export function createBroker(
         if (after) reader = readerFor(keyed, number, after);
         const own = ways.filter((way) => way.to === reader!.node && !way.deny);
         if (!own.length) continue;
-        edge = own[group.cursor % own.length];
-        part = deliverable(sizeOf(message), consumerRoom(node, group, edge, reader));
+        for (let i = 0; i < own.length && !part; i++) {
+          edge = own[(group.cursor + i) % own.length];
+          part = deliverable(sizeOf(message), consumerRoom(node, group, edge, reader));
+        }
         break;
       }
     if (!part) {
@@ -761,6 +770,7 @@ export function createBroker(
     pull,
     drainStaged,
     arrange,
+    giveBack,
     laneDone,
   ] as const;
 }

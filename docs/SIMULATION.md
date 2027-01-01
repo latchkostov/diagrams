@@ -439,24 +439,35 @@ earlier revision, ignores it. Without it a group keeps the one line it always ha
 - **Each partition has a line of its own and one reader** (`src/sim/keyedLines.ts`). Partition p belongs to reader
   p mod all the group's readers, counted over the members that can read now, in diagram order. A member that goes down,
   comes back or gets another number of readers changes that at once. Messages already with a reader finish there.
+  A reader that is left without a partition gives back what it hasn't started, before anything newer.
 - **A reader works on as many messages as it has slots** (`concurrency`; a function takes one from each partition),
   counted in real messages at any dot size. Its partitions take turns. So a reader that also has the hot one gives its
   other partitions less time, and they may wait longer too.
+  With fewer slots, what already has one goes on, and nothing new gets one until there is room.
 - **With CPU settings**, a reader's work runs on its own instance, not on whichever is free.
 - **A failed message** goes to the back of its own partition. Retried in place, it holds a slot of its own reader only.
-- **A type its reader doesn't take** goes to the next member that does. A deny rule gets what a full reader can't take,
-  as it does without a key.
+- **A type its reader doesn't take** goes to the next member that does, to its reader p mod that member's readers, also
+  when its own reader is full. The partition waits for that one; messages behind it don't pass. A deny rule gets what a
+  full reader can't take, as it does without a key.
 - **Which message goes where** comes from a counter, not from the run's random numbers, so any stretch of messages has
-  nearly the exact share and nothing else in the run is drawn differently. What breaks first? and What would help? use
-  each message's own luck (`"key"`).
-- **Turned on during a run**, it deals out what waits. Turned off, one line is left, in the order messages were
-  published. With more partitions, only new messages use the added ones.
+  nearly the exact share and nothing else in the run is drawn differently. The nth message the topic gets is at
+  `start + n × 0.618034`, without the whole part: below the share it's the key's, and the rest of the way to 1 is divided
+  evenly over the partitions. `start` is the first Mulberry32 number of the FNV-1a hash of the seed, the topic's id and `key`.
+  Every log counts its messages like this (`Message.seat`), also without a key and while nobody reads it, so a key or a
+  reader that comes later finds them numbered. What breaks first? and What would help? use each message's own luck
+  (`"key"`).
+- **Turned on during a run**, it deals out what waits, and what is on its way when it's back or arrives. Turned off, one
+  line is left. With another share or more partitions, messages stay where they are and only new ones go by the new
+  numbers. With fewer, partition p becomes p mod those that are left. Lines that become one are in the order messages were
+  published, and all groups always agree.
 
 **Show capacity** (`src/sim/hotKeys.ts`, `hotLimit` in `src/sim/capacity.ts`): a topic takes no more than its busiest
 reader can follow, which is one reader's rate divided by its part of the messages. With 6 readers of 40/s and a 40% key
-that is 40 ÷ 50% = 80/s, not 240/s. Each service is sent what its partitions get. The same limit keeps the one-click fix
-and the scaling planner from offering instances or partitions that wouldn't help, and lets Monthly use say that a reader
-gets more than it can handle while the service as a whole has room.
+that is 40 ÷ 50% = 80/s, not 240/s. Each service is sent what its partitions get. When that reader is full, the advice
+comes from the same sums with other counts: more instances if that is enough, more partitions as well if it takes both,
+and otherwise to spread the key. The same limit keeps the one-click fix and the scaling planner from offering instances
+or partitions that wouldn't help, and lets Monthly use say that a reader gets more than it can handle while the service
+as a whole has room.
 
 Not modelled: several hot keys, a pause while a group rebalances, KEDA's option to count only partitions with lag, and
 what one partition can take in.

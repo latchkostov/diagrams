@@ -851,6 +851,8 @@ export function viewerSwaps(root: string): Plugin {
       }
       // The run-end drill report, story and latency budgets stay in the app: the skill download keeps its size budget.
       if (own(id, "/src/live/DrillReport.tsx")) return "export const DrillReport = () => null;";
+      // Nothing in the app or a file shows the analysis's advice sentence; tests and scripts read it.
+      if (own(id, "/src/sim/capacityAdvice.ts")) return 'export const capacityAdvice = () => "";';
       if (own(id, "/src/sim/drillReport.ts")) return "export const createDrillRecorder = () => undefined;";
       if (own(id, "/src/live/deploy/useHandDrills.ts")) return "export const useHandDrills = (state) => state;";
       if (own(id, "/src/live/lazyRunStory.tsx")) return "export const RunStory = () => null;";

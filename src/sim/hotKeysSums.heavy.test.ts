@@ -1,0 +1,156 @@
+import { describe, expect, it } from "vitest";
+import { trafficOf } from "../cost/traffic";
+import { kedaLesson, resourceLesson } from "../model/autoscalingLessons";
+import type { DiagramFile } from "../model/types";
+import { fuzzSeeds } from "../test/fuzzSeeds";
+import { run, start, world, type Props, type Reader } from "../test/hotKeyWorld";
+import { analyzeCapacity } from "./capacity";
+import { mulberry32 } from "./rng";
+
+/** More messages a second that wait, in the 40 seconds after the first `warm`. */
+function growth(d: DiagramFile, warm = 20_000) {
+  const engine = start(d);
+  const before = run(engine, warm).nodes.topic.backlog;
+  return (run(engine, 40_000).nodes.topic.backlog - before) / 40;
+}
+const seeds = (count: number) =>
+  fuzzSeeds(Number(process.env.HOT_KEYS_COUNT ?? count), process.env.HOT_KEYS_SEED, process.env.HOT_KEYS_SHARD);
+
+/** A random topic with one group; `at` gives it that many messages a second, always the same mix of two types. */
+function system(seed: number) {
+  const random = mulberry32(seed * 104_729);
+  const pick = <T>(values: readonly T[]) => values[Math.floor(random() * values.length)];
+  const topic: Props = { partitions: pick([1, 2, 3, 6, 7, 12, 30]), hotKeyShare: pick([0.05, 0.2, 0.4, 0.7, 1]) };
+  const readers: Reader[] = [];
+  const again: number[] = [];
+  const members = Math.min(topic.partitions!, pick([1, 1, 2, 3]));
+  for (let m = 0; m < members; m++) {
+    const stencil = pick([
+      "service.dotnet",
+      "service.dotnet",
+      "service.dotnet",
+      "service.dotnet",
+      "aws.lambda",
+      "aws.sqs",
+    ]);
+    readers.push({
+      id: `r${m}`,
+      stencil,
+      props:
+        stencil === "aws.sqs"
+          ? {}
+          : {
+              latencyMs: pick([50, 100, 200]),
+              ...(stencil === "aws.lambda" ? {} : { concurrency: pick([1, 2, 4]), replicas: pick([1, 2, 3, 8]) }),
+            },
+      // The last member takes everything, so that nothing is left without a reader.
+      edge: { travelMs: pick([50, 200]), filter: m < members - 1 ? pick([undefined, ["A"], ["B"]]) : undefined },
+    });
+    if (random() < 0.2) again.push(m);
+  }
+  const others = pick([0, 0, 0.3]);
+  const at = (rate: number) => {
+    const d = world(topic, readers, rate * (1 - others));
+    d.nodes[0].props!.messageType = "A";
+    d.nodes.push({ ...structuredClone(d.nodes[0]), id: "other" });
+    d.nodes.at(-1)!.props = { ratePerSec: rate * others, messageType: "B" };
+    d.edges.push({ id: "in-2", from: "other", to: "topic" });
+    for (const m of again) d.edges.push({ ...structuredClone(d.edges[1 + m]), id: `again-${m}` });
+    return d;
+  };
+  return { at, pick };
+}
+
+describe("what the sums say about a hot key, played", () => {
+  it.each(seeds(40))("system %i: messages pile up from the rate Show capacity gives, and not before", (seed) => {
+    const { at } = system(seed);
+    const limit = analyzeCapacity(at(10)).nodes.topic.capacity;
+    if (limit === Infinity) {
+      expect(growth(at(300))).toBeLessThan(1);
+      return;
+    }
+    expect(limit).toBeGreaterThan(0);
+    expect(growth(at(limit * 0.9)), `below ${limit}`).toBeLessThan(limit * 0.01);
+    // One small service may be the only one that falls behind, with a small part of the messages.
+    expect(growth(at(limit * 1.15)), `above ${limit}`).toBeGreaterThan(limit * 0.003);
+  });
+
+  /** Does what the advice says: false when it has none that is a change of counts. */
+  function follow(d: DiagramFile, advice: string): boolean {
+    let changed = false;
+    for (const [, name, key, from, to] of advice.matchAll(
+      /(\w+)(?:: raise)? (replicas|partitions) from (\d+) to (\d+)/g,
+    )) {
+      const id = key === "partitions" ? "topic" : name;
+      const props = d.nodes.find((node) => node.id === id)!.props!;
+      expect(props[key]).toBe(Number(from));
+      props[key] = Number(to);
+      changed = true;
+    }
+    return changed;
+  }
+  it.each(seeds(40))("system %i: the advice clears what piles up, or nothing of the kind would", (seed) => {
+    const { at, pick } = system(seed);
+    const limit = analyzeCapacity(at(10)).nodes.topic.capacity;
+    if (limit === Infinity) return;
+    const d = at(limit * pick([1.05, 1.2, 1.6, 3]));
+    // Each time for the service that is the slowest now.
+    for (let i = 0; i < 6; i++) {
+      const { suggestion, nodes } = analyzeCapacity(d);
+      if (nodes.topic.utilization < 1) {
+        // As little as 2% is to spare, where a line of uneven arrivals takes minutes to reach its length.
+        expect(growth(d), "after the advice").toBeLessThan(limit * 0.03);
+        return;
+      }
+      expect(growth(d), suggestion).toBeGreaterThan(0);
+      if (follow(d, suggestion)) continue;
+      expect(suggestion).toContain("Spread the key");
+      // As many as the key's partition can have any use for.
+      d.nodes[1].props!.partitions = 200;
+      for (const node of d.nodes) if (node.props?.replicas) node.props.replicas = 200;
+      expect(growth(d), suggestion).toBeGreaterThan(0);
+      return;
+    }
+    expect.unreachable("the advice never ends");
+  });
+
+  it.each(seeds(12))(
+    "system %i: with KEDA from zero, Monthly use says so from the rate at which its largest fleet falls behind",
+    (seed) => {
+      const random = mulberry32(seed * 7919);
+      const pick = <T>(values: readonly T[]) => values[Math.floor(random() * values.length)];
+      const keda = kedaLesson("kafka", { node: "topic", group: "g" });
+      Object.assign(keda.controller, {
+        pollingMs: 1000,
+        minReplicas: 0,
+        initialReplicas: 0,
+        maxReplicas: pick([1, 3, 6]),
+      });
+      keda.controller.settings.syncMs = 1000;
+      const at = (rate: number) =>
+        world(
+          { partitions: 6, hotKeyShare: pick([0.2, 0.4, 1]) },
+          [
+            {
+              props: {
+                latencyMs: 100,
+                concurrency: 2,
+                resources: { ...resourceLesson(), cpuMsPerMessage: 0, startup: { delayMs: 500, jitterFraction: 0 } },
+                autoscaling: keda,
+              } as never,
+            },
+          ],
+          rate,
+        );
+      const d = at(10);
+      const most = analyzeCapacity(d).nodes.topic.hotKey!.readers.reader;
+      for (const part of [0.85, 1.2]) {
+        d.nodes[0].props!.ratePerSec = most * part;
+        expect(trafficOf(d, { id: "", title: "", traffic: [] }).full.has("reader")).toBe(part > 1);
+        const more = growth(d, 90_000);
+        if (part > 1) expect(more).toBeGreaterThan(most * 0.05);
+        else expect(more).toBeLessThan(most * 0.02);
+      }
+    },
+  );
+});

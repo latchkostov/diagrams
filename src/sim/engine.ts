@@ -3633,16 +3633,18 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           node.stagedUnits = --node.staged ? node.stagedUnits - work.queuedUnits! : 0;
           back.push(work);
         }
-        for (const work of back.reverse()) {
-          const { attempts, represented, workMs, travelMs, requested } = work.message;
-          const original = work.delivery!.original;
-          finishResident(node, work);
-          release(work);
-          settleDelivery(work.delivery!);
-          group.pending.unshift({ ...original, attempts, represented, workMs, travelMs, requested });
-          group.pendingUnits += dotsOf(work.message);
-          log.brokerPending++;
-        }
+        giveBack(
+          log,
+          group,
+          back.reverse().map((work) => {
+            const { attempts, represented, workMs, travelMs, requested } = work.message;
+            const original = work.delivery!.original;
+            finishResident(node, work);
+            release(work);
+            settleDelivery(work.delivery!);
+            return { ...original, attempts, represented, workMs, travelMs, requested };
+          }),
+        );
       }
   }
 
@@ -4056,6 +4058,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     pull,
     drainStaged,
     arrange,
+    giveBack,
     laneDone,
   ] = createBroker(
     nodes,
