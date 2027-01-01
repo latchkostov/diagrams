@@ -68,8 +68,7 @@ export function nestedLayout(
     links.set(at, [...(links.get(at) ?? []), { from: unit(e.from, from), to: unit(e.to, to), label: e.label }]);
   }
   const offsets = new Map<string, { x: number; y: number }>();
-  const depth = (g: string | undefined): number => (g === undefined ? 0 : 1 + depth(parents.get(g)));
-  const inside = [...groups.map((g) => g.id)].sort((a, b) => depth(b) - depth(a));
+  const inside = innermostFirst(parents);
   for (const at of [...inside, undefined]) {
     const own = units.get(at);
     if (!own) continue;
@@ -121,16 +120,26 @@ export function nestedLayout(
   );
 }
 
+/** Boundaries, each after the ones inside it. */
+function innermostFirst(parents: ReadonlyMap<string, string | undefined>): string[] {
+  const depth = (g: string | undefined): number => (g === undefined ? 0 : 1 + depth(parents.get(g)));
+  return [...parents.keys()].sort((a, b) => depth(b) - depth(a));
+}
+
 /** The order that is already there: every column, or row, as its components and boundaries stand now. */
 export function asPlaced({ groups = [] }: Pick<DiagramFile, "groups">, nodes: Nested["nodes"]): Order {
   const parents = new Map(sanitizeGroupParents(groups, new Set<string>()).map((g) => [g.id, g.group]));
-  const boxes = new Map<string, Rect>();
-  for (const n of nodes) {
-    boxes.set(n.id, n);
-    for (let g = n.group; g !== undefined && parents.has(g); g = parents.get(g)) {
-      const own = boxes.get(BLOCK + g);
-      boxes.set(BLOCK + g, own ? union([own, n])! : n);
-    }
+  const boxes = new Map<string, Rect>(nodes.map((n) => [n.id, n]));
+  const inside = new Map<string | undefined, Box[]>();
+  const add = (at: string | undefined, box: Box) => inside.set(at, [...(inside.get(at) ?? []), box]);
+  for (const n of nodes) add(n.group, n);
+  // As large as they were laid out, or a column of boundaries would look like a row.
+  for (const g of innermostFirst(parents)) {
+    const own = inside.get(g);
+    if (!own) continue;
+    const box = { ...boundaryAround(own), id: BLOCK + g };
+    boxes.set(box.id, box);
+    add(parents.get(g), box);
   }
   const before = (a: string, b: string) => {
     const [p, q] = [boxes.get(a)!, boxes.get(b)!];

@@ -4,6 +4,7 @@ import { placeWhole } from "../ai/placeWhole";
 import { layoutChips } from "../canvas/chipLayout";
 import { toFlow } from "../canvas/convert";
 import { union } from "../canvas/geometry/rect";
+import { Router } from "../canvas/geometry/router";
 import { estimateCardSize } from "../canvas/nodes/size";
 import { isDiagramNode } from "../canvas/types";
 import { prng } from "../lab/generators";
@@ -24,7 +25,7 @@ import {
 } from "./fewestCrossings";
 import { ORDERS } from "./layerOrder";
 import { layeredLayout } from "./layout";
-import { autoLayout, isLaidOut, pictureOf, planTidy } from "./layouts";
+import { autoLayout, laidOut, pictureOf, planTidy } from "./layouts";
 import { canNest, nestedLayout, SHAPES } from "./nestedLayout";
 import { tidyLayout } from "./tidy";
 
@@ -98,19 +99,110 @@ describe("Auto-layout", () => {
         };
         const cost = (d: DiagramFile) => costOf(judge(d, new Map(d.nodes.map((n) => [n.id, n]))));
         const once = press(d);
-        expect(isLaidOut(once), name).toBe(true);
+        expect(laidOut(once), name).not.toBeNull();
         // The file has whole pixels: a fraction would move a card the second time, and its line would lose its bends.
         for (const n of once.nodes) expect([n.x, n.y].map(Math.round), `${name} ${n.id}`).toEqual([n.x, n.y]);
         expect(cost(press(once)), name).toBeLessThanOrEqual(cost(once) + 1);
         // However good the drawing is: one card out of place, and it's no layout any more.
         const [first, ...rest] = once.nodes;
-        expect(isLaidOut({ ...once, nodes: [{ ...first, x: first.x + 50 }, ...rest] }), name).toBe(false);
+        expect(laidOut({ ...once, nodes: [{ ...first, x: first.x + 50 }, ...rest] }), name).toBeNull();
       }
     },
   );
 
   it("gives the same places every time", () => {
     for (const [name, d] of diagrams) expect([...autoLayout(structuredClone(d))], name).toEqual([...autoLayout(d)]);
+  });
+
+  const drawing = (places: Record<string, [number, number]>, lines: string[], more: Partial<DiagramFile> = {}) => ({
+    format: "diagrams/v1" as const,
+    title: "Drawn by hand",
+    nodes: Object.entries(places).map(([id, [x, y]]) => ({ id, stencil: "service.node", label: id, x, y })),
+    edges: lines.map((l) => ({ id: l, from: l[0], to: l[1] })),
+    ...more,
+  });
+  const placed = (d: DiagramFile, places: Positions): DiagramFile => ({
+    ...d,
+    nodes: d.nodes.map((n) => ({ ...n, ...places.get(n.id) })),
+  });
+
+  it("a line against the flow is laid out, unless it closes a loop", () => {
+    const back = drawing({ a: [760, 40], b: [400, 40], c: [40, 40] }, ["ab", "bc"]);
+    const reversed = drawing({ a: [40, 40], b: [400, 40], c: [760, 40] }, ["ab", "cb"]);
+    for (const d of [back, reversed]) {
+      expect(laidOut(d)).toBeNull();
+      const at = autoLayout(d);
+      for (const { from, to } of d.edges) expect(at.get(from)!.x).toBeLessThan(at.get(to)!.x);
+    }
+    const loop = drawing({ a: [40, 40], b: [400, 40], c: [760, 40] }, ["ab", "bc", "ca"]);
+    expect(laidOut(loop)).not.toBeNull();
+    // The command opens a loop at one line only: with two of the three against the flow, it isn't one of its layouts.
+    expect(laidOut(drawing({ a: [40, 40], b: [400, 40], c: [760, 40] }, ["ac", "cb", "ba"]))).toBeNull();
+    // The other direction's layout isn't this one's.
+    expect(laidOut({ ...loop, direction: "TB" })).toBeNull();
+  });
+
+  it("whatever it leaves as it is runs along the flow, but for loops", () => {
+    const rand = prng(11);
+    const pick = (n: number) => Math.floor(rand() * n);
+    let [kept, loops] = [0, 0];
+    for (let run = 0; run < 1500; run++) {
+      const ids = [..."abcdefg"].slice(0, 2 + pick(6));
+      const lines = ids.flatMap(() => {
+        const [a, b] = [ids[pick(ids.length)], ids[pick(ids.length)]];
+        return a === b ? [] : [a + b];
+      });
+      const direction = rand() < 0.5 ? "LR" : "TB";
+      const at = Object.fromEntries(ids.map((id) => [id, [pick(4) * 360 + 40, pick(4) * 120 + 40]] as const));
+      const d = drawing(at as Record<string, [number, number]>, [...new Set(lines)], { direction });
+      // Placed on a grid, or as a layout of much the same diagram: a few lines turned around, or the other direction.
+      const other = {
+        ...d,
+        edges: d.edges.map((e) => (rand() < 0.3 ? { ...e, from: e.to, to: e.from } : e)),
+        direction: rand() < 0.8 ? direction : direction === "LR" ? "TB" : "LR",
+      } as const;
+      const hand = rand() < 0.2 ? d : placed(d, before(other));
+      const after = autoLayout(hand);
+      if (hand.nodes.some((n) => off(n, after.get(n.id)))) continue;
+      kept++;
+      const along = (id: string) => after.get(id)![direction === "LR" ? "x" : "y"];
+      const reaches = (from: string, to: string, seen = new Set<string>()): boolean =>
+        from === to ||
+        (!seen.has(from) && !!seen.add(from) && d.edges.some((e) => e.from === from && reaches(e.to, to, seen)));
+      for (const { from, to } of d.edges)
+        if (reaches(to, from)) loops++;
+        else expect(along(from), `run ${run}: ${from} to ${to}`).toBeLessThan(along(to));
+    }
+    expect(kept).toBeGreaterThan(300);
+    expect(loops).toBeGreaterThan(50);
+  });
+
+  it("knows its own layouts, in both directions and with a boundary in another", () => {
+    const d: DiagramFile = {
+      ...drawing({ s: [0, 0], a: [0, 0], b: [900, 900] }, ["sa", "sb"]),
+      groups: ["outer", "inner"].map((id) => ({ id, label: id, x: 0, y: 0, width: 100, height: 100 })),
+    };
+    d.groups![1].group = "outer";
+    d.nodes[1].group = "inner";
+    for (const direction of ["LR", "TB"] as const)
+      for (const order of ORDERS)
+        for (const shape of SHAPES) {
+          const own = { ...d, direction };
+          const at = nestedLayout({ ...own, nodes: sized(own) }, order, shape);
+          expect(laidOut(placed(own, at)), direction).not.toBeNull();
+        }
+    for (const [name, e] of diagrams)
+      for (const direction of ["LR", "TB"] as const) {
+        const own = { ...e, direction };
+        expect(laidOut(placed(own, before(own))), `${name} ${direction}`).not.toBeNull();
+      }
+  });
+
+  it("puts a layout in its corner, in whole pixels, wherever all of it stands", () => {
+    expect([...autoLayout(drawing({ a: [500, 500] }, []))]).toEqual([["a", { x: 40, y: 40 }]]);
+    const once = placed(examples[0][1], autoLayout(examples[0][1]));
+    const apart = { ...once, nodes: once.nodes.map((n) => ({ ...n, x: n.x + 300.4, y: n.y - 77.7 })) };
+    expect([...autoLayout(apart)]).toEqual([...autoLayout(once)]);
   });
 
   it("does as well from top to bottom", () => {
@@ -435,6 +527,11 @@ describe("choosing between layouts", () => {
     const good = all([...clear.nodes, e]);
     expect(choose([first, poor, good])).toBe(good);
     expect(choose([first, poor, structuredClone(poor), structuredClone(poor), good])).toBe(good);
+    // Nor do copies of the first, which aren't routed again.
+    const route = vi.spyOn(Router.prototype, "route");
+    expect(choose([first, structuredClone(first)])).toBe(first);
+    expect(route).toHaveBeenCalledTimes(1);
+    route.mockRestore();
   });
 
   it("tries fewer orders of a big diagram", () => {

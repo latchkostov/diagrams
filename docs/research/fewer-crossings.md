@@ -50,12 +50,16 @@ Above 150 lines, or 150 components, notes and shapes, the first layout stands wi
 
 The first layout keeps the order that components have on the canvas, so after an Auto-layout it could be another one than
 before, and then something worse was taken: Payments ledger went from no component in a wrong boundary back to 103. So
-Auto-layout first looks whether the canvas shows a layout of its own (`isLaidOut` in `layouts.ts`): laid out again in the
-order it has, nothing moves. If so, that is the first layout, the one to beat. A layout it wouldn't know again is never taken.
+Auto-layout first looks whether the canvas shows a layout of its own (`laidOut` in `layouts.ts`): it lays the diagram out
+again with each column in the order it has, and nothing may move, but all of it together. That layout is then the first, the
+one to beat. A layout it wouldn't know again is never taken.
 
 - Pressing it again never gives a worse number than what's on the canvas. Of 246 diagrams (the examples and 200 made up),
-  all are recognised and none gets worse; 6 of the first 58 did before.
+  in both directions, all are recognised and none gets worse; 6 of the first 58 did before.
+- In plain columns a line may point against the flow only where it closes a loop, and only the lines that the command itself
+  can leave out there. A chain drawn from right to left is no layout, however even its columns are.
 - Places are whole pixels, as in the file, so the second time no card moves a fraction and drops the bends of its lines.
+- Above 150 lines or components nothing is compared, so there the second time is as it always was.
 - Any other drawing is laid out, even one with a better number: 28 of 58 have one, and there the command would do nothing.
 
 Straight lines alone decided for diagrams with more than 32 lines at first. They were wrong about hybrid-enterprise-network

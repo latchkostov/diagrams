@@ -30,6 +30,7 @@ export interface Picture {
 export const ROUTED = 400;
 /** With more lines, or more components, than this the layout stays as it was: checking another takes too long. */
 export const MOST = 150;
+export const tooMany = (lines: number, boxes: number) => lines > MOST || boxes > MOST;
 /** With more lines than this only one order is tried. */
 const ALL_ORDERS = 64;
 /** A crossing, and anything else that counts like one, is worth this much extra line (px): a layout ten times the size isn't easier to follow. */
@@ -120,17 +121,18 @@ export function fewestCrossings<T>(candidates: readonly (() => T | null)[], pict
   if (first === null) return first;
   const start = picture(first);
   const lines = start.edges.length;
-  if (lines < 2 || lines > MOST || start.nodes.length > MOST) return first;
+  if (lines < 2 || tooMany(lines, start.nodes.length)) return first;
   const plain = follow(start, false);
   // Orders and shapes often come out the same. Each layout is tried once, so copies don't use up the lines to route.
-  const seen = new Set<string>();
+  const places = (p: Picture) => JSON.stringify(p.nodes.map((n) => [n.id, n.x, n.y]));
+  const seen = new Set([places(start)]);
   const others = candidates.slice(1).flatMap((make) => {
     const layout = make();
     if (layout === null) return [];
     const drawn = picture(layout);
-    const places = JSON.stringify(drawn.nodes.map((n) => [n.id, n.x, n.y]));
-    if (seen.has(places)) return [];
-    seen.add(places);
+    const own = places(drawn);
+    if (seen.has(own)) return [];
+    seen.add(own);
     const straight = follow(drawn, false);
     // One that crosses more often even with straight lines is hardly ever taken, so it is looked at last.
     return [{ layout, drawn, more: Number(straight.crossings > plain.crossings), cost: costOf(straight) }];
