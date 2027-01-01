@@ -134,6 +134,19 @@ describe("the sides of lines at collapsed boundaries", () => {
     expect(sides(mixed, false).some(Boolean)).toBe(true);
     expect(sides(columns(4, flows), true).some(Boolean)).toBe(false);
     expect(sides(mixed, true).some(Boolean)).toBe(false);
+    // Nor do they make it too many lines to look at.
+    const many = columns(12, [
+      ...all,
+      ...Array.from({ length: MOST_LINES }, (_, i): [number, number] => [i % 12, (i * 5 + Math.floor(i / 12)) % 12]),
+    ]);
+    const busy = {
+      ...many,
+      edges: many.edges.map((e, i) => (i < all.length ? e : { ...e, relation: "depends" as const })),
+    };
+    const every = collapseAll(toFlow(busy).nodes);
+    const shown = draw(busy, every, { ...look, hideDependencies: true }).edges;
+    expect(shown.length).toBeGreaterThan(MOST_LINES);
+    expect(Object.values(sidesOf(shown)).flat().some(Boolean)).toBe(true);
   });
 
   it("keeps both ends of every line on their cards", () => {

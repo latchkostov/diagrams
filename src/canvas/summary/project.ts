@@ -440,6 +440,7 @@ export function createProjection(redraw?: () => void) {
       return node;
     });
 
+    const seen = look?.hideDependencies ? drawn.filter((e) => !isDependency(e.data)) : drawn;
     let sources: Map<string, string> | undefined;
     const resized = new Set([...boundaries.values(), ...frames].map((n) => n.id));
     const shown = nodes.flatMap((n) => {
@@ -451,7 +452,7 @@ export function createProjection(redraw?: () => void) {
     });
     return {
       nodes: shown,
-      edges: look && drawn.length <= MOST_LINES ? withSides(shown, drawn, direction, look) : drawn,
+      edges: look && seen.length <= MOST_LINES ? withSides(shown, drawn, direction, look) : drawn,
       cardOf,
       cards: new Set(boundaries.keys()),
       hiddenBy: (id) => around(id, owner).filter((g) => collapsed.has(g)),
