@@ -1,3 +1,4 @@
+import { playedDiagram } from "../../sim/playedDiagram";
 import type { DiagramFile } from "../../model/types";
 import type { CheckResult, Finding } from "../../checks/types";
 import type { CheckRequest, CheckResponse } from "../../checks/worker";
@@ -114,8 +115,8 @@ export async function threadFixOffThread(threadFix: ThreadFixRequest): Promise<T
   try {
     const response = await new Promise<CheckResponse>((resolve, reject) => {
       pending.set(id, { resolve, reject });
-      // The context's diagram is the request's: one copy crosses to the worker.
-      w.postMessage({ id, diagram: threadFix.context.origin.diagram, threadFix } satisfies CheckRequest);
+      // Without an addition it is the context's own diagram: one copy crosses to the worker.
+      w.postMessage({ id, diagram: playedDiagram(threadFix.context), threadFix } satisfies CheckRequest);
     });
     return "threadFix" in response ? response.threadFix : undefined;
   } catch {

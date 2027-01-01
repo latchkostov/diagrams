@@ -184,7 +184,7 @@ export class SlowMotion {
     }
     this.#pendingStart = null;
     this.#controller.setPlaying(false);
-    this.#controller.hold(true);
+    this.#controller.hold(true, () => this.end());
     const { recordSlice } = this.#code()!;
     const sandbox = this.#controller.lookAhead();
     this.#sandbox = sandbox;
@@ -211,7 +211,7 @@ export class SlowMotion {
     const current = () => token === this.#machine.state.epoch && this.#state.status === "capturing";
     this.#send({ type: "captureProgress", epoch: token, loading: true });
     this.#controller.setPlaying(false);
-    this.#controller.hold(true);
+    this.#controller.hold(true, () => this.end());
     loadSlowScript().then(
       () => {
         if (current()) this.start(source);

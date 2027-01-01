@@ -3,6 +3,7 @@
 // plain data (no randomness, no clocks of its own), so recording never changes a run and the whole
 // state is captured by engine checkpoints. Semantics: docs/SIMULATION.md, "Message trace".
 
+import { JOINS } from "./joins";
 import type { MessageTrace, MessageTracer, TraceRequest, TraceStep, TraceSummary } from "./types";
 
 /** Steps kept per message family. A longer journey (a retry storm, a feedback cycle) is truncated. */
@@ -69,6 +70,8 @@ export interface Lineage extends MessageTracer {
   record(family: Family, step: TraceStep): void;
   /** Marks the recording done once no copy is still on its way. */
   settle(family: Family): void;
+  /** A kept copy goes on after all: a recording that was done isn't any more. */
+  reopen(family: Family): void;
 }
 
 export function createLineage(host: LineageHost): Lineage {
@@ -234,6 +237,12 @@ export function createLineage(host: LineageHost): Lineage {
     },
     record,
     settle,
+    reopen(family) {
+      if (!JOINS || !family.trace?.done) return;
+      const trace = writable(family)!;
+      trace.done = false;
+      delete trace.endedAt;
+    },
 
     // ------------------------------------------------------------ MessageTracer
     setHistory(count) {

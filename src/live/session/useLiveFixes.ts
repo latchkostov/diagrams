@@ -55,7 +55,7 @@ export function useLiveFixes({
 
   useEffect(() => forgetEdits, []);
 
-  /** "Nobody reads X" › Add a consumer: a service reading it, one undoable edit (the run restarts with it). */
+  /** "Nobody reads X" › Add a consumer: a service reading it, one undoable edit. In Free play the run goes on with it. */
   const addReader = useCallback(
     (brokerId: string) => {
       askEdit({ id: `consumer:${brokerId}`, components: [brokerId] }, (m) => {

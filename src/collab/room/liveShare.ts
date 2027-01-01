@@ -269,8 +269,8 @@ function editOffset(controls: readonly TimedReplayControl[], edits: readonly Wir
  * How the controller's current run started, when its log still says (the host's session usually joins the room as
  * it mounts, its log a few ops long): the defaults for a session's first run, or the run's first op (another
  * simulation, Restart, an edit, Play after the end). Undefined when it can't be told (an Inputs change since, of
- * which the log keeps only the latest; a changed saved definition, a saved Inputs or a diagram edit, which the
- * diagram now includes): that run isn't shared, the next one is.
+ * which the log keeps only the latest; a changed saved definition, a saved Inputs, a diagram edit or a component that
+ * joined, which the diagram now includes): that run isn't shared, the next one is.
  */
 export function runOrigin(c: LiveController): RunStart | undefined {
   const log = c.controlLog();
@@ -279,7 +279,7 @@ export function runOrigin(c: LiveController): RunStart | undefined {
   if (!fresh && !first) return undefined;
   const inputs = log.filter((e) => e.op.kind === "inputs");
   if (inputs.length > 1 || (inputs[0] && inputs[0].tick > 0)) return undefined;
-  if (log.some((e) => e.op.kind === "patch" || e.op.kind === "commit")) return undefined;
+  if (log.some((e) => e.op.kind === "patch" || e.op.kind === "commit" || e.op.kind === "extend")) return undefined;
   if (!fresh && log.some((e) => e.op.kind === "base")) return undefined;
   const state = c.getState();
   const seek = log.some((e) => e.op.kind === "seek");

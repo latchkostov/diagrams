@@ -342,7 +342,7 @@ describe("LiveController", () => {
     expect(c.updateDiagram(rewired)).toBe("reloaded");
   });
 
-  it("starts again when a consumer is added: what the topic kept isn't carried over", () => {
+  it("goes on when a consumer is added: what the topic kept is its to read", () => {
     const d = kafka as DiagramFile;
     const topic = d.nodes.find((n) => n.stencil === "kafka.topic")!;
     const unread = { ...d, edges: d.edges.filter((e) => e.from !== topic.id) };
@@ -353,9 +353,11 @@ describe("LiveController", () => {
     const reader = { id: "reader", stencil: "generic.service", label: "Reader", x: 0, y: 0 };
     const edge = { id: "reads", from: topic.id, to: reader.id, kind: "async" as const };
     expect(c.updateDiagram({ ...unread, nodes: [...unread.nodes, reader], edges: [...unread.edges, edge] })).toBe(
-      "reloaded",
+      "joined",
     );
-    expect(c.snapshot()).toMatchObject({ time: 0, inSystem: 0 });
+    expect(c.snapshot()).toMatchObject({ time: 3000, nodes: { reader: { processed: 0 } } });
+    c.step(3000);
+    expect(c.snapshot().nodes.reader.processed).toBe(5);
     c.dispose();
   });
 

@@ -182,6 +182,8 @@ export function createCheckpoints(
   installGraph: (copy: CheckpointGraph, clock: CheckpointClock, repair: (copy: CheckpointGraph) => void) => void,
   reindexGroups: () => void,
   topology: () => number,
+  /** What an addition replaces, and never changes: a token only points at it. Returns the way back. */
+  readShape: () => () => void,
 ): readonly [() => EngineCheckpoint, (token: EngineCheckpoint) => void] {
   function repair(copy: CheckpointGraph): void {
     nodes.clear();
@@ -200,10 +202,12 @@ export function createCheckpoints(
     () => {
       const [graph, bytes] = cloneGraph(readGraph());
       const clock = readClock();
+      const shape = readShape();
       const token = Object.freeze({ time: clock[0], bytes: bytes + 128 });
       checkpoints.set(token, () => {
         if (topology() !== clock[1]) throw new Error("Checkpoint belongs to a previous diagram");
         const [copy] = cloneGraph(graph, true);
+        shape();
         installGraph(copy, clock, repair);
       });
       return token;

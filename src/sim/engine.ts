@@ -11,7 +11,7 @@ import { keepsRefusedDeliveries } from "../model/deliveryPolicy";
 import { faultProblem, type DeployFault, type Fault } from "../model/faults";
 import { faultTopology, faultActive, faultKey } from "../model/faultRuntime";
 import { shiftWorkDeadlines, createCpuPartBudget, ownsCpu, cancelCpu } from "./resourceWork";
-import { resourceBudgetExceeded, MAX_LIFECYCLE_REPLICAS } from "../model/resourceBudget";
+import { LifecycleBudgetError, resourceBudgetExceeded, MAX_LIFECYCLE_REPLICAS } from "../model/resourceBudget";
 import { validateAllocationActions } from "./allocation";
 import { t } from "../i18n/core";
 import { createFleet, configureConcurrency, fleetReadout, resourceReadout } from "./autoscaling";
@@ -31,6 +31,7 @@ import { admissionCeiling, admissionRoom, queueGrant, rateRoom, setAside, thrott
 import { Deque } from "./deque";
 import { createLineage } from "./lineage";
 import { createLatencyBudget, createLatencyRecorder, recordLatency, latencyMetrics } from "./latency";
+import { JOINS } from "./joins";
 import { LUCK } from "./luck";
 import { mulberry32 } from "./rng";
 import { forwardingShare, forwardingTargets, outputType, compileTopology, type CompiledTopology } from "./topology";
@@ -379,6 +380,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   const events: SimEvent[] = [];
   let eventHead = 0;
   let topology = 0;
+  /** What was loaded, and what joined since. */
+  let source: DiagramFile;
   let compiled: CompiledTopology = { edges: [], outgoing: new Map(), groups: new Map(), restricted: new Set() };
   const groupsByConsumer = new Map<string, Group[]>();
   const metricGroups = new Map<string, Map<string, Group>>();
@@ -4060,6 +4063,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     arrange,
     giveBack,
     laneDone,
+    shareKept,
   ] = createBroker(
     nodes,
     groupsByConsumer,
@@ -4129,27 +4133,28 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     endResources,
     onRollout,
   );
-  const [compileCaches, compileNodeRouting, buildNodes, connectNodes, resetNodes, resetEdges] = createGraph(
-    nodes,
-    edges,
-    faultEdges,
-    roleOf,
-    () => planning,
-    () => routes,
-    () => admission,
-    getTime,
-    getScale,
-    () => seed,
-    waits,
-    retries,
-    () => {
-      classifies = true;
-    },
-    () => (cacheRuntime ??= requireCacheRuntime()),
-    travelByConsumer,
-    initializeFleet,
-    log,
-  );
+  const [compileCaches, compileNodeRouting, buildNodes, connectNodes, resetNodes, resetEdges, readSettings] =
+    createGraph(
+      nodes,
+      edges,
+      faultEdges,
+      roleOf,
+      () => planning,
+      () => routes,
+      () => admission,
+      getTime,
+      getScale,
+      () => seed,
+      waits,
+      retries,
+      () => {
+        classifies = true;
+      },
+      () => (cacheRuntime ??= requireCacheRuntime()),
+      travelByConsumer,
+      initializeFleet,
+      log,
+    );
 
   const [checkpoint, restore] = createCheckpoints(
     nodes,
@@ -4267,6 +4272,14 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     },
     indexGroups,
     () => topology,
+    () => {
+      const was = [source, faultIndex, compiled] as const;
+      const settings = readSettings();
+      return () => {
+        [source, faultIndex, compiled] = was;
+        settings();
+      };
+    },
   );
 
   lineage.setHistory(opts.traceHistory ?? 0);
@@ -4295,6 +4308,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     load(diagram: DiagramFile, startingCacheRates): void {
       assertScaling(diagram);
       if (resourceBudgetExceeded(diagram)) throw new Error(t("autoscaling.budget", { limit: MAX_LIFECYCLE_REPLICAS }));
+      source = diagram;
       faultIndex = faultTopology(diagram);
       faults = new Map();
       faultEdges.clear();
@@ -4318,6 +4332,57 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       traffic = false;
       speed = 1;
       reset();
+    },
+    extend(added): void {
+      if (!JOINS) return;
+      assertScaling(added);
+      const diagram = {
+        ...source,
+        nodes: [...source.nodes, ...added.nodes],
+        edges: [...source.edges, ...added.edges],
+      };
+      // Counted with what the components have now, which an edit or an input may have changed since the start.
+      const now = [...nodes.values()].map(({ id, rawProps }) => ({ id, props: rawProps }));
+      if (resourceBudgetExceeded({ planning, nodes: [...now, ...added.nodes] }, capacityMultiplier))
+        throw new LifecycleBudgetError(t("autoscaling.budget", { limit: MAX_LIFECYCLE_REPLICAS }));
+      source = diagram;
+      faultIndex = faultTopology(diagram);
+      const was = compiled;
+      compiled = compileTopology(diagram, roleOf);
+      configuration = undefined;
+      const unread = [...nodes.values()].filter((node) => !node.groups.length);
+      buildNodes(added);
+      const made = new Set(added.nodes.map(({ id }) => nodes.get(id)!));
+      // What is out now is out for who joins it, too.
+      for (const fault of faults.values())
+        if (fault.kind === "boundary" && fault.down) {
+          const { start, end } = faultIndex.ranges.get(fault.boundary)!;
+          for (const id of faultIndex.members.slice(start, end)) {
+            const node = nodes.get(id)!;
+            if (made.has(node)) node.outages.add(fault.boundary);
+          }
+        }
+      const before = edges.length;
+      connectNodes(diagram, compiled, made, was);
+      indexGroups();
+      const lines = edges.slice(before);
+      // From here on as `reset` does for all of them.
+      const policies = [...made].flatMap(({ id, props }) => (props.admission ? [{ id, policy: props.admission }] : []));
+      if (policies.length) reconfigureAdmission(admission, policies, planning, time);
+      for (const node of made) {
+        if (node.outages.size) node.status = "down";
+        if (retries() && node.props.queue) classifies = true;
+      }
+      resetNodes(made);
+      assignReplicas(new Set([...made, ...lines.flatMap(({ from, to }) => [from, to])].map(({ id }) => id)));
+      for (const node of new Set([...made, ...lines.map(({ from }) => from)])) arrange(node);
+      resetEdges(lines);
+      for (const node of unread)
+        if (node.groups.length) {
+          const kept: Work[] = [];
+          while (node.pending.length) kept.push(dequeue(node, node.pending));
+          shareKept(node, kept);
+        }
     },
     step(dtMs: number): void {
       if (!Number.isFinite(dtMs) || dtMs <= 0) return;

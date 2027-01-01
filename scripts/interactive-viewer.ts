@@ -866,7 +866,7 @@ export function viewerSwaps(root: string): Plugin {
       if (own(id, "/src/sim/latencyHops.ts")) return "export const latencyHops = () => undefined;";
       const drillHooks: Record<string, [string, string]> = {
         "/src/sim/simulation.ts": [
-          'const drilled = timeline.some((step) => step.action.do === "fault");\n  engine.setLatencySinceFault(drilled);\n  const drills = drilled\n    ? requireScalingRuntime().drills(simulationSetup(diagram, simulation).diagram, sourceIds, engine, (n) =>\n        toRealUnits(n, scale),\n      )\n    : undefined;',
+          'const drilled = timeline.some((step) => step.action.do === "fault");\n  engine.setLatencySinceFault(drilled);\n  const drills = drilled\n    ? requireScalingRuntime().drills(simulationSetup(played, simulation).diagram, sourceIds, engine, (n) =>\n        toRealUnits(n, scale),\n      )\n    : undefined;',
           'engine.setLatencySinceFault(timeline.some((step) => step.action.do === "fault"));\n  const drills = undefined;',
         ],
         "/src/live/NoteCallout.tsx": [
@@ -1064,6 +1064,8 @@ async function buildTemplate(root: string, plugins: PluginOption[]): Promise<{ h
       __LAZY_SURFACE_METADATA__: "false",
       // Nor does it play What breaks first (src/sim/luck.ts).
       __MESSAGE_LUCK__: "false",
+      // And nothing is added to the diagram it shows (src/sim/joins.ts).
+      __RUN_JOINS__: "false",
       __BUILD_SHA__: JSON.stringify(""),
       // The public site's switches (src/lib/deployment.ts): the viewer has no links or AI of its own anyway.
       ...deploymentDefines({}),

@@ -107,7 +107,7 @@ export function createSlowMotionDoor(options: SlowMotionOptions) {
     state = { ...SLOW_OFF, status: "capturing", loading: true };
     camera.dispatch({ type: "slowmo", on: true });
     controller.setPlaying(false);
-    controller.hold(true);
+    controller.hold(true, () => release(true));
     emit();
     // The script comes next: both at once, so the first start waits no longer than for the slower one.
     void loadSlowScript().catch(() => {});
