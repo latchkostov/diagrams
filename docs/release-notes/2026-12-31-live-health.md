@@ -27,9 +27,9 @@ export goldens are the same.
 
 | Gzip download     |  Before |   After |   Limit |
 | ----------------- | ------: | ------: | ------: |
-| Agent skill (zip) | 828,341 | 823,735 | 828,856 |
-| Live session      | 121,313 | 122,135 | 126,300 |
-| Canvas first view | 361,554 | 361,563 | 363,600 |
+| Agent skill (zip) | 828,290 | 828,558 | 828,856 |
+| Live session      | 120,922 | 121,799 | 126,300 |
+| Canvas first view | 361,545 | 361,552 | 363,600 |
 
 An exported file no longer carries what follows a shared run or what is open of the review comments: neither exists there.
 **Record video…** stays.
