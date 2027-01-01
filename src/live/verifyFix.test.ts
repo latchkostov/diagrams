@@ -65,7 +65,6 @@ it(
   "says how many changes were replayed when none solves it, and nothing when none could be",
   { timeout: 30_000 },
   () => {
-    const d = structuredClone(payment) as DiagramFile;
     // Nothing helps a caller whose work never gets through: its calls hold no threads already.
     const action = { kind: "resilience", edge: "pay", step: "breaker", caller: { breaker: {} } } as const;
     const sick = smallStorm();

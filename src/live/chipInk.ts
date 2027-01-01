@@ -49,7 +49,8 @@ export function decorate(
     const id = el.dataset.id!,
       n = snapshot.nodes[id];
     if (!n) continue;
-    const problems = nodeProblems(health.nodes[id]);
+    // A collapsed boundary is drawn, but it is no component of the run: its card tells its own trouble.
+    const problems = nodeProblems(health.nodes[id] ?? n);
     const state = problems.some(({ key }) => FAILING.has(key)) ? "failing" : problems.length ? "stressed" : null;
     attr(el, "data-live-trouble", state);
     if (state)
