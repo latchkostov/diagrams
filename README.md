@@ -69,7 +69,7 @@ the rest is written in [`src/ai/skill/files/`](src/ai/skill/files).
 
 **Releasing the skill.** Claude Code installs the committed `skills/` folder, a snapshot that only `pnpm skill:release`
 writes, in a PR of its own ([how](docs/PARALLEL-WORK.md#skill-release)). Feature PRs never touch it.
-Plugin versions are fixed and PRs never change them, so an existing install keeps its cached copy. The site's `/skill/` folder and
+A release raises the version of each plugin that changed, so existing installs take it too. The site's `/skill/` folder and
 zip always carry the current viewer, and `pnpm skill:check` (nightly) reports a stale committed copy.
 `pnpm sync` resolves generated-file conflicts without local merge-driver configuration.
 

@@ -20,13 +20,17 @@ import {
   readRelease,
   release,
   RELEASE_RECORD,
+  withVersions,
   writeSkill,
 } from "../../../scripts/skill-build";
+import { LITE_DIR } from "../../../scripts/skill-lite";
 import { SKILL_DIR } from "../../../scripts/skill-viewer";
 
 const installed = readRelease(process.cwd());
 const app = `${SKILL_DIR}/scripts/lib/app.mjs`;
 const gone = `${SKILL_DIR}/scripts/lib/icons-9.json`;
+const manifest = `${SKILL_DIR}/.claude-plugin/plugin.json`;
+const liteManifest = `${LITE_DIR}/.claude-plugin/plugin.json`;
 const prose = `${SKILL_DIR}/reference/outputs.md`;
 /** The release before the one under test: one file changes, one goes, and the sources (below) add one. */
 const old = { ...installed, [app]: Buffer.from("old"), [gone]: Buffer.from("[]") };
@@ -85,10 +89,40 @@ const build = (source: string) =>
 const added = `${SKILL_DIR}/reference/added.md`;
 const leftovers = (root: string) => readdirSync(root).filter((name) => name.startsWith(".skill-release-"));
 
+describe("the version of a release", () => {
+  const plugin = (version: string) => Buffer.from(`{\n  "name": "x",\n  "version": "${version}"\n}\n`);
+  const version = (data: Buffer) => (JSON.parse(data.toString()) as { version: string }).version;
+  const published = {
+    [manifest]: plugin("1.9.3"),
+    [app]: Buffer.from("old"),
+    [liteManifest]: plugin("1.1.0"),
+    [`${LITE_DIR}/SKILL.md`]: Buffer.from("same"),
+  };
+  const versions = (sources: Record<string, Buffer>) => {
+    const out = withVersions(published, { ...published, [manifest]: plugin("1.0.0"), ...sources });
+    return [version(out[manifest]), version(out[liteManifest])];
+  };
+
+  it("goes up for the plugin that changed, and only for that one", () => {
+    expect(versions({})).toEqual(["1.9.3", "1.1.0"]);
+    expect(versions({ [app]: Buffer.from("new") })).toEqual(["1.10.0", "1.1.0"]);
+    expect(versions({ [`${LITE_DIR}/SKILL.md`]: Buffer.from("new") })).toEqual(["1.9.3", "1.2.0"]);
+    // A change to the manifest itself counts too.
+    expect(versions({ [manifest]: Buffer.from('{\n  "name": "y",\n  "version": "1.0.0"\n}\n') })).toEqual([
+      "1.10.0",
+      "1.1.0",
+    ]);
+  });
+
+  it("is the sources' own when that is higher", () => {
+    expect(versions({ [manifest]: plugin("2.0.0"), [app]: Buffer.from("new") })).toEqual(["2.0.0", "1.1.0"]);
+  });
+});
+
 describe("a release", () => {
   it("replaces the whole snapshot and its record, and then has nothing to do", async () => {
     const { root, git, master, commit } = released();
-    expect(await release(root, build)).toEqual([added, app, gone].sort());
+    expect(await release(root, build)).toEqual([added, app, gone, manifest].sort());
     expect(existsSync(path.join(root, gone))).toBe(false);
     expect(editedByHand(root)).toEqual([]);
     expect(readRecord(root).commit).toBe(master);

@@ -43,8 +43,9 @@ process.exit(0);
 async function checkSnapshot() {
   await checkText(root);
   const recorded = skill.readRecord(root);
-  const committed = skill.hashes(skill.readRelease(root));
-  const freshHashes = skill.hashes(await skill.buildRelease(root));
+  const published = skill.readRelease(root);
+  const committed = skill.hashes(published);
+  const freshHashes = skill.hashes(skill.withVersions(published, await skill.buildRelease(root)));
   const stale = skill.differences(committed, freshHashes);
   const edited = skill.differences(recorded.files, committed);
   if (edited.length)
@@ -79,6 +80,6 @@ async function release() {
   if (!changed.length) return console.log("skill:release: the committed copy is already current; nothing to refresh.");
   for (const name of changed) console.log(`changed ${name}`);
   console.log(
-    "Skill released. Commit skills/ on a branch of its own. New installs get it once merged; existing installs keep their cached copy while the version in plugin.json stays the same.",
+    "Skill released. Commit skills/ on a branch of its own. Each plugin that changed has a new version in plugin.json, so existing installs take it too once it is merged.",
   );
 }

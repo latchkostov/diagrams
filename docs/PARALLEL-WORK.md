@@ -102,17 +102,17 @@ Staleness checks direct contributors to `pnpm regen`.
 
 ## Plugin updates
 
-Both plugin manifests declare a fixed `version`: `1.0.0` for the full plugin, `1.1.0` for the lite one. Claude Code
-compares that string, [not commits](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version),
-so after a skill release is merged:
+Each plugin manifest declares a `version`. Claude Code compares that string,
+[not commits](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version), so an existing install
+takes a release only when its version has changed.
 
-- A new install gets the released files.
-- An existing install keeps its cached copy. Neither `/plugin marketplace update`, `claude plugin update` nor background
-  auto-update replaces it while the version stays the same.
-- The site's `/skill/` folder and ZIP are built from master and don't depend on either.
+`pnpm skill:release` sees to that: a plugin whose files changed goes up one minor version from what was last published
+(1.0.0 → 1.1.0), and one that didn't change keeps its version. To choose a version yourself, such as 2.0.0, put a higher
+one in the sources (`src/ai/skill/files/.claude-plugin/plugin.json` for the full plugin, `scripts/skill-lite.ts` for the
+lite one) and the release uses it. Feature PRs don't edit versions.
 
-`pnpm skill:release` never edits a version, and no PR adds, bumps or removes one: whether releases should change it is the
-owner's decision.
+Installs from before this rule have 1.0.0 (full) or 1.1.0 (lite), and take the first release after it. The site's
+`/skill/` folder and ZIP are built from master and don't depend on either version.
 
 On 2026-10-17, the branch-protection endpoint reported master unprotected, and the rulesets endpoint returned
 no rulesets. We still keep signed contributor commits. The release step needs no bot signing key, repository write
@@ -165,7 +165,7 @@ elsewhere causes none there.
 | DESIGN-REVIEW.md: 70 edits at the top      | Unique review fragments; existing screenshot directories preserved                       |
 | BACKLOG.md: 26 edits                       | Independent entries; resolve the affected file                                           |
 | UX-PRINCIPLES.md: 47 edits                 | Retained shared behavior contract; per-PR findings go to review fragments                |
-| marketplace.json: 39 version edits         | No version edits; releases leave both plugin versions alone                              |
+| marketplace.json: 39 version edits         | No edits by hand; a release raises the version of what changed                           |
 | Viewer/app/schemas/references: 18–38 edits | Schemas untracked; the skill is a release snapshot that feature PRs never touch          |
 | en.ts: 21 edits                            | Retained catalog; keys beside their area, and a conservative three-way key union in sync |
 | bundleSplit.build.test.ts: 22 edits        | Retained bundle contract; do not regenerate or weaken it                                 |
