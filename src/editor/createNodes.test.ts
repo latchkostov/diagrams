@@ -544,6 +544,14 @@ describe("creating", () => {
     };
     expect(clear("up").y).toBeLessThan(9900);
     expect(clear("left").x).toBeLessThan(9900);
+    // No way given: the way the diagram reads.
+    for (const [direction, way] of [
+      ["TB", "down"],
+      ["LR", "right"],
+    ] as const) {
+      const { api } = lagging({ ...d, direction });
+      expect(api.nextSpot("deep", undefined, "outside")).toEqual(api.nextSpot("deep", way, "outside"));
+    }
   });
 
   it("grows from the staged card, and previews from the one in the store", () => {

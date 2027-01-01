@@ -16,6 +16,7 @@ import { connectedSources } from "../sending";
 import type { TroubleAction } from "../observedTrouble";
 import type { SlowMotionView } from "../slowmo/useSlowMotion";
 import type { TrafficOffer } from "../trafficOffers";
+import { watchBridge } from "../watchBridge";
 import { editsWaiting } from "./edits";
 import { LiveSync } from "./liveSync";
 import { useAskEdit } from "./useAskEdit";
@@ -80,6 +81,7 @@ beforeEach(() => {
 afterEach(() => {
   mounted?.();
   mounted = undefined;
+  watchBridge.setFollower(null);
   vi.unstubAllGlobals();
 });
 
@@ -245,6 +247,10 @@ const ENDS: Record<string, { end(l: Live, action: Action): void; says: string }>
   },
   "a presentation started": { end: (l) => l.render({ presenting: true }), says: changed },
   "a recording started": { end: (l) => l.render({ capturing: true }), says: changed },
+  "someone else's run was followed": {
+    end: () => watchBridge.setFollower({ pace: (ms) => ms }),
+    says: changed,
+  },
   // The run hears of both later (useLiveDiagramChanges).
   "the document's value changed": {
     end: (l) => l.h.api.setNodeProps(NODE, { replicas: 3 }),

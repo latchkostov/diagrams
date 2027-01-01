@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { t } from "../i18n";
 import * as toasts from "../interop/ui/toast";
 import type { DiagramEdge, DiagramFile, DiagramNode } from "../model/types";
 import { routingFixture } from "../lab/routingFixture";
@@ -7,7 +8,7 @@ import { createProjection } from "../canvas/summary/project";
 import { stencils } from "../stencils/registry";
 import { editorHarness } from "../test/editorHarness";
 import { sendsAnything } from "./sending";
-import { sendTraffic, trafficOffers } from "./trafficOffers";
+import { addSource, sendTraffic, trafficOffers } from "./trafficOffers";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -154,10 +155,23 @@ it("adds a connected source at the default rate, which says it's an example, onc
   });
   expect(after.edges.at(-1)).toMatchObject({ from: id, to: "web" });
   expect(sendsAnything(after)).toBe(true);
-  // Said last, so it stays: the editor explains the first request of a session before it.
+  // And nothing about requests: nobody drew this one.
+  expect(said).toHaveBeenCalledOnce();
   expect(said.mock.calls.at(-1)![0].replace(/[\u2068\u2069]/g, "")).toBe(
     "Added example traffic into Web app: 2 messages a second. Change the rate in its properties.",
   );
+});
+
+it("leaves the explanation of requests to the first one that someone draws", () => {
+  const said = vi.spyOn(toasts, "notify").mockImplementation(() => 0);
+  const explained = () => said.mock.calls.filter(([text]) => text === t("chrome.requestTheCallerWaitsForAReply"));
+  const h = editorHarness(diagram([node("web"), node("db", "db.postgres"), node("someone", "client.user")]));
+  sendTraffic(h.api, trafficOffers(h.api.getDiagram())[0]);
+  addSource(h.api, "db");
+  expect(h.api.getDiagram().edges.map((e) => e.kind)).toEqual(["sync", "sync"]);
+  expect(explained()).toEqual([]);
+  h.api.connect("someone", "web");
+  expect(explained()).toHaveLength(1);
 });
 
 it("gives a quiet source the default rate, and adds nothing", () => {

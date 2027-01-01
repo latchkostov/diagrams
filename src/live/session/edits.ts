@@ -83,7 +83,7 @@ export interface EditRequest {
 export interface EditHost {
   controller: Pick<LiveController, "getState">;
   getDiagram(): DiagramFile;
-  /** What the person is doing in Live: an edit asked for before presenting or recording isn't made during it. */
+  /** What the person is doing in Live: an edit asked for before presenting, recording or following isn't made during it. */
   view(): unknown;
   /** Slow motion shows a run that must not change. */
   locked(): boolean;

@@ -1,4 +1,3 @@
-import { flushSync } from "react-dom";
 import type { EditorApi } from "../editor/types";
 import { t } from "../i18n";
 import { notify } from "../interop/ui/toast";
@@ -77,7 +76,7 @@ export function addSource(editor: EditorApi, targetId: string, sublabel?: string
   // Refused: nothing to name or connect.
   if (!id) return null;
   editor.updateNode(id, { label: t("liveSession.incomingTraffic"), sublabel }, { merge: `new:${id}` });
-  editor.connect(id, targetId);
+  editor.connect(id, targetId, undefined, { quiet: true });
   return id;
 }
 
@@ -86,9 +85,9 @@ export function addSource(editor: EditorApi, targetId: string, sublabel?: string
  * or it isn't on offer any more (a second press).
  */
 export function sendTraffic(editor: EditorApi, offer: TrafficOffer): string | null {
-  // Rendered now: the toast's Undo names the newest rendered step.
-  const sent = flushSync(() =>
-    editor.asOne(() => {
+  // Alone: the toast's Undo takes back the press, and no edit from just before or after it.
+  const sent = editor.asOne(
+    () => {
       const d = editor.getDiagram();
       if (!trafficOffers(d).some((o) => o.id === offer.id && o.kind === offer.kind)) return null;
       const added = offer.kind === "into";
@@ -96,18 +95,12 @@ export function sendTraffic(editor: EditorApi, offer: TrafficOffer): string | nu
       if (!id) return null;
       const rate = defaultRate(d, (!added && editor.getNode(id)) || { stencil: entryStencil() });
       // Written down, not left to the default: the number is there to see and to change.
-      editor.setNodeProps(
-        id,
-        { ratePerSec: rate },
-        {
-          // Its own step: without a name it would join an edit from just before.
-          merge: added ? `new:${id}` : `traffic:${id}:${Date.now()}`,
-        },
-      );
+      editor.setNodeProps(id, { ratePerSec: rate }, added ? { merge: `new:${id}` } : undefined);
       // A new card is selected, and its properties would open over the messages that were asked for.
       editor.select({});
       return { id, rate };
-    }),
+    },
+    { alone: true },
   );
   if (!sent) return null;
   const words = { name: isolate(offer.name), rate: sent.rate };

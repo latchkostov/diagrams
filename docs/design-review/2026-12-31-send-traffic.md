@@ -33,9 +33,11 @@
 - **The sender's line is a request**, as one drawn by hand from a person is. It was drawn as a message without a reply.
 - **The sender stands clear** of every boundary, note, shape and tall card, and not only of its own boundary.
 - **A press does what it says**: it also plays a paused Live, and starts a source that the Inputs hold at zero.
-- **Undo takes back the press alone**, not the edit from just before it.
+- **Undo takes back the press alone**, not the edit from just before or after it. A name given to the sender later is its
+  own step.
 - **The hint was a tooltip**, which touch and keyboard never showed. It's visible text now.
-- **No "The diagram changed, so the simulation restarted."** when nothing had happened yet in the run.
+- **No "The diagram changed, so the simulation restarted."** in Free play when nothing was
+  sending and nothing was on its way. Any other run says so.
 - **Presenting** no longer suggests adding a source, which can't be done there.
 - **With a collapsed boundary**, one message says why nothing was added, and the focus stays on the button.
 

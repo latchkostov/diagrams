@@ -1,51 +1,24 @@
 // @vitest-environment happy-dom
 // A refused edit let through later is one step of the real history: Undo takes back the edit and the route table's
 // change together, and nothing done before the click.
-import { act, useLayoutEffect, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { ReactFlowProvider } from "@xyflow/react";
+import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest";
-import { toFlow } from "../canvas/convert";
 import { isDiagramNode } from "../canvas/types";
 import * as toasts from "../interop/ui/toast";
 import { routingFixture } from "../lab/routingFixture";
 import type { RouteTable } from "../model/requestRouting";
-import { editorHarness } from "../test/editorHarness";
-import type { EditorApi } from "./types";
-import { useEditor } from "./useEditor";
-import { useHistory, type CanvasSnapshot } from "./useHistory";
+import { historyHarness } from "../test/historyHarness";
 
-/** What the last render had. */
-const last = {} as { api: EditorApi; state: CanvasSnapshot };
+let last: ReturnType<typeof historyHarness>["last"];
+let unmount: () => void;
 let toast: MockInstance<typeof toasts.notify>;
-let root: ReturnType<typeof createRoot>;
-
-function Canvas({ start }: { start: CanvasSnapshot }) {
-  const [nodes, setNodes] = useState(start.nodes);
-  const [edges, setEdges] = useState(start.edges);
-  const [meta, setMeta] = useState(start.meta);
-  const [{ deps }] = useState(() => editorHarness(routingFixture()));
-  const state = { meta, nodes, edges };
-  const history = useHistory(state, (next) => {
-    setNodes(next.nodes);
-    setEdges(next.edges);
-    setMeta(next.meta);
-  });
-  const port = { setNodes, setEdges, setMeta, setEditing: () => {}, getNodes: () => nodes, getEdges: () => edges };
-  const api = useEditor({ ...deps, ...port, meta, history, documentKey: history.stateKey } as Parameters<
-    typeof useEditor
-  >[0]);
-  useLayoutEffect(() => void Object.assign(last, { api, state }));
-  return null;
-}
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   toast = vi.spyOn(toasts, "notify").mockImplementation(() => 0);
-  root = createRoot(document.createElement("div"));
 });
 afterEach(() => {
-  act(() => root.unmount());
+  unmount();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -53,13 +26,7 @@ afterEach(() => {
 const open = (cut?: string) => {
   const d = routingFixture();
   d.edges = d.edges.filter((e) => e.id !== cut);
-  act(() =>
-    root.render(
-      <ReactFlowProvider>
-        <Canvas start={toFlow(d)} />
-      </ReactFlowProvider>,
-    ),
-  );
+  ({ last, unmount } = historyHarness(d));
 };
 const click = () => act(() => toast.mock.calls.at(-1)![1]!.action!.run());
 const labels = () => last.state.nodes.filter(isDiagramNode).map((n) => n.data.label);

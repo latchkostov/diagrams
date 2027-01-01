@@ -8,6 +8,12 @@
 - The sender stands left of its component, or above it in a top-to-bottom diagram. In a diagram drawn from right to left
   it should stand on the right. The file has no such direction: it would have to be read from where the lines go.
 
+## The sender on a crowded diagram with a very large boundary
+
+- When a very large boundary stands where the sender would go, and the rest is crowded, no free place is found near the
+  component and the card goes to the far right of everything (`pastAll` in `src/canvas/placement.ts`). Its line then
+  crosses the whole diagram. Searching along the boundary's near edge first would keep it close.
+
 ## An exported file whose source is at zero
 
 - The exported viewer says "Nothing is sending traffic yet" also when a source is there and its rate is zero. It could

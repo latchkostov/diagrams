@@ -139,9 +139,9 @@ export interface EditorApi {
   /**
    * Runs several edits that are one command (a card, its name and its connection). If the document refuses the
    * first and the person accepts the repair it offers, all of them run again. So stop when an edit returns nothing:
-   * once a later one went through, only the refused edit runs again.
+   * once a later one went through, only the refused edit runs again. `alone`: as in EditOptions.
    */
-  asOne<T>(run: () => T): T;
+  asOne<T>(run: () => T, opts?: Pick<EditOptions, "alone">): T;
   /** Adds a node centred on `at` (flow coords; default = view centre). Returns its id; null when it was refused. */
   addNode(stencilId: string, at?: XY): string | null;
   /**
@@ -181,7 +181,13 @@ export interface EditorApi {
   ): string | null;
   updateAnnotation(id: string, patch: Partial<Omit<DiagramAnnotation, "id">>, opts?: EditOptions): void;
   updateMeta(patch: DiagramMetaPatch, opts?: EditOptions): void;
-  connect(from: string, to: string, sides?: { sourceSide?: Side; targetSide?: Side }): string | null;
+  /** `quiet`: the app's own connection. Nobody drew it, so its kind isn't explained. */
+  connect(
+    from: string,
+    to: string,
+    sides?: { sourceSide?: Side; targetSide?: Side },
+    opts?: { quiet?: boolean },
+  ): string | null;
   reverseEdge(id: string): void;
   /**
    * Where a node added on `toward` side of `fromId` lands (a box, top-left): one gap that way, stepping

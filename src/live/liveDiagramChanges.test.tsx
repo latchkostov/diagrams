@@ -2,10 +2,13 @@
 import { ReactFlowProvider } from "@xyflow/react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { EditorApi } from "../editor/types";
 import type { DiagramFile, Simulation } from "../model/types";
+import { t } from "../i18n";
+import { LiveController } from "./controller";
 import { useLiveDiagramChanges } from "./session/useLiveDiagramChanges";
+import { LiveSync } from "./session/liveSync";
 import type { LiveSessionState } from "./session/useLiveSessionState";
 
 vi.mock("./urlParams", () => ({ writeLiveParams: () => {} }));
@@ -36,4 +39,98 @@ it("the run gets the document again when anything Live reads of it changes, not 
   expect(render({ simulations: [{ id: "busy", title: "Busy", traffic: [] }] })).toBe(1);
   act(() => root.unmount());
   vi.unstubAllGlobals();
+});
+
+describe("says that the simulation restarted when a run could have lost something", () => {
+  const shop = (ratePerSec: number): DiagramFile => ({
+    format: "diagrams/v1",
+    title: "D",
+    nodes: [
+      { id: "user", stencil: "client.user", label: "User", x: 0, y: 0, props: { ratePerSec } },
+      { id: "web", stencil: "service.node", label: "Web", x: 300, y: 0 },
+    ],
+    edges: [{ id: "e", from: "user", to: "web", kind: "sync", props: { latencyMs: 2000 } }],
+  });
+  const later: Simulation = {
+    id: "later",
+    title: "Later",
+    durationMs: 60_000,
+    traffic: [{ id: "t", node: "user", shape: { kind: "constant", ratePerSec: 5, fromMs: 5000, durationMs: 10_000 } }],
+  };
+  /** A component is added to what runs. What was said of it. */
+  const edited = (start: DiagramFile, before: (c: LiveController) => void) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.useFakeTimers();
+    const controller = new LiveController(start, { replayDelayMs: 0 });
+    controller.setTraffic(true);
+    controller.setPlaying(true);
+    before(controller);
+    const d = controller.currentDiagram;
+    const next = { ...d, nodes: [...d.nodes, { id: "new", stencil: "service.node", label: "New", x: 600, y: 0 }] };
+    const flash = vi.fn();
+    const session = {
+      controller,
+      sync: new LiveSync(controller),
+      getDiagram: () => next,
+      flash,
+      draftRef: {},
+      state: {},
+      draft: null,
+      simulations: [later],
+    } as unknown as LiveSessionState;
+    function Probe() {
+      useLiveDiagramChanges({ session, editor: {} as EditorApi, privateDiagram: false });
+      return null;
+    }
+    const root = createRoot(document.createElement("div"));
+    act(() => root.render(<ReactFlowProvider children={<Probe />} />));
+    act(() => void vi.advanceTimersByTime(300));
+    expect(controller.currentDiagram.nodes).toHaveLength(3);
+    act(() => root.unmount());
+    controller.dispose();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    return flash.mock.calls.map(([text]) => text);
+  };
+  const restarted = [t("liveSession.restarted")];
+
+  it("a simulation whose traffic starts later", () => {
+    const said = edited(shop(0), (c) => {
+      c.selectSimulation(later);
+      c.advance(3000);
+      expect(c.snapshot().time).toBeGreaterThan(2000);
+      expect(c.snapshot().events).toEqual([]);
+    });
+    expect(said).toEqual(restarted);
+  });
+
+  it("Free play with a source whose first message is still to come", () => {
+    const said = edited(shop(0.01), (c) => {
+      c.advance(100);
+      expect(c.snapshot()).toMatchObject({ inSystem: 0, events: [] });
+    });
+    expect(said).toEqual(restarted);
+  });
+
+  it("Free play with a message on its way, which the published state hasn't got yet", () => {
+    const said = edited(shop(50), (c) => {
+      c.advance(100);
+      expect(c.getState().snapshot.events).toEqual([]);
+      expect(c.snapshot().inSystem).toBeGreaterThan(0);
+    });
+    expect(said).toEqual(restarted);
+  });
+
+  it("Free play with a message on its way from a source that has stopped since", () => {
+    const said = edited(shop(50), (c) => {
+      c.advance(100);
+      c.updateDiagram(shop(0));
+      expect(c.snapshot().inSystem).toBeGreaterThan(0);
+    });
+    expect(said).toEqual(restarted);
+  });
+
+  it("not in Free play with nothing that sends and nothing that moves", () => {
+    expect(edited(shop(0), (c) => c.advance(3000))).toEqual([]);
+  });
 });

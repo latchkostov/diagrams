@@ -1,6 +1,7 @@
 import { useStore } from "@xyflow/react";
 import { useEffect } from "react";
 import { t } from "../../i18n";
+import { sendsAnything } from "../sending";
 import { writeLiveParams } from "../urlParams";
 import { useFollowing } from "../watchBridge";
 import type { SessionProps } from "../LiveSession";
@@ -24,13 +25,21 @@ export function useLiveDiagramChanges({
   useEffect(() => sync.setFollowing(following), [sync, following]);
   useEffect(() => {
     if (!editor) return;
-    // Nothing had happened: for whoever just gave it traffic, it starts.
-    let ran = false;
+    // Free play where nothing sends and nothing moves has nothing to lose: for whoever just gave it traffic, it starts.
+    let idle = false;
     const read = () => {
-      ran = controller.getState().snapshot.events.length > 0;
+      const { simulation, inputs } = controller.getState();
+      // The run as it is now: the state's own snapshot is from when it last changed by hand.
+      const snapshot = controller.snapshot();
+      idle =
+        !simulation &&
+        !snapshot.inSystem &&
+        !snapshot.particles.length &&
+        !snapshot.events.length &&
+        !sendsAnything(controller.currentDiagram, inputs);
       return getDiagram();
     };
-    return sync.diagram(read, () => ran && flash(t("liveSession.restarted")), 200);
+    return sync.diagram(read, () => idle || flash(t("liveSession.restarted")), 200);
     // All of the document that Live reads: the panels take it from the run's diagram.
   }, [nodes, edges, prices, planning, simulations, editor, controller, sync, getDiagram, flash]);
 
