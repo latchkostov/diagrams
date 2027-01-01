@@ -13,7 +13,7 @@ type Calls = NonNullable<EdgeSimState["calls"]>;
 type Recent = {
   /** Nodes: their outgoing calls, in the connections' order. */
   calls: Calls[];
-  /** Nodes: every thread was busy for most of the window. Calls: retries add load. */
+  /** Nodes: every thread was busy for half the window, and lately. Calls: retries add load. */
   pressed?: boolean;
   /** Nodes: what they finished, in the same ten seconds as the counts below. */
   processed: number;
@@ -99,8 +99,8 @@ export const threadsFull = ({ threads: t, backlog }: Pick<NodeSimState, "threads
  * Rebuilds start a new interval; checkpoints preserve observations while seeking. Unknown history never invents an incident.
  *
  * What depends on a threshold settles, once a simulated second, so that no verdict flips back and forth at one: busy
- * threads need half the window to start and under a fifth to end, retries 1.2 attempts a request and under 1.1, and a
- * queue stops "growing" after three seconds in which it didn't. */
+ * threads need half the window to start, retries 1.2 attempts a request to start and under 1.1 to end, and threads stop
+ * being "busy", and a queue "growing", after three seconds in which they weren't. */
 export class HealthWindow {
   #samples: Sample[] = [];
   #generation: unknown;
@@ -153,8 +153,8 @@ export class HealthWindow {
       let [full, pressed, grew] = last && samples.length ? (last.nodes[id]?.slice(7) ?? [0, 0, -1]) : [0, 0, -1];
       if (due) {
         if (threadsFull(n)) full++;
-        const share = delta(full, then?.[7]) / (samples.length - first);
-        pressed = Number(share >= (pressed ? 0.2 : 0.5));
+        const lately = full > (samples.at(-3)?.nodes[id]?.[7] ?? 0);
+        pressed = Number(lately && (pressed || 2 * delta(full, then?.[7]) >= Math.max(1, samples.length - first)));
         const mid = middle?.nodes[id]?.[3] ?? 0;
         if (
           then &&

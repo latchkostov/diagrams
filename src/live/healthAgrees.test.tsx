@@ -74,6 +74,14 @@ describe("a verdict settles", () => {
     expect(flips(looks, 10)).toBe(0);
     expect(looks[39].keys).toEqual([]);
   });
+  it("threads that went idle three seconds ago are not busy, however busy the window was", () => {
+    const looks = play(40, (second) => ({
+      api: second < 30 ? { backlog: 3, threads: threads(true) } : { threads: { ...threads(false), working: 0 } },
+    }));
+    expect(looks[29].keys).toEqual(["threads"]);
+    expect(looks[32].keys).toEqual([]);
+    expect(flips(looks)).toBe(2);
+  });
   it("retries around the threshold do not flip it", () => {
     const looks = play(30, (second) => ({
       call: { windowRequests: 100, windowAttempts: second % 2 ? 125 : 115, windowRetried: 20 },

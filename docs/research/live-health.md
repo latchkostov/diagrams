@@ -29,8 +29,8 @@ Playing every public simulation, and a few made-up runs, showed these:
 ## What changed
 
 - **The window and the growth rule are the same.** What has a threshold now needs more to start than to stay: busy threads
-  half the window to start and under a fifth to end, retries 1.2 attempts a request and under 1.1, and growth ends three
-  seconds after the rule last held. With at most three messages finished in twenty seconds, those twenty count.
+  half the window to start, retries 1.2 attempts a request and under 1.1 to end. Busy threads and growth end three seconds
+  after their rule last held. With at most three messages finished in twenty seconds, those twenty count.
 - **Busy threads need attention only while something waits**: queued work, or a call that holds a thread. A full pool that
   keeps up said "new work waits" when none did.
 - **One function decides** (`nodeProblems` in `src/live/problems.ts`); cards, the inspector, tiles and collapsed boundaries

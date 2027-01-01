@@ -749,7 +749,8 @@ throttle, a rebuild).
 collapsed boundaries all ask it. It reads the current state and `HealthWindow`: the last ten simulated seconds, or twenty when
 at most three messages finished in them. What has a threshold settles once a simulated second, so no verdict flips at one:
 
-- all threads busy while work waits or a call holds one: starts at half of the window's samples, ends under a fifth;
+- all threads busy while work waits or a call holds one: starts at half of the window's samples, ends three seconds
+  after they last were;
 - retries that add load: start at 1.2 attempts a request and ten retries, end under 1.1;
 - a growing queue: ends three seconds after the growth rule last held.
 
