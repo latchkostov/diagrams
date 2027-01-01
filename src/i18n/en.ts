@@ -8921,16 +8921,21 @@ const en = {
   "tryTraffic.unsure.lostFew":
     "At {traffic}, {name} lost {count, number} of {total, number} messages: too few to tell whether there was too much traffic.",
   "tryTraffic.unsure.lost":
-    "At {traffic}, {name} lost {count, number} of {total, number} messages. That doesn't prove that there was too much traffic, but it isn't holding either.",
+    "At {traffic}, {name} lost {count, number} of {total, number} messages. That doesn't prove that there was too much traffic.",
   "tryTraffic.unsure.anyway":
     "At {traffic}, {name} lost {count, number} of {total, number} messages. Some are lost even when they're sent one at a time, so that may not be the traffic's doing.",
-  // The same two, where it isn't known how many messages: one can fail more than once.
-  "tryTraffic.unsure.lostSome":
-    "At {traffic}, some messages failed at {name}. That doesn't prove that there was too much traffic, but it isn't holding either.",
-  "tryTraffic.unsure.anywaySome":
-    "At {traffic}, some messages failed at {name}. Some do even when they're sent one at a time, so that may not be the traffic's doing.",
+  // The same two for a topic, which delivers each message to several groups of readers.
+  "tryTraffic.unsure.gaveUp":
+    "At {traffic}, {name} gave up on {count, plural, one {# delivery} other {# deliveries}} to its readers. That doesn't prove that there was too much traffic.",
+  "tryTraffic.unsure.gaveUpAnyway":
+    "At {traffic}, {name} gave up on {count, plural, one {# delivery} other {# deliveries}} to its readers. It gives some up even when messages are sent one at a time, so that may not be the traffic's doing.",
+  // The same two where only attempts can be counted: what failed may have been tried again, and worked.
+  "tryTraffic.unsure.attempts":
+    "At {traffic}, some attempts failed at {name}. Whether messages were lost in the end can't be told from that.",
+  "tryTraffic.unsure.attemptsAnyway":
+    "At {traffic}, some attempts failed at {name}. Some do even when messages are sent one at a time. Whether any were lost in the end can't be told from that.",
   "tryTraffic.unsure.lucky":
-    "At {traffic}, nothing was lost, but {name} loses some messages at any traffic, and too few were sent to show it.",
+    "At {traffic}, nothing was lost. But some attempts fail at {name} even when messages are sent one at a time, and too few were sent to show that.",
   // A fallback is the answer that a caller gives when its own call failed.
   "tryTraffic.unsure.fallback":
     "At {traffic}, nothing was lost, but {name} answered some requests with a fallback. Add an expectation that says whether that's good enough.",
@@ -8974,7 +8979,8 @@ const en = {
   // The expectations are met at {traffic}, but {name} gave way. {how} is a sentence, like "It turned away 5% of what reached it."
   "tryTraffic.allTheSame": "At {traffic} the expectations are met, but {name} gave way all the same. {how}",
   "tryTraffic.between": "Nothing between {holds} and {fails} was played.",
-  "tryTraffic.lower": "Not every lower setting that was played held: How it was measured lists them.",
+  "tryTraffic.lower":
+    "At some lower settings it didn't hold, or that couldn't be told: How it was measured lists them.",
   "tryTraffic.mixed": "At {levels}, one run held and one didn't.",
   "tryTraffic.early.time": "Time ran out before this was certain.",
   "tryTraffic.early.stop": "You stopped it before this was certain.",

@@ -132,7 +132,7 @@ it("says how long the runs really lasted, and only that what was played twice wa
 
 it("doesn't claim the lower settings when only more traffic held", () => {
   expect(show("above").text("result")).toBe("Measured: holds at 10×");
-  expect(show("above").text("notes")).toContain("Not every lower setting that was played held");
+  expect(show("above").text("notes")).toContain("At some lower settings it didn't hold, or that couldn't be told");
 });
 
 it("says so instead of offering a run that Live would refuse", () => {

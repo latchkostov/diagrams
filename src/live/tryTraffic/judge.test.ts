@@ -528,7 +528,7 @@ it("doesn't say that it holds at all traffic played when less of it didn't", () 
   expect(found.holds).toBe(10);
   const { headline, notes } = wordsOf(found);
   expect(headline.replace(/[\u2068\u2069]/g, "")).toBe("Measured: holds at 10×");
-  expect(notes.join(" ")).toContain("Not every lower setting that was played held");
+  expect(notes.join(" ")).toContain("At some lower settings it didn't hold, or that couldn't be told");
 });
 
 it("can't tell when an expectation is within a few dots of its limit", () => {
@@ -1060,7 +1060,9 @@ it("doesn't take ordinary variation for too much traffic, nor its absence in a f
     undefined,
   );
   expect(shown({ status: "done", plan, played: new Map([[plan.start, [lucky, undefined]]]) })).toBeDefined();
-  expect(lines.join(" ")).toMatch(/nothing was lost, but .*in.* loses some messages at any traffic/);
+  expect(lines.join(" ")).toMatch(
+    /nothing was lost\. But some attempts fail at .*in.* even when messages are sent one at a time/,
+  );
 });
 
 it("still sees that it's too much where some answers are late anyway", () => {
@@ -1276,8 +1278,10 @@ it("counts no more lost than there were, where several groups read the same mess
   // One group: each message is lost once.
   expect(playOnce(topic(1), sim).unsure).toEqual({ why: "anyway", node: "bus", of: { count: 200, total: 200 } });
   // Two that fail everything lose each message twice.
-  expect(playOnce(topic(1, 1), sim).unsure).toEqual({ why: "anyway", node: "bus" });
-  expect(says(topic(1, 1), sim)).toContain("some messages failed at bus. Some do even when they're sent one at a time");
+  expect(playOnce(topic(1, 1), sim).unsure).toEqual({ why: "anyway", node: "bus", deliveries: 400 });
+  expect(says(topic(1, 1), sim)).toContain(
+    "bus gave up on 1,600 deliveries to its readers. It gives some up even when messages are sent one at a time",
+  );
 
   // Both take too long to keep up with a limit that turns most away: 400 deliveries of 200 messages, and no share.
   const limited = topic(0, 0);
@@ -1312,4 +1316,50 @@ it("takes only what a limit turned away for proof, not what a breaker then cance
     { node: "in", what: "lost", count: 20 },
   ]);
   expect(many.unsure).toBeUndefined();
+});
+
+it("doesn't say that it isn't holding when all it saw is an attempt that failed and was tried again", () => {
+  // Three at once for an API that takes two: one is turned away, and 200 ms later it isn't.
+  const caller = {
+    deadlineMs: 5000,
+    retry: { maxAttempts: 5, backoffMs: 200, strategy: "fixed", retryOn: ["throttled"] },
+  };
+  const d = diagram(
+    [
+      source("in"),
+      source("push"),
+      worker("api", 50, 10),
+      node("ext", "generic.external-api", { latencyMs: 50, api: { maxInFlight: 2 } }),
+    ],
+    [
+      ["in", "api", { travelMs: 10 }],
+      ["api", "ext", { travelMs: 10, caller }],
+    ],
+    true,
+  );
+  d.edges.push({ id: "push-ext", from: "push", to: "ext", kind: "async", props: { travelMs: 10 } });
+  const sim = saved(
+    [
+      ["in", { kind: "burst", count: 3 }],
+      ["push", { kind: "burst", count: 4, atMs: 5000, spreadMs: 3000 }],
+    ],
+    { seed: 86291, durationMs: 10_000 },
+  );
+  const at = from(d, "p4-w4");
+  const run = createSimulationRun(at, sim);
+  while (!run.state().done) run.step(1000);
+  expect(run.engine.snapshot().nodes.ext).toMatchObject({ processed: 7, rejected: 1 });
+  const reading = playOnce(at, sim);
+  expect(reading).toMatchObject({ signs: [], unsure: { why: "lost", node: "ext" } });
+  const plan = planTry(at, sim, false)!;
+  const { headline, lines } = tryWords(
+    { status: "done", plan, played: new Map([[plan.start, [reading, undefined]]]) },
+    (id) => id,
+    () => false,
+    undefined,
+  );
+  expect(headline).toBe("Couldn't tell at what traffic it holds");
+  expect(lines.join(" ").replace(/[\u2066-\u2069]/g, "")).toBe(
+    "At 1×, some attempts failed at ext. Whether messages were lost in the end can't be told from that.",
+  );
 });

@@ -75,8 +75,10 @@ The first row that fits decides.
 - **Lost anyway.** Where some are lost one at a time too, the answer says just that. It names no culprit: which step made a
   message get lost can't always be told. Any other loss that isn't proof is just not clear at that traffic, and less is tried.
 - **"14 of 1,200 messages"** is only said where both are counted in messages: for a component that answers for them itself, and
-  for a queue or topic with one group of readers. Behind a topic each group loses copies of its own, and what is called or
-  delivered again can fail more than once. There the answer says that some failed, or how many deliveries were given up.
+  for a queue or topic with one group of readers. Behind a topic each group loses copies of its own, so there the answer counts
+  the deliveries that were given up. What is called or delivered again can fail more than once and still get done: there it only
+  says that attempts failed, and that this doesn't tell whether messages were lost.
+- **"Couldn't tell" never says that it isn't holding.** It says what was seen, and what that leaves open.
 - **Caches** are warm for the next message when they're sent one at a time, but may have expired when little traffic reaches
   them. So with a cache, the 400 messages are also sent each to a fresh diagram with empty caches, and the worse of both counts.
 - **Nothing lost may be luck.** Where one at a time some are lost, a run that lost none only holds if it had enough messages to

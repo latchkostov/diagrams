@@ -419,8 +419,10 @@ export function* playLevel(
     if (most && most[1].gone > 1e-6) {
       if (outage) return { why: "outage" };
       const [node, { gone, arrived }] = most;
-      const real = { count: Math.max(1, Math.round(gone * scale)), total: Math.round(arrived * scale) };
-      const lost = { node, ...(nodes.find((n) => n.id === node)!.inMessages && { of: real }) };
+      const count = Math.max(1, Math.round(gone * scale));
+      const { inMessages, broker } = nodes.find((n) => n.id === node)!;
+      const real = { of: { count, total: Math.round(arrived * scale) } };
+      const lost = { node, ...(inMessages ? real : broker && { deliveries: count }) };
       if (usually(node, "gone").lost > 1e-6) return { why: "anyway", ...lost };
       return { why: "lost", ...lost, ...((gone < FEW || gone <= LOST_SHARE * arrived) && { few: true as const }) };
     }

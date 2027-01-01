@@ -100,14 +100,20 @@ function doubt(unsure: Unsure, traffic: string, name: NameOf): string {
       return t("tryTraffic.unsure.close", { traffic, label: isolate(unsure.label) });
     case "lost":
     case "anyway": {
-      const { why, node, of } = unsure;
+      const { node, of, deliveries: count } = unsure;
       const where = { traffic, name: isolate(name(node)) };
-      if (why === "anyway")
-        return of ? t("tryTraffic.unsure.anyway", { ...where, ...of }) : t("tryTraffic.unsure.anywaySome", where);
-      if (!of) return t("tryTraffic.unsure.lostSome", where);
-      return unsure.few
-        ? t("tryTraffic.unsure.lostFew", { ...where, ...of })
-        : t("tryTraffic.unsure.lost", { ...where, ...of });
+      const anyway = unsure.why === "anyway";
+      if (of)
+        return anyway
+          ? t("tryTraffic.unsure.anyway", { ...where, ...of })
+          : unsure.few
+            ? t("tryTraffic.unsure.lostFew", { ...where, ...of })
+            : t("tryTraffic.unsure.lost", { ...where, ...of });
+      if (count !== undefined)
+        return anyway
+          ? t("tryTraffic.unsure.gaveUpAnyway", { ...where, count })
+          : t("tryTraffic.unsure.gaveUp", { ...where, count });
+      return anyway ? t("tryTraffic.unsure.attemptsAnyway", where) : t("tryTraffic.unsure.attempts", where);
     }
     case "lucky":
       return t("tryTraffic.unsure.lucky", { traffic, name: isolate(name(unsure.node)) });

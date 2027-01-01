@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { validateDiagram } from "../../interop/native";
 import type { DiagramFile, Simulation } from "../../model/types";
 import { propertyRuns } from "../../test/fastCheck";
-import { judge, miscountedOf, wrongOf } from "../../test/judgedTraffic";
+import { judge, miscountedOf, miswordedOf, wrongOf } from "../../test/judgedTraffic";
 import { plainly, type Claim } from "../../test/plainTraffic";
 import { random } from "../../test/randomSystems";
 import { randomTraffic, TAILED, TWISTED } from "../../test/randomTraffic";
@@ -53,6 +53,8 @@ it("never counts more lost than there was, nor another total than was sent", SLO
   const all = [10, 39, 40, 50001, 50048, 50071].flatMap((seed) => judge(seed, 1, 1));
   expect(miscountedOf(all)).toEqual([]);
   expect(all.filter((j) => j.reading.unsure).length).toBeGreaterThan(3);
+  // And where it isn't certain, it says that, and never that it isn't holding.
+  expect(miswordedOf(all)).toEqual([]);
 });
 
 it("has a plain judge that contradicts the wrong answers of two reviews", () => {

@@ -42,11 +42,12 @@ export type Unsure =
   | { why: "close"; label: string }
   /**
    * Some were lost there, but it isn't plain that it was too much traffic. `few`: because it's only so few. `of`: how many,
-   * of how many messages, where that's known.
+   * of how many messages, where that's known. `deliveries`: how many a topic gave up, to several groups of readers. With
+   * neither, only attempts failed for certain.
    */
-  | { why: "lost"; node: string; of?: { count: number; total: number }; few?: true }
+  | { why: "lost"; node: string; of?: { count: number; total: number }; deliveries?: number; few?: true }
   /** Some were, and some are when they are sent one at a time too. */
-  | { why: "anyway"; node: string; of?: { count: number; total: number } }
+  | { why: "anyway"; node: string; of?: { count: number; total: number }; deliveries?: number }
   /** Nothing was lost, but some of what gets there is at any traffic, and too little was played to show it. */
   | { why: "lucky"; node: string }
   /** Nothing was lost, but some were answered with a fallback there. */
