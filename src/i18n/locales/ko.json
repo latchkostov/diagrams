@@ -730,7 +730,7 @@
   "importReport.tracesOwn": "시간과 오류는 각 서비스 자체의 값입니다: 다른 서비스를 기다린 시간이나 전달된 실패는 호출된 쪽에 집계됩니다",
   "importReport.tracesManyCalls": "{caller}은(는) 요청당 {callee}을(를) {times, number}회 호출합니다. 라이브는 연결당 한 번의 호출을 재생하므로 {callee}에는 실측보다 적은 트래픽이 들어갑니다{more, plural, =0 {} other { (비슷한 연결 #개 더 있음)}}",
   "importReport.tracesRoom": "트레이스에는 서비스가 동시에 처리할 수 있는 요청 수가 없습니다. 라이브는 실측 트래픽에 필요한 수의 두 배로 가정합니다. 알고 있다면 동시성을 설정하세요",
-  "importReport.tracesFaster": "이 파일에는 요청이 드물어 ‘가져온 트래픽’이 {times, plural, other {#배}} 빠르게 전송합니다",
+  "importReport.tracesFaster": "이 파일에는 요청이 드물어 ‘Imported traffic’이 {times, plural, other {#배}} 빠르게 전송합니다",
   "importReport.measured": "실측값",
   "importReport.measuredCalls": "{count, plural, other {요청 #건(속도 없음)}}",
   "importReport.measuredAverage": "평균 {time}",

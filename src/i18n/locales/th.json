@@ -730,7 +730,7 @@
   "importReport.tracesOwn": "เวลาและข้อผิดพลาดเป็นของแต่ละบริการเอง: เวลาที่รอบริการอื่นและความล้มเหลวที่ส่งต่อจะนับไว้ที่นั่น",
   "importReport.tracesManyCalls": "{caller} เรียก {callee} {times, number} ครั้งต่อคำขอ ไลฟ์เล่นหนึ่งการเรียกต่อหนึ่งการเชื่อมต่อ {callee} จึงได้ทราฟฟิกน้อยกว่าที่วัดได้{more, plural, =0 {} other { (และอีก # การเชื่อมต่อที่คล้ายกัน)}}",
   "importReport.tracesRoom": "เทรซไม่ได้ระบุว่าบริการรับคำขอพร้อมกันได้กี่รายการ ไลฟ์จึงตั้งไว้เป็นสองเท่าของทราฟฟิกที่วัดได้ ตั้งค่าการทำงานพร้อมกันเองหากทราบ",
-  "importReport.tracesFaster": "คำขอในไฟล์นี้มีน้อย “ทราฟฟิกที่นำเข้า” จึงส่งเร็วขึ้น {times, plural, other {# เท่า}}",
+  "importReport.tracesFaster": "คำขอในไฟล์นี้มีน้อย “Imported traffic” จึงส่งเร็วขึ้น {times, plural, other {# เท่า}}",
   "importReport.measured": "วัดได้",
   "importReport.measuredCalls": "{count, plural, other {# คำขอ ไม่มีอัตรา}}",
   "importReport.measuredAverage": "เฉลี่ย {time}",

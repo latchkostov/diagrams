@@ -730,7 +730,7 @@
   "importReport.tracesOwn": "Thời gian và lỗi thuộc riêng từng dịch vụ: thời gian chờ dịch vụ khác và lỗi truyền lại được tính ở phía đó",
   "importReport.tracesManyCalls": "{caller} gọi {callee} {times, number} lần mỗi yêu cầu. Live chạy một lời gọi mỗi kết nối nên {callee} nhận ít lưu lượng hơn thực đo{more, plural, =0 {} other { (và # kết nối tương tự)}}",
   "importReport.tracesRoom": "Trace không cho biết mức đồng thời của dịch vụ. Chế độ Trực tiếp giả định gấp đôi mức lưu lượng đo cần; hãy đặt Đồng thời nếu bạn biết",
-  "importReport.tracesFaster": "Yêu cầu trong tệp thưa nên “Lưu lượng đã nhập” gửi nhanh gấp {times, plural, other {# lần}}",
+  "importReport.tracesFaster": "Yêu cầu trong tệp thưa nên “Imported traffic” gửi nhanh gấp {times, plural, other {# lần}}",
   "importReport.measured": "Đã đo",
   "importReport.measuredCalls": "{count, plural, other {# yêu cầu, không có tốc độ}}",
   "importReport.measuredAverage": "trung bình {time}",

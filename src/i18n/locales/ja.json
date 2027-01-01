@@ -730,7 +730,7 @@
   "importReport.tracesOwn": "時間とエラーは各サービス自身の値です：他サービスの待機時間や伝播した失敗は呼び出し先に計上されます",
   "importReport.tracesManyCalls": "{caller} は 1 リクエストあたり {callee} を {times, number} 回呼び出します。ライブは接続ごとに 1 回の呼び出しを再生するため、{callee} のトラフィックは実測より少なくなります{more, plural, =0 {} other {（ほかにも同様の接続が # 件）}}",
   "importReport.tracesRoom": "トレースにはサービスが同時に処理できるリクエスト数が含まれません。ライブでは実測トラフィックに必要な数の 2 倍を仮定しています。分かっている場合は同時実行数を設定してください",
-  "importReport.tracesFaster": "このファイルではリクエスト頻度が低いため、「インポートされたトラフィック」では {times, plural, other {# 倍}}の速度で送信します",
+  "importReport.tracesFaster": "このファイルではリクエスト頻度が低いため、「Imported traffic」では {times, plural, other {# 倍}}の速度で送信します",
   "importReport.measured": "実測値",
   "importReport.measuredCalls": "{count, plural, other {# リクエスト（レートなし）}}",
   "importReport.measuredAverage": "平均 {time}",

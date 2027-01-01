@@ -730,7 +730,7 @@
   "importReport.tracesOwn": "Waktu dan error adalah milik masing-masing layanan: waktu menunggu layanan lain dan kegagalan yang diteruskan dihitung di sana",
   "importReport.tracesManyCalls": "{caller} memanggil {callee} {times, number} kali per permintaan. Live memainkan satu panggilan per koneksi, jadi {callee} menerima lebih sedikit lalu lintas daripada hasil ukur{more, plural, =0 {} other { (dan # koneksi lagi seperti ini)}}",
   "importReport.tracesRoom": "Trace tidak mencatat berapa banyak permintaan yang dapat ditangani layanan sekaligus. Live mengasumsikan dua kali kebutuhan lalu lintas terukur; atur Konkurensi jika Anda mengetahuinya",
-  "importReport.tracesFaster": "Permintaan jarang dalam file ini, jadi “Lalu lintas yang diimpor” mengirimnya {times, plural, other {# kali}} lebih cepat",
+  "importReport.tracesFaster": "Permintaan jarang dalam file ini, jadi “Imported traffic” mengirimnya {times, plural, other {# kali}} lebih cepat",
   "importReport.measured": "Terukur",
   "importReport.measuredCalls": "{count, plural, other {# permintaan, tanpa laju}}",
   "importReport.measuredAverage": "rata-rata {time}",
