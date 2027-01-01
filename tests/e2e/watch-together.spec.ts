@@ -199,6 +199,8 @@ test.describe("Watch together", () => {
       const guest = await twoInARoom(page, context, other);
       await hostPlays(page);
       await page.getByTestId("live-capacity").click();
+      // The panel is a download of its own, the first time it opens.
+      await expect(page.getByTestId("capacity-replicas-payments-inc")).toBeVisible({ timeout: pageLoadTimeout() });
       await page.getByTestId("capacity-replicas-payments-inc").click();
       await expect.poll(async () => (await run(page)).tick, { timeout: 20_000 }).toBeGreaterThan(500);
       // Seconds into the run, from the chip's menu: the guest's run catches up from the start.

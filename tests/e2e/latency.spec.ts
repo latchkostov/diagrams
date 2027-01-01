@@ -413,10 +413,12 @@ for (const surface of ["embed", "presentation"]) {
     await expect.poll(() => detail.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
     await detail.hover();
     await expect(detail).toBeVisible();
-    await scrollGesture(detail, "end", () => page.mouse.wheel(0, 300));
+    // To the end and no further: past it, macOS stretches the list and springs back for a third of a second, which
+    // moves it down again after Home's jump.
+    await scrollGesture(detail, "end", () => page.mouse.wheel(0, 40));
     await expect.poll(() => detail.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-    const height = await detail.evaluate((el) => el.scrollHeight);
-    await scrollGesture(detail, "end", () => page.mouse.wheel(0, height));
+    const rest = await detail.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+    await scrollGesture(detail, "end", () => page.mouse.wheel(0, rest));
     await expect.poll(() => detail.evaluate((el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
     await detail.focus();
     await expect(detail).toBeFocused();

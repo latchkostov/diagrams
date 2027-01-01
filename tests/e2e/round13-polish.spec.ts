@@ -25,6 +25,7 @@ import {
   MOD,
   openAdvanced,
   openAiPanel,
+  toolNames,
 } from "./ai-helpers";
 
 // Round 13 of the UX review (docs/DESIGN-REVIEW.md): quick-add names what it adds, an Undo toast goes when
@@ -51,7 +52,7 @@ async function selectedIds(page: Page) {
     const out: string[] = [];
     for (const el of document.querySelectorAll<HTMLElement>("[data-testid]")) {
       const id = el.dataset.testid ?? "";
-      if (/^node-(?!tooltip$|editor)/.test(id) && el.closest(".react-flow__node")?.classList.contains("selected"))
+      if (/^node-(?!tooltip|editor)/.test(id) && el.closest(".react-flow__node")?.classList.contains("selected"))
         out.push(id);
       if (/^edge-(?!label-|glyph-|settings?-)/.test(id) && el.classList.contains("is-selected")) out.push(id);
     }
@@ -248,6 +249,7 @@ test("with Advanced open under the on-device box, the AI panel's foot leaves the
   // The case that broke: the on-device box mounted (it loads lazily, with no fallback) under the conversation.
   await expect(page.getByTestId("ai-ondevice")).toBeVisible();
   await expect(page.getByTestId("ai-foot")).toBeVisible();
+  await expect.poll(() => toolNames(page)).toContain("edit_diagram");
   const res = await callTool(page, "edit_diagram", {
     summary: "Added a billing worker",
     ops: [

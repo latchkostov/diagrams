@@ -82,7 +82,7 @@ async function expectShop(page: Page) {
     "ext-api.payments.example.com",
   ])
     await expect(page.getByTestId(`node-${id}`)).toBeVisible();
-  await expect(page.getByTestId(/^node-(?!tooltip$|editor-|pips-|pip-|dependencies-|dependency-)/)).toHaveCount(15);
+  await expect(page.getByTestId(/^node-(?!tooltip|editor-|pips-|pip-|dependencies-|dependency-)/)).toHaveCount(15);
   await expect(page.getByTestId("group-boundary-frontend")).toBeVisible();
   await expect(page.getByTestId("group-boundary-backend")).toBeVisible();
   await expect(page.getByTestId(/^edge-e\d+$/)).toHaveCount(17);
@@ -482,7 +482,7 @@ async function expectK8s(page: Page) {
     "identity-orders-api",
   ])
     await expect(page.getByTestId(`node-${id}`)).toBeVisible();
-  await expect(page.getByTestId(/^node-(?!tooltip$|editor-|pips-|pip-|dependencies-|dependency-)/)).toHaveCount(14);
+  await expect(page.getByTestId(/^node-(?!tooltip|editor-|pips-|pip-|dependencies-|dependency-)/)).toHaveCount(14);
   // One boundary per namespace.
   await expect(page.getByTestId("group-boundary-shop")).toBeVisible();
   await expect(page.getByTestId("group-boundary-kafka")).toBeVisible();
@@ -637,7 +637,7 @@ async function expectAwsPlan(page: Page) {
     "ext-audit.example.com",
   ])
     await expect(page.getByTestId(`node-${id}`)).toBeVisible();
-  await expect(page.getByTestId(/^node-(?!tooltip$|editor-|pips-|pip-|dependencies-|dependency-)/)).toHaveCount(13);
+  await expect(page.getByTestId(/^node-(?!tooltip|editor-|pips-|pip-|dependencies-|dependency-)/)).toHaveCount(13);
   await expect(page.getByTestId("group-boundary-module.streaming")).toBeVisible();
   await expect(page.getByTestId(/^edge-e\d+$/)).toHaveCount(16);
 }
@@ -715,7 +715,7 @@ test.describe("imports: Terraform", () => {
     await page.getByTestId("import-report-draw-everything").click();
     await expect(page.getByTestId("import-report")).toHaveCount(0);
     await expect(page.getByTestId("diagram-title")).toHaveText("aws-plan (everything)");
-    await expect(page.getByTestId(/^node-(?!tooltip$|editor-|pips-|pip-|dependencies-|dependency-)/)).toHaveCount(27);
+    await expect(page.getByTestId(/^node-(?!tooltip|editor-|pips-|pip-|dependencies-|dependency-)/)).toHaveCount(27);
     await expect(page.getByTestId("node-msk-brokers")).toBeVisible();
     expectNoErrors(consoleErrors);
   });

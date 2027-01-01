@@ -28,7 +28,7 @@ async function openAiPanel(page: Page) {
 /** Every diagram node lies inside the canvas pane. */
 async function allNodesInPane(page: Page) {
   const pane = await box(page, "canvas-wrap");
-  const nodes = page.getByTestId(/^node-(?!tooltip$|editor-|pips-|pip-|dependenc)/);
+  const nodes = page.getByTestId(/^node-(?!tooltip|editor-|pips-|pip-|dependenc)/);
   // Sample the same boxes in one browser turn. Serial protocol round trips can
   // consume the entire polling deadline before the predicate finishes under load.
   const boxes = await nodes.evaluateAll((elements) =>

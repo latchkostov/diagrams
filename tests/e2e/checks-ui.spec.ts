@@ -234,7 +234,7 @@ test.describe("the Checks card", () => {
 
   test("Fix applies in one undo step, and the finding goes", async ({ page, consoleErrors }) => {
     await openFromCount(page);
-    const nodes = page.getByTestId(/^node-(?!tooltip$|editor-)/);
+    const nodes = page.getByTestId(/^node-(?!tooltip|editor-)/);
     const before = await nodes.count();
     await page.getByTestId(`check-fix-${WARNING}`).click();
     await expect(page.getByTestId("toast")).toContainText("Added ledger-posting DLQ");
@@ -368,7 +368,7 @@ test("keyboard: Esc closes a finding's options first, then the card, and focus g
 test("a fix clicked twice adds one dead-letter queue", async ({ page }) => {
   await openMissingDlq(page);
   await openFromCount(page);
-  const nodes = page.getByTestId(/^node-(?!tooltip$|editor-)/);
+  const nodes = page.getByTestId(/^node-(?!tooltip|editor-)/);
   const before = await nodes.count();
   await page.getByTestId(`check-fix-${WARNING}`).dblclick();
   await expect.poll(() => nodes.count()).toBe(before + 1);

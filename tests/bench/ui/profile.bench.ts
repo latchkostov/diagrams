@@ -130,12 +130,15 @@ test("profile: selecting nodes, pipeline@1500", async ({ page }) => {
   const { b, w } = await open(page, "pipeline", 1_500);
   const ids = w.d.nodes.map((x) => x.id);
   await b.clickNode(await b.nodeNearCentre(ids));
-  await b.fitDiagram();
+  // A click below 50% zooms to its node (automatic Focus), as on this diagram fitted whole: measure selection, not that
+  // move. In Focus, already at a readable size, selecting leaves the view where it is.
+  await page.getByTestId("view-focus").click();
+  await b.canvasSettled();
   await b.settle(500, 60_000);
   // Found before profiling: the search (elementFromPoint over the canvas) is the benchmark's, not the app's.
   const targets: { x: number; y: number }[] = [];
   for (let i = 0; i < 3; i++) targets.push(await b.clickableNear(ids.filter((_, k) => k % 3 === i)));
-  const fitted = await b.viewport();
+  const focused = await b.viewport();
   await profiled(b, "select-pipeline@1500", async () => {
     for (const t of targets) {
       await page.mouse.click(t.x, t.y);
@@ -143,7 +146,7 @@ test("profile: selecting nodes, pipeline@1500", async ({ page }) => {
       await b.settle(300, 60_000);
     }
   });
-  expect(await b.viewport(), "the fitted selection endpoints stayed in view").toEqual(fitted);
+  expect(await b.viewport(), "the selection endpoints stayed in view").toEqual(focused);
 });
 
 test("profile: live view, pipeline@500", async ({ page }) => {

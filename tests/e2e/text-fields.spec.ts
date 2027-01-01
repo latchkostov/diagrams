@@ -25,7 +25,7 @@ import { must, openAdvanced } from "./ai-helpers";
 const SLUG = "kafka-order-pipeline";
 const MOD = "ControlOrMeta";
 // The keyboard tooltip also starts with node- and repeats the focused node's name.
-const nodes = (page: Page) => page.getByTestId(/^node-(?!tooltip$|editor-)/);
+const nodes = (page: Page) => page.getByTestId(/^node-(?!tooltip|editor-)/);
 
 const SEED = textFieldsFixture;
 

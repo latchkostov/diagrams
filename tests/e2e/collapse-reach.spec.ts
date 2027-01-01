@@ -266,7 +266,7 @@ test("the keyboard follows a line that goes both ways from either end, and selec
       ["]", "Outgoing 1 of 1"],
       ["[", "Incoming 1 of 1"],
     ]) {
-      await page.keyboard.press(`ControlOrMeta+Alt+${key}`);
+      await page.keyboard.press(`Control+Alt+${key}`);
       await expect(said).toContainText(sentence);
       await expect(said).toContainText(where);
       await expect(line).toBeFocused();
@@ -274,7 +274,7 @@ test("the keyboard follows a line that goes both ways from either end, and selec
       await expect(line).not.toHaveClass(/selected/);
     }
     // On to the card at the other end.
-    await page.keyboard.press(`ControlOrMeta+Alt+${arrow}`);
+    await page.keyboard.press(`Control+Alt+${arrow}`);
     await expect(flowNode(page, `group:${other}`)).toBeFocused();
     await expect(said).toContainText("1 out, 1 in");
   }

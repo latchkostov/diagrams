@@ -202,7 +202,8 @@ test("the keyboard goes from card to card and stays on the one it opens", async 
   await gotoCanvas(page, ORDERS);
   await collapseAll(page);
   await page.getByTestId("summary-name-ordering").click();
-  await page.keyboard.press("ControlOrMeta+Alt+ArrowDown");
+  // eslint-disable-next-line no-restricted-syntax -- Canvas navigation uses literal Control on every platform.
+  await page.keyboard.press("Control+Alt+ArrowDown");
   await expect(page.getByTestId("summary-card-reconciliation")).toHaveClass(/is-selected/);
   await expect(page.locator('.react-flow__node[data-id="group:reconciliation"]')).toBeFocused();
   await expect(page.locator('.react-flow__node[data-id="group:reconciliation"]')).toHaveAttribute(

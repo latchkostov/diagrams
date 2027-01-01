@@ -287,11 +287,11 @@ test("Duplicate and pasted nodes keep the diagram private; an example refuses th
   // ...an example won't take it...
   await openExample(page, SLUG);
   await expect(page.getByTestId("node-orders")).toBeVisible();
-  const before = await page.getByTestId(/^node-(?!tooltip$|editor-)/).count();
+  const before = await page.getByTestId(/^node-(?!tooltip|editor-)/).count();
   await page.getByTestId("canvas-wrap").click({ position: { x: 700, y: 420 } });
   await page.keyboard.press(`${MOD}+v`);
   await expect(page.getByTestId("toast").last()).toContainText("came from a private diagram");
-  await expect(page.getByTestId(/^node-(?!tooltip$|editor-)/)).toHaveCount(before);
+  await expect(page.getByTestId(/^node-(?!tooltip|editor-)/)).toHaveCount(before);
   await expect(page.getByTestId("private-badge")).toHaveCount(0);
 
   // ...and your own diagram becomes private with it.

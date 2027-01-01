@@ -11,6 +11,7 @@ import {
   STORAGE_KEYS,
   fitDiagram,
 } from "./fixtures";
+import { chooseNativeSelect } from "./native-select";
 import { purgeEditorFixture } from "../../src/lab/cachePurgeFixture";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -193,8 +194,7 @@ for (const locale of ["ar", "en-XA"])
       await page.getByTestId("cache-rule-launch-expires-toggle").click();
       const select = page.getByTestId("cache-rule-launch-stale-window");
       await select.focus();
-      await page.keyboard.press("ArrowDown");
-      await page.keyboard.press("Enter");
+      await chooseNativeSelect(page, "cache-rule-launch-stale-window", "10000");
       await expect(select).toHaveValue("10000");
       if (locale === "ar") await expect(select).toContainText("إيقاف");
       const panel = page.getByTestId("inspector-cache");

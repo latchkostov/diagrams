@@ -208,6 +208,13 @@ export default tseslint.config(
           message:
             "Use ControlOrMeta for the platform's primary modifier. Disable inline with a reason for deliberate literal Ctrl shortcuts.",
         },
+        // Canvas navigation (Ctrl+Alt+arrows, ] and [) is Control on a Mac too: ⌘⌥ does nothing there.
+        ...["Literal[value=/^ControlOrMeta\\+Alt\\+/]", "TemplateElement[value.raw=/^ControlOrMeta\\+Alt\\+/]"].map(
+          (selector) => ({
+            selector,
+            message: "No shortcut is Mod+Alt: canvas navigation is literal Control+Alt on every platform.",
+          }),
+        ),
       ],
     },
   },

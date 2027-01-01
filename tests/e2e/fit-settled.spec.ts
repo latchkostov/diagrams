@@ -1,4 +1,13 @@
-import { test, expect, savedDiagram, pauseClock, gotoLab, waitForStableBox, waitForCameraIdle } from "./fixtures";
+import {
+  test,
+  expect,
+  savedDiagram,
+  pauseClock,
+  gotoLab,
+  waitForStableBox,
+  waitForCameraIdle,
+  waitForDetail,
+} from "./fixtures";
 import { command, readCanvas, settledCanvas } from "../parity/browser/canvas";
 import type { Drawn } from "../parity/browser/canvas";
 import layout from "../parity/goldens/browser/layout/aws-serverless-orders.json" with { type: "json" };
@@ -341,9 +350,12 @@ test("a failed font download settles using measured fallback fonts", async ({ pa
   await page.goto("./?view=canvas&example=aws-serverless-orders");
   const canvas = page.getByTestId("canvas-wrap");
   await expect(canvas).toHaveAttribute("data-fit-pending", "false");
+  // The fit ends before the zoomed-out detail pass, which drops what's too small to read: compare the drawings it left.
+  await waitForDetail(page);
   const before = await readCanvas(page);
   await page.getByTestId("fit-view-button").click();
   await expect(canvas).toHaveAttribute("data-fit-pending", "false");
+  await waitForDetail(page);
   expect(await readCanvas(page)).toEqual(before);
 });
 

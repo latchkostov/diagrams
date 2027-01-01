@@ -1,4 +1,4 @@
-import { openDiagramProperties } from "./fixtures";
+import { openDiagramProperties, pageLoadTimeout } from "./fixtures";
 import { openHtmlExport } from "./html-export-dialog";
 import { expectFittedIdentity, zoomIdentity } from "./node-identity";
 import { chunk, holdChunk } from "./chunk";
@@ -172,7 +172,8 @@ test.describe("Interactive HTML export", () => {
         mimeType: "application/json",
         buffer: Buffer.from(JSON.stringify({ ...textFieldsFixture, color })),
       });
-      await expect(page.getByTestId("diagram-title")).toHaveText("Fields");
+      // The importer is a download of its own, on the first import.
+      await expect(page.getByTestId("diagram-title")).toHaveText("Fields", { timeout: pageLoadTimeout() });
       const background = await page.getByTestId("canvas-wrap").evaluate((el) => getComputedStyle(el).backgroundColor);
       await page.getByTestId("present-toggle").click();
       await expect(page.getByTestId("present-exit")).toBeVisible();

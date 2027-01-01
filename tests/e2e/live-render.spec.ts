@@ -7,6 +7,7 @@ import {
   expectNoErrors,
   gotoLive,
   livePaint,
+  pageLoadTimeout,
   pauseClock,
   waitForStableViewport,
 } from "./fixtures";
@@ -57,6 +58,8 @@ test("worker paint counters remain observable while UI reports are held", async 
 async function goLive(page: Page, renderer: Renderer, query = "") {
   await gotoLive(page, `./?view=canvas&example=${KAFKA}&live=1${renderer === "main" ? "&renderer=main" : ""}${query}`);
   await expect(canvas(page)).toHaveAttribute("data-renderer", renderer);
+  // The controls and the canvas are there before the loop that draws on it, which the main-thread path downloads.
+  await expect.poll(() => page.evaluate(() => !!window.__liveProbe), { timeout: pageLoadTimeout() }).toBe(true);
 }
 
 async function openNodeMenu(page: Page, nodeId: string, actionId: string) {

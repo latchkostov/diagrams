@@ -21,7 +21,7 @@ async function openPalette(page: Page) {
 /** Nodes and edges on the canvas (not their labels, tooltips or inline editors). */
 async function counts(page: Page): Promise<{ nodes: number; edges: number }> {
   return {
-    nodes: await page.getByTestId(/^node-(?!tooltip$|editor-)/).count(),
+    nodes: await page.getByTestId(/^node-(?!tooltip|editor-)/).count(),
     edges: await page.getByTestId(/^edge-(?!label-)/).count(),
   };
 }

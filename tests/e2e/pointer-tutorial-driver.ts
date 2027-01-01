@@ -67,7 +67,8 @@ export async function play(page: Page, step: ResolvedUiStep) {
     await (await chooser).setFiles("public/tutorial-status-compose.yaml");
   } else if ("open" in step) {
     const disclosure = page.getByTestId(step.open);
-    await expect(disclosure).toBeVisible();
+    // The fields, and what some sections hold, are downloads of their own.
+    await expect(disclosure).toBeVisible({ timeout: pageLoadTimeout() });
     if (step.open.startsWith("inspector-section-")) {
       // Findings land above the fields once the checks finish, which can be after the camera is idle: a finding that
       // arrives between a click's press and its release moves the section out from under it. Live holds the checks.
@@ -195,6 +196,7 @@ export async function play(page: Page, step: ResolvedUiStep) {
       await expect(page.getByTestId("canvas-wrap")).toHaveAttribute("data-interaction-state", "idle");
       await expect(page.getByTestId(step.fill)).toBeFocused();
     }
+    if (step.fill === "quick-add-search") quickAdds.set(page, await nodeIds(page));
     await page.getByTestId(step.fill).fill(step.text);
   } else if ("into" in step) {
     // Typed at the caret the solution's clicks and keys put there: appended, never replacing the field.
@@ -232,11 +234,34 @@ export async function play(page: Page, step: ResolvedUiStep) {
         )
         .toBe(true);
     }
+    const before = quickAdds.get(page);
+    if (before && /^(ControlOrMeta|Alt)\+/.test(step.press)) {
+      // Until a quick-added node has its name, the canvas keeps every key from its shortcuts, so that none acts on
+      // the node before it. Focus on the new, selected node says it has (macOS nightly: study-cells' Group key and
+      // study-payments' Alt+Right came 10 ms after the name's Enter).
+      await expect
+        .poll(() =>
+          page.evaluate((before) => {
+            const node = document.activeElement?.closest(".react-flow__node.selected");
+            return (
+              !!node &&
+              !before.includes(node.getAttribute("data-id") ?? "") &&
+              node.closest('[data-testid="canvas-wrap"]')?.getAttribute("data-interaction-state") === "idle"
+            );
+          }, before),
+        )
+        .toBe(true);
+      quickAdds.delete(page);
+    }
     if (step.press === "ControlOrMeta+d")
       await expect.poll(() => page.evaluate(() => window.__historyProbe?.().pending)).toBe(false);
     await page.keyboard.press(tutorialKey(step.press));
   }
 }
+
+/** The nodes there were when a recipe last filled quick-add, until a shortcut has waited for the one it adds. */
+const quickAdds = new WeakMap<Page, string[]>();
+const nodeIds = (page: Page) => page.evaluate(() => window.__tutorial?.diagram().nodes.map((n) => n.id) ?? []);
 
 export const quarantineReason = "quarantined: see docs/backlog/2026-10-24-tutorials-quarantine.md";
 
