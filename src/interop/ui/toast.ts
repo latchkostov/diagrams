@@ -155,6 +155,8 @@ interface ToastOptions {
   duration?: number;
   blocking?: boolean;
   patient?: boolean;
+  /** Says a part of the app didn't download, with Retry: whatever is open may be missing it, so it shows there. */
+  recovery?: boolean;
   onDismiss?: () => void;
 }
 
@@ -169,6 +171,7 @@ export interface ToastInput extends ToastOptions {
 
 function show(kind: ToastKind, text: string, opts: ToastOptions = {}): number {
   const history = opts.action?.undoes ? undoHistory : undefined;
+  const { top } = modalLayers;
   const next: ToastInput = {
     ...opts,
     id: ++seq,
@@ -176,7 +179,7 @@ function show(kind: ToastKind, text: string, opts: ToastOptions = {}): number {
     text,
     history,
     undoEntryId: history?.capture(),
-    layer: opts.blocking || opts.patient || !modalLayers.top?.feedback ? undefined : modalLayers.top.id,
+    layer: opts.blocking || opts.patient || !top?.feedback || (top.recoveryOnly && !opts.recovery) ? undefined : top.id,
   };
   send("show", next);
   void loadToastRenderer().catch(() => {});
@@ -226,6 +229,8 @@ export interface NotifyOptions {
   duration?: number;
   /** Not urgent: shown once no other notification is, so it never takes an Undo or another offer away. */
   patient?: boolean;
+  /** A download that failed, with Retry (lib/lazyLoad.tsx). */
+  recovery?: boolean;
   /** Cleanup after expiry, replacement or explicit dismissal (after an action has run). */
   onDismiss?: () => void;
 }

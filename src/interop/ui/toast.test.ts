@@ -386,6 +386,14 @@ describe("layers: a dialog's feedback, and the page's notifications behind it", 
     expect(interaction.layered).toEqual([]);
   });
 
+  it("is in the palette for a failed download alone: anything else waits until it closes", () => {
+    closers.push(openModalLayer(el(), { feedback: el(), recoveryOnly: true }));
+    const agent = toast.success("Agent change");
+    const failed = notify("Not downloaded", { kind: "error", recovery: true });
+    expect(interaction.current?.id).toBe(agent);
+    expect(interaction.layered.map((l) => l.toast.id)).toEqual([failed]);
+  });
+
   it("returns to the page if it outlives its dialog: latest wins there, and the one it replaces is released once", () => {
     const released = vi.fn();
     notify("Behind", { onDismiss: released });

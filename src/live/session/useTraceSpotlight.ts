@@ -3,11 +3,10 @@ import { useStore } from "@xyflow/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MessageTrace } from "../../sim/types";
 import { tracePath } from "../../trace/path";
-import { formatDuration as formatSpan } from "../../trace/format";
 import { type TraceChoice } from "../context";
 import { downstreamOfEdge, edgesWithin } from "../graph";
-import { PACING } from "../slowmo/pacing";
 import type { SlowSource } from "../slowmo/session";
+import { preloadSlowMotion } from "../slowmo/door";
 import { useSlowMotion, type SlowMotionView } from "../slowmo/useSlowMotion";
 import { suggestedMessageType } from "../storm";
 import { roomUnderCard } from "../traceCardLayout";
@@ -78,6 +77,10 @@ export function useTraceSpotlight({ session, camera }: { session: LiveSessionSta
   useEffect(() => {
     camera.dispatch({ type: "live.card", open: cardOpen });
   }, [camera, cardOpen]);
+  // The card offers slow motion: its code is on its way before the button is pressed.
+  useEffect(() => {
+    if (cardOpen) preloadSlowMotion();
+  }, [cardOpen]);
 
   return { slowRef, slowPath, setSlowPath, spotlightRef, reducedMotion, drawn };
 }
@@ -172,42 +175,10 @@ export function useTraceSlowMotion({
   return { slow, slowMotionTrace };
 }
 
-export function useSlowTraceCard(slow: SlowMotionView) {
-  useLocale();
-  const slowState = slow.state;
-  const script = slowState.script;
-  const note = script
-    ? [
-        script.unfinished
-          ? t("liveSession.recordedFor", {
-              duration: t("liveSession.lookAhead"),
-              summary: script.summary,
-            })
-          : "",
-        script.duration > PACING.longScript
-          ? t("liveSession.longReplay", { duration: formatSpan(script.duration) })
-          : "",
-      ]
-        .filter(Boolean)
-        .join(" ") || undefined
-    : undefined;
-  const slowCard = useMemo(() => {
-    if (slowState.status !== "on" || !script || !slowState.trace) return null;
-    return {
-      trace: { rootId: slowState.trace.rootId, current: slowState.trace },
-      card: {
-        playing: slowState.playing,
-        row: slowState.row,
-        activeRows: slowState.activeRows,
-        onToggle: () => slow.session.toggle(),
-        onSeek: (key: string) => slow.session.seekRow(key),
-        onExit: slow.end,
-        hiddenCopies: script.hiddenCopies,
-        note,
-      },
-    };
-  }, [slowState, script, slow.session, slow.end, note]);
-  return slowCard;
+export function useSlowTraceCard({ card, state }: Pick<SlowMotionView, "card" | "state">) {
+  const locale = useLocale();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- its words change with the language
+  return useMemo(() => card(state), [card, state, locale]);
 }
 
 export function useTraceState() {

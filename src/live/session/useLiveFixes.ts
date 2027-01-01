@@ -3,10 +3,9 @@ import { t, useLocale } from "../../i18n";
 import { effectiveCallerPolicy } from "../../editor/callerPolicy";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { capacitySaveCandidate, capacitySaveError } from "../capacityPersistence";
 import type { Trouble, TroubleAction } from "../observedTrouble";
 import { troubleLeads } from "../troubleLeads";
-import { forgetAdding, withAdding } from "./adding";
+import { forgetEdits, type AskEdit } from "./edits";
 import { useObservedTrouble } from "../useObservedTrouble";
 
 import type { Dispatch, SetStateAction } from "react";
@@ -31,6 +30,7 @@ export function useLiveFixes({
   capturing,
   setCapacityError,
   onSaveDiagram,
+  askEdit,
 }: Pick<SessionProps, "editor" | "presenting" | "onSaveDiagram"> & {
   session: LiveSessionState;
   commands: LiveCommands;
@@ -39,6 +39,7 @@ export function useLiveFixes({
   camera: CameraController;
   capturing: boolean;
   setCapacityError: Dispatch<SetStateAction<string | null>>;
+  askEdit: AskEdit;
 }) {
   const locale = useLocale();
   const { controller, sync, capacityOpen, flash } = session;
@@ -52,24 +53,20 @@ export function useLiveFixes({
     [camera, capacityOpen],
   );
 
-  useEffect(() => forgetAdding, []);
-  /** Slow motion can have started while the download ran: the run it shows must not change. */
-  const locked = () => !!slowRef.current?.session.active;
+  useEffect(() => forgetEdits, []);
 
   /** "Nobody reads X" › Add a consumer: a service reading it, one undoable edit (the run restarts with it). */
   const addReader = useCallback(
     (brokerId: string) => {
-      withAdding((m) => {
-        if (locked() || !editor) return;
+      askEdit({ id: `consumer:${brokerId}`, components: [brokerId] }, (m) => {
+        if (!editor) return;
         // Rendered now, as in the click before the download: the toast's Undo names the newest rendered step.
         if (!flushSync(() => m.addConsumer(editor, brokerId))) return;
         m.sayConsumerAdded(editor, brokerId);
         revealAdded();
       });
     },
-    // Session-owned refs and setters are stable; preserve the original dependencies.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [editor, revealAdded],
+    [askEdit, editor, revealAdded],
   );
 
   // ---------------------------------------------------------------- what playback shows going wrong
@@ -104,8 +101,8 @@ export function useLiveFixes({
         else controller.setNodeStatus(action.node, "up");
       } else if (action.kind === "add-consumer") addReader(action.node);
       else if (action.kind === "add-dlq") {
-        withAdding((m) => {
-          if (editor && !locked() && flushSync(() => m.addDeadLetterQueue(editor, action.node))) {
+        askEdit({ id: `dlq:${action.node}`, components: [action.node] }, (m) => {
+          if (editor && flushSync(() => m.addDeadLetterQueue(editor, action.node))) {
             flash(t("liveSession.addedDeadLetter"));
             revealAdded();
           }
@@ -124,7 +121,7 @@ export function useLiveFixes({
     },
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [controller, addReader, editor, flash, showEvents, openCapacity, revealAdded, interaction],
+    [askEdit, controller, addReader, editor, flash, showEvents, openCapacity, revealAdded, interaction],
   );
   // Only while editing in live view (never presenting, recording, embedded or in the Lab, heat map or not). With the
   // heat map on, a callout is already there: trouble leads it, unless the plan diagnoses the same lag (troubleLeads).
@@ -171,29 +168,19 @@ export function useLiveFixes({
         t.action.kind !== "resilience" &&
         t.action.kind !== "add-timeout"));
 
-  /** "Save to simulation" (or "Save to diagram" in free play): one undoable edit, then the inputs reset. */
-  const saveNow = useCallback(() => {
-    if (slowRef.current?.session.active) return;
-    if (!editor) return;
-    const st = controller.getState();
-    const candidate = capacitySaveCandidate(editor.getDiagram(), st.simulation, st.inputs);
-    const error = capacitySaveError(candidate.diagram);
-    setCapacityError(error);
-    if (error) return;
-    controller.flush();
-    if (candidate.saved) {
-      if (saveSimulation(candidate.saved)) controller.commitInputs(candidate.saved, candidate.diagram);
-      return;
-    }
-    const merge = "capacity:save:" + Date.now();
-    for (const [id, props] of Object.entries(candidate.patches)) editor.setNodeProps(id, props, { merge });
-    onSaveDiagram?.(candidate.diagram);
-    controller.commitInputs(null, candidate.diagram);
-    flash(t("liveSession.savedRates"));
+  /** "Save to simulation" (or "Save to diagram" in free play). */
+  const saveInputs = useCallback(
+    () =>
+      askEdit({ id: "save", components: [], state: () => controller.getState().inputs }, (m, holds) =>
+        sync.save(() => {
+          if (editor && holds())
+            m.saveInputs({ controller, flash, editor, saveSimulation, onSaveDiagram, setCapacityError });
+        }),
+      ),
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [controller, editor, saveSimulation, flash, onSaveDiagram]);
-  const saveInputs = useCallback(() => sync.save(saveNow), [sync, saveNow]);
+    [askEdit, sync, controller, editor, saveSimulation, flash, onSaveDiagram],
+  );
 
   return {
     addReader,

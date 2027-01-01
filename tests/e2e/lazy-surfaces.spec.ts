@@ -186,8 +186,12 @@ async function unreadTopic(page: Page) {
   );
   const held = await holdChunk(page, chunk("addConsumer", "src/live/addConsumer.ts"));
   await gotoLive(page, "./?view=canvas&example=blocking-call&live=1");
+  await expect(page.getByTestId("live-canvas")).toHaveAttribute("data-sim-time", /./);
+  // Nobody downloads it to open Live. The heat map offers it, so it is on its way before its button is pressed.
+  expect(held.requested()).toBe(false);
   await page.getByTestId("view-button").click();
   await page.getByTestId("capacity-overlay-toggle").click();
+  await expect.poll(held.requested).toBe(true);
   const add = page.getByTestId("bottleneck-add-consumer");
   await expect(add).toBeVisible();
   return { held, add };
@@ -197,7 +201,6 @@ test("leaving Live while its download runs adds nothing, and offers no Retry", a
   const { held, add } = await unreadTopic(page);
   try {
     await add.click();
-    await expect.poll(held.requested).toBe(true);
     // The overlay's own readout in Edit needs the same file, and rightly offers its Retry there.
     await page.getByTestId("view-button").click();
     await page.getByTestId("capacity-overlay-toggle").click();
@@ -219,10 +222,7 @@ test("leaving Live while its download runs adds nothing, and offers no Retry", a
 test("Add a consumer downloads what it needs once: a second press or a retry never adds two", async ({ page }) => {
   const { held, add } = await unreadTopic(page);
   try {
-    // Nobody downloads it to open Live.
-    expect(held.requested()).toBe(false);
     await add.click();
-    await expect.poll(held.requested).toBe(true);
     await add.click();
     // The button stays until there is a consumer, so nothing moves.
     await expect(add).toBeVisible();

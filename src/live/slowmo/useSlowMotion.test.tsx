@@ -6,6 +6,7 @@ import type { DiagramFile } from "../../model/types";
 import type { CameraController } from "../../canvas/camera";
 import { LiveController } from "../controller";
 import { useSlowMotion, type SlowMotionView } from "./useSlowMotion";
+import { loadSlowMotion } from "./door";
 import { loadSlowScript } from "./scriptChunk";
 
 // Mount the hook's effects after rendering, with a small EventTarget instead of a canvas DOM.
@@ -23,7 +24,8 @@ afterEach(() => {
 });
 
 it.each([0, 2000])("Escape restores the entry viewport after a pending Inputs rebuild at %s", async (at) => {
-  // Slow motion downloads its script code on the first start; here it has arrived.
+  // Slow motion downloads its code, then its script, on the first start; here they have arrived.
+  await loadSlowMotion();
   await loadSlowScript();
   vi.useFakeTimers();
   const diagram = JSON.parse(readFileSync("src/examples/kafka-order-pipeline.json", "utf8")) as DiagramFile;

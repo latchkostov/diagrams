@@ -84,6 +84,8 @@ import { LiveIcon } from "./icons";
 import { liveMutationGuard } from "./liveActions";
 import { useWatchBridge } from "./watchBridge";
 import { useCapacityEntry, useCapacityError, useCapacityInputs } from "./session/useCapacityInputs";
+import { preloadEdits } from "./session/edits";
+import { useAskEdit } from "./session/useAskEdit";
 import { useFrameLoop } from "./session/useFrameLoop";
 import { useLiveCommands, useLiveRecording, useLiveRecordingState } from "./session/useLiveCommands";
 import { useLiveContextMenu } from "./session/useLiveContextMenu";
@@ -251,7 +253,9 @@ export function RunningLiveSession({
 
   const { capacityError, setCapacityError, clearCapacityError } = useCapacityError();
 
-  const commands = useLiveCommands({ session, editor, onSaveDiagram, spotlight, setCapacityError });
+  const { rec, dispatchRec, capturing } = useLiveRecordingState();
+  const askEdit = useAskEdit({ session, spotlight, presenting, capturing });
+  const commands = useLiveCommands({ session, editor, onSaveDiagram, spotlight, setCapacityError, askEdit });
   const { selectSimulation, showSimulation, runDraft, saveSimulation, deleteSimulation, showEvents } = commands;
   // Save follows the document's save callback; the copy offered outside the panel keeps one identity.
   const latestSave = useRef(saveSimulation);
@@ -273,7 +277,6 @@ export function RunningLiveSession({
     [suspendedPanelRef],
   );
 
-  const { rec, dispatchRec, capturing } = useLiveRecordingState();
   // Once in, it stays mounted: it holds the take, whose phases come and go.
   const recorderReady = useSyncExternalStore(Recorder.subscribe, () => Recorder.getSnapshot().value === "loaded");
   useEffect(() => Recorder.preload(), []);
@@ -301,7 +304,7 @@ export function RunningLiveSession({
   const recording = useLiveRecording({ session, dispatchRec, store });
   const { openRecord, recordTarget, recordTitle } = recording;
 
-  const capacityInputs = useCapacityInputs({ session, params, locale, spotlight, editor });
+  const capacityInputs = useCapacityInputs({ session, params, locale, editor, askEdit });
   const { showCapacity, planDiagram, capacity, openCapacity, closeCapacity, applyFix } = capacityInputs;
 
   const fixes = useLiveFixes({
@@ -315,6 +318,7 @@ export function RunningLiveSession({
     capturing,
     setCapacityError,
     onSaveDiagram,
+    askEdit,
   });
   const {
     addReader,
@@ -333,7 +337,7 @@ export function RunningLiveSession({
   useEffect(() => {
     camera.dispatch({ type: "narration.subject", id: noteSubject && drawn ? drawn.at([noteSubject])[0] : noteSubject });
   }, [camera, noteSubject, drawn]);
-  const { addEntry } = useCapacityEntry({ session, editor, store, camera, interaction });
+  const { addEntry } = useCapacityEntry({ session, editor, store, camera, interaction, askEdit });
 
   useLiveContextMenu({
     announce,
@@ -369,6 +373,7 @@ export function RunningLiveSession({
       },
       openNodeDetails,
       applyCapacityFix: applyFix,
+      prepareFix: preloadEdits,
       addReader,
       controller,
       presenting,

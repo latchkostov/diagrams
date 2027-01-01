@@ -4,7 +4,10 @@ import { t, useLocale } from "../../i18n";
 import { useStoreApi } from "@xyflow/react";
 import { useEffect } from "react";
 import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
+import { preloadEdits } from "./edits";
 import { actionRegistry, builtinSections } from "../../editor/actions";
+import { preloadSlowMotion } from "../slowmo/door";
+import { forgetLiveSubmenus, lazySubmenus, preloadLiveSubmenus } from "../submenus";
 import { liveActions, liveMutationGuard } from "../liveActions";
 import { suggestedMessageType } from "../storm";
 import type { CapacityInputs } from "./useCapacityInputs";
@@ -40,7 +43,11 @@ export function useLiveContextMenu({
   useEffect(
     () =>
       interaction?.subscribe(() => {
-        if (interaction.menu?.kind === "context") SimPanel.preload();
+        if (interaction.menu?.kind !== "context") return;
+        SimPanel.preload();
+        preloadSlowMotion();
+        preloadLiveSubmenus();
+        preloadEdits();
       }),
     [interaction],
   );
@@ -51,6 +58,7 @@ export function useLiveContextMenu({
   const { slowMotionTrace } = motion;
   const { openRecord } = recording;
   const { capacity, applyFix, openCapacity } = capacityInputs;
+  useEffect(() => forgetLiveSubmenus, []);
   // While live, the Simulation section leads every context menu.
   useEffect(() => {
     if (!editor) return;
@@ -76,47 +84,42 @@ export function useLiveContextMenu({
   useEffect(() => {
     if (!editor) return;
     return actionRegistry.register([
-      ...liveActions({
-        announce,
-        controller,
-        slowMotionActive: () => !!slowRef.current?.session.active,
-        openInject: (nodeId, at, deploy) => {
-          const t = store.getState().transform;
-          const rect = store.getState().domNode?.getBoundingClientRect();
-          const x = at && rect ? at.x * t[2] + t[0] + rect.left : window.innerWidth / 2;
-          const y = at && rect ? at.y * t[2] + t[1] + rect.top : window.innerHeight / 2;
-          setInject({ nodeId, x, y, deploy });
+      ...liveActions(
+        {
+          announce,
+          controller,
+          slowMotionActive: () => !!slowRef.current?.session.active,
+          openInject: (nodeId, at, deploy) => {
+            const t = store.getState().transform;
+            const rect = store.getState().domNode?.getBoundingClientRect();
+            const x = at && rect ? at.x * t[2] + t[0] + rect.left : window.innerWidth / 2;
+            const y = at && rect ? at.y * t[2] + t[1] + rect.top : window.innerHeight / 2;
+            setInject({ nodeId, x, y, deploy });
+          },
+          startStorm,
+          showEvents: (id) => showEvents(id),
+          trace: setTrace,
+          tracing: () => traceRef.current,
+          traceNext: (nodeId) => {
+            slowRef.current?.end();
+            controller.traceNext(nodeId);
+          },
+          slowMotion: (nodeId) => slowRef.current?.start({ kind: "next", node: nodeId }),
+          slowMotionTrace,
+          canReplayTrace: () => !!controller.getState().trace?.current && !slowRef.current?.session.on,
+          traceSlowest: () => startTrace("slowest"),
+          traceDeadLettered: () => startTrace("deadletter"),
+          endTrace: () => {
+            slowRef.current?.end();
+            controller.endTrace();
+          },
+          tracingMessage: () => controller.getState().trace !== null,
+          flash,
+          messageType: (nodeId) => suggestedMessageType(getDiagram(), nodeId),
+          openRecord,
         },
-        startStorm,
-        showEvents: (id) => showEvents(id),
-        trace: setTrace,
-        tracing: () => traceRef.current,
-        traceNext: (nodeId) => {
-          slowRef.current?.end();
-          controller.traceNext(nodeId);
-        },
-        slowMotion: (nodeId) => slowRef.current?.start({ kind: "next", node: nodeId }),
-        slowMotionTrace,
-        canReplayTrace: () => !!controller.getState().trace?.current && !slowRef.current?.session.on,
-        traceSlowest: () => startTrace("slowest"),
-        traceDeadLettered: () => startTrace("deadletter"),
-        endTrace: () => {
-          slowRef.current?.end();
-          controller.endTrace();
-        },
-        tracingMessage: () => controller.getState().trace !== null,
-        saveTweaks: (nodeId) => {
-          const tweak = controller.getState().tweaks.get(nodeId);
-          if (!tweak) return;
-          const patch: Record<string, unknown> = { ...tweak.props };
-          if (tweak.status) patch.status = tweak.status === "up" ? undefined : tweak.status;
-          editor.setNodeProps(nodeId, patch);
-          controller.clearTweaks(nodeId);
-          flash(t("liveSession.savedChanges"));
-        },
-        messageType: (nodeId) => suggestedMessageType(getDiagram(), nodeId),
-        openRecord,
-      }),
+        lazySubmenus,
+      ),
       {
         id: "sim.inputs",
         section: "simulation",

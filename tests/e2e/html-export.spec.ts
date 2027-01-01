@@ -116,6 +116,31 @@ test.describe("Interactive HTML export", () => {
     await expectFittedIdentity(viewer, "b", "Payments gateway");
     await viewer.close();
   });
+
+  test("a capacity fix tries out on the file's run, and the keyboard stays on the callout", async ({
+    page,
+    context,
+  }) => {
+    await gotoCanvas(page, KAFKA);
+    await openHtmlExport(page);
+    const { path } = await download(page);
+    const viewer = await watchedPage(context);
+    const file = viewer.page;
+    await file.goto(pathToFileURL(path).href);
+    await expect(file.getByTestId("live-controls")).toBeVisible();
+    await file.getByTestId("live-sim-picker").selectOption("black-friday");
+    await file.getByTestId("live-capacity").click();
+    await file.getByTestId("capacity-traffic-mult").fill("14"); // 3×
+    const apply = file.getByTestId("bottleneck-apply");
+    await apply.focus();
+    await apply.press("Enter");
+    await expect(apply).toHaveCount(0);
+    await expect(file.getByTestId("bottleneck-callout")).toBeFocused();
+    await expect(file.getByTestId("toast")).toHaveCount(0);
+    expect([viewer.requests, viewer.errors]).toEqual([[pathToFileURL(path).href], []]);
+    await file.close();
+  });
+
   test("phone playback stays inside the viewer canvas above its wrapped footer", async ({ page, context }, info) => {
     await gotoCanvas(page, KAFKA);
     await openHtmlExport(page);

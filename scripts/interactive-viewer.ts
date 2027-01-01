@@ -89,6 +89,7 @@ const FORBIDDEN: [string, RegExp][] = [
     /[/\\]src[/\\](?:components[/\\]markdown[/\\]markdownKeys\.ts|canvas[/\\]nodes[/\\]AnnotationFormatting\.tsx)$/,
   ],
   ["custom injection frame", /[/\\]src[/\\]live[/\\]InjectFrame\.tsx$/],
+  ["placing new cards", /[/\\]src[/\\]canvas[/\\]placement\.ts$/],
   ["cache policy menu authoring", /[/\\]src[/\\]editor[/\\]cachePolicy\.ts$/],
   [
     "the example registry and thumbnails",
@@ -508,6 +509,35 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
         "export const liveActions = () => [];",
       ].join("\n"),
   },
+  // The eager build would carry both downloads, and what only they need: the storm generator and placing new cards.
+  {
+    // A file has no context menu and no command palette to ask for them.
+    name: "the live submenus",
+    path: "/src/live/submenus.ts",
+    stub: () => "export const openLivePalette = () => () => {};",
+  },
+  {
+    // A capacity fix still tries out on the run (src/live/capacityFix.ts).
+    name: "live diagram edits, and waiting for their download",
+    path: "/src/live/session/edits.ts",
+    stub: (root) => `export * from ${JSON.stringify(normalizePath(resolve(root, "src/export/viewer/edits.ts")))};`,
+  },
+  {
+    name: "adding a consumer or a dead-letter queue",
+    path: "/src/live/addConsumer.ts",
+    stub: () =>
+      "export const addConsumer = () => null; export const addDeadLetterQueue = addConsumer; export const sayConsumerAdded = () => {};",
+  },
+  {
+    name: "saving a simulation or its inputs",
+    path: "/src/live/capacityPersistence.ts",
+    stub: () => "export const capacitySaveError = () => null; export const capacitySaveCandidate = () => null;",
+  },
+  {
+    name: "the storm generator",
+    path: "/src/live/stormSimulation.ts",
+    stub: () => "export const createStormSimulation = () => null;",
+  },
   {
     name: "the custom injection dialog",
     path: "/src/live/InjectDialog.tsx",
@@ -796,12 +826,6 @@ export function viewerSwaps(root: string): Plugin {
           code = code.slice(0, start) + code.slice(end);
         }
         return code;
-      }
-      if (own(id, "/src/live/storm.ts")) {
-        // Starting a storm is in the editor's node menu, and making a simulation in its panel.
-        const start = code.indexOf("export function createStormSimulation(");
-        if (start < 0) this.error("interactive viewer: the storm generator changed");
-        return `${code.slice(0, start)}export const createStormSimulation = () => null;`;
       }
       // The run-end drill report and latency budgets stay in the app: the skill download keeps its size budget.
       if (own(id, "/src/live/DrillReport.tsx")) return "export const DrillReport = () => null;";

@@ -85,6 +85,7 @@ export function PaletteDialog({
   const locale = useLocale();
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const itemRefs = useRef(new Map<string, HTMLDivElement>());
@@ -106,6 +107,7 @@ export function PaletteDialog({
     tutorials,
     onOpenTutorial,
   }));
+  const arrived = useSyncExternalStore(actionRegistry.subscribe, actionRegistry.refreshed);
   const commands = useMemo(
     () =>
       collectCommands({
@@ -139,8 +141,9 @@ export function PaletteDialog({
             notify(t("chrome.liveViewIsnTAvailableForThisDiagram"), { kind: "error" });
         },
       }),
-    // The session registers the live actions, so its arrival refreshes the list too.
-    [host.canvas, host.live, host.session, opened, locale],
+    // The session registers the live actions, so its arrival refreshes the list too, as does what they list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [host.canvas, host.live, host.session, opened, locale, arrived],
   );
   const [recent] = useState(getRecentCommands);
   const [query, setQuery] = useState("");
@@ -180,7 +183,11 @@ export function PaletteDialog({
     );
     const wasInert = background.map((c) => c.inert);
     for (const c of background) c.inert = true;
-    const closeLayer = openModalLayer(el, { opener: previousFocus });
+    const closeLayer = openModalLayer(el, {
+      opener: previousFocus,
+      feedback: feedback.current,
+      recoveryOnly: true,
+    });
     let focusFrame: number | undefined;
     const focusSearch = () => {
       const search = input.current;
@@ -203,6 +210,10 @@ export function PaletteDialog({
       closeLayer();
     };
   }, []);
+
+  // After the layer above is open: a failure shows in it.
+  const prepare = host.session?.prepare;
+  useEffect(() => prepare?.(), [prepare]);
 
   const run = (c: Command | undefined) => {
     if (!c || c.disabled) return;
@@ -413,6 +424,12 @@ export function PaletteDialog({
             </div>
           )}
         </div>
+        <div
+          ref={feedback}
+          className="ix-dialog-feedback"
+          data-feedback="inline"
+          data-testid="command-palette-feedback"
+        />
         <footer className="cmdk-foot">
           <span className="cmdk-keys" aria-hidden>
             <kbd>↑</kbd>

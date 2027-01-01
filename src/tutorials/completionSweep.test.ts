@@ -24,6 +24,7 @@ import type { EditorApi } from "../editor/types";
 import { effectiveCallerPolicy } from "../editor/callerPolicy";
 import { LiveController, type LiveState } from "../live/controller";
 import { liveActions } from "../live/liveActions";
+import { liveSubmenus } from "../live/liveSubmenus";
 import { addConsumer } from "../live/addConsumer";
 import { planningHost } from "../live/planningHost";
 import { capacityView } from "../live/capacityView";
@@ -362,26 +363,29 @@ function sandbox(
   };
   /** Live's own actions over this run, as its session registers them: Skip's controls press these rows. */
   const actionsOf = (c: LiveController) =>
-    liveActions({
-      controller: c,
-      slowMotionActive: () => slowState.status !== "off",
-      openInject: () => {},
-      startStorm: () => {},
-      showEvents: () => {},
-      trace: () => {},
-      tracing: () => null,
-      traceNext: (nodeId) => c.traceNext(nodeId),
-      traceSlowest: () => {},
-      traceDeadLettered: () => controller?.traceDeadLettered(),
-      slowMotion: () => slow.start(),
-      slowMotionTrace: () => {},
-      canReplayTrace: () => false,
-      endTrace: () => c.endTrace(),
-      tracingMessage: () => c.getState().trace !== null,
-      saveTweaks: () => {},
-      messageType: () => "",
-      openRecord: () => {},
-    });
+    liveActions(
+      {
+        controller: c,
+        slowMotionActive: () => slowState.status !== "off",
+        openInject: () => {},
+        startStorm: () => {},
+        showEvents: () => {},
+        trace: () => {},
+        tracing: () => null,
+        traceNext: (nodeId) => c.traceNext(nodeId),
+        traceSlowest: () => {},
+        traceDeadLettered: () => controller?.traceDeadLettered(),
+        slowMotion: () => slow.start(),
+        slowMotionTrace: () => {},
+        canReplayTrace: () => false,
+        endTrace: () => c.endTrace(),
+        tracingMessage: () => c.getState().trace !== null,
+        flash: () => {},
+        messageType: () => "",
+        openRecord: () => {},
+      },
+      liveSubmenus,
+    );
   const goLive = (simulation?: string) => {
     hostState.canvas.live = true;
     const mounting = !controller;

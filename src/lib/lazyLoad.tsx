@@ -55,9 +55,9 @@ export function retryFailed(focus?: () => void) {
  * Says a download failed, in a toast with Retry: the way back ships with the app, not what failed. `retry` stays
  * listed, whichever toast is showing, until a Retry runs it or `loadRecovered` drops it. `focus` is for this toast's own
  * Retry. `once`: someone asked for it (a room to open), so dismissing the toast, or letting it expire, drops it too: a
- * Retry for something else later must not bring it back.
+ * Retry for something else later must not bring it back. `takesFocus`: the toast's Retry takes the keyboard.
  */
-export function loadFailed(retry: () => void, focus?: () => void, once?: boolean) {
+export function loadFailed(retry: () => void, focus?: () => void, once?: boolean, takesFocus?: boolean) {
   failures.add(retry);
   if (once) asked.add(retry);
   // Counted first: this toast may replace the last one, whose Retry it then stands for, so nothing is given up.
@@ -65,7 +65,8 @@ export function loadFailed(retry: () => void, focus?: () => void, once?: boolean
   notices.push(
     notify(t("ai.loadFailed"), {
       kind: "error",
-      action: { label: t("common.retry"), run: () => retryFailed(focus), testId: "lazy-load-retry" },
+      recovery: true,
+      action: { label: t("common.retry"), run: () => retryFailed(focus), testId: "lazy-load-retry", focus: takesFocus },
       onDismiss: () => --reachable || asked.forEach(loadRecovered),
     }),
   );
@@ -88,11 +89,15 @@ export function retryOffer() {
     offered = undefined;
   };
   return {
-    make(retry: () => void) {
+    make(retry: () => void, takesFocus?: boolean) {
       withdraw();
-      loadFailed((offered = retry), undefined, true);
+      loadFailed((offered = retry), undefined, true, takesFocus);
     },
     withdraw,
+    /** Whether Retry can still be reached. */
+    get standing() {
+      return !!offered && failures.has(offered);
+    },
   };
 }
 

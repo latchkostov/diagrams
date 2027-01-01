@@ -115,17 +115,19 @@ export class SlowMotion {
 
   /** Armed: start as soon as the awaited message is on its way. Returns the unsubscribe. */
   watch(): () => void {
-    return this.#controller.subscribe(() => {
-      if (this.#pendingStart && !this.#controller.busy) {
-        const source = this.#pendingStart;
-        this.#pendingStart = null;
-        if (this.#controller.getState().needsRestart) this.end();
-        else this.start(source);
-        return;
-      }
-      if (this.#state.status === "armed" && this.#controller.getState().trace?.current)
-        this.start({ kind: "followed" });
-    });
+    return this.#controller.subscribe(() => this.changed());
+  }
+
+  /** Live published: what waited for it may start now. */
+  changed(): void {
+    if (this.#pendingStart && !this.#controller.busy) {
+      const source = this.#pendingStart;
+      this.#pendingStart = null;
+      if (this.#controller.getState().needsRestart) this.end();
+      else this.start(source);
+      return;
+    }
+    if (this.#state.status === "armed" && this.#controller.getState().trace?.current) this.start({ kind: "followed" });
   }
 
   /** Supplies the script builder (the live view's screen geometry) after construction. */
@@ -158,8 +160,11 @@ export class SlowMotion {
     return this.#state.script && this.#frameFor(this.#state);
   }
 
-  /** Record the chosen message's journey, then replay it. */
-  start(source: SlowSource): void {
+  /**
+   * Record the chosen message's journey, then replay it. `playing`: live is held for this start already (it waited for
+   * this code), and played before that or not.
+   */
+  start(source: SlowSource, playing?: boolean): void {
     // Flush a debounced Inputs rebuild before taking the checkpoint. A replay to a
     // later time can yield: wait for it before borrowing the engine for recording.
     this.#controller.flush();
@@ -168,12 +173,12 @@ export class SlowMotion {
       if (this.#state.status === "capturing") this.end();
       return;
     }
+    if (this.#state.status === "off") this.#wasPlaying = playing ?? this.#controller.isPlaying;
     this.#send({ type: "start", source });
   }
 
   #capture(source: SlowSource, prev: SlowState["status"]): void {
     if (prev === "capturing") this.#abortCapture();
-    if (prev === "off") this.#wasPlaying = this.#controller.isPlaying;
     if (prev === "armed") this.#wasPlaying = this.#wasPlaying || this.#controller.isPlaying;
     // The first start downloads the script code first: live is frozen meanwhile, as for the look-ahead itself.
     if (!this.#code()) return this.#load(source);
@@ -431,3 +436,22 @@ export class SlowMotion {
 function missingEnv(): never {
   throw new Error("SlowMotion: configure() it with a script builder first");
 }
+
+/** What the rest of the live view sees of it: the same before its code is here (./door.ts). */
+export type SlowSession = Pick<
+  SlowMotion,
+  | "active"
+  | "on"
+  | "getState"
+  | "subscribe"
+  | "end"
+  | "escape"
+  | "play"
+  | "pause"
+  | "toggle"
+  | "restart"
+  | "seek"
+  | "seekRow"
+  | "step"
+  | "reword"
+>;

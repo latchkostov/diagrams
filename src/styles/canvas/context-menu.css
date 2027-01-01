@@ -157,6 +157,16 @@
   font-size: 11.5px;
 }
 
+/* Rows that couldn't be downloaded: Retry, and the sentence that says why beside it. */
+.cm-failed .cm-label {
+  flex: none;
+}
+
+.cm-failed .cm-hint {
+  flex: 1;
+  max-width: none;
+}
+
 .cm-kbd {
   padding-inline-start: 12px;
   font-family: var(--font-mono);

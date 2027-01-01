@@ -3,13 +3,14 @@ import { usePhone } from "../lib/usePhone";
 import { InFlight } from "./InFlight";
 import { SPEEDS } from "./controller";
 import { formatSpeed } from "./format";
-import { useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
 import { useInteraction, type MenuCloseReason } from "../canvas/interaction";
 import { msg, t, useLocale } from "../i18n";
 import type { LiveState } from "./controller";
 import { useLive, type TraceChoice } from "./context";
 import { LiveIcon } from "./icons";
 import { liveMutationGuard } from "./liveActions";
+import { preloadSlowMotion } from "./slowmo/door";
 
 const TRACE_CHOICES = [
   ["slowmo", msg("liveView.traceSlowmo")],
@@ -38,6 +39,7 @@ export function LiveMoreItems({
   const waiting = !!state.run?.waiting;
   const slowStatus = useSyncExternalStore(ui.slowmo.subscribe, ui.slowmo.getState, ui.slowmo.getState).status;
   const slowOn = slowStatus === "on";
+  useEffect(preloadSlowMotion, []);
   const mutations = liveMutationGuard(() => ui.slowmo.active);
   const traffic = ui.action("sim.traffic");
   const pick =

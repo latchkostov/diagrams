@@ -566,9 +566,12 @@ describe("production bundle split", () => {
     // only a diagram with cache rules runs.
     expect(gzipSync(cache!.code, { level: 9 }).length).toBeLessThanOrEqual(6.25 * 1024);
   });
-  it("leaves what a run with a cache, slow motion and the simulation panel alone need out of Live", () => {
+  it("leaves what a run with a cache, slow motion, a menu, an edit and the simulation panel alone need out of Live", () => {
     const parts = [
       ["recording a journey for slow motion", /[/\\]src[/\\]live[/\\]slowmo[/\\]record\.ts$/],
+      ["slow motion itself", /[/\\]src[/\\]live[/\\]slowmo[/\\](session|machine|controller|card|pacing)\.ts$/],
+      ["the live submenus' rows", /[/\\]src[/\\]live[/\\]liveSubmenus\.ts$/],
+      ["edits made from Live", /[/\\]src[/\\]live[/\\](liveEdits|addConsumer|capacityFix|stormSimulation)\.ts$/],
       ["drafts for the simulation panel", /[/\\]src[/\\]live[/\\]simDrafts\.ts$/],
       ["cache popularity", /[/\\]src[/\\]sim[/\\]cache[/\\]popularity\.ts$/],
       ["cache limits on automatic scale", /[/\\]src[/\\]sim[/\\]cache[/\\]cacheScale\.ts$/],

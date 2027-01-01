@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useSyncExternalStore,
   type Dispatch,
   type MouseEvent as ReactMouseEvent,
   type SetStateAction,
@@ -104,12 +105,13 @@ export type CanvasSurface = MenuState | { area: true } | null;
 /** The canvas's menus: they open and close through the interaction controller, with a reason. */
 export type CanvasMenus = InteractionController<CanvasSurface>;
 
-/** The open menu's items, built again when the language changes. */
+/** The open menu's items, built again when the language changes or what they list arrives. */
 export function useCanvasMenuItems(
   menu: MenuState | null,
   locale: ReturnType<typeof useLocale>,
   catalog?: CatalogStatus,
 ) {
+  const arrived = useSyncExternalStore(actionRegistry.subscribe, actionRegistry.refreshed);
   return useMemo(
     () =>
       !menu
@@ -126,7 +128,7 @@ export function useCanvasMenuItems(
               },
             ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- factories resolve translated metadata from the locale store
-    [menu, locale, catalog?.ready, catalog?.failed, catalog?.retry],
+    [menu, locale, arrived, catalog?.ready, catalog?.failed, catalog?.retry],
   );
 }
 

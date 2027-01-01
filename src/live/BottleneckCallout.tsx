@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type MouseEvent } from "react";
 import { inChallenge } from "../challenges/route";
 import { t, useLocale } from "../i18n";
 import type { CapacityFix, CapacityView } from "./capacityModel";
@@ -29,10 +29,16 @@ export function BottleneckCallout({ view, onApply, floating, onOpenPanel, disabl
   const callout = useRef<HTMLDivElement>(null);
   const placement = useFloatingPlacement(callout, !!floating);
   const applied = useRef(false);
-  // The action's button goes once it's done (the fix applied, the consumer added): keep focus on the callout.
+  const focused = useRef(false);
+  const press = (e: MouseEvent<HTMLButtonElement>) => {
+    applied.current = true;
+    e.currentTarget.focus(); // Safari doesn't focus a button that is clicked.
+  };
+  // The action's button goes once it's done (the fix applied, the consumer added), or becomes "Inputs": keep focus on
+  // the callout, unless the person has gone elsewhere while it downloaded.
   useLayoutEffect(() => {
     if (applied.current && !fix && !reader) {
-      callout.current?.focus();
+      if (focused.current) callout.current?.focus();
       applied.current = false;
     }
   }, [fix, reader]);
@@ -51,6 +57,9 @@ export function BottleneckCallout({ view, onApply, floating, onOpenPanel, disabl
       data-canvas-overlay={floating ? "" : undefined}
       data-editor-overlay
       role="status"
+      onFocus={() => (focused.current = true)}
+      // Only when the person leaves: not when the button that had the focus goes, nor when the window loses it.
+      onBlur={(e) => (focused.current = document.activeElement === e.target)}
     >
       <span className="cap-callout-dot" aria-hidden />
       <div className="cap-callout-text">
@@ -69,8 +78,8 @@ export function BottleneckCallout({ view, onApply, floating, onOpenPanel, disabl
       {reader ? (
         <button
           className="btn cap-callout-apply is-fix"
-          onClick={() => {
-            applied.current = true;
+          onClick={(e) => {
+            press(e);
             onAddConsumer?.(reader);
           }}
           data-testid="bottleneck-add-consumer"
@@ -82,8 +91,8 @@ export function BottleneckCallout({ view, onApply, floating, onOpenPanel, disabl
       ) : fix && onApply ? (
         <button
           className="btn cap-callout-apply is-fix"
-          onClick={() => {
-            applied.current = true;
+          onClick={(e) => {
+            press(e);
             onApply(fix);
           }}
           data-testid="bottleneck-apply"

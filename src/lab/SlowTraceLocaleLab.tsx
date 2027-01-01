@@ -5,6 +5,7 @@ import type { TraceFlow } from "../live/TraceLab";
 import { useSlowTraceCard } from "../live/session/useTraceSpotlight";
 import { buildScript, frameAt, stepStop, PACING } from "../live/slowmo/script";
 import * as record from "../live/slowmo/record";
+import { slowTraceCard } from "../live/slowmo/card";
 import { SlowMotion } from "../live/slowmo/session";
 import type { SlowMotionView } from "../live/slowmo/useSlowMotion";
 import { stencilRole } from "../stencils/roles";
@@ -37,6 +38,7 @@ export function SlowTraceLocaleLab({ flow }: { flow: TraceFlow }) {
       },
       end: noop,
       start: noop,
+      card: (state) => slowTraceCard(state, session, noop),
       frame: () => undefined,
       ui: noop,
       path: null,

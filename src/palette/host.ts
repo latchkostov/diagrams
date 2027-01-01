@@ -60,6 +60,8 @@ export interface SessionHost {
   /** Replays a saved simulation, or `draft`, in the running session. */
   run(simulationId: string, draft?: Simulation): void;
   disabledHint?: string;
+  /** The palette opens, which may need more of the live view; returns what to call when it closes. */
+  prepare?(): () => void;
   /** What's running now (the AI panel's Explain, in live view). */
   state?(): LiveState;
   /** Told when `state()` changes (about 8 times a second while playing): a tutorial step waiting on traffic. */
@@ -150,10 +152,17 @@ export function useLiveSessionHost(
   getState?: () => LiveState,
   subscribe?: (listener: () => void) => () => void,
   slowmo?: SessionHost["slowmo"],
+  prepare?: SessionHost["prepare"],
 ) {
   useEffect(() => {
     if (!enabled) return;
-    const off = publish("session", { run, disabledHint, slowmo, ...(getState ? { state: getState, subscribe } : {}) });
+    const off = publish("session", {
+      run,
+      disabledHint,
+      slowmo,
+      prepare,
+      ...(getState ? { state: getState, subscribe } : {}),
+    });
     return off;
-  }, [run, enabled, disabledHint, getState, subscribe, slowmo]);
+  }, [run, enabled, disabledHint, getState, subscribe, slowmo, prepare]);
 }

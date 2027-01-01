@@ -11,7 +11,8 @@ import {
   trafficBands,
 } from "./timelineMath";
 import { blankSimulation, defaultShape, knownMessageTypes } from "./simDrafts";
-import { createStormSimulation, suggestedMessageType, uniqueSimId } from "./storm";
+import { suggestedMessageType, uniqueSimId } from "./storm";
+import { createStormSimulation } from "./stormSimulation";
 import { simulationWarnings } from "./validate";
 import { downstreamOfEdge, edgesWithin } from "./graph";
 

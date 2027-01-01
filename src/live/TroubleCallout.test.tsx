@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 // @vitest-environment happy-dom
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TroubleCallout } from "./TroubleCallout";
 import { BottleneckCallout } from "./BottleneckCallout";
 import type { CapacityView } from "./capacityModel";
@@ -156,6 +156,59 @@ it("the consumer tutorial action works when capacity replaces the Trouble callou
     flushSync(() => root.unmount());
     host.remove();
   }
+});
+
+// The edit's code may be here (the view changes at once) or still download (it changes later). With `onOpenPanel` the
+// action's button becomes "Inputs"; without it, the button goes.
+describe.each([
+  ["a fix", { fix: { label: "3 replicas", changes: [] } }],
+  ["a reader", { fix: null, addConsumer: "orders" }],
+])("the focus once %s is made", (_, offer) => {
+  const plain = { nodes: {}, tone: "ok", headline: "Healthy", detail: "", converged: true, fix: null };
+  it.each([
+    { button: "becomes Inputs", left: undefined },
+    { button: "goes", left: undefined },
+    { button: "becomes Inputs", left: "another control" },
+    { button: "goes", left: "another control" },
+    { button: "becomes Inputs", left: "the page" },
+    { button: "goes", left: "the page" },
+    { button: "goes", left: "a toast, and back" },
+    { button: "becomes Inputs", left: undefined, safari: true },
+    { button: "goes", left: undefined, safari: true },
+  ])("the button $button, the person left for: $left, Safari: $safari", ({ button, left, safari }) => {
+    const host = document.createElement("div");
+    const other = document.createElement("button");
+    document.body.append(host, other);
+    const root = createRoot(host);
+    const render = (view: object) =>
+      flushSync(() =>
+        root.render(
+          <BottleneckCallout
+            view={view as CapacityView}
+            onApply={() => {}}
+            onAddConsumer={() => {}}
+            onOpenPanel={button === "goes" ? undefined : () => {}}
+          />,
+        ),
+      );
+    try {
+      render({ ...plain, ...offer });
+      const action = host.querySelector("button")!;
+      if (!safari) action.focus(); // Safari doesn't focus a button that is clicked.
+      action.click();
+      if (left === "the page") action.blur();
+      else if (left) other.focus();
+      if (left === "a toast, and back") action.focus();
+      render(plain);
+      const stays = !left || left === "a toast, and back";
+      const callout = host.querySelector('[data-testid="bottleneck-callout"]');
+      expect(document.activeElement).toBe(stays ? callout : left === "the page" ? document.body : other);
+    } finally {
+      flushSync(() => root.unmount());
+      host.remove();
+      other.remove();
+    }
+  });
 });
 
 afterEach(() => window.history.replaceState(null, "", "/"));

@@ -91,6 +91,8 @@ export interface MenuItem {
   /** Optional native tooltip shown on hover. */
   title?: string;
   disabled?: boolean;
+  /** Stands for rows that are still downloading: their submenu is placed anew when they arrive. */
+  loading?: boolean;
   checked?: boolean;
   danger?: boolean;
   /** Extra words matched by submenu search. */
@@ -200,10 +202,19 @@ export class ActionRegistry {
   private seq = 0;
   private listeners = new Set<() => void>();
 
-  subscribe(listener: () => void): () => void {
+  subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
+  };
+
+  private refreshes = 0;
+  /** What some actions list has arrived, or failed to: a menu on screen and the palette read them again. */
+  refresh(): void {
+    this.refreshes++;
+    this.listeners.forEach((listener) => listener());
   }
+  /** For useSyncExternalStore: changes with `refresh` alone, not as actions come and go. */
+  refreshed = () => this.refreshes;
 
   constructor(sections: readonly MenuSection[] = []) {
     for (const s of sections) this.sections.set(s.id, s);

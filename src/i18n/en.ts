@@ -469,6 +469,8 @@ const en = {
   "liveSession.restarted": "The diagram changed, so the simulation restarted.",
   "liveSession.addedDeadLetter":
     "Added a dead-letter queue: messages that run out of deliveries go there (undo with Ctrl+Z).",
+  "liveSession.askedChanged":
+    "Not done: the diagram, the simulation or its inputs changed, or Live closed, while this was downloading. Ask again if you still want it.",
   "liveSession.savedRates": "Saved rates and sizes to the diagram (undo with Ctrl+Z).",
   "liveSession.addedConsumer": "Added a consumer of {name}.",
   "liveSession.appliedFix": "Applied the fix: {name}.",

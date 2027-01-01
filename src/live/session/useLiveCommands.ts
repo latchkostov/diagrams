@@ -6,7 +6,7 @@ import { notify } from "../../interop/ui/toast";
 import type { Simulation } from "../../model/types";
 import { capacitySaveError } from "../capacityPersistence";
 import { initialRecordState, isCapturing, recordReducer } from "../record/recordState";
-import { createStormSimulation } from "../storm";
+import type { AskEdit } from "./edits";
 import type { Chosen } from "./liveSync";
 import type { LiveSessionState } from "./useLiveSessionState";
 import type { TraceSpotlight } from "./useTraceSpotlight";
@@ -19,10 +19,12 @@ export function useLiveCommands({
   onSaveDiagram,
   spotlight,
   setCapacityError,
+  askEdit,
 }: Pick<SessionProps, "editor" | "onSaveDiagram"> & {
   session: LiveSessionState;
   spotlight: TraceSpotlight;
   setCapacityError: Dispatch<SetStateAction<string | null>>;
+  askEdit: AskEdit;
 }) {
   const { slowRef } = spotlight;
   const { getDiagram, simsRef, draftRef, setDraft, controller, sync, setTrace, setPanel, setEvents, flash } = session;
@@ -148,13 +150,15 @@ export function useLiveCommands({
 
   const startStorm = useCallback(
     (nodeId: string) => {
-      const sim = createStormSimulation(getDiagram(), nodeId);
-      setPanel({ open: true, kind: "sims", sim });
-      runDraft(sim);
+      askEdit({ id: "storm", components: [nodeId] }, (m) => {
+        const sim = m.createStormSimulation(getDiagram(), nodeId);
+        setPanel({ open: true, kind: "sims", sim });
+        runDraft(sim);
+      });
     },
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [getDiagram, runDraft],
+    [askEdit, getDiagram, runDraft],
   );
 
   // Session-owned refs and setters are stable; preserve the original dependencies.

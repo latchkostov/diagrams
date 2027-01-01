@@ -1,23 +1,19 @@
 import { useStoreApi } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { placeNextTo } from "../../canvas/placement";
 import type { DiagramFlowEdge, FlowNode } from "../../canvas/types";
-import { t, useLocale } from "../../i18n";
+import type { useLocale } from "../../i18n";
 import type { NodeStatus } from "../../sim/types";
 import { inChallenge } from "../../challenges/route";
-import { stencilRole } from "../../stencils/roles";
-import { freePlaySimulation, inputsWithoutFix, withFix } from "../playbackInputs";
+import { freePlaySimulation } from "../playbackInputs";
 import type { CapacityFix } from "../capacityModel";
 import { useCapacityAnalysis } from "../lazyCapacityAnalysis";
 import { capacityOverlay, useCapacityOverlay } from "../capacityOverlay";
+import type { AskEdit } from "./edits";
 
 import type { CameraController } from "../../canvas/camera";
 import type { InteractionController } from "../../canvas/interaction";
 import type { SessionProps } from "../LiveSession";
 import type { LiveSessionState } from "./useLiveSessionState";
-import type { TraceSpotlight } from "./useTraceSpotlight";
-/** "Traffic into X": the first of these that starts traffic in the simulation (a source). */
-const ENTRY_STENCILS = ["client.user", "client.browser", "generic.webhook"];
 
 export function useCapacityError() {
   const [capacityError, setCapacityError] = useState<string | null>(null);
@@ -30,15 +26,14 @@ export function useCapacityInputs({
   session,
   params,
   locale,
-  spotlight,
   editor,
+  askEdit,
 }: Pick<SessionProps, "params" | "editor"> & {
   session: LiveSessionState;
   locale: ReturnType<typeof useLocale>;
-  spotlight: TraceSpotlight;
+  askEdit: AskEdit;
 }) {
-  const { controller, state, capacityOpen, setPanel, simsRef, draftRef, setDraft, flash } = session;
-  const { slowRef } = spotlight;
+  const { controller, state, capacityOpen, setPanel } = session;
   // ---------------------------------------------------------------- inputs & capacity
 
   const [forcedOverlay] = useState(params.capacity);
@@ -88,51 +83,31 @@ export function useCapacityInputs({
   /** Apply a bottleneck fix as one undoable edit: to the saved simulation, or the diagram in free play. */
   const applyFix = useCallback(
     (fix: CapacityFix) => {
-      if (slowRef.current?.session.active) return;
-      const st = controller.getState();
-      const base = st.simulation;
-      const inputs = inputsWithoutFix(st.inputs, fix);
-      const saved = base && simsRef.current.find((x) => x.id === base.id);
-      if (editor && base && saved && draftRef.current?.id !== base.id) {
-        const next = withFix(saved, fix);
-        editor.updateMeta({
-          simulations: (editor.getDiagram().simulations ?? []).map((x) => (x.id === next.id ? next : x)),
-        });
-        controller.setInputs(inputs);
-        controller.editBase(next);
-      } else if (base) {
-        // An unsaved draft (or the Lab): the fix joins it, to be saved with it.
-        const next = withFix(base, fix);
-        if (draftRef.current?.id === base.id) {
-          setDraft(next);
-          draftRef.current = next;
-        }
-        controller.setInputs(inputs);
-        controller.setBase(next);
-      } else if (editor) {
-        const merge = "capacity:fix:" + Date.now();
-        for (const c of fix.changes) editor.setNodeProps(c.nodeId, { [c.key]: c.to }, { merge });
-        const d = controller.currentDiagram;
-        controller.setInputs(inputs);
-        controller.updateDiagram({
-          ...d,
-          nodes: d.nodes.map((n) => {
-            const own = fix.changes.filter((c) => c.nodeId === n.id);
-            return own.length
-              ? { ...n, props: { ...n.props, ...Object.fromEntries(own.map((c) => [c.key, c.to])) } }
-              : n;
-          }),
-        });
-      } else {
-        const props = structuredClone(inputs.props);
-        for (const c of fix.changes) props[c.nodeId] = { ...props[c.nodeId], [c.key]: c.to };
-        controller.setInputs({ ...inputs, props });
-      }
-      if (editor) flash(t("liveSession.appliedLiveFix", { name: fix.label }));
+      askEdit(
+        {
+          id: `fix:${fix.changes.map((c) => `${c.nodeId} ${c.key}`).join()}`,
+          components: fix.changes.map((c) => c.nodeId),
+          // It was worked out from these. The document's own values too: the run hears of an edit to them later.
+          state: () => {
+            const { nodes, simulations } = session.getDiagram();
+            const { inputs, simulation } = controller.getState();
+            const setup = simulations?.find((s) => s.id === simulation?.id)?.setup?.props;
+            return [
+              inputs,
+              fix.changes.map(({ nodeId, key }) => [
+                controller.effectiveProps(nodeId)[key],
+                nodes.find((n) => n.id === nodeId)?.props?.[key],
+                setup?.[nodeId]?.[key],
+              ]),
+            ];
+          },
+        },
+        (m) => m.applyCapacityFix(session, editor, fix),
+      );
     },
     // Session-owned refs and setters are stable; preserve the original dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [controller, editor, flash],
+    [askEdit, controller, editor, session.flash, session.getDiagram],
   );
 
   return { showCapacity, planDiagram, workload, capacity, openCapacity, closeCapacity, applyFix };
@@ -144,11 +119,13 @@ export function useCapacityEntry({
   session,
   camera,
   interaction,
+  askEdit,
 }: Pick<SessionProps, "editor"> & {
   store: ReturnType<typeof useStoreApi<FlowNode, DiagramFlowEdge>>;
   session: LiveSessionState;
   camera: CameraController;
   interaction: Pick<InteractionController, "dispatch">;
+  askEdit: AskEdit;
 }) {
   const { flash } = session;
   /**
@@ -157,36 +134,10 @@ export function useCapacityEntry({
    */
   const addEntry = useCallback(
     (targetId: string) =>
-      editor?.asOne(() => {
-        const target = editor.getNode(targetId);
-        if (!target) return;
-        // The palette's collision-aware placement, upstream: never on top of a node already there.
-        const boxes = [...store.getState().nodeLookup.values()]
-          .filter((n) => n.type === "diagram" && !n.hidden)
-          .map((n) => ({
-            id: n.id,
-            x: n.internals.positionAbsolute.x,
-            y: n.internals.positionAbsolute.y,
-            width: n.measured.width ?? 220,
-            height: n.measured.height ?? 72,
-          }));
-        const from = boxes.find((b) => b.id === targetId) ?? { x: target.x, y: target.y, width: 220, height: 72 };
-        const direction = editor.getDiagram().direction === "TB" ? "TB" : "LR";
-        const at = placeNextTo(from, { width: from.width, height: from.height }, boxes, direction, "upstream");
-        // Same tick: the history debounce records the node, its label and its edge as one undo step.
-        const stencil = ENTRY_STENCILS.find((x) => stencilRole(x) === "source") ?? ENTRY_STENCILS[0];
-        const id = editor.addNode(stencil, at);
-        // Refused: the editor said why. Nothing to name, connect or point at.
-        if (!id) return;
-        editor.updateNode(id, { label: t("liveSession.incomingTraffic"), sublabel: undefined });
-        editor.connect(id, targetId);
-        flash(t("liveSession.addedEntry", { name: target.label || target.id }));
-        // Bring the new node into view beside the panel, once it's measured.
-        camera.dispatch({ type: "live.added", panel: true });
-        // The panel lists it once the session picks up the edit; then the rate field takes the cursor (row L4).
-        interaction.dispatch({ type: "panel.field", panel: "capacity-panel", field: `capacity-rate-${id}` });
+      askEdit({ id: `entry:${targetId}`, components: [targetId] }, (m) => {
+        if (editor) m.addEntry({ editor, store, flash, camera, interaction }, targetId);
       }),
-    [editor, store, flash, camera, interaction],
+    [askEdit, editor, store, flash, camera, interaction],
   );
 
   return { addEntry };

@@ -4,6 +4,8 @@ import { t } from "../../i18n";
 import * as toasts from "../../interop/ui/toast";
 import { routingFixture } from "../../lab/routingFixture";
 import { editorHarness } from "../../test/editorHarness";
+import * as edits from "../liveEdits";
+import type { AskEdit } from "./edits";
 import { useCapacityEntry } from "./useCapacityInputs";
 
 afterEach(() => vi.restoreAllMocks());
@@ -26,6 +28,8 @@ function panel(broken: boolean) {
       session: { flash },
       camera,
       interaction,
+      // The panel that offers the button has downloaded the edit by the time anyone presses it.
+      askEdit: ((_request, edit) => edit(edits, () => true)) satisfies AskEdit,
     } as unknown as Parameters<typeof useCapacityEntry>[0]);
     return null;
   }

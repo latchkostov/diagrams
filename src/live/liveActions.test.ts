@@ -9,6 +9,7 @@ import { ActionRegistry, type ActionContext, type MenuItem, type MenuNode } from
 import { actionCommands } from "../palette/sources";
 import { LiveController } from "./controller";
 import { liveActions, type LiveActionsHost } from "./liveActions";
+import { liveSubmenus } from "./liveSubmenus";
 import { faultDrillFixture } from "../lab/faultDrillFixture";
 import { deployKind } from "../model/deploy";
 import { loadScaling } from "../sim/scalingBridge";
@@ -41,12 +42,12 @@ describe("live action availability during slow motion", () => {
         canReplayTrace: () => true,
         endTrace: vi.fn(),
         tracingMessage: () => true,
-        saveTweaks: vi.fn(),
+        flash: vi.fn(),
         messageType: () => "Order",
         openRecord: vi.fn(),
       };
       const registry = new ActionRegistry();
-      registry.register(liveActions(host));
+      registry.register(liveActions(host, liveSubmenus));
       const ctx: ActionContext = {
         target: "node",
         nodeId: "payments",
@@ -123,12 +124,12 @@ it("keeps faults in one short contextual submenu, with guarded boundary and link
     canReplayTrace: () => false,
     endTrace: vi.fn(),
     tracingMessage: () => false,
-    saveTweaks: vi.fn(),
+    flash: vi.fn(),
     messageType: () => "Job",
     openRecord: vi.fn(),
   };
   const registry = new ActionRegistry();
-  registry.register(liveActions(host));
+  registry.register(liveActions(host, liveSubmenus));
   const base: ActionContext = {
     target: "node",
     nodeId: "worker",
@@ -198,12 +199,12 @@ it.each(["menu", "palette"] as const)(
       canReplayTrace: () => false,
       endTrace: vi.fn(),
       tracingMessage: () => false,
-      saveTweaks: vi.fn(),
+      flash: vi.fn(),
       messageType: () => "Job",
       openRecord: vi.fn(),
     };
     const registry = new ActionRegistry();
-    registry.register(liveActions(host));
+    registry.register(liveActions(host, liveSubmenus));
     try {
       controller.setNodeStatus("worker", "down");
       const restore = items(
@@ -253,12 +254,12 @@ it("announces accepted hard, soft, per-rule and deploy purges, including repeate
     canReplayTrace: () => false,
     endTrace: vi.fn(),
     tracingMessage: () => false,
-    saveTweaks: vi.fn(),
+    flash: vi.fn(),
     messageType: () => "Page",
     openRecord: vi.fn(),
   };
   const registry = new ActionRegistry();
-  registry.register(liveActions(host));
+  registry.register(liveActions(host, liveSubmenus));
   const context: ActionContext = {
     target: "node",
     nodeId: "cache",
@@ -308,12 +309,12 @@ it("restores a node a drill took down from its Take down/Restore action, keeping
     canReplayTrace: () => false,
     endTrace: vi.fn(),
     tracingMessage: () => false,
-    saveTweaks: vi.fn(),
+    flash: vi.fn(),
     messageType: () => "Job",
     openRecord: vi.fn(),
   };
   const registry = new ActionRegistry();
-  registry.register(liveActions(host));
+  registry.register(liveActions(host, liveSubmenus));
   const kill = () =>
     items(
       registry.build({
@@ -344,12 +345,15 @@ it("offers a new version where there is one to deploy, and a rollback while it g
   const openInject = vi.fn();
   const registry = new ActionRegistry();
   registry.register(
-    liveActions({
-      controller,
-      slowMotionActive: () => false,
-      messageType: () => "Order",
-      openInject,
-    } as unknown as LiveActionsHost),
+    liveActions(
+      {
+        controller,
+        slowMotionActive: () => false,
+        messageType: () => "Order",
+        openInject,
+      } as unknown as LiveActionsHost,
+      liveSubmenus,
+    ),
   );
   const rows = (nodeId: string) =>
     items(

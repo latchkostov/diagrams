@@ -178,11 +178,15 @@ interface ListProps {
   activateFirst: boolean;
   onCloseAll: (reason: "pick" | "escape") => void;
   onBack: () => void;
+  /** Retry was pressed in this submenu: it stays open. */
+  onStay?: () => void;
   label: string;
   testId: string;
   menuId?: string;
 }
 
+/** A row that stands for rows still downloading, or for Retry when they failed. */
+const isLoading = (n: MenuNode): n is MenuItem => n.type === "item" && !!n.loading;
 const selectable = (n: MenuNode | undefined): n is MenuItem => !!n && n.type === "item" && !n.disabled;
 
 function leaves(items: MenuNode[], trail: string[] = []): { item: MenuItem; trail: string[] }[] {
@@ -310,11 +314,19 @@ function MenuList(p: ListProps) {
   const hovering = useRef<string | null>(null);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  // Place once, against the full list, flipping / clamping at the viewport edges.
+  // Place once, against the full list, flipping / clamping at the viewport edges; again when rows that were still
+  // downloading arrive, as if the menu opened with them.
+  const loading = p.items.some(isLoading);
+  const wasLoading = useRef(loading);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const placedAs = el.style.cssText;
+    if (wasLoading.current !== loading)
+      Object.assign(el.style, { left: `${p.anchor.x}px`, top: `${p.anchor.y}px`, maxHeight: "" });
+    wasLoading.current = loading;
     const r = el.getBoundingClientRect();
+    el.style.cssText = placedAs;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const alignRight = rtl && p.anchor.alignment !== "physical-left";
@@ -325,7 +337,7 @@ function MenuList(p: ListProps) {
     let top = p.anchor.above ? Math.max(MARGIN, p.anchor.y - r.height) : p.anchor.y;
     if (top + r.height > vh - MARGIN) top = Math.max(MARGIN, vh - MARGIN - r.height);
     setPos({ left, top, maxHeight: vh - MARGIN - top });
-  }, [p.anchor, rtl, locale]);
+  }, [p.anchor, rtl, locale, loading]);
 
   // Measure again after parent placement or direction changes, retaining the open row and its focus.
   const openIndex = open?.index;
@@ -412,10 +424,15 @@ function MenuList(p: ListProps) {
       previousShown.some(
         (n, i) =>
           n.type !== shown[i].type ||
-          (n.type === "item" && (shown[i].type !== "item" || n.id !== shown[i].id || n.identity !== shown[i].identity)),
+          (n.type === "item" &&
+            (shown[i].type !== "item" || n.id !== shown[i].id || n.identity !== shown[i].identity)) ||
+          // The same row, but its download failed or started again.
+          (isLoading(n) && n.disabled !== (shown[i] as MenuItem).disabled),
       )
     ) {
-      setActive(retained >= 0 ? retained : shown.findIndex(selectable));
+      // Rows that arrive highlight as they would have on opening: the first only for the keyboard.
+      const first = p.activateFirst || !previousShown.some(isLoading) ? shown.findIndex(selectable) : -1;
+      setActive(retained >= 0 ? retained : first);
       setOpen(null);
     }
   }
@@ -448,7 +465,11 @@ function MenuList(p: ListProps) {
       openSub(index, viaKeyboard);
       return;
     }
-    p.onCloseAll("pick");
+    // Retry for rows that didn't download: the menu stays, and takes the keyboard to where they come.
+    if (item.loading) {
+      ref.current?.focus({ preventScroll: true });
+      p.onStay?.();
+    } else p.onCloseAll("pick");
     item.run?.();
   };
 
@@ -583,6 +604,14 @@ function MenuList(p: ListProps) {
   }, []);
 
   const sub = open ? shown[open.index] : undefined;
+  // A submenu whose row went away took the keyboard with it: this menu takes it back before the next key.
+  const subId = selectable(sub) && sub.children ? sub.id : undefined;
+  const hadSub = useRef(subId);
+  useLayoutEffect(() => {
+    if (hadSub.current && hadSub.current !== subId && document.activeElement === document.body)
+      (input.current ?? ref.current)?.focus({ preventScroll: true });
+    hadSub.current = subId;
+  }, [subId]);
   const activeItem = shown[active];
   const activeId = selectable(activeItem) ? `${id}-item-${activeItem.id}` : undefined;
   const preview = selectable(activeItem) ? activeItem.onPreview : undefined;
@@ -599,6 +628,7 @@ function MenuList(p: ListProps) {
         role={p.searchable ? undefined : "menu"}
         aria-label={p.label}
         aria-activedescendant={!p.searchable ? activeId : undefined}
+        aria-busy={p.items.some((n) => isLoading(n) && n.disabled) || undefined}
         tabIndex={-1}
         data-testid={p.testId}
         data-depth={p.depth}
@@ -705,7 +735,7 @@ function MenuList(p: ListProps) {
       </div>
       {open && selectable(sub) && sub.children && (
         <MenuList
-          key={`${sub.id}`}
+          key={sub.id}
           items={sub.children}
           anchor={open.anchor}
           depth={p.depth + 1}
@@ -714,6 +744,7 @@ function MenuList(p: ListProps) {
           activateFirst={open.viaKeyboard}
           onCloseAll={p.onCloseAll}
           onBack={closeSub}
+          onStay={() => setOpen({ ...open, viaKeyboard: true })}
           label={sub.label}
           testId={`${p.testId}-sub`}
         />
