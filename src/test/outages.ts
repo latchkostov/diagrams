@@ -1,6 +1,6 @@
 import { arrivalsOf } from "../checks/arrivals";
 import { buildContext } from "../checks/context";
-import { damage, SAMPLE_MS, watch, type Account } from "../checks/outageDamage";
+import { damage, watch, type Account } from "../checks/outageDamage";
 import {
   outageSimulation,
   targetsOf,
@@ -9,6 +9,7 @@ import {
   type OutageTarget,
 } from "../checks/outagePlan";
 import { sweepOutages, type SweepOptions } from "../checks/outageSweep";
+import { STEP } from "../sim/timing";
 import type { DiagramEdge, DiagramFile, DiagramNode, TrafficShape } from "../model/types";
 
 // Small diagrams for the tests of What breaks first, and what their outages did.
@@ -125,8 +126,8 @@ export function accounts(d: DiagramFile, simulation?: string) {
       plan.startMs,
     );
     for (let at = 0; at < plan.simulation.durationMs!;) {
-      run.step(SAMPLE_MS);
-      read((at += SAMPLE_MS));
+      run.step(STEP);
+      read((at += STEP));
     }
     return account();
   };

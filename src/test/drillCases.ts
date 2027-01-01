@@ -192,3 +192,132 @@ export const neverBack = file(
   [client("web", 36), node("queue", "aws.sqs"), service("worker", { latencyMs: 50, concurrency: 2, replicas: 1 })],
   [edge("web", "queue", "async"), edge("queue", "worker", "async")],
 );
+
+// Those of the third review, one wrong answer each.
+
+/** A queue that sets half of them aside, and is down itself: the same ones, some seconds later. */
+export const queueDown = file(
+  [
+    client("web", 8),
+    node("bus", "azure.service-bus.queue", { maxDeliveryCount: 2 }),
+    service("api", { failureRate: 0.45 }),
+  ],
+  [edge("web", "bus", "async"), edge("bus", "api", "async")],
+  { planning: { revision: "p4-w4" }, ...playing({ web: constant(8) }, { seed: 8750 }) },
+);
+
+/** A worker that comes back with all at once for an API that handles two at a time: that is over within a second. */
+export const shortPeak = file(
+  [
+    client("web", 10),
+    node("queue", "aws.sqs"),
+    service("worker", { concurrency: 200, jitter: 0 }),
+    service("api", { concurrency: 2, jitter: 0 }),
+  ],
+  [edge("web", "queue", "async"), edge("queue", "worker", "async"), edge("worker", "api", "async")],
+  {
+    planning: { revision: "p4-w4" },
+    ...playing(
+      { web: constant(10, 20_000) },
+      {
+        expectations: [
+          {
+            id: "x",
+            label: "Few wait",
+            metric: { node: "api", field: "backlog" },
+            op: "<=",
+            value: 50,
+            when: "always",
+          },
+        ],
+      },
+    ),
+  },
+);
+
+/** Answers get slow in the last half second of the outage. */
+export const slowAtLast = file(
+  [client("web", 10), service("api", { concurrency: 200, jitter: 0 }), node("db", "postgres")],
+  [edge("web", "api"), edge("web", "db", "async")],
+  {
+    planning: { revision: "p4-w4" },
+    ...playing(
+      { web: constant(10) },
+      {
+        timeline: [
+          { atMs: 14_500, action: { do: "props", node: "api", props: { latencyMs: 200 } } },
+          { atMs: 14_600, action: { do: "inject", node: "web", count: 20 } },
+        ],
+      },
+    ),
+  },
+);
+
+/** A breaker that hardly anybody calls after the outage: once in vain, then all is well until the end. */
+export const fewCalls = file(
+  [client("web", 10), service("api"), node("db", "postgres")],
+  [
+    edge("web", "api"),
+    edge("api", "db", "sync", { caller: { deadlineMs: 500, breaker: { minimumCalls: 3, openMs: 14_500 } } }),
+  ],
+  {
+    planning: { revision: "p4-w4" },
+    ...playing(
+      { web: constant(10, 10_000) },
+      {
+        timeline: [
+          { atMs: 23_500, action: { do: "inject", node: "web", count: 1 } },
+          { atMs: 25_500, action: { do: "inject", node: "web", count: 35, spreadMs: 3500 } },
+        ],
+      },
+    ),
+  },
+);
+
+/** As `cutOff`, and 50 more in the last moment that is played, and some just after it. */
+export const atTheEnd = file(
+  [client("web", 3), service("api")],
+  [edge("web", "api", "async")],
+  playing(
+    {},
+    {
+      durationMs: 120_000,
+      timeline: [
+        { atMs: 6000, action: { do: "inject", node: "web", count: 101, spreadMs: 100_000 } },
+        { atMs: 60_000, action: { do: "inject", node: "web", count: 50 } },
+        { atMs: 60_001, action: { do: "inject", node: "web", count: 7 } },
+      ],
+    },
+  ),
+);
+
+/** A breaker that only the simulation has: the diagram's own call hasn't. */
+export const savedBreaker = file(
+  [client("web", 3), service("api"), service("broken", { failureRate: 0.7 })],
+  [edge("web", "api"), edge("api", "broken")],
+  {
+    planning: { revision: "p4-w3" },
+    ...playing(
+      { web: constant(3) },
+      {
+        seed: 715,
+        setup: {
+          edges: { "api-broken": { caller: { deadlineMs: 150, breaker: { minimumCalls: 3, openMs: 12_000 } } } },
+        },
+      },
+    ),
+  },
+);
+
+/** Two clients, each with an API of its own: the second one's gets slow in the outage. */
+export const twoClients = file(
+  [
+    client("quick", 10),
+    client("slow", 10),
+    service("api", { jitter: 0 }),
+    service("other", { jitter: 0, latencyMs: 100 }),
+    node("log", "postgres"),
+  ],
+  [edge("quick", "api"), edge("slow", "other"), edge("quick", "log", "async")],
+  { planning: { revision: "p4-w4" }, ...playing({ quick: constant(10), slow: constant(10) }) },
+);

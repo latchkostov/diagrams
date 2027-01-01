@@ -56,6 +56,8 @@ Try it changes the diagram, and the change is there for the whole run.
 - **The share** moved when both runs move the same way by at least 2 percentage points, by the exact shares: they are rounded
   only to be shown. When one of the four has no percentage, the line says that the share couldn't be measured.
 - **Back to normal** moved when both runs move the same way by at least 1 s. Never back to normal counts as later than any.
+  When a run can't tell ([the three answers](drill-sheet.md#whose-trouble-since-when-and-until-when)), no difference is claimed
+  and the line says "not clear".
 - **A saved expectation** is met with the change, or newly missed, when both runs say so. It counts also when the run with
   nothing down misses it already.
 - Otherwise: "no clear difference". If the second run's percentages are 2 points or more from the first's, both are shown.

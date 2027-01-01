@@ -5226,6 +5226,8 @@ const en = {
   "whatBreaks.recoveredAtOnce": "Back to normal as soon as it came back",
   "whatBreaks.recovered": "Back to normal {seconds} s after it came back",
   "whatBreaks.notRecovered": "Not back to normal {seconds} s after it came back",
+  // Trouble comes and goes, or there was some just before the simulation ended.
+  "whatBreaks.recoveryUnknown": "The simulation can't tell when it's back to normal",
   "whatBreaks.failedExpectation": "Expectation no longer met: {label}",
   "whatBreaks.play": "Play this outage",
   "whatBreaks.playHint": "Opens Live and plays it. Nothing is added to the diagram.",
@@ -5333,11 +5335,12 @@ const en = {
   // Answers from a fallback while it was down. {before}: how many there were without the change.
   "whatHelps.standIns":
     "{count, plural, one {# answer was a stand-in} other {# answers were stand-ins}}{before, plural, =0 {} other { (# before)}}",
-  // {before}, {after}: one of the three below. In a right-to-left language the arrow points left.
+  // {before}, {after}: one of the four below. In a right-to-left language the arrow points left.
   "whatHelps.back": "Back to normal: {before} → {after}",
   "whatHelps.backAtOnce": "at once",
   "whatHelps.backAfter": "after {time}",
   "whatHelps.backNot": "not within {time}",
+  "whatHelps.backUnknown": "not clear",
   "whatHelps.met": "Expectation met with this change: {label}",
   // {first}, {second}: "33% → 20%".
   "whatHelps.runs": "The two runs: {first}, and {second}",
@@ -5455,6 +5458,7 @@ const en = {
   "drillSheet.atBackNormal": "It comes back, and everything is back to normal at once",
   "drillSheet.atNormal": "Everything is back to normal",
   "drillSheet.atEnd": "The simulation ends. Not back to normal in the time simulated",
+  "drillSheet.atEndUnknown": "The simulation ends. It can't tell when everything is back to normal",
   // What to watch: the first column, then what the simulation had.
   // {share}: a percentage, or words such as "under 1%".
   "drillSheet.shareOfNormal": "{share} of what normally arrives",
@@ -5464,7 +5468,7 @@ const en = {
   "drillSheet.noMoreThanUsual": "no more than the usual {usual}",
   "drillSheet.deadLettered": "Messages set aside in a dead-letter queue",
   "drillSheet.refused": "Messages turned away by a limit",
-  "drillSheet.heldUp": "Messages still held up at the end",
+  "drillSheet.onTheWay": "Messages still on their way at the end",
   "drillSheet.noticed": "Who has trouble",
   "drillSheet.nobody": "Nobody else",
   // In a list of names: {count} of the {total} components that are called {name}.
@@ -5497,6 +5501,8 @@ const en = {
   "drillSheet.afterwards": "Once it is back, get help if:",
   "drillSheet.slowRecovery": "Recovery takes much longer than the simulation's {seconds} s.",
   "drillSheet.slowRecoveryAtOnce": "It isn't back to normal soon. In the simulation it was at once.",
+  "drillSheet.unknownRecovery":
+    "It isn't back to normal by the time you agree on here. The simulation can't tell how long that takes.",
   "drillSheet.noRecovery":
     "It isn't back to normal by the time you agree on here. The simulation wasn't either, {seconds} s after the outage.",
   "drillSheet.keepsGrowing": "What waits at {name} keeps growing.",

@@ -1,10 +1,11 @@
-import type { Simulation } from "../model/types";
+import type { DiagramEdge, Simulation } from "../model/types";
 import type { CompiledEdge } from "../sim/topology";
 import { createSimulationRun } from "../sim/simulation";
-import type { SimulationRun } from "../sim/types";
+import { STEP } from "../sim/timing";
+import type { EdgeSimProps, SimulationRun } from "../sim/types";
 import type { Arrivals } from "./arrivals";
 import { createLuck, type Sent } from "./commonLuck";
-import type { CheckContext } from "./context";
+import { isBroker, type CheckContext } from "./context";
 import { OUTAGE_MS, type OutagePlan } from "./outagePlan";
 
 // What one outage did, message by message, for What breaks first. Both runs send the same messages with the same luck
@@ -29,12 +30,16 @@ interface Event {
   degraded?: number;
 }
 
+export interface Moment {
+  at: number;
+  dots: number;
+}
+
 /** Something lost: the connection it came along, and whether that was because something was down, or cut, just then. */
 interface Loss {
   origin?: number;
+  /** When it failed, and when nobody had answered for it: only then it's lost. */
   at: number;
-  /** The reading that first shows when it was lost, and that by which nobody had answered for it: only then it is. */
-  reading: number;
   told: number;
   node: string;
   dots: number;
@@ -62,17 +67,17 @@ export interface Account {
   /** By message number, as `lost`, `done` and `still`. */
   arrived: Lists;
   lost: Lists;
-  /** By component, by reading: how often something went wrong there since the one before, but for what was lost. */
-  harm: ReadonlyMap<string, readonly number[]>;
+  /** By component: how often something went wrong there and when, but for what was lost. */
+  harm: ReadonlyMap<string, readonly Readonly<Moment>[]>;
   losses: readonly Loss[];
-  /** Likewise: how many wait there. */
-  waiting: ReadonlyMap<string, readonly number[]>;
-  /** When none of its copies was on its way any more, to the next reading. Missing: some still were at the end. */
+  /** By component: how many wait there, after each step of the simulation. The first is the start. */
+  waiting: ReadonlyMap<string, Readonly<Float64Array>>;
+  /** When none of its copies was on its way any more. Missing: some still were at the end. */
   done: readonly (number | undefined)[];
   /** Where those that still were are, or get to next. */
   still: readonly (ReadonlySet<string> | undefined)[];
-  /** By component: which messages it has handled. */
-  handled: ReadonlyMap<string, readonly (true | undefined)[]>;
+  /** By component: when it first handled a message, by message number. */
+  handled: ReadonlyMap<string, readonly (number | undefined)[]>;
   /** By component, in a run asked for them. */
   visits: ReadonlyMap<string, Readonly<Visits>>;
   /** By connection, likewise: from when a message leaves along it until it's handled. */
@@ -86,7 +91,7 @@ export interface Account {
 /** The seed a simulation is played with here: its own, or the engine's for one that has none. */
 export const seedOf = ({ seed }: Pick<Simulation, "seed">) => seed ?? 1;
 
-/** A run that keeps an account of its messages. Call `read` every SAMPLE_MS, and `account` at the end. */
+/** A run that keeps an account of its messages. Call `read` after every STEP, so no peak is missed, and `account` at the end. */
 export function watch(
   ctx: CheckContext,
   ends: Arrivals,
@@ -102,11 +107,12 @@ export function watch(
   const lostAt = new Map<string, number>();
   const losses: Loss[] = [];
   /** Counted before there is a run: one that starts with more than a limit takes turns some away as it's made. */
-  let readings = 0;
-  const perReading = () => new Map(ctx.diagram.nodes.map(({ id }) => [id, [0]]));
-  const [harm, waiting] = [perReading(), perReading()];
-  const handled = new Map(ctx.diagram.nodes.map(({ id }): [string, (true | undefined)[]] => [id, []]));
-  const harmed = new Map<string, number>();
+  let steps = 0;
+  const harm = new Map(ctx.diagram.nodes.map(({ id }): [string, Moment[]] => [id, []]));
+  const waiting = new Map(
+    ctx.diagram.nodes.map(({ id }) => [id, new Float64Array(Math.ceil(simulation.durationMs! / STEP) + 1)]),
+  );
+  const handled = new Map(ctx.diagram.nodes.map(({ id }): [string, (number | undefined)[]] => [id, []]));
   const done: number[] = [];
   const visits = new Map<string, Visits>();
   const ways = new Map<string, Visits>();
@@ -153,7 +159,7 @@ export function watch(
       const times = arrivals(h);
       const { origin, node, at } = h;
       if (origin === undefined) return;
-      handled.get(node)![origin] = true;
+      handled.get(node)![origin] ??= at;
       const { degraded } = h;
       if (times || (degraded && !h.answers))
         (arrived[origin] ??= []).push({ at, dots: h.dots * times, node, ...(degraded && { degraded }) });
@@ -167,38 +173,61 @@ export function watch(
     },
     onLoss({ origin, at = 0, node, dots, connection, intentional }) {
       const out = intentional === "down";
-      losses.push({ origin, at, reading: readingOf(at), told: readings + 1, node, dots, via: connection, out });
+      losses.push({ origin, at, told: (steps + 1) * STEP, node, dots, via: connection, out });
       if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node });
       lostAt.set(node, (lostAt.get(node) ?? 0) + dots);
     },
   });
   run.setTraceActions(false);
   const count = (node: string, field: Field | "backlog") => run.engine.measure({ node, field }) ?? 0;
+  // This is asked at every step, so only of components where it can happen.
+  const has = (policy: "breaker" | "fallback") => (e: DiagramEdge) =>
+    [e.props?.caller, simulation.setup?.edges?.[e.id]?.caller].some((c) => (c as EdgeSimProps["caller"])?.[policy]);
+  const asked = ctx.diagram.nodes.map(({ id }) => {
+    const calls = ctx.diagram.edges.filter((e) => e.from === id && (e.kind ?? "sync") === "sync");
+    const can = {
+      rejected: true,
+      deadLettered: isBroker(ctx, id),
+      timedOut: calls.length > 0,
+      shortCircuited: calls.some(has("breaker")),
+    };
+    return {
+      id,
+      wrong: WRONG.filter((field) => can[field]).map((field) => ({ node: id, field })),
+      standsIn: calls.some(has("fallback")),
+      backlog: { node: id, field: "backlog" as const },
+      before: 0,
+      harm: harm.get(id)!,
+      waits: waiting.get(id)!,
+    };
+  });
   let seen = 0;
   /** The messages some of which is still on its way. */
-  let open: number[] = [];
+  const open: { origin: number; family: Sent["family"] }[] = [];
   return {
     run,
     read(at) {
-      readings++;
+      steps++;
       // Those that are there when it would go down. One that failed there before, and comes back later, isn't.
       if (at === startMs)
         run.engine.whereabouts!((origin, node) => {
           const of = visits.get(node);
           if (origin !== undefined && of?.first[origin]) of.met[origin] ||= THERE;
         });
-      for (; seen < luck.messages.length; seen++) open.push(seen);
-      open = open.filter((origin) => {
-        const { family } = luck.messages[origin];
-        if (family.alive > family.parked) return true;
-        done[origin] = at;
-        return false;
-      });
-      for (const [id, counts] of harm) {
-        const all = WRONG.reduce((sum, field) => sum + count(id, field), run.engine.fallbackCalls(id));
-        counts.push(Math.max(0, all - (harmed.get(id) ?? 0)));
-        harmed.set(id, all);
-        waiting.get(id)!.push(count(id, "backlog"));
+      for (; seen < luck.messages.length; seen++) open.push({ origin: seen, family: luck.messages[seen].family });
+      let left = 0;
+      for (const one of open) {
+        if (one.family.alive > one.family.parked) open[left++] = one;
+        else done[one.origin] = at;
+      }
+      open.length = left;
+      const { engine } = run;
+      for (const of of asked) {
+        let all = of.standsIn ? engine.fallbackCalls(of.id) : 0;
+        for (const field of of.wrong) all += engine.measure(field)!;
+        if (all > of.before + SOME) of.harm.push({ at, dots: all - of.before });
+        of.before = all;
+        of.waits[steps] = engine.measure(of.backlog)!;
       }
     },
     account() {

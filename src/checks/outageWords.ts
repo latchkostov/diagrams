@@ -134,7 +134,7 @@ export function outageWords(o: OutageOutcome, name: (id: string) => string): { k
   const some = (ids: readonly string[]) => someNames(ids, name);
   const callers = some(o.callers);
   // So few that it's back to normal: they are only on their way.
-  const waiting = o.recoveredMs === null ? o.waiting : 0;
+  const waiting = typeof o.recoveredMs === "number" ? 0 : o.waiting;
   return [
     ...(o.missing !== 0 || o.lost || waiting || o.deadLettered || o.refused
       ? [{ key: "missing", text: outageShare(o) }]
@@ -161,6 +161,7 @@ export function outageWords(o: OutageOutcome, name: (id: string) => string): { k
 }
 
 export function outageRecovery(o: OutageOutcome, plan: Pick<OutagePlan, "simulation" | "startMs">): string {
+  if (o.recoveredMs === "unknown") return t("whatBreaks.recoveryUnknown");
   if (o.recoveredMs === null)
     return t("whatBreaks.notRecovered", {
       seconds: seconds(watchedMs(plan)),

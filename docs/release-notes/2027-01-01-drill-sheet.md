@@ -16,11 +16,13 @@ run What breaks first? again to make a new one.
 ## What breaks first? and the review report: counted more strictly
 
 - **Back to normal** now also waits until nothing more than usual is turned away, set aside, given up on or answered from a
-  fallback. Some outages take longer to recover than the list said before, and where trouble comes and goes until the end, it
-  says that the simulation isn't back to normal. **What would help?** goes by the same.
+  fallback. Some outages take longer to recover than the list said before, and where the
+  simulation ends too soon to say, because trouble comes and goes or there was some just before the end, it says that it can't
+  tell. **What would help?** goes by the same.
 - **Lost, set aside and turned away** are what the whole system has more than with nothing down. What is only lost in another
   place than usual no longer counts.
 - **Callers hit** names only callers whose own messages met the outage, not every caller there is.
 - **Over 99%** and **under 1%** are told from all and nothing.
 - **Traffic assumed**, in the review report too, includes the messages a simulation starts by itself, such as 2,000 events of
   a replay, as many as are started in the time simulated.
+- **Times** are exact to a tenth of a second. They were rounded to half a second.

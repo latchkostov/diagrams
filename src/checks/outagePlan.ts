@@ -71,6 +71,14 @@ export const targetsOf = (plan: Pick<OutagePlan, "candidates" | "boundaries" | "
   ];
 };
 
+/**
+ * From coming back until everything was back to normal (src/checks/outageTrouble.ts). Null: it wasn't at the end of the
+ * simulation. "unknown": the simulation ends too soon to tell.
+ */
+export type Recovery = number | null | "unknown";
+/** A time as it's shown, to a tenth of a second: what there is at that moment has happened by then. */
+export const toTenth = (ms: number) => Math.ceil(ms / 100) * 100;
+
 /** What one outage did, on top of what the same run does with nothing down. Real messages. */
 export interface OutageOutcome {
   /** The component that was down; or the boundary or the connection, which then says more below. */
@@ -93,8 +101,7 @@ export interface OutageOutcome {
   callers: string[];
   /** Callers that answered from a fallback, and how many requests more that completed. They count as arrived. */
   fallback: { node: string; requests: number }[];
-  /** From coming back until everything was back to normal (src/checks/outageTrouble.ts); null: not in the time simulated. */
-  recoveredMs: number | null;
+  recoveredMs: Recovery;
   /** Saved expectations that hold with nothing down and fail with this down. */
   failed: string[];
 }
@@ -103,7 +110,7 @@ export interface OutageOutcome {
 export interface OutageMeasure {
   /** Percent of the traffic that didn't arrive, exactly. Null as in OutageOutcome.missing. */
   share: number | null;
-  recoveredMs: number | null;
+  recoveredMs: Recovery;
   /** Answers from a fallback, over those the run with nothing down has. Real ones. */
   standIns: number;
   /** Every saved expectation that was decided, whatever the run with nothing down makes of it. */
@@ -117,6 +124,8 @@ export interface OutageMoments {
    * can have it too, once it is back.
    */
   noticed: { node: string; fromMs: number }[];
+  /** When any of them last had trouble. Undefined: nobody had. */
+  lastMs?: number;
   /** What the run with nothing down loses, sets aside and turns away all the same. */
   usual: { lost: number; deadLettered: number; refused: number };
   /**
@@ -124,6 +133,8 @@ export interface OutageMoments {
    * when that was, and whether more than normally still waits when the run ends.
    */
   queues: { node: string; usual: number; most: number; mostMs: number; left: boolean }[];
+  /** Messages some of which is still on its way when the run ends: how many more than with nothing down, and then. */
+  open: { more: number; usual: number };
   /**
    * How long 95 of 100 answers to one source took at most, in ms: the slowest in the outage. Missing: none had enough
    * answers both before and during it to tell.
@@ -168,9 +179,12 @@ export function outagesTried(plan: OutagePlan, outcomes: readonly OutageOutcome[
   return { done, total, more: { done: tried.length - done, total: planned.size - total } };
 }
 
-/** Lasting harm: messages lost, set aside, refused or still held up at the end, or an expectation that fails. */
+/**
+ * Lasting harm: messages lost, set aside, refused or still held up at the end, or an expectation that fails. Or nobody
+ * can tell: the rest are said to have caught up by the end.
+ */
 export const harmful = (o: OutageOutcome) =>
-  o.recoveredMs === null ||
+  typeof o.recoveredMs !== "number" ||
   o.lost > 0 ||
   o.deadLettered > 0 ||
   o.refused > 0 ||
@@ -185,7 +199,8 @@ export const shownShare = (o: OutageOutcome) => (o.missing && o.missing >= SMALL
  * order (`rank`), then by id, whichever finished first. Shares compare as they're shown, so a row never sits above another for a difference nobody can see.
  */
 export function outageOrder(rank: (node: string) => number) {
-  const recovery = (o: OutageOutcome) => o.recoveredMs ?? Infinity;
+  // Not known is later than any that is: there was trouble up to shortly before the end.
+  const recovery = ({ recoveredMs: ms }: OutageOutcome) => (ms === "unknown" ? Number.MAX_VALUE : (ms ?? Infinity));
   return (a: OutageOutcome, b: OutageOutcome): number =>
     shownShare(b) - shownShare(a) ||
     b.lost - a.lost ||
@@ -231,7 +246,7 @@ export function rankOutages(
       harmful(target) &&
       (o.missing === null) === (target.missing === null) &&
       Math.abs(shownShare(o) - shownShare(target)) <= ABOUT &&
-      (o.recoveredMs === null) === (target.recoveredMs === null) &&
+      typeof o.recoveredMs === typeof target.recoveredMs &&
       o.failed.join("\n") === target.failed.join("\n")
     );
   };

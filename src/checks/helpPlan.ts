@@ -119,8 +119,8 @@ export const CLEAR_MS = 1000;
 export interface HelpDifference {
   /** Traffic that didn't arrive: -1 is less of it, 1 more, 0 no clear difference. Null: a run has no percentage. */
   share: -1 | 0 | 1 | null;
-  /** Back to normal: -1 is sooner, 1 later. */
-  recovery: -1 | 0 | 1;
+  /** Back to normal: -1 is sooner, 1 later, 0 no clear difference. Null: a run can't tell. */
+  recovery: -1 | 0 | 1 | null;
   /** Saved expectations that only hold with the change, and only without it. */
   met: Expectation[];
   broken: Expectation[];
@@ -129,7 +129,8 @@ export interface HelpDifference {
 }
 type Expectation = Pick<OutageMeasure["expectations"][number], "id" | "label">;
 
-const recovery = (o: OutageMeasure) => o.recoveredMs ?? Infinity;
+/** Undefined: the simulation can't tell. */
+const recovery = ({ recoveredMs: ms }: OutageMeasure) => (ms === "unknown" ? undefined : (ms ?? Infinity));
 /** What adding and taking away leaves of two equal numbers. */
 const SAME = 1e-9;
 
@@ -149,6 +150,10 @@ function sharesOf(pairs: readonly HelpPair[]): [before: number, after: number][]
 /** What one change did. Nothing is claimed that one of the runs doesn't show. */
 export function helpDifference(pairs: readonly HelpPair[]): HelpDifference {
   const shares = sharesOf(pairs);
+  const recoveries = pairs.flatMap(({ before, after }): [number, number][] => {
+    const [was, is] = [recovery(before), recovery(after)];
+    return was === undefined || is === undefined ? [] : [[was, is]];
+  });
   /** The expectations that end as `met` with the change and the other way without it, in every run. By id: two can have the same words. */
   const turned = (met: boolean): Expectation[] => {
     const inRun = ({ before, after }: HelpPair) => {
@@ -162,10 +167,7 @@ export function helpDifference(pairs: readonly HelpPair[]): HelpDifference {
   };
   return {
     share: shares && agreed(shares, CLEAR_POINTS),
-    recovery: agreed(
-      pairs.map(({ before, after }) => [recovery(before), recovery(after)]),
-      CLEAR_MS,
-    ),
+    recovery: recoveries.length < pairs.length ? null : agreed(recoveries, CLEAR_MS),
     met: turned(true),
     broken: turned(false),
     standIns: pairs[0]?.after.standIns ?? 0,

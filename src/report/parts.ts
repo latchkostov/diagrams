@@ -80,7 +80,7 @@ function startedMessages(d: DiagramFile, simulation: Simulation, endMs: number):
     const all = Math.floor(credit + 1e-9);
     credits.set(key, credit - all);
     planned += all;
-    if (!all || atMs >= endMs) continue;
+    if (!all || atMs > endMs) continue;
     const spread = all > 1 ? Math.max(0, action.spreadMs ?? 0) : 0;
     const some = spread ? Math.min(all, 1 + Math.floor((endMs - atMs) / (spread / (all - 1)) + 1e-9)) : all;
     count += some;

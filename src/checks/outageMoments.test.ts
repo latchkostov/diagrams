@@ -81,8 +81,9 @@ describe("the moments of an outage", () => {
   it("calls being turned away by a limit trouble, for whoever turns away, and recovery waits for it", () => {
     const { moments, outcome } = replayOf(quota, { kind: "component", id: "worker" });
     expect(outcome.refused).toBe(45);
-    expect(moments.noticed).toEqual([{ node: "mail", fromMs: 11_000 }]);
-    expect(outcome.recoveredMs).toBe(1000);
+    expect(moments.noticed).toEqual([{ node: "mail", fromMs: 10_600 }]);
+    // The last that is turned away.
+    expect([moments.lastMs, outcome.recoveredMs]).toEqual([10_700, 700]);
   });
 
   it("names only callers whose own messages met it, here and in the ranking", () => {

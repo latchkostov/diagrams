@@ -46,7 +46,7 @@ export interface AgentOutage {
   /** Requests answered from a fallback: they count as arrived. */
   fallbackAnswers?: number;
   /** Seconds after coming back; null: not by the end of the run. */
-  recoveredSec: number | null;
+  recoveredSec: number | null | "unknown";
   failedExpectations?: string[];
   /** In a boundary that went down: what kept going. */
   keptGoing?: string[];
@@ -113,7 +113,7 @@ function row(o: OutageOutcome, name: ReadonlyMap<string, string>): AgentOutage {
   const callers = short(o.callers);
   const keeps = short(o.boundary?.keeps ?? []);
   // So few that it's back to normal: they are only on their way.
-  const heldUp = o.recoveredMs === null ? o.waiting : 0;
+  const heldUp = typeof o.recoveredMs === "number" ? 0 : o.waiting;
   const fallback = o.fallback.reduce((sum, f) => sum + f.requests, 0);
   const label = name.get(o.node);
   return {
@@ -128,7 +128,7 @@ function row(o: OutageOutcome, name: ReadonlyMap<string, string>): AgentOutage {
     ...(callers.length ? { callersHit: callers.slice(0, MAX_CALLERS) } : {}),
     ...(o.callers.length > MAX_CALLERS ? { moreCallers: o.callers.length - MAX_CALLERS } : {}),
     ...(fallback ? { fallbackAnswers: fallback } : {}),
-    recoveredSec: o.recoveredMs === null ? null : o.recoveredMs / 1000,
+    recoveredSec: typeof o.recoveredMs === "number" ? o.recoveredMs / 1000 : o.recoveredMs,
     ...(o.failed.length
       ? { failedExpectations: o.failed.slice(0, MAX_FAILED).map((label) => clip(label, MAX_NAME)) }
       : {}),

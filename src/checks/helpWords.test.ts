@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 import type { HelpChange } from "./helpPlan";
 import { helpLine, helpTitle } from "./helpWords";
-import { wholeShare, type OutageMeasure } from "./outagePlan";
+import { wholeShare, type OutageMeasure, type Recovery } from "./outagePlan";
 
 const plain = (text: string) => text.replace(/[\u2066-\u2069]/g, "");
 const title = (kind: HelpChange["kind"], value: number) => plain(helpTitle({ kind, edits: [], value }));
-const o = (share: number | null, recoveredMs: number | null = 0): OutageMeasure => ({
+const o = (share: number | null, recoveredMs: Recovery = 0): OutageMeasure => ({
   share,
   recoveredMs,
   standIns: 0,
@@ -38,6 +38,10 @@ it("says a short limit in milliseconds: 20 ms isn't 0 s", () => {
 it("says for how long this run went on, when it's never back to normal", () => {
   expect(line(o(50, 3000), o(50, null), 45_000).back).toBe("Back to normal: after 3 s → not within 45 s");
   expect(line(o(50, null), o(50, 200)).back).toBe("Back to normal: not within 15 s → after 200 ms");
+  // That isn't never: the simulation ended too soon to tell.
+  expect(line(o(50, "unknown"), o(50, 200)).back).toBe("Back to normal: not clear → after 200 ms");
+  expect(line(o(50, null), o(50, "unknown")).back).toBe("Back to normal: not within 15 s → not clear");
+  expect(line(o(50, "unknown"), o(20, "unknown")).back).toBe("");
 });
 
 it("says that the share shows no clear difference, also when something else does", () => {

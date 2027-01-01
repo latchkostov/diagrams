@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import badRelease from "../examples/bad-release.json";
 import cqrs from "../examples/cqrs-event-sourcing.json";
-import { wholeShare, type OutageOutcome, type OutageTarget } from "../checks/outagePlan";
+import { wholeShare, type OutageOutcome, type OutageTarget, type Recovery } from "../checks/outagePlan";
 import type { DiagramFile } from "../model/types";
 import { drillSource } from "../test/drillSource";
 import { east, injected, lossy, many, quiet, quota } from "../test/drillCases";
 import { edge, fast, node } from "../test/outages";
 import type { Block } from "./document";
-import { buildDrillSheet, type DrillSource } from "./drillSheet";
+import { buildDrillSheet, inOrder, type DrillSource } from "./drillSheet";
 import { toHtml } from "./html";
 import { toMarkdown } from "./markdown";
 
@@ -78,7 +78,7 @@ describe("says what the simulation measured", () => {
     expect(s.outcome.lost).toBeGreaterThanOrEqual(190);
     expect(row(watch, "Who has trouble")).toEqual(["Orders API and Shoppers", ""]);
     // What didn't happen has no row.
-    for (const none of ["Messages turned away by a limit", "Answers from a fallback", "Messages still held up"])
+    for (const none of ["Messages turned away by a limit", "Answers from a fallback", "Messages still on their way"])
       expect(watch).not.toContain(none);
   });
 
@@ -147,8 +147,8 @@ describe("says nothing the simulation didn't", () => {
     const text = sheet(drillSource(quota, component("worker")));
     expect(row(text, "Messages turned away by a limit")![0]).toBe("45");
     expect(row(text, "Who has trouble")![0]).toBe("mail");
-    expect(at(text, "First trouble at mail")).toBe(11);
-    expect(at(text, "back to normal")).toBeGreaterThanOrEqual(11);
+    expect(at(text, "First trouble at mail")).toBe(10.6);
+    expect(at(text, "back to normal")).toBeGreaterThanOrEqual(10.6);
   });
 
   it("isn't back to normal while a queue is still longer than usual", () => {
@@ -156,7 +156,7 @@ describe("says nothing the simulation didn't", () => {
     const text = sheet(s);
     expect(s.moments.noticed).toEqual([]);
     expect(s.outcome.recoveredMs).toBeGreaterThan(0);
-    expect(at(text, "Everything is back to normal")).toBe((10_000 + s.outcome.recoveredMs!) / 1000);
+    expect(at(text, "Everything is back to normal")).toBe((10_000 + Number(s.outcome.recoveredMs)) / 1000);
   });
 
   it("compares with what is lost anyway, in every number and every reason to stop", () => {
@@ -279,10 +279,55 @@ describe("when to stop", () => {
     expect(stops({ ...s, moments: { ...s.moments, noticed: [] } })).toContain("In the simulation nothing did.");
   });
 
-  const back = (recoveredMs: number | null) => measured(s, { recoveredMs });
+  const back = (recoveredMs: Recovery) => measured(s, { recoveredMs });
   it("says how long recovery took, and asks for a time where the simulation has none", () => {
     expect(stops(back(2500))).toContain("much longer than the simulation's 2.5 s.");
     expect(stops(back(null))).toMatch(/wasn't either, 15 s after the outage\. Agreed time: _{20}/);
+    expect(stops(back("unknown"))).toMatch(/The simulation can't tell how long that takes\. Agreed time: _{20}/);
+  });
+
+  it("says at the end which of the two it is: still in trouble, or nobody can tell", () => {
+    const end = (s: DrillSource) => row(section(sheet(s), "What should happen"), "25 s")?.[0];
+    expect(end(back(2500))).toBeUndefined();
+    expect(end(back(null))).toMatch(/^The simulation ends\. Not back to normal/);
+    expect(end(back("unknown"))).toBe("The simulation ends. It can't tell when everything is back to normal");
+    // Only then it says how many are still on their way: over as many as always are.
+    const left = (recoveredMs: Recovery, open: { more: number; usual: number }) => {
+      const some = back(recoveredMs);
+      return row(sheet({ ...some, moments: { ...some.moments, open } }), "Messages still on their way at the end")?.[0];
+    };
+    expect(left(0, { more: 3, usual: 2 })).toBeUndefined();
+    expect(left(null, { more: 30, usual: 0 })).toBe("30");
+    expect(left("unknown", { more: 30, usual: 2 })).toBe("30 more than the usual 2");
+    expect(left(null, { more: -1, usual: 2 })).toBe("no more than the usual 2");
+    expect(left(null, { more: 0, usual: 0 })).toBeUndefined();
+  });
+
+  it("gives no time at all if the moments aren't in order, which they always are", () => {
+    const times = (moments: Partial<DrillSource["moments"]>, recoveredMs: Recovery = 2500) => {
+      const s = back(recoveredMs);
+      const doctored = { ...s, moments: { ...s.moments, ...moments } };
+      const text = section(sheet(doctored), "What should happen");
+      return [
+        inOrder(doctored),
+        /First trouble/.test(text),
+        /back to normal \|/.test(text.replace(/can't tell.*/, "")),
+      ];
+    };
+    const noticed = [{ node: "web", fromMs: 500 }];
+    expect(times({ noticed, lastMs: 12_500 })).toEqual([true, true, true]);
+    expect(times({ noticed: [], lastMs: undefined })).toEqual([true, false, true]);
+    // Trouble after it's back to normal, before the outage, or after the last of it.
+    for (const wrong of [
+      { noticed, lastMs: 12_600 },
+      { noticed: [{ node: "web", fromMs: 12_600 }], lastMs: 12_600 },
+      { noticed: [{ node: "web", fromMs: -100 }], lastMs: 500 },
+      { noticed: [...noticed, { node: "api", fromMs: 900 }], lastMs: 800 },
+      { noticed, lastMs: undefined },
+      { noticed: [], lastMs: 500 },
+    ])
+      expect(times(wrong), JSON.stringify(wrong)).toEqual([false, false, false]);
+    expect(times({ noticed, lastMs: 800 }, null)).toEqual([true, true, false]);
   });
 
   it("always has lines for limits of your own, and says that these aren't safe ones", () => {

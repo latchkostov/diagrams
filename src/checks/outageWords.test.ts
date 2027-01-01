@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { whatBreaksOutcomes } from "../lab/whatBreaksFixture";
 import type { DiagramFile } from "../model/types";
-import { outageBoundary, outageWords } from "./outageWords";
+import type { Recovery } from "./outagePlan";
+import { outageBoundary, outageRecovery, outageWords } from "./outageWords";
 
 const box = { x: 0, y: 0, width: 10, height: 10 };
 const node = (id: string, label: string, group?: string) => ({
@@ -58,4 +59,19 @@ it("says a name that several callers have once, with how many there are", () => 
       .text.replace(/[\u2066-\u2069]/g, "");
   expect(text(["API#1", "Web", "API#2"])).toBe("Callers hit: API (×2) and Web");
   expect(text(["A#1", "A#2", "B", "C", "D", "E", "F", "G", "H"])).toMatch(/^Callers hit: A \(×2\), B.* more$/);
+});
+
+it("doesn't call it not back to normal when the simulation can't tell, and says what still waits", () => {
+  const plan = { simulation: { id: "s", title: "S", traffic: [], durationMs: 30_000 }, startMs: 5000 };
+  const says = (recoveredMs: Recovery) => {
+    const o = { ...whatBreaksOutcomes[0], waiting: 7, recoveredMs };
+    const waiting = outageWords(o, (id) => id).find((w) => w.key === "waiting")?.text;
+    return [outageRecovery(o, plan).replace(/[\u2066-\u2069]/g, ""), waiting];
+  };
+  expect(says("unknown")).toEqual([
+    "The simulation can't tell when it's back to normal",
+    "7 messages still held up at the end",
+  ]);
+  expect(says(null)[0]).not.toBe(says("unknown")[0]);
+  expect(says(2500)[1]).toBeUndefined();
 });

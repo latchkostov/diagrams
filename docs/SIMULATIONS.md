@@ -337,5 +337,5 @@ diagram is and then with one setting changed at a time, each with two seeds. The
 
 **Drill sheet…** (`src/checks/outageReplay.ts`, in the same worker) plays one outage once more with the ranking's seed and
 traffic, so its totals are the row's own, and notes when things happen (`src/checks/outageMoments.ts`): who first has
-trouble, where work piles up and when it is gone. `src/report/drillSheet.ts` makes the page from it; see
+trouble, and where most work piles up and when. `src/report/drillSheet.ts` makes the page from it; see
 [the plan](research/drill-sheet.md).

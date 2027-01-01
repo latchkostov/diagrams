@@ -4,7 +4,8 @@ import { edge, fast, node, sweep } from "../test/outages";
 import { MOST, outageSimulation, targetKey, targetOf, targetsOf } from "./outagePlan";
 import { arrivalsOf } from "./arrivals";
 import { buildContext } from "./context";
-import { SAMPLE_MS, watch } from "./outageDamage";
+import { watch } from "./outageDamage";
+import { STEP } from "../sim/timing";
 import type { SweepOptions } from "./outageSweep";
 
 // What breaks first, for whole boundaries and single connections: which are tried, what goes down with them, and that
@@ -169,8 +170,8 @@ describe("what a sweep tries besides components", () => {
     const sim = { id: "s", title: "Before the cut", durationMs: 30000, traffic };
     const observe = (cut: number) => {
       const watched = watch(ctx, arrivalsOf(ctx, sim), sim, cut, ctx.topology.edges);
-      for (let ms = SAMPLE_MS; ms <= 10000; ms += SAMPLE_MS) {
-        watched.run.step(SAMPLE_MS);
+      for (let ms = STEP; ms <= 10000; ms += STEP) {
+        watched.run.step(STEP);
         watched.read(ms);
       }
       return watched.account().ways.get("api-db")!.met[0];

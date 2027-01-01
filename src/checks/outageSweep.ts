@@ -6,6 +6,7 @@ import type { DiagramFile, Simulation, TrafficShape } from "../model/types";
 import { sourceTraffic } from "../sim/capacityInputs";
 import { WorkBudgetError } from "../sim/engine";
 import { estimateTotalMs, trafficRateAt, trafficWindow } from "../sim/simulation";
+import { STEP } from "../sim/timing";
 import type { CompiledEdge } from "../sim/topology";
 import type { SimulationRun } from "../sim/types";
 import { familyOf } from "../stencils/profileFamilies";
@@ -24,6 +25,7 @@ import {
   outageSimulation,
   SWEEP_LIMITS,
   targetKey,
+  toTenth,
   targetsOf,
   type BoundaryMembers,
   wholeShare,
@@ -171,7 +173,7 @@ function reachedBy(ctx: CheckContext, { traffic, timeline = [] }: Simulation): R
   return reached;
 }
 
-/** Plays a run to its end, reading by reading. False: the clock ran out first. */
+/** Plays a run to its end, step by step. False: the clock ran out first. */
 function* playThrough(
   { run, read }: ReturnType<typeof watch>,
   endMs: number,
@@ -180,9 +182,11 @@ function* playThrough(
 ): Generator<Slice, boolean, void> {
   for (let at = 0; at < endMs;) {
     if (outOfTime()) return false;
-    run.step(SAMPLE_MS);
-    read((at += SAMPLE_MS));
-    look?.(at);
+    for (const until = at + SAMPLE_MS; at < until;) {
+      run.step(STEP);
+      read((at += STEP));
+      look?.(at);
+    }
     yield { kind: "slice" };
   }
   return true;
@@ -201,6 +205,7 @@ function growing(run: SimulationRun, endMs: number) {
   const count = (node: string, field: "backlog" | "processed") => run.engine.measure({ node, field }) ?? 0;
   return {
     look(at: number, nodes: Iterable<string>) {
+      if (at % SAMPLE_MS) return;
       const i = 2 - Math.floor((endMs - at) / part);
       if (i < 0) return;
       for (const node of nodes) {
@@ -226,8 +231,8 @@ export interface Normal {
   pilesUp: boolean;
 }
 
-/** Keeps more of a run than its account: what it returns is called at every reading. */
-type Recorder = (run: SimulationRun) => () => void;
+/** Keeps more of a run than its account: what it returns is called after every step. */
+type Recorder = (run: SimulationRun) => (at: number) => void;
 
 /** Plays the run with nothing down. What it gives back holds nothing of the run itself, which a worker needn't keep. */
 export function* playNormal(
@@ -364,7 +369,7 @@ export function* playOutage(
         ),
   );
   const trouble = troubleOf(ctx, plan.startMs, usually, account, outage, ends.leads);
-  const { recoveredMs } = trouble;
+  const recoveredMs = typeof trouble.recoveredMs === "number" ? toTenth(trouble.recoveredMs) : trouble.recoveredMs;
   // Whether anything that goes by here still has a place to arrive: for a call, also in the caller that waits for it.
   const by = connection
     ? [ctx.edges.get(node)!.kind === "sync" && usually.answering.has(connection.to) ? connection.from : connection.to]
@@ -395,10 +400,12 @@ export function* playOutage(
     ),
   };
   const usual = (field: Field) => real(counted.reduce((sum, { id }) => sum + usually.totals.get(id)![field], 0));
+  const open = ({ messages, done }: Account) => messages.filter((_, i) => done[i] === undefined).length;
   const moments = {
-    noticed: noticedBy(trouble, plan.startMs, outcome.callers),
+    ...noticedBy(trouble, plan.startMs, outcome.callers),
     usual: { lost: usual("lost"), deadLettered: usual("deadLettered"), refused: usual("rejected") },
     queues: queuesOf(ctx, plan.startMs, usually, account, real),
+    open: { more: real(open(account) - open(usually)), usual: real(open(usually)) },
     scale,
   };
   return { outcome, measure, moments };
@@ -419,7 +426,7 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
   try {
     const ends = arrivalsOf(ctx, traffic.simulation);
     const connections = opts.componentsOnly ? [] : cuttable(ctx);
-    const kept = opts.only && opts.moments ? recordAnswers(ctx) : undefined;
+    const kept = opts.only && opts.moments ? recordAnswers(ctx, traffic.startMs) : undefined;
     const normal = yield* playNormal(ctx, ends, traffic, connections, outOfTime);
     if (!normal) return "time";
     const { totals, answering } = normal.account;
@@ -483,7 +490,7 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
       const played = yield* playOutage(ctx, ends, plan, normal, outage, outOfTime, kept?.record);
       if (!played) return "time";
       const { outcome, moments } = played;
-      const answers = kept?.slowest(plan.startMs);
+      const answers = kept?.slowest();
       yield { kind: "outcome", outcome, ...(kept && { moments: { ...moments, ...(answers && { answers }) } }) };
     }
     return "complete";

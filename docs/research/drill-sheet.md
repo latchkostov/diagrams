@@ -46,33 +46,53 @@ When to stop comes before the measurements, as it is what somebody looks for in 
 ## Whose trouble, since when, and until when
 
 The sheet, the ranking and What would help? go by one definition, in `src/checks/outageTrouble.ts`, so they give one
-recovery. It needs nothing from the engine but its counters and what it reports as lost, every half second:
+recovery. It needs nothing from the engine but its counters and what it reports as lost, after each of its steps of 10 ms:
 
 - **What.** A message is lost, turned away by a limit or set aside in a dead-letter queue, or a call is given up on or
   answered from a fallback. Only what goes beyond normal counts. The run with nothing down sends the same messages with the
-  same luck, so at each component what goes wrong in one run is paired with what goes wrong in the other at most a second
-  sooner or later. What is left over is trouble.
+  same luck, so at each component each thing that only goes wrong in the outage is made up for by one that only goes wrong in
+  the other run at most a second sooner or later: in order of time, each one once. What is left over is trouble.
 - **Whose.** The component's where it goes wrong. What is lost at something that is down, or along a cut, is the trouble of
   whoever sent it, also when that component fails some on a normal day. If the sender is down too, it is only counted as lost.
-- **Since when.** The first half second with more than can be paired. What failed before the outage and was only lost because
-  of it counts from when it was lost, so nothing before the outage is its trouble.
-- **Back to normal.** The end of the last half second in which somebody had trouble, a message was more than a second behind
-  the other run, or more waited at a component than it normally does within a second of then ("more" is over three, and over
-  a tenth). Only when the calm after that is at least a second, and at least as long as any pause before it, and no more than
-  three messages are held up at the end. Otherwise the sheet says "Not back to normal in the time simulated": where trouble
-  comes and goes around it, the last one in the simulation isn't a recovery.
-- **How much.** Lost, set aside and turned away are differences between the totals of the two runs. What only moved from one
-  component to another is "no more than the usual 146".
+- **First and last.** What makes up for what is decided once, and both the first and the last trouble are read off it. What
+  failed before the outage and was only lost because of it counts from when it was lost. So the outage, the first trouble, the
+  last trouble and the recovery are always in that order. The sheet checks that they are: if they ever weren't, it would give
+  none of these times.
+- **Not normal at a moment**: somebody has trouble, a message is more than a second behind the other run, or more waits at a
+  component than it normally does within a second of then ("more" is over three, and over a tenth).
+- **Back to normal.** The simulation ends, so there are three answers:
+  1. _Back to normal_, at the last moment that isn't normal, when the calm after it is at least a second and at least as long
+     as any pause before it.
+  2. _Not back to normal in the time simulated_, when it is seen at the end: in each of the last two seconds, or more messages
+     are late than early, or over three more are held up than normally.
+  3. _The simulation can't tell_, for the rest: trouble that comes and goes, or some just before the end. Too little to go by
+     isn't a failure, and isn't a recovery either. What would help? claims no difference in recovery then, and the ranking
+     doesn't list the outage among those that caught up.
 
-What can't be told is left out: how long answers took when there are fewer than 20 before the outage or in it, when a single
-queue was normal again, and a share to stop at when nearly all of the traffic is missing already.
+## How each number is measured
 
-A second count checks all of this (`src/test/plainCount.ts`). It plays both runs itself, reads the engine's state every half
-second, works out the same things in another way, and reads the finished sheet back. It uses nothing the sheet is made with.
-It doesn't judge the share that didn't arrive, which `outageSweep.heavy.test.ts` compares with ordinary runs, nor how many
-messages are held up. `drillSheet.count.test.ts` runs it on small systems, and `drillSheet.count.heavy.test.ts` on every
-example, on random systems, and on random systems where a lot goes wrong with nothing down too
-(`src/test/troubledSystems.ts`).
+| On the sheet                                       | Measured                                                                                                                                                                       |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| First trouble, last trouble, back to normal        | At the engine's step, and rounded up to a tenth of a second: by then it has happened                                                                                           |
+| Lost, set aside, turned away, and the usual number | The engine's own totals at the end of both runs, and the difference                                                                                                            |
+| Messages still on their way at the end             | Counted one by one in both runs. Only when it isn't back to normal, as some always are                                                                                         |
+| Most waiting at a component, and when              | The most after any step since the outage began                                                                                                                                 |
+| How long 95 of 100 answers took                    | All answers in the outage, and all before it, in the engine's own classes of up to 12% wide: so "at most". Not when there are fewer than 20                                    |
+| Who answers from a fallback, and how many          | The engine's own totals                                                                                                                                                        |
+| Messages a simulation starts by itself             | Counted from its timeline, up to and with the last moment simulated                                                                                                            |
+| Traffic that didn't arrive                         | **An estimate**, the ranking's own. Each message is compared with itself, but what those still on their way would deliver is worked out from others of their kind (`damage()`) |
+
+Nothing on the sheet comes from a sample taken now and then.
+
+What can't be told is left out: when a single queue was normal again, and a share to stop at when nearly all of the traffic is
+missing already.
+
+A second count checks all of this but the share, which `outageSweep.heavy.test.ts` compares with ordinary runs
+(`src/test/plainCount.ts`). It plays both runs itself, reads the engine's state after every step, works out the same things in
+another way, and reads the finished sheet back. It uses nothing the sheet is made with. It also judges the order of the
+moments and which of the three answers it is. `drillSheet.count.test.ts` runs it on small systems, and
+`drillSheet.count.heavy.test.ts` on every example, on random systems, and on random systems where a lot goes wrong with nothing
+down too (`src/test/troubledSystems.ts`).
 
 ## Left out
 

@@ -43,6 +43,16 @@ After a second one:
   happened to end. The sheet now says "Not back to normal in the time simulated".
 - "s00, 0 requests" answered from a fallback. That row is left out.
 
+After a third one:
+
+- "Back to normal" came seven seconds before "First trouble". The moments are now always in order, and a sheet on which they
+  weren't would give no times.
+- "Up to 25" waited beside an expectation that failed at 50. Everything is now measured at every step of the simulation.
+- "Not back to normal" was also said where nothing went wrong any more, only too little happened to be sure. There are three
+  answers now: back to normal at a time, not back to normal, and the simulation can't tell. The last asks for a time of your
+  own, as the second does. In the ranking it is not among the outages that "caught up by the end".
+- "Messages still held up at the end" was an estimate. It is now a count, "still on their way at the end", beside the usual.
+
 ### Where it isn't
 
 Live, Present and read-only views don't have the Checks card, so they don't have this either. Somebody who may only view a

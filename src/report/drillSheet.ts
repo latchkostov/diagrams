@@ -66,9 +66,23 @@ const toFill = (label: string, first: string, rows: Inline[][][]): Block => ({
   rows: rows.map((row) => [...row, []]),
 });
 
+/** Trouble starts in the outage or after it, and is over when everything is back to normal. */
+export function inOrder({ outcome: { recoveredMs }, moments: { noticed, lastMs } }: DrillSource): boolean {
+  const first = Math.min(...noticed.map((n) => n.fromMs));
+  if (!noticed.length) return lastMs === undefined;
+  return (
+    lastMs !== undefined &&
+    first >= 0 &&
+    noticed.every((n) => n.fromMs <= lastMs) &&
+    (typeof recoveredMs !== "number" || lastMs <= OUTAGE_MS + recoveredMs)
+  );
+}
+
 export function buildDrillSheet(s: DrillSource): ReportDocument {
   const { diagram: d, outcome: o, plan, moments } = s;
-  const { recoveredMs } = o;
+  // That holds by how they're worked out. If it ever doesn't, no time is better than a wrong one.
+  const isOrdered = inOrder(s);
+  const recoveredMs = isOrdered ? o.recoveredMs : "unknown";
   const { usual } = moments;
   const called = outageNames(d);
   const component = (id: string) => called(id);
@@ -151,7 +165,8 @@ export function buildDrillSheet(s: DrillSource): ReportDocument {
 
   const expected = (): Block[] => {
     const together = new Map<number, string[]>();
-    for (const { node, fromMs } of moments.noticed) together.set(fromMs, [...(together.get(fromMs) ?? []), node]);
+    for (const { node, fromMs } of isOrdered ? moments.noticed : [])
+      together.set(fromMs, [...(together.get(fromMs) ?? []), node]);
     const firsts = [...together];
     const each = firsts.length > MOST_ROWS ? firsts.slice(0, MOST_ROWS - 1) : firsts;
     const later = firsts.slice(each.length);
@@ -175,8 +190,8 @@ export function buildDrillSheet(s: DrillSource): ReportDocument {
         text: t("drillSheet.atMost", { name: isolate(component(q.node)), count: q.most }),
       })),
       { ms: OUTAGE_MS, text: recoveredMs === 0 ? t("drillSheet.atBackNormal") : t("drillSheet.atBack") },
-      ...(recoveredMs === null
-        ? [{ ms: end, text: t("drillSheet.atEnd") }]
+      ...(typeof recoveredMs !== "number"
+        ? [{ ms: end, text: recoveredMs === null ? t("drillSheet.atEnd") : t("drillSheet.atEndUnknown") }]
         : recoveredMs
           ? [{ ms: OUTAGE_MS + recoveredMs, text: t("drillSheet.atNormal") }]
           : []),
@@ -212,8 +227,13 @@ export function buildDrillSheet(s: DrillSource): ReportDocument {
       [t("drillSheet.lost"), more(o.lost, usual.lost)],
       [t("drillSheet.deadLettered"), !!o.deadLettered && more(o.deadLettered, usual.deadLettered)],
       [t("drillSheet.refused"), !!o.refused && more(o.refused, usual.refused)],
-      // So few that it's back to normal: they are only on their way.
-      [t("drillSheet.heldUp"), recoveredMs === null && !!o.waiting && count(o.waiting)],
+      // Counted, where the ranking says how many of each kind are held up. Some always are, when it's back to normal.
+      [
+        t("drillSheet.onTheWay"),
+        typeof recoveredMs !== "number" &&
+          !!(moments.open.more || moments.open.usual) &&
+          more(moments.open.more, moments.open.usual),
+      ],
       [t("drillSheet.noticed"), noticed.length ? all(noticed) : t("drillSheet.nobody")],
       [t("drillSheet.fallback"), !!stoodIn.length && fallbackNames({ ...o, fallback: stoodIn }, component, Infinity)],
       ...moments.queues.map(({ node, most, usual, left }): [string, string] => [
@@ -271,9 +291,11 @@ export function buildDrillSheet(s: DrillSource): ReportDocument {
       list([...worse.flatMap((text) => (text ? [[text]] : [])), fillIn(t("drillSheet.ownLimit"))]),
       p(t("drillSheet.afterwards")),
       list([
-        recoveredMs === null
+        typeof recoveredMs !== "number"
           ? [
-              t("drillSheet.noRecovery", { seconds: seconds(watchedMs(plan)) }),
+              recoveredMs === null
+                ? t("drillSheet.noRecovery", { seconds: seconds(watchedMs(plan)) })
+                : t("drillSheet.unknownRecovery"),
               " ",
               ...fillIn(t("drillSheet.agreedTime")),
             ]

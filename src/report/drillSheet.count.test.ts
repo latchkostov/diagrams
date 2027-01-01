@@ -3,22 +3,30 @@ import azure from "../examples/azure-service-bus-integration.json";
 import quotas from "../examples/shared-api-quotas.json";
 import type { DiagramFile } from "../model/types";
 import { playHelp } from "../checks/helpPlay";
+import { outageSimulation } from "../checks/outagePlan";
 import { createLuck } from "../checks/commonLuck";
 import { createSimulationRun } from "../sim/simulation";
 import {
   atOnce,
+  atTheEnd,
   breaker,
   busy,
   cutOff,
   east,
+  fewCalls,
   injected,
   lateDead,
   lossy,
   many,
   moved,
   neverBack,
+  queueDown,
   quiet,
   quota,
+  savedBreaker,
+  shortPeak,
+  slowAtLast,
+  twoClients,
 } from "../test/drillCases";
 import { drillSource, replayOf } from "../test/drillSource";
 import { outageTargets, seeded, sweep } from "../test/outages";
@@ -27,6 +35,7 @@ import { randomSystem } from "../test/randomSystems";
 import { troubledSystem } from "../test/troubledSystems";
 import { buildDrillSheet } from "./drillSheet";
 import { toMarkdown } from "./markdown";
+import { assumedTraffic } from "./parts";
 
 // What a sheet says against a second count that shares nothing with it (src/test/plainCount.ts): nobody has trouble after
 // "back to normal", everybody named was harmed at the time it says, nobody harmed is missing, and each number is the
@@ -46,6 +55,13 @@ const cases = {
   breaker,
   cutOff,
   neverBack,
+  queueDown,
+  shortPeak,
+  slowAtLast,
+  fewCalls,
+  atTheEnd,
+  savedBreaker,
+  twoClients,
 };
 
 it.each(Object.entries(cases))("%s: says what a plain count finds, whatever goes down", (_, d) => {
@@ -107,8 +123,8 @@ it("isn't back to normal before the dead letters that come after it", () => {
   // What was tried in vain before the outage, and would have been set aside during it: as many in the end, but later.
   expect(outcome.deadLettered).toBe(0);
   const first = moments.noticed.find((n) => n.node === "queue")!;
-  expect(first.fromMs).toBe(11_500);
-  expect(outcome.recoveredMs).toBeGreaterThanOrEqual(1500);
+  expect(first.fromMs).toBeGreaterThan(10_000);
+  expect(outcome.recoveredMs).toBeGreaterThanOrEqual(first.fromMs - 10_000);
 });
 
 it("calls losses that only moved no more than usual", () => {
@@ -123,10 +139,10 @@ it("has no trouble before the outage", () => {
   for (const { fromMs } of noticed) expect(fromMs).toBeGreaterThanOrEqual(0);
 });
 
-it.each(Object.entries({ breaker, lateDead, busy, quota, neverBack }))(
+it.each(Object.entries({ breaker, lateDead, busy, quota, neverBack, fewCalls }))(
   "%s: the ranking, What would help? and the sheet have one recovery",
   (_, d) => {
-    const id = d === breaker || d === busy ? "api" : "worker";
+    const id = d === fewCalls ? "db" : d === breaker || d === busy ? "api" : "worker";
     const simulation = d.simulations?.[0].id;
     const ranked = sweep(d, { simulation }).by(id).recoveredMs;
     const sheet = replayOf(d, component(id), simulation).outcome.recoveredMs;
@@ -139,16 +155,67 @@ it.each(Object.entries({ breaker, lateDead, busy, quota, neverBack }))(
     expect([ranked, ...help]).toEqual([sheet, sheet]);
     if (d === neverBack) expect(sheet).toBeNull();
     else if (id === "worker") expect(sheet).toBeGreaterThan(0);
+    else expect(sheet).toBe("unknown");
   },
 );
 
-it("says how many messages were started in the time simulated, as many as the engine did", () => {
-  const s = drillSource(cutOff, component("api"), { traffic: "s" });
+it.each([
+  ["after the time simulated", cutOff, 55],
+  ["at the last moment of it", atTheEnd, 105],
+])("says how many messages were started in the time simulated, as many as the engine did: %s", (_, d, started) => {
+  const s = drillSource(d, component("api"), { traffic: "s" });
   expect(s.plan.simulation.durationMs).toBe(60_000);
   const luck = createLuck(1);
-  createSimulationRun(cutOff, s.plan.simulation, { seed: 1, luck }).step(60_000);
-  expect(luck.messages).toHaveLength(55);
-  expect(toMarkdown(buildDrillSheet(s))).toContain("Traffic assumed: 55 messages started at web in 60 s");
+  createSimulationRun(d, s.plan.simulation, { seed: 1, luck }).step(60_000);
+  expect(luck.messages).toHaveLength(started);
+  const says = `${started} messages started at web in 60 s`;
+  expect(toMarkdown(buildDrillSheet(s))).toContain(`Traffic assumed: ${says}`);
+  expect(assumedTraffic(d, s.plan.simulation, 60_000)!.replace(/[\u2066-\u2069]/g, "")).toContain(says);
+});
+
+it("has no trouble after it's back to normal: what makes up for what is decided once", () => {
+  const { outcome, moments } = replayOf(queueDown, component("bus"), "s");
+  const first = moments.noticed.find((n) => n.node === "bus")!;
+  expect(first.fromMs).toBeGreaterThan(10_000);
+  expect(moments.lastMs).toBeGreaterThanOrEqual(first.fromMs);
+  expect(10_000 + Number(outcome.recoveredMs)).toBeGreaterThanOrEqual(moments.lastMs!);
+  expect(text(queueDown, "bus")).toContain(`| ${first.fromMs / 1000} s | First trouble at bus |`);
+});
+
+it("says the most that waits at any moment, beside an expectation that fails because of it", () => {
+  const s = drillSource(shortPeak, component("worker"), { traffic: "s" });
+  const run = createSimulationRun(shortPeak, outageSimulation(s.plan, s.outcome), { seed: 1, luck: createLuck(1) });
+  let most = 0;
+  for (let at = 0; at < 30_000; at += 10) {
+    run.step(10);
+    most = Math.max(most, run.engine.measure({ node: "api", field: "backlog" })!);
+  }
+  expect(most).toBeGreaterThan(90);
+  expect(s.moments.queues.find((q) => q.node === "api")!.most).toBe(most);
+  const sheet = toMarkdown(buildDrillSheet(s));
+  expect(sheet).toContain(`| Messages waiting at api | up to ${most}, normally none`);
+  expect(sheet).toContain("| Expectation: Few wait | no longer met |");
+});
+
+it("goes by every answer in the outage, also those in its last half second", () => {
+  const { answers } = replayOf(slowAtLast, component("db"), "s").moments;
+  expect(answers!.before).toBeLessThan(50);
+  expect(answers!.during).toBeGreaterThanOrEqual(200);
+  // Of several, whose are slowest then.
+  expect(replayOf(twoClients, component("log"), "s").moments.answers!.node).toBe("slow");
+});
+
+it("sees a breaker that only the simulation has", () => {
+  const { moments } = replayOf(savedBreaker, component("api"), "s");
+  expect(moments.noticed.length).toBeGreaterThan(0);
+  expect(savedBreaker.edges.some((e) => e.props)).toBe(false);
+});
+
+it("says that it can't tell, where hardly anybody asks after the outage and nothing goes wrong", () => {
+  const sheet = text(fewCalls, "db");
+  expect(sheet).toContain("It can't tell when everything is back to normal");
+  expect(sheet).toContain("The simulation can't tell how long that takes.");
+  expect(sheet).not.toContain("Not back to normal");
 });
 
 // Found by the heavy test: a component that fails messages on a normal day too, and the caller who loses them when it's
