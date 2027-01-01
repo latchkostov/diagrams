@@ -1,6 +1,6 @@
 // The offline HTML exporter uses generated injection, plain JS/CSS chunks, binary WOFF2 fonts,
-// and partitioned icon JSON. Release assets are refreshed deterministically by pnpm regen;
-// git installations use the committed files and the site/ZIP use a fresh build.
+// and partitioned icon JSON. The committed skill folder is a snapshot `pnpm skill:release` takes (scripts/skill-build.ts);
+// git installations use it, and the site, the ZIP and the tests use a fresh build.
 
 import * as nodeFs from "node:fs";
 import { existsSync, readFileSync } from "node:fs";
@@ -11,7 +11,14 @@ import { catalog } from "../src/stencils/catalog";
 import { FALLBACK_ICON } from "../src/export/inject";
 import { i18n } from "./i18n-plugin";
 
-/** The released files, by path under skills/livediagrams-full/. */
+/** The published skill folder: a snapshot, written only by `pnpm skill:release`. Its source is SKILL_SOURCE. */
+export const SKILL_DIR = "skills/livediagrams-full";
+/** What people write: the skill's prose, scripts and plugin listing. */
+export const SKILL_SOURCE = "src/ai/skill/files";
+/** Source files with regions filled in by scripts/skill-gen.ts (empty in the source). */
+export const REGION_FILES = ["reference/format.md", "reference/simulation.md"];
+
+/** The viewer's files, by path under the skill folder. */
 export const RELEASED = {
   template: "scripts/lib/viewer-template.html",
   icons: "scripts/lib/icons.json",

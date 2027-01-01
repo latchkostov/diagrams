@@ -1,10 +1,6 @@
 {
   "files": [
     "vercel.json",
-    "skills/livediagrams-full/scripts/lib/spec.json",
-    "skills/livediagrams-full/scripts/lib/app.mjs",
-    "skills/livediagrams-full/scripts/lib/inject.mjs",
-    "skills/livediagrams-full/reference/stencils.md",
     "deploy/self-host/nginx.conf",
     "deploy/self-host/_headers",
     "deploy/self-host/framed/nginx.conf",
@@ -25,28 +21,6 @@
     "deploy/self-host/aws/response-headers-policy.json",
     "deploy/self-host/aws/embed-response-headers-policy.json",
     "deploy/self-host/aws/assets-response-headers-policy.json",
-    "deploy/self-host/aws/auth-response-headers-policy.json",
-    "skills/livediagrams-full/scripts/lib/icons-0.json",
-    "skills/livediagrams-full/scripts/lib/icons-1.json",
-    "skills/livediagrams-full/scripts/lib/icons.json",
-    "skills/livediagrams-full/scripts/lib/viewer-0.css",
-    "skills/livediagrams-full/scripts/lib/viewer-0.js",
-    "skills/livediagrams-full/scripts/lib/viewer-1.js",
-    "skills/livediagrams-full/scripts/lib/viewer-2.js",
-    "skills/livediagrams-full/scripts/lib/viewer-3.js",
-    "skills/livediagrams-full/scripts/lib/viewer-4.js",
-    "skills/livediagrams-full/scripts/lib/viewer-5.js",
-    "skills/livediagrams-full/scripts/lib/viewer-6.js",
-    "skills/livediagrams-full/scripts/lib/viewer-font-0.woff2",
-    "skills/livediagrams-full/scripts/lib/viewer-font-1.woff2",
-    "skills/livediagrams-full/scripts/lib/viewer-template.html",
-    "skills/livediagrams-full/scripts/lib/viewer.json",
-    "skills/livediagrams/.claude-plugin/plugin.json",
-    "skills/livediagrams/SKILL.md",
-    "skills/livediagrams/README.md",
-    "skills/livediagrams/reference/format.md",
-    "skills/livediagrams/reference/simulation.md",
-    "skills/livediagrams/LICENSE.md"
-  ],
-  "regions": ["skills/livediagrams-full/reference/format.md", "skills/livediagrams-full/reference/simulation.md"]
+    "deploy/self-host/aws/auth-response-headers-policy.json"
+  ]
 }

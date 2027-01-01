@@ -1,3 +1,4 @@
+import { SKILL_FOLDER } from "./skill-folder";
 import { openInspectorLiveDetails, openDiagramProperties } from "./fixtures";
 import { openLiveNodeDetails } from "./fixtures";
 import { savedDiagram } from "./fixtures";
@@ -306,11 +307,9 @@ test("P2: released agent viewer preserves distinct broker assignments offline", 
   const file = info.outputPath("compare.diagram.json"),
     html = info.outputPath("compare.html");
   writeFileSync(file, JSON.stringify(d));
-  const output = spawnSync(
-    process.execPath,
-    [join(process.cwd(), "skills/livediagrams-full/scripts/export-html.mjs"), file, "--out", html],
-    { encoding: "utf8" },
-  );
+  const output = spawnSync(process.execPath, [join(SKILL_FOLDER, "scripts/export-html.mjs"), file, "--out", html], {
+    encoding: "utf8",
+  });
   expect(output.status, output.stderr).toBe(0);
   const viewer = await watchedPage(context);
   const url = pathToFileURL(html).href;

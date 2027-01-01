@@ -659,15 +659,12 @@ stderr), a named `--out` that exists is refused, and only `--force` replaces. Th
 those): it comes from `LIVEDIAGRAMS_HTML_PASSWORD`, or a terminal prompt that doesn't echo and asks twice;
 `--password=…` or a value after it is refused, and so is a run with neither the variable nor a terminal.
 
-- `inject.mjs`: this module as plain JavaScript. Small and stable, so `pnpm schemas` keeps it current and the
-  staleness test (`src/ai/skill/skill.test.ts`) compares it byte for byte.
+- `inject.mjs`: this module as plain JavaScript.
 - `viewer-template.html` (`buildViewerTemplate`, 1.2 MB minified) and `icons.json` (the SVG text of every icon the
-  catalog uses, 387 kB) are **refreshed only on release**: `pnpm regen` (`scripts/skill-release.mjs`) rebuilds
-  them and regenerates `inject.mjs`. It stages each asset, swaps them by rename and rolls back if a step
-  fails, so a retry refreshes the same files. The committed copy is what the marketplace installs from git.
-  Plugin updates track commits; the manifest has no version to bump. Neither `pnpm schemas` nor a build
-  rewrites the viewer assets. `pnpm sync` regenerates conflicts without local merge drivers; `.gitattributes`
-  marks them generated. See [parallel work](PARALLEL-WORK.md).
+  catalog uses, 387 kB) come from the same build as the app's own export.
+- **The committed copy** (`skills/`), which the marketplace installs from git, is a release snapshot: only
+  `pnpm skill:release` writes it, all files together, rolling back if a step fails. Neither `pnpm schemas` nor a
+  build touches it, and tests use a fresh build. See [parallel work](PARALLEL-WORK.md#skill-release).
 - **The site is always current.** The build serves `/skill/` and `/livediagrams-skill.zip` (`scripts/skill-assets.ts`)
   with the template the same build emits for the app and fresh icons, in place of the committed copy; the dev server
   does the same.

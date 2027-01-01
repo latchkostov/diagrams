@@ -1,8 +1,9 @@
 // The published contracts and the agent skill (docs/PARITY.md): the schemas the site serves (generated fresh, by
 // fingerprint: the files themselves are committed and kept equal to the generator by publicSchemas.test.ts), the
-// skill's generated data and references (committed, kept fresh by skill.test.ts), and what the skill's scripts do
-// on fixed inputs: validate, layout, share-link and export-html, run as an agent runs them.
-import { describe, expect, it } from "vitest";
+// skill's generated data and references, and what the skill's scripts do on fixed inputs: validate, layout, share-link
+// and export-html, run as an agent runs them. The skill is built fresh from its sources, as the site and the next
+// release have it; the committed copy (skills/) may be older.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,10 +14,16 @@ import { publicSchemaFiles } from "../../../src/ai/webmcp/publicSchemas";
 import { allDiagrams, examples, resilienceShowcases } from "../lib/corpus";
 import { expectGolden, expectGoldenText, ROOT } from "../lib/golden";
 import { fingerprint } from "../lib/hash";
+import { buildSkill, writeSkill } from "../../../scripts/skill-build";
 import { stencilsDoc } from "../../../scripts/skill-gen";
 import { normalizeScriptOutput } from "../lib/scriptOutput";
 
-const SKILL = join(ROOT, "skills/livediagrams-full");
+let SKILL: string;
+beforeAll(async () => {
+  SKILL = mkdtempSync(join(tmpdir(), "parity-fresh-skill-"));
+  writeSkill(SKILL, await buildSkill(ROOT));
+}, 120_000);
+afterAll(() => rmSync(SKILL, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 // Frozen inputs for the existing aggregate outputs, independent of later showcase additions. Retired examples left
 // the cohort with their files (docs/EXAMPLES.md); their A1 input lives on in the corpus as a1-image-workers.
 const ORIGINAL_EXAMPLES = [
@@ -204,7 +211,7 @@ describe("layout.mjs, share-link.mjs and export-html.mjs", () => {
           },
           exportHtml: {
             status: html.status,
-            // The size includes the released viewer template, refreshed by pnpm skill:release.
+            // The size includes the viewer template, which changes with the app.
             stdout: html.stdout.replace(/\d[\d,.]* [kMG]?B\b/, "<size>"),
             stderr: html.stderr,
             payload: {

@@ -1,6 +1,7 @@
-import { assembleViewer } from "../../skills/livediagrams-full/scripts/lib/viewer.mjs";
+import { assembleViewer } from "../../src/ai/skill/files/scripts/lib/viewer.mjs";
 import { spawnSync } from "node:child_process";
 import { downloadSkill } from "./skill-download";
+import { SKILL_FOLDER } from "./skill-folder";
 import { openHtmlExport } from "./html-export-dialog";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -11,12 +12,12 @@ import { test, expect, gotoCanvas, E2E_TARGET } from "./fixtures";
 import { expectPlaying, filePayload, KAFKA, watchedPage } from "./html-viewer";
 import { publicSchemaFiles } from "../../src/ai/webmcp/publicSchemas";
 
-// The agent skill's offline Interactive HTML export (skills/livediagrams-full/scripts/export-html.mjs): it carries what
-// the app's file carries, from the viewer and icons released in the skill; the file opens from disk, renders and
+// The agent skill's offline Interactive HTML export (export-html.mjs): it carries what
+// the app's file carries, from the skill's viewer and icons; the file opens from disk, renders and
 // plays with zero requests; a private diagram gets a file but never a share link; and the site's /skill/ download
 // carries the current viewer, and the downloaded skill works on its own. Selectors are data-testid only.
 
-const SCRIPTS = join(process.cwd(), "skills", "livediagrams-full", "scripts");
+const SCRIPTS = join(SKILL_FOLDER, "scripts");
 const BANNER = "Confidential: internal use only";
 
 test("the build publishes generated agent schemas", async ({ request }) => {
@@ -75,8 +76,8 @@ test.describe("The agent skill's Interactive HTML export", () => {
     const app = readFileSync(appPath, "utf8");
 
     // The same diagram as the app had it, and the same options (and day), through the skill. The viewer itself
-    // is the skill's released copy, which may be older than the app's (`pnpm skill:check`), so only the payload's
-    // diagram and options, the file name, the title and the theme are compared.
+    // is compared below (the site's /skill/ folder); here, the payload's diagram and options, the file name, the title
+    // and the theme.
     const { diagram, options } = filePayload(app);
     const file = test.info().outputPath("kafka.diagram.json");
     writeFileSync(file, JSON.stringify(diagram, null, 2));
@@ -121,7 +122,7 @@ test.describe("The agent skill's Interactive HTML export", () => {
     await viewer.page.close();
   });
 
-  test("--password: the released viewer asks for it, then plays, with zero requests", async ({ context }) => {
+  test("--password: the skill's viewer asks for it, then plays, with zero requests", async ({ context }) => {
     test.setTimeout(90_000);
     const password = "plum orbit lantern 42";
     const dir = test.info().outputPath("skill-locked");

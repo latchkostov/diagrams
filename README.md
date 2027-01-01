@@ -64,12 +64,11 @@ No browser is needed and nothing is uploaded. The skill needs Node.js 20 or late
 
 The same steps, with copyable commands, are at [livediagrams.dev/skill/](https://www.livediagrams.dev/skill/) (linked from
 the AI panel). The skill is also published at [livediagrams.dev/skill/SKILL.md](https://www.livediagrams.dev/skill/SKILL.md). Its
-stencil list, validator, layout, parts of its reference and its HTML export's injection are generated from the app by
-`pnpm schemas`, and a unit test fails when they're stale.
+stencil list, validator, layout, parts of its reference and its HTML export's injection are generated from the app;
+the rest is written in [`src/ai/skill/files/`](src/ai/skill/files).
 
-**Releasing the skill.** Its HTML export's viewer (`scripts/lib/viewer-template.html` and `icons.json`) is refreshed only
-with `pnpm regen` (or `pnpm skill:release`) when you want Claude Code users to get the latest
-viewer. It rebuilds them; commit what it changes.
+**Releasing the skill.** Claude Code installs the committed `skills/` folder, a snapshot that only `pnpm skill:release`
+writes, in a PR of its own ([how](docs/PARALLEL-WORK.md#skill-release)). Feature PRs never touch it.
 Plugin updates track git commits; PRs never bump a version. The site's `/skill/` folder and
 zip always carry the current viewer, and `pnpm skill:check` (nightly) reports a stale committed copy.
 `pnpm sync` resolves generated-file conflicts without local merge-driver configuration.

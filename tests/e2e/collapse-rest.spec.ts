@@ -1,3 +1,4 @@
+import { SKILL_FOLDER } from "./skill-folder";
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -250,7 +251,7 @@ test("a pasted reply that can't collapse a boundary says why", async ({ page }) 
 
 test("a file the skill makes opens on its cards and can expand, offline", async ({ page, context }, info) => {
   const script = (name: string, ...args: string[]) => {
-    const at = join(process.cwd(), "skills", "livediagrams-full", "scripts", name);
+    const at = join(SKILL_FOLDER, "scripts", name);
     const r = spawnSync(process.execPath, [at, ...args], { encoding: "utf8" });
     expect(r.status, r.stderr + r.stdout).toBe(0);
     return r.stdout;

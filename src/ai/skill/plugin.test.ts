@@ -2,9 +2,10 @@ import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { readSkill } from "../../../scripts/skill-assets";
+import { SKILL_SOURCE } from "../../../scripts/skill-viewer";
 
 const root = process.cwd();
-const plugin = path.join(root, "skills/livediagrams-full");
+const plugin = path.join(root, SKILL_SOURCE);
 const read = (file: string) => readFileSync(path.join(plugin, file), "utf8");
 const manifest = () =>
   JSON.parse(read(".claude-plugin/plugin.json")) as {
@@ -84,7 +85,7 @@ describe("the directory plugin bundle", () => {
       }
     };
     walk(plugin);
-    const files = readSkill();
+    const files = readSkill(plugin);
     expect(files.some((f) => f.name === "SKILL.md")).toBe(true);
     expect(files.filter((f) => f.name !== "SKILL.md" && !/^(reference|scripts)\//.test(f.name))).toEqual([]);
     expect(files.map((f) => f.name)).not.toContain("README.md");

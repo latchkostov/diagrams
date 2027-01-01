@@ -1,9 +1,8 @@
-// Writes the generated parts of the agent skill (skills/livediagrams-full/, see scripts/skill-gen.ts), vercel.json's
-// security headers (scripts/security-headers.ts) and the self-hosting samples in deploy/self-host/
-// (scripts/self-host-headers.ts) from the code, so they never drift from the app. Runs
-// before every build (`prebuild`); run it by hand with `pnpm schemas`. The sources are
-// scripts/skill-gen.ts and scripts/security-headers.ts, loaded through
-// Vite so TypeScript and the app's imports work unchanged. Public schemas are emitted by schema-assets.ts.
+// Writes vercel.json's security headers (scripts/security-headers.ts) and the self-hosting samples in
+// deploy/self-host/ (scripts/self-host-headers.ts) from the code, so they never drift from the app. Runs before every
+// build; run it by hand with `pnpm schemas`. The sources are loaded through Vite so TypeScript and the app's imports
+// work unchanged. Public schemas are emitted by schema-assets.ts. The agent skill is not written here: its committed
+// copy is a release snapshot (`pnpm skill:release`, scripts/skill-build.ts).
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -30,14 +29,6 @@ function writeAll(dir, files) {
 const report = (what, changed, total, where) =>
   console.log(`${what}: ${changed ? `wrote ${changed} of` : "unchanged,"} ${total} files in ${where}`);
 
-const skill = await load("scripts/skill-gen.ts");
-const skillFiles = await skill.generateSkillFiles(root);
-report(
-  "skill",
-  writeAll(path.join(root, skill.SKILL_DIR), skillFiles),
-  Object.keys(skillFiles).length,
-  `${skill.SKILL_DIR}/ (generated)`,
-);
 // vercel.json: the security headers (scripts/security-headers.ts) for the production site.
 const headers = await load("scripts/security-headers.ts");
 report("vercel.json", writeAll(root, { "vercel.json": headers.vercelJson() }), 1, "the repository root");

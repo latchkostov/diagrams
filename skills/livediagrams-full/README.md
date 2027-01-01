@@ -64,7 +64,7 @@ public issue reports.
 ## Releases
 
 The plugin manifest declares the directory-requested `1.0.0` version. The marketplace entry has
-no separate version. `pnpm regen` and `pnpm sync` refresh generated assets without editing the
+no separate version. `pnpm skill:release` refreshes the published folder without editing the
 manifest version. A fixed version pins Claude Code's cached git-marketplace installation until
 that version changes; directory publishing follows the developer portal's review process.
 The download contains only `SKILL.md`, `reference/` and `scripts/`; this README, licence,

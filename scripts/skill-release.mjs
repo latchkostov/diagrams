@@ -1,94 +1,83 @@
-// Refresh committed viewer assets; plugin updates track commits (docs/PARALLEL-WORK.md).
+// The agent skill's committed copy (scripts/skill-build.ts, docs/PARALLEL-WORK.md § Skill release).
+//
+//   pnpm skill:release             write a fresh build of both plugin folders and their record: one PR of its own
+//   pnpm skill:check               say how far the committed copy is behind; fails only if it isn't one whole release
+//   pnpm skill:release --out <dir> write a fresh full skill into <dir> (to try it, or for a tool), nothing else
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import console from "node:console";
-import { Buffer } from "node:buffer";
+import { spawnSync } from "node:child_process";
 import { runnerImport } from "vite";
 
 const root = path.resolve(import.meta.dirname, "..");
 const args = process.argv.slice(2);
-const check = args.includes("--check");
-const unknown = args.filter((a) => !["--check"].includes(a));
-if (unknown.length) {
-  console.error(`Unknown option ${unknown[0]}. Usage: node scripts/skill-release.mjs [--check]`);
+const check = args[0] === "--check";
+const out = args[0] === "--out" ? args[1] : undefined;
+if (args.length !== (out ? 2 : check ? 1 : 0)) {
+  console.error("Usage: node scripts/skill-release.mjs [--check | --out <dir>]");
   process.exit(2);
 }
 
 const load = async (file) =>
   (await runnerImport(path.join(root, file), { root, configFile: false, logLevel: "error" })).module;
+const skill = await load("scripts/skill-build.ts");
+const git = (...a) => {
+  const r = spawnSync("git", a, { cwd: root, encoding: "utf8" });
+  return r.status === 0 ? r.stdout.trim() : "";
+};
+
+if (out) {
+  skill.writeSkill(path.resolve(out), await skill.buildSkill(root));
+  console.log(`Fresh skill written to ${path.resolve(out)}`);
+  process.exit(0);
+}
+
 const { checkRepositoryTextEncoding } = await load("scripts/text-encoding.ts");
 checkRepositoryTextEncoding(root);
-const viewer = await load("scripts/skill-viewer.ts");
-const { buildViewerTemplate } = await load("scripts/interactive-viewer.ts");
-const { SKILL_DIR } = await load("scripts/skill-gen.ts");
-const { LITE_DIR, generateLiteFiles } = await load("scripts/skill-lite.ts");
-const lite = generateLiteFiles(root);
-const liteRoot = path.join(root, LITE_DIR);
-const listLite = (dir, rel = "") =>
-  fs.existsSync(dir)
-    ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-        const name = rel ? `${rel}/${entry.name}` : entry.name;
-        return entry.isDirectory() ? listLite(path.join(dir, entry.name), name) : [name];
-      })
-    : [];
-const unexpected = listLite(liteRoot).filter((rel) => !Object.hasOwn(lite, rel));
-if (unexpected.length) {
-  console.error(`Unexpected lite plugin files: ${unexpected.join(", ")}. Remove them before releasing.`);
-  process.exit(1);
-}
-const liteStale = Object.keys(lite).filter((rel) => {
-  const file = path.join(root, LITE_DIR, rel);
-  return !fs.existsSync(file) || !fs.readFileSync(file).equals(Buffer.from(lite[rel]));
-});
-if (check && liteStale.length) {
-  console.error(`lite plugin is stale: ${liteStale.join(", ")}. Run pnpm regen.`);
-  process.exit(1);
-}
-if (!check) {
-  for (const rel of liteStale) {
-    const file = path.join(root, LITE_DIR, rel);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, lite[rel]);
-  }
-  console.log(`lite plugin: ${liteStale.length} files refreshed.`);
-}
-
-const skill = path.join(root, SKILL_DIR);
-const read = (rel) => {
-  const file = path.join(skill, rel);
-  return fs.existsSync(file) ? fs.readFileSync(file) : null;
-};
-const fresh = {
-  ...viewer.releasedFiles(root, await buildViewerTemplate(root)),
-  [viewer.INJECT]: await viewer.injectModule(root),
-};
-const obsolete = fs
-  .readdirSync(path.join(skill, "scripts/lib"))
-  .map((name) => `scripts/lib/${name}`)
-  .filter((name) => viewer.isReleased(name) && !Object.hasOwn(fresh, name));
-const stale = Object.keys(fresh).filter((rel) => !read(rel)?.equals(Buffer.from(fresh[rel])));
-const kB = (text) => `${Math.round(Buffer.byteLength(text) / 1000).toLocaleString("en-US")} kB`;
+const recorded = fs.existsSync(path.join(root, skill.RELEASE_RECORD)) ? skill.readRecord(root) : undefined;
+const committed = skill.hashes(skill.readRelease(root));
+const fresh = await skill.buildRelease(root);
+const freshHashes = skill.hashes(fresh);
+const stale = skill.differences(committed, freshHashes);
 
 if (check) {
-  if (!stale.length && !obsolete.length) console.log("skill viewer: the committed copy matches a fresh build.");
+  const edited = recorded ? skill.differences(recorded.files, committed) : Object.keys(committed);
+  if (edited.length) {
+    console.error(
+      `The committed skill isn't one whole release (${edited.join(", ")}). Edit src/ai/skill/files/ instead, and put the folder back: git checkout origin/master -- skills/`,
+    );
+    process.exit(1);
+  }
+  const days = Math.max(0, Math.floor((Date.now() - Date.parse(recorded.date)) / 86_400_000));
+  const behind = git("rev-list", "--count", `${recorded.commit}..HEAD`);
+  const age = `released ${recorded.date} (${days === 1 ? "1 day" : `${days} days`} ago) from ${recorded.commit.slice(0, 8)}${behind ? `, ${behind} commits back` : ""}`;
+  if (!stale.length) console.log(`skill: the committed copy matches a fresh build; ${age}.`);
   else {
-    const message = `The agent skill's committed viewer differs from a fresh build (${stale.join(", ")}). Claude Code users get the committed copy; the site's /skill/ download is current. Run pnpm regen to refresh committed generated files.`;
-    console.log(`warning: ${message}`);
-    // A warning on the workflow run and a line in its summary, never a failure.
-    if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Skill viewer is stale::${message}`);
+    const message = `The committed agent skill is behind by ${stale.length} of ${Object.keys(freshHashes).length} files; ${age}. Marketplace users get that copy; the site's /skill/ download is current. Nothing to do in a feature PR: the coordinator runs pnpm skill:release in a PR of its own.`;
+    console.log(`${message}\n${stale.map((name) => `  ${name}`).join("\n")}`);
+    // A note on the workflow run and a line in its summary, never a failure.
+    if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Agent skill is behind::${message}`);
     if (process.env.GITHUB_STEP_SUMMARY)
-      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Skill viewer\n\n${message}\n`);
+      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Agent skill\n\n${message}\n`);
   }
   process.exit(0);
 }
 
-if (!stale.length && !obsolete.length) {
-  console.log("skill:release: the committed viewer is already current; nothing to refresh.");
+if (!stale.length && recorded && !skill.differences(recorded.files, freshHashes).length) {
+  console.log("skill:release: the committed copy is already current; nothing to refresh.");
   process.exit(0);
 }
-// Stage every asset first and roll back a failed swap.
-viewer.applyRelease(Object.fromEntries(stale.map((rel) => [path.join(skill, rel), fresh[rel]])));
-for (const rel of obsolete) fs.rmSync(path.join(skill, rel));
-for (const rel of stale) console.log(`wrote ${SKILL_DIR}/${rel} (${kB(fresh[rel])})`);
-console.log("Skill assets refreshed. Commit these files; plugin updates track commits (docs/PARALLEL-WORK.md).");
+const commit = git("merge-base", "HEAD", "origin/master") || git("rev-parse", "HEAD");
+const record = { commit, date: new Date().toISOString().slice(0, 10), files: freshHashes };
+const writes = Object.fromEntries(
+  stale.filter((name) => Object.hasOwn(fresh, name)).map((name) => [path.join(root, name), fresh[name]]),
+);
+writes[path.join(root, skill.RELEASE_RECORD)] = `${JSON.stringify(record, null, 2)}\n`;
+for (const file of Object.keys(writes)) fs.mkdirSync(path.dirname(file), { recursive: true });
+// Stage every file first and roll back a failed swap.
+const { applyRelease } = await load("scripts/skill-viewer.ts");
+applyRelease(writes);
+for (const name of stale.filter((file) => !Object.hasOwn(fresh, file))) fs.rmSync(path.join(root, name));
+for (const name of stale) console.log(`${Object.hasOwn(fresh, name) ? "wrote" : "removed"} ${name}`);
+console.log("Skill released. Commit skills/ on a branch of its own; plugin updates track commits.");
