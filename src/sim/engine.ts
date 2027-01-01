@@ -146,7 +146,7 @@ export function randomDraws(engine: SimEngine): number {
 export function createEngine(opts: EngineOptions = {}): SimEngine {
   let partBudget = createCpuPartBudget();
   let latencyBudget = createLatencyBudget();
-  let latencySinceFault = false;
+  let latencySinceFault: Parameters<SimEngine["setLatencySinceFault"]>[0] = false;
   let sinceFault: import("./types").LatencyMetrics["sinceFault"];
   let seed = opts.seed ?? Math.floor(Math.random() * 4294967296);
   const roleOf = opts.roleOf ?? stencilRole;
@@ -4485,7 +4485,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
                 : value;
       if (previous && magnitude(previous) === magnitude(fault)) return;
       const before = deployed?.responseLatency;
-      if (latencySinceFault) {
+      if (latencySinceFault === "sources") {
+        for (const node of nodes.values()) if (node.role === "source") node.latency = undefined;
+      } else if (latencySinceFault) {
         if (LUCK) opts.paths?.reset();
         latencyBudget = createLatencyBudget();
         sinceFault = Object.freeze({ atMs: time, fault: Object.freeze(structuredClone(fault)) });

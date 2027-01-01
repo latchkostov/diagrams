@@ -24,7 +24,7 @@ export interface HandReplay {
   play(until: number, clock: () => boolean): boolean;
   time(): number;
   /** When the deployment ended by itself or by hand; undefined while it goes on. */
-  endedAt(): number | undefined;
+  endedAt(of?: string): number | undefined;
   /** What it cost so far. The replay ends with this. */
   report(): DrillWindow | undefined;
 }
@@ -70,9 +70,9 @@ export function replayByHand(
       const started = control === start;
       const again = started && instead ? { ...op, fault: instead } : op;
       if (its(control)) recorder.fault((again as typeof op & { kind: "fault" }).fault, undefined, time);
-      // Free play measures times from its start. The report wants them since the deployment. Any other fault leaves them
-      // alone, as it did while it ran: a limit for being slow reads them.
-      engine.setLatencySinceFault(started);
+      // Free play measures times from its start. The report wants its sources' since the deployment. The others stay, as
+      // they did while it ran: the limit for being slow of another deployment may read them.
+      engine.setLatencySinceFault(started && "sources");
       dispatchReplayControl(again, target);
     });
   };
@@ -88,7 +88,7 @@ export function replayByHand(
       return true;
     },
     time: () => time,
-    endedAt: () => engine.deployment(node)?.endedAt,
+    endedAt: (of = node) => engine.deployment(of)?.endedAt,
     report() {
       recorder.sample(time, true);
       return recorder

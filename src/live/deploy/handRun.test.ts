@@ -78,7 +78,7 @@ describe("a deployment made by hand", () => {
     for (let i = 0; i < 2000 && !run.state().done; i++) run.step(10);
     const [drill] = run.state().drills!;
     expect(window.deploy).toEqual({ ...drill.deploy, elsewhere: window.deploy!.elsewhere });
-    expect([window.lost, window.endMs, window.p95Before]).toEqual([drill.lost, drill.endMs, drill.p95Before]);
+    for (const key of ["lost", "endMs", "p95Before", "p95During"] as const) expect(window[key], key).toBe(drill[key]);
     expect(window.callers).toEqual(["shoppers"]);
   });
 
@@ -158,6 +158,50 @@ describe("a deployment made by hand", () => {
     const { rows } = (await compareStrategies(played.context, window, never))!;
     expect(rows.find((r) => r.strategy === "all-at-once")).toMatchObject({ cause: "slow", met: window.deploy!.served });
     expect(rows.every((r) => r.cause === "slow")).toBe(true);
+  });
+
+  it.each([0, 200])("is told as it was seen beside another one that starts %i ms later", async (later) => {
+    const steps = [5, 25, 50];
+    const first: DeployFault = { kind: "deploy", node: "checkout", strategy: "canary", steps, startMs: 500 };
+    // Nothing of its old version is left to compare it with: only its times from before the first one.
+    const second: DeployFault = { kind: "deploy", node: "stock", strategy: "all-at-once", factor: 5, startMs: 500 };
+    const faults = [
+      { ...first, watchMs: 3000 },
+      { ...second, rollbackSlower: 1.5, watchMs: 3000 },
+    ];
+    const acts: Parameters<typeof play>[0] = later
+      ? { 4000: (c: LiveController) => c.setFault(faults[0]), 4200: (c: LiveController) => c.setFault(faults[1]) }
+      : { 4000: (c: LiveController) => faults.forEach((f) => c.setFault(f)) };
+    const { context } = play(acts, 30_000);
+    const { nodes } = controller.getState().snapshot;
+    expect(nodes.stock.rollout).toMatchObject({ phase: "undone", cause: "slow" });
+    for (const fault of faults) {
+      const rollout = nodes[fault.node].rollout!;
+      const window = await report({ context, rollout }, fault);
+      // Live goes on counting what a version that is out serves. Its report stops there.
+      const { served: _, ...seen } = ownNumbers({ fault, startMs: rollout.startedAt }, rollout).deploy!;
+      expect(window.deploy).toMatchObject(seen);
+      expect(window.endMs).toBe(rollout.endedAt);
+      // What the callers lost meanwhile is the same story, whichever of the two is played again.
+      const both = replayByHand(context, { fault, startMs: rollout.startedAt }, { remaining: 1e6 });
+      both.play(30_000, () => true);
+      for (const { node } of faults) expect(both.endedAt(node)).toBe(nodes[node].rollout!.endedAt);
+    }
+  });
+
+  it("has its callers' times since it started, not since the run did", async () => {
+    const fine: DeployFault = { kind: "deploy", node: "checkout", strategy: "rolling", startMs: 500, watchMs: 1000 };
+    const played = play(
+      {
+        0: (c) => c.setFault({ kind: "slow", node: "checkout", factor: 10 }),
+        4000: (c) => c.setFault({ kind: "slow", node: "checkout", factor: 1 }),
+        6000: (c) => c.setFault(fine),
+      },
+      20_000,
+    );
+    const window = await report(played, fine);
+    expect(window.p95Before).toBeGreaterThan(250);
+    expect(window.p95During).toBeLessThan(200);
   });
 
   it("was told before when a version that was fine is rolled back later", async () => {
