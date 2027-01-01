@@ -277,15 +277,34 @@ it("a dialog that opens takes the offer back, and a Retry in it starts nothing",
   expect(net.pending).toHaveLength(1);
 });
 
-it("a download that fails under a dialog is said, without a Retry there", async () => {
-  const { door } = await setup();
+it("a download that fails under a dialog offers Retry there, which waits for the dialog to close", async () => {
+  const { door, leave } = await setup();
   const { openModalLayer } = await import("../../lib/modalLayers");
-  door.start(source);
-  const close = openModalLayer(document.createElement("div"));
-  net.pending[0].reject();
-  await vi.waitFor(() => expect(net.notify).toHaveBeenCalledTimes(1));
-  close();
-  expect(net.notify.mock.calls[0]).toEqual([t("ai.loadFailed"), { kind: "error" }]);
+  const frames = () => new Promise((resolve) => setTimeout(resolve, 50));
+  const fail = async () => {
+    door.start(source);
+    const close = openModalLayer(document.createElement("div"));
+    net.pending.at(-1)!.reject();
+    await vi.waitFor(() => expect(status(door)).toBe("off"));
+    return { close, action: net.notify.mock.calls.at(-1)![1].action };
+  };
+  const first = await fail();
+  expect(first.action.focus).toBe(false);
+  first.action.run();
+  await frames();
+  expect(status(door)).toBe("off");
+  // Another dialog over it takes back only an offer, not a Retry that was pressed.
+  const over = openModalLayer(document.createElement("div"));
+  over();
+  first.close();
+  await vi.waitFor(() => expect(status(door)).toBe("capturing"));
+  door.end();
+
+  const second = await fail();
+  second.action.run();
+  leave();
+  second.close();
+  await frames();
   expect(status(door)).toBe("off");
 });
 
