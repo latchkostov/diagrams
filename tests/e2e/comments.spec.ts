@@ -468,35 +468,57 @@ test("a comment whose component was deleted before it was sent isn't lost", asyn
   await expect(list(page).getByTestId("comment-row")).toHaveCount(1);
 });
 
-test("a comment being written stays with a diagram when it becomes a copy, and when others are opened", async ({
-  page,
-}) => {
-  await gotoCanvas(page, "kafka-order-pipeline");
-  await page.getByTestId("node-gateway").click();
-  await page.keyboard.press("m");
-  await expect(thread(page).getByTestId("comment-input")).toBeFocused();
-  await page.keyboard.type("Half a thou");
-  await page.keyboard.press("Escape");
-  await expect(marker(page, "gateway")).toBeVisible();
-  // The first change makes the example the person's own copy.
-  await page.getByTestId("node-orders").click();
-  await page.keyboard.press("Delete");
-  await expect(page.getByTestId("node-orders")).toHaveCount(0);
-  await expect(marker(page, "gateway")).toBeVisible();
-  const copy = (await page.getByTestId("diagram-title").textContent()) ?? "";
+for (const duringCopy of [false, true])
+  test(
+    duringCopy
+      ? "a comment draft survives an import that finishes during the first edit of an example"
+      : "a comment being written stays with a diagram when it becomes a copy, and when others are opened",
+    async ({ page }) => {
+      await gotoCanvas(page, "kafka-order-pipeline");
+      await page.getByTestId("node-gateway").click();
+      await page.keyboard.press("m");
+      await expect(thread(page).getByTestId("comment-input")).toBeFocused();
+      await page.keyboard.type("Half a thou");
+      await page.keyboard.press("Escape");
+      await expect(marker(page, "gateway")).toBeVisible();
+      // The first change makes the example the person's own copy.
+      await page.getByTestId("node-orders").click();
+      const openShopFile = () =>
+        page.getByTestId("import-input").setInputFiles({
+          name: "shop.diagram.json",
+          mimeType: "application/json",
+          buffer: Buffer.from(JSON.stringify(plainShop())),
+        });
+      // Keep the read in flight while the example becomes a library entry on the same canvas.
+      const pending = duringCopy
+        ? await page.evaluateHandle(() => {
+            const read = File.prototype.text;
+            const { promise, resolve } = Promise.withResolvers<undefined>();
+            File.prototype.text = async function () {
+              File.prototype.text = read;
+              await promise;
+              return read.call(this);
+            };
+            return () => resolve(undefined);
+          })
+        : undefined;
+      if (pending) await openShopFile();
+      await page.keyboard.press("Delete");
+      await expect(page.getByTestId("node-orders")).toHaveCount(0);
+      await expect(marker(page, "gateway")).toBeVisible();
+      const copy = "Kafka order pipeline (copy)";
+      await expect(page.getByTestId("diagram-title")).toHaveText(copy);
 
-  await page.getByTestId("import-input").setInputFiles({
-    name: "shop.diagram.json",
-    mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(plainShop())),
-  });
-  await expect(page.getByTestId("diagram-title")).toHaveText("Corner shop");
-  await expect(page.getByTestId("comment-markers")).toHaveCount(0);
-  await page.goBack();
-  await expect(page.getByTestId("diagram-title")).toHaveText(copy);
-  await marker(page, "gateway").click();
-  await expect(thread(page).getByTestId("comment-input")).toHaveValue("Half a thou");
-});
+      if (pending) await pending.evaluate((release) => release());
+      else await openShopFile();
+      await expect(page.getByTestId("diagram-title")).toHaveText("Corner shop");
+      await expect(page.getByTestId("comment-markers")).toHaveCount(0);
+      await page.goBack();
+      await expect(page.getByTestId("diagram-title")).toHaveText(copy);
+      await marker(page, "gateway").click();
+      await expect(thread(page).getByTestId("comment-input")).toHaveValue("Half a thou");
+    },
+  );
 
 test("comments on what a collapsed boundary holds are counted on its card", async ({ page }) => {
   const shop = commentsFixture();
