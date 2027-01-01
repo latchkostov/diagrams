@@ -510,12 +510,6 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
         "export const liveActions = () => [];",
       ].join("\n"),
   },
-  {
-    // Only the actions above open it, so a file has no way to.
-    name: "the video recorder",
-    path: "/src/live/record/Recorder.tsx",
-    stub: () => "export const Recorder = () => null;",
-  },
   // The eager build would carry both downloads, and what only they need: the storm generator and placing new cards.
   {
     // A file has no context menu and no command palette to ask for them.
@@ -806,7 +800,7 @@ export function viewerSwaps(root: string): Plugin {
     transform(code, id) {
       if (own(id, "/src/styles/interop.css")) {
         // Only these editor-owned sections disappear. Keep menus, dialogs, forms, embeds and ALL toast
-        // styles: sequence copy/export and download-failure feedback are reachable in a file.
+        // styles: sequence copy/export, recording and download-failure feedback are reachable in a file.
         const ranges = [
           [".ix-mono {", ".ix-error {"],
           [".ix-privacy-list {", ".ix-muted {"],
