@@ -10,4 +10,4 @@ export function decide(
   options?: { full?: string; getMap?: typeof fetchMap },
 ): Choice & { changed: string[] };
 export function summary(choice: Choice): string;
-export function outputs(choice: Choice, root: string): { scope: string; specs: string; shards: string };
+export function outputs(choice: Choice, root: string, most?: number): { scope: string; specs: string; shards: string };

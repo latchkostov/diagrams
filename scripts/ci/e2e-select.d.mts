@@ -10,6 +10,8 @@ export interface FileDiff {
   before: boolean;
   after: boolean;
   hunks: Hunk[];
+  /** This side's whole text, for styles and messages. */
+  text?: string;
 }
 export interface MapEntry {
   load: number;
@@ -40,9 +42,9 @@ export interface Chosen {
 }
 export type Choice =
   | { scope: "none" | "full" | "tested"; reason: string }
-  | { scope: "partial"; specs: Chosen[]; later: Chosen[]; seconds: number; of: number; map?: string };
+  | { scope: "partial"; specs: Chosen[]; seconds: number; of: number; map?: string };
 export const CORE: string[];
-export const BUDGET: number;
+export const MASTER_SHARDS: number;
 export const MAX_SHARDS: number;
 export const MAX_AGE_DAYS: number;
 export function isSpec(file: string): boolean;
@@ -63,6 +65,5 @@ export function choose(
     map?: E2eMap;
     mapProblem?: string;
     seconds: (files: string[]) => number;
-    budget?: number;
   },
 ): Choice;

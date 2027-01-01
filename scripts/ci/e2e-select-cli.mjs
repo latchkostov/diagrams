@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { expectedSeconds } from "../e2e-shard.mjs";
-import { choose, docsOnly, MAX_AGE_DAYS, MAX_SHARDS, parseDiff, shardCount } from "./e2e-select.mjs";
+import { choose, docsOnly, MASTER_SHARDS, MAX_AGE_DAYS, MAX_SHARDS, parseDiff, shardCount } from "./e2e-select.mjs";
 
 const REPO = "latchkostov/diagrams";
 const run = (command, args, cwd, quiet = false) =>
@@ -81,58 +81,53 @@ export function decide(root, base, { full, getMap = fetchMap } = {}) {
   }
   if (!map) return { ...choose({ ...input, mapProblem: problem }), changed };
   const code = changed.filter((f) => /^src\/.*\.(?:tsx?|css|json)$/.test(f));
-  const diff = code.length
-    ? parseDiff(git("diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", map.commit, "--", ...code))
-    : [];
-  const before = (file) => {
+  const show = (commit, file) => {
     try {
-      return run("git", ["show", `${map.commit}:${file}`], root, true);
+      return run("git", ["show", `${commit}:${file}`], root, true);
     } catch {
       return "";
     }
   };
+  const diffWith = (to, text) =>
+    code.length
+      ? parseDiff(
+          git("diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", map.commit, ...to, "--", ...code),
+        ).map((f) => ({ ...f, text: text(f.path) }))
+      : [];
+  const diff = [
+    ...diffWith([], (f) => (existsSync(join(root, f)) ? readFileSync(join(root, f), "utf8") : "")),
+    ...diffWith([base], (f) => show(base, f)),
+  ];
+  const before = (file) => show(map.commit, file);
   const added = new Set([...names("--diff-filter=A"), ...untracked]);
   return { ...choose({ ...input, map, diff, before, added }), changed, map: map.commit };
 }
 
 export function summary(choice) {
-  const minutes = (s) => `${Math.round(s / 60)} min`;
   const lines = ["## Browser tests for this change", ""];
   if (choice.scope !== "partial") {
     const said = { full: "Every spec file", none: "None", tested: "None" }[choice.scope];
     return [...lines, `**${said}:** ${choice.reason}.`, ""].join("\n");
   }
-  const { specs, later } = choice;
-  const row = ({ spec, why }) => `| ${spec} | ${why.replaceAll("|", "\\|").replaceAll("`", "'")} |`;
+  const { specs } = choice;
   lines.push(
-    `**${specs.length} of ${choice.of} spec files** (${minutes(choice.seconds)} of test time), chosen with the map of ${choice.map?.slice(0, 7)}.`,
+    `**${specs.length} of ${choice.of} spec files** (${Math.round(choice.seconds / 60)} min of test time), chosen with the map of ${choice.map?.slice(0, 7)}.`,
     "The whole suite runs after the merge; the label `full-ci` runs it here.",
     "",
     "| Spec file | Why |",
     "| --- | --- |",
-    ...specs.map(row),
+    ...specs.map(({ spec, why }) => `| ${spec} | ${why.replaceAll("|", "\\|").replaceAll("`", "'")} |`),
     "",
   );
-  if (later.length)
-    lines.push(
-      `<details><summary>${later.length} more run some of the changed code, but so do many others: they wait for the merge</summary>`,
-      "",
-      "| Spec file | Shared code |",
-      "| --- | --- |",
-      ...later.map(row),
-      "",
-      "</details>",
-      "",
-    );
   return lines.join("\n");
 }
 
 /** The workflow's outputs. An unexpected state throws, so the job fails and the gate with it. */
-export function outputs(choice, root) {
+export function outputs(choice, root, most = MAX_SHARDS) {
   const specs = choice.scope === "partial" ? choice.specs.map(({ spec }) => spec) : [];
   if (choice.scope === "partial" && !specs.length) throw new Error("A selection needs at least one spec file");
   if (specs.some((s) => !/^[\w./-]+\.spec\.ts$/.test(s))) throw new Error("Unexpected spec file name");
-  const count = choice.scope === "partial" ? shardCount(expectedSeconds(specs, root), specs.length) : MAX_SHARDS;
+  const count = choice.scope === "partial" ? shardCount(expectedSeconds(specs, root), specs.length) : most;
   const shards = JSON.stringify(Array.from({ length: count }, (_, i) => i + 1));
   return { scope: choice.scope, specs: specs.join(" "), shards };
 }
@@ -151,7 +146,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       PASSED === "true"
         ? { scope: "tested", reason: "exactly this tree already passed the whole suite" }
         : decide(root, "HEAD^1", { full });
-    const out = outputs(choice, root);
+    const out = outputs(choice, root, EVENT === "pull_request" ? MAX_SHARDS : MASTER_SHARDS);
     appendFileSync(
       GITHUB_OUTPUT,
       Object.entries(out)

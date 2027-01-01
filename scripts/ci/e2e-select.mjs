@@ -190,7 +190,8 @@ export function selectorsAt(text, lines) {
 }
 
 /**
- * What the changed files reach. Returns `all` with a reason when everything has to run, else every reached spec with
+ * What the changed files reach. `diff` compares the map's commit with the code under test and with its base: a pull
+ * request that takes a change back can match the map exactly and still differ from its base. Returns `all` with a reason when everything has to run, else every reached spec with
  * the smallest group of specs any of its changed code is shared with: 1 means no other spec runs that code.
  */
 export function reach({ root, map, changed, diff, before, added = new Set() }) {
@@ -224,7 +225,6 @@ export function reach({ root, map, changed, diff, before, added = new Set() }) {
     const group = specsOf(id);
     for (const spec of group) add(spec, group.length, why);
   };
-  const textOf = (file) => (existsSync(join(root, file)) ? readFileSync(join(root, file), "utf8") : "");
   /** A rule applies where every class it names is on the page: the class the fewest specs use decides. */
   const addSelector = (selector, file) => {
     for (const part of selector.split(",")) {
@@ -239,7 +239,7 @@ export function reach({ root, map, changed, diff, before, added = new Set() }) {
   for (const file of changed)
     if (EVERYTHING.test(file) || setup.has(file)) return { all: `${file} is part of the build or the test setup` };
 
-  const sources = new Map(diff.map((f) => [f.path, f]));
+  const sources = Map.groupBy(diff, (f) => f.path);
   for (const file of changed) {
     if (isSpec(file)) {
       if (known.has(file.slice(E2E.length))) add(file.slice(E2E.length), 0, "changed in this pull request");
@@ -263,20 +263,20 @@ export function reach({ root, map, changed, diff, before, added = new Set() }) {
         if (/skill/i.test(readFileSync(join(root, E2E, spec), "utf8"))) add(spec, 1, `uses the agent skill (${file})`);
       continue;
     }
-    const change = sources.get(file);
+    const changes = sources.get(file) ?? [];
     if (MESSAGES.test(file)) {
-      for (const [text, lines] of change ? sides(change, before(file), textOf(file)) : [])
+      for (const [text, lines] of changes.flatMap((c) => sides(c, before(file), c.text)))
         for (const key of messageKeysAt(text, lines))
           if (map.messages[key] !== undefined) addSet(map.messages[key], `the message ${key}`);
       continue;
     }
     if (/^src\/.*\.css$/.test(file)) {
-      for (const [text, lines] of change ? sides(change, before(file), textOf(file)) : [])
+      for (const [text, lines] of changes.flatMap((c) => sides(c, before(file), c.text)))
         for (const selector of selectorsAt(text, lines)) addSelector(selector, file);
       continue;
     }
     if (map.files[file]) {
-      for (const id of touchedSets(map.files[file], change ?? { hunks: [] })) addSet(id, file);
+      for (const change of changes) for (const id of touchedSets(map.files[file], change)) addSet(id, file);
       continue;
     }
     if (ELSEWHERE.test(file) || used) continue;
@@ -292,14 +292,32 @@ export function reach({ root, map, changed, diff, before, added = new Set() }) {
   return { reached };
 }
 
-/** One short pass over each main surface, whatever changed: start page, canvas, Live, checks, files, sharing, AI, languages. */
-export const CORE = [];
+/**
+ * One pass over each main surface, whatever changed: about five minutes of test time. The start page, drawing, the
+ * library, Ctrl+K, checks and agents, Live, tutorials, languages and sharing; csp.spec.ts goes through AI, exports,
+ * recording, presenting, embeds, imports and Edit together.
+ */
+export const CORE = [
+  "brand.spec.ts",
+  "cache-live.spec.ts",
+  "checks-agent.spec.ts",
+  "csp.spec.ts",
+  "i18n-live-switch.spec.ts",
+  "library.spec.ts",
+  "palette-command.spec.ts",
+  "sharing-privacy.spec.ts",
+  "smoke.spec.ts",
+  "tutorials-runtime.spec.ts",
+];
 
-/** Test seconds a shard should hold: three workers for about three and a half minutes. */
-const SHARD_SECONDS = 3 * 210;
-export const MAX_SHARDS = 10;
-/** The most test seconds a selection may hold; the rest waits for the run after the merge. */
-export const BUDGET = MAX_SHARDS * SHARD_SECONDS;
+/** Test seconds a shard should hold: three workers for about three minutes. */
+const SHARD_SECONDS = 3 * 180;
+/**
+ * A pull request's whole suite takes about six minutes of testing on this many machines. With the other jobs it stays
+ * under the account's forty at once. Nobody waits for master, so it leaves room for pull requests.
+ */
+export const MAX_SHARDS = 18;
+export const MASTER_SHARDS = 8;
 /** A map older than this no longer describes the app. */
 export const MAX_AGE_DAYS = 4;
 
@@ -310,9 +328,9 @@ export const shardCount = (seconds, files) =>
  * The decision. `scope` is what the workflow's gate checks:
  *   none     documentation only
  *   full     every spec file, with the reason
- *   partial  `specs`, each with why; `later` holds the reached ones that did not fit and wait for the merge
+ *   partial  `specs`: every spec file the change reaches, each with why
  */
-export function choose({ root, changed, full, map, mapProblem, seconds, budget = BUDGET, ...evidence }) {
+export function choose({ root, changed, full, map, mapProblem, seconds, ...evidence }) {
   if (full) return { scope: "full", reason: full };
   if (!changed.length) return { scope: "full", reason: "the changed files are unknown" };
   if (docsOnly(changed)) return { scope: "none", reason: "documentation only" };
@@ -322,22 +340,11 @@ export function choose({ root, changed, full, map, mapProblem, seconds, budget =
   const all = specFiles(root);
   const { reached } = result;
   for (const spec of CORE)
-    if (all.includes(spec) && !(reached.get(spec)?.size < 1)) reached.set(spec, { size: 0.5, why: "always runs" });
-  // The closest tests first: those whose changed code the fewest other spec files run.
-  const order = [...reached].sort(
-    ([a, x], [b, y]) => x.size - y.size || seconds([a]) - seconds([b]) || (a < b ? -1 : 1),
-  );
-  const specs = [];
-  const later = [];
-  let used = 0;
-  for (const [spec, { size, why }] of order) {
-    const cost = seconds([spec]);
-    // What the pull request edits itself, and the fixed set, always run.
-    if (size < 1 || used + cost <= budget) {
-      specs.push({ spec, why });
-      used += cost;
-    } else later.push({ spec, why });
-  }
-  if (!later.length && specs.length === all.length) return { scope: "full", reason: "the change reaches every test" };
-  return { scope: "partial", specs, later, seconds: used, of: all.length };
+    if (all.includes(spec) && !reached.has(spec)) reached.set(spec, { size: all.length, why: "always runs" });
+  if (reached.size === all.length) return { scope: "full", reason: "the change reaches every spec file" };
+  // The closest first: those whose changed code the fewest other spec files run.
+  const specs = [...reached]
+    .sort(([a, x], [b, y]) => x.size - y.size || (a < b ? -1 : 1))
+    .map(([spec, { why }]) => ({ spec, why }));
+  return { scope: "partial", specs, seconds: seconds(specs.map(({ spec }) => spec)), of: all.length };
 }

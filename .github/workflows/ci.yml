@@ -280,8 +280,7 @@ jobs:
 
   e2e-build:
     name: Build E2E variants
-    needs: changes
-    if: needs.changes.outputs.scope == 'full' || needs.changes.outputs.scope == 'partial'
+    # Starts beside `changes`: waiting for the decision would cost every pull request half a minute.
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     outputs:

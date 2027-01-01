@@ -369,6 +369,7 @@ it.each([undefined, 6660])("holds checkout and port leases throughout orchestrat
       runGate(options(["quick", ...(ports ? ["--ports", String(ports)] : [])]), {
         root,
         git: async () => root,
+        decide: () => ({ scope: "none", reason: "a test", changed: [] }),
         acquireBudget: (_, request, options) =>
           acquireBudget(budget, request, { ...options, probe: async (port) => port }),
         doctor: async () => {
@@ -565,9 +566,17 @@ it.each([false, true])("Linux gates run Docker smoke once on the host and preser
 it("quick runs the browser tests a pull request would, and says when CI runs more", () => {
   const changed = ["src/App.tsx", "tests/e2e/mine.spec.ts"];
   const chosen = [{ spec: "a.spec.ts", why: "src/App.tsx" }];
-  expect(quickSpecs({ scope: "partial", specs: chosen, later: [], seconds: 1, of: 9, changed })).toEqual([
-    "tests/e2e/a.spec.ts",
-  ]);
+  expect(quickSpecs({ scope: "partial", specs: chosen, seconds: 1, of: 9, changed })).toEqual(["tests/e2e/a.spec.ts"]);
+  const many = Array.from({ length: 99 }, (_, i) => ({ spec: `s${i}.spec.ts`, why: "" }));
+  const hint = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const front = quickSpecs({
+    ...{ scope: "partial", specs: many, seconds: 1, of: 99 },
+    changed: ["tests/e2e/s98.spec.ts"],
+  });
+  expect(front.slice(0, 2)).toEqual(["tests/e2e/s0.spec.ts", "tests/e2e/s1.spec.ts"]);
+  expect(front.at(-1)).toBe("tests/e2e/s98.spec.ts");
+  expect(front.length).toBeLessThan(30);
+  expect(hint).toHaveBeenCalledWith(expect.stringContaining("CI runs them all"));
   expect(quickSpecs({ scope: "none", reason: "documentation only", changed: ["docs/a.md"] })).toEqual([]);
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const specs = quickSpecs({ scope: "full", reason: "the lockfile", changed });

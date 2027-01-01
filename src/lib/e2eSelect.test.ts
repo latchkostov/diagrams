@@ -2,15 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import {
-  choose,
-  messageKeysAt,
-  parseDiff,
-  selectorsAt,
-  shardCount,
-  type Choice,
-  type E2eMap,
-} from "../../scripts/ci/e2e-select.mjs";
+import { messageKeysAt, selectorsAt, shardCount, type Choice, type E2eMap } from "../../scripts/ci/e2e-select.mjs";
 import { decide, fetchMap, outputs, summary } from "../../scripts/ci/e2e-select-cli.mjs";
 import { buildMap } from "../../scripts/e2e-map/build.mjs";
 import { instrument } from "../../scripts/e2e-map/plugin.mjs";
@@ -179,51 +171,47 @@ it("runs no browser test for documentation alone", () => {
   expect(decided({ "docs/guide.md": "Bye\n" }, { map: undefined })).toMatchObject({ scope: "none" });
 });
 
-it("keeps the closest specs within the time limit, names the rest, and never drops a changed spec", () => {
-  const { root, map } = app();
-  const diff = parseDiff(
-    [
-      "diff --git a/src/shell.ts b/src/shell.ts",
-      "--- a/src/shell.ts",
-      "+++ b/src/shell.ts",
-      "@@ -2 +2 @@",
-      "-  return 1;",
-      "+  return 2;",
-    ]
-      .concat([
-        "diff --git a/src/panel.ts b/src/panel.ts",
-        "--- a/src/panel.ts",
-        "+++ b/src/panel.ts",
-        "@@ -3 +3 @@",
-        "-  return LIMITS.width;",
-        "+  return 2;",
-      ])
-      .join("\n"),
-  );
-  const choice = choose({
-    root,
-    map,
-    diff,
-    changed: ["src/shell.ts", "src/panel.ts", "tests/e2e/other.spec.ts"],
-    seconds: (files) => files.length * 10,
-    budget: 20,
+it("sees a pull request that takes a change back, though the map matches it exactly", () => {
+  const { root, commit, map } = app();
+  write(root, edit("src/panel.ts", "LIMITS.width", "1"));
+  git(root, "commit", "-qam", "landed since the map");
+  const base = git(root, "rev-parse", "HEAD");
+  write(root, { "src/panel.ts": APP["src/panel.ts"] });
+  expect(map.commit).toBe(commit);
+  expect(specs(decide(root, base, { getMap: () => ({ map }) }))).toEqual(["panel.spec.ts"]);
+});
+
+it("names the closest specs first, and always adds the fixed set", () => {
+  const { root, commit, map } = app();
+  write(root, {
+    ...edit("src/shell.ts", "return 1", "return 2"),
+    ...edit("src/panel.ts", "LIMITS.width", "1"),
+    "tests/e2e/brand.spec.ts": "// start page\n",
+    "tests/e2e/smoke.spec.ts": "// smoke\n",
   });
+  git(root, "add", "-A");
+  git(root, "commit", "-qm", "more");
+  const base = git(root, "rev-parse", "HEAD");
+  write(root, edit("src/menu.ts", '"menu-row"', '"x"'));
+  const known = { ...map, specs: [...map.specs, "brand.spec.ts", "smoke.spec.ts"] };
+  const choice = decide(root, base, { getMap: () => ({ map: known }) });
   if (choice.scope !== "partial") throw new Error(choice.scope);
-  expect(choice.specs.map((s) => s.spec)).toEqual(["other.spec.ts", "panel.spec.ts"]);
-  expect(choice.later.map((s) => s.spec)).toEqual(["menu.spec.ts"]);
-  expect(summary(choice)).toContain("menu.spec.ts");
+  expect(choice.specs.map((s) => s.spec)).toEqual(["menu.spec.ts", "brand.spec.ts", "smoke.spec.ts"]);
+  expect(summary(choice)).toContain("| menu.spec.ts | src/menu.ts |");
+  expect(summary(choice)).toContain("always runs");
+  expect(specs(decide(root, commit, { getMap: () => ({ map: known }) }))).toBe("full");
 });
 
 it("writes outputs the workflow can check, and refuses an empty or odd selection", () => {
   const partial = (names: string[]): Choice => ({
     scope: "partial",
     specs: names.map((spec) => ({ spec, why: "" })),
-    later: [],
     seconds: 1,
     of: 3,
   });
   expect(outputs({ scope: "full", reason: "" }, ".").specs).toBe("");
-  expect(JSON.parse(outputs({ scope: "full", reason: "" }, ".").shards)).toHaveLength(10);
+  expect(JSON.parse(outputs({ scope: "full", reason: "" }, ".").shards)).toHaveLength(18);
+  expect(JSON.parse(outputs({ scope: "full", reason: "" }, ".", 8).shards)).toHaveLength(8);
   expect(outputs(partial(["smoke.spec.ts"]), ".")).toMatchObject({ scope: "partial", specs: "smoke.spec.ts" });
   expect(() => outputs(partial([]), ".")).toThrow("at least one");
   expect(() => outputs(partial(["a b.spec.ts"]), ".")).toThrow("file name");

@@ -12,16 +12,30 @@ import { git, cancelCommands } from "./gate/commands.mjs";
 import { doctor, setup } from "./gate/doctor.mjs";
 import { printSummary, runSteps } from "./gate/run.mjs";
 import { linuxRun } from "./gate/linux.mjs";
+import { expectedSeconds } from "./e2e-shard.mjs";
 import { CORE, isSpec } from "./ci/e2e-select.mjs";
 import { decide, summary as selectionSummary } from "./ci/e2e-select-cli.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /**
- * Quick without spec files runs the browser tests a pull request would (scripts/ci/e2e-select.mjs). Where CI would run
- * the whole suite, hours on one machine, it runs the changed specs and the fixed set, and says so.
+ * Quick without spec files makes the same choice as a pull request (scripts/ci/e2e-select.mjs). Most changes here reach
+ * most of five hours of tests, so one machine runs the front of the list, the changed specs and then the closest ones,
+ * for about ten minutes on two workers, and says how much it leaves to CI.
  */
+const LOCAL_SECONDS = 20 * 60;
 export function quickSpecs(choice) {
-  if (choice.scope === "partial") return choice.specs.map(({ spec }) => `tests/e2e/${spec}`);
+  if (choice.scope === "partial") {
+    let left = LOCAL_SECONDS;
+    const here = choice.specs.filter(({ spec }) => {
+      left -= expectedSeconds([spec]);
+      return left > 0 || choice.changed.includes(`tests/e2e/${spec}`);
+    });
+    if (here.length < choice.specs.length)
+      console.warn(
+        `WARNING: running the ${here.length} closest of these ${choice.specs.length} spec files; CI runs them all.`,
+      );
+    return here.map(({ spec }) => `tests/e2e/${spec}`);
+  }
   if (choice.scope === "none") return [];
   console.warn(
     `WARNING: CI will run every browser test (${choice.reason}). Here only the changed specs and the fixed set run.`,

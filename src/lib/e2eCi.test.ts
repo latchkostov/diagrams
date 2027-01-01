@@ -245,8 +245,8 @@ it("wires the chosen shards to one artifact producer and skips browser installs 
     with?: Record<string, string>;
   }[];
   const producer = jobs["e2e-build"];
-  expect(producer.needs).toBe("changes");
-  expect(producer.if).toBe(jobs.e2e.if);
+  expect(producer.needs).toBeUndefined();
+  expect(jobs.e2e.needs).toContain("changes");
   expect(producer.steps.filter((s: { run?: string }) => s.run === "node scripts/ci/e2e-builds.mjs build")).toHaveLength(
     1,
   );
