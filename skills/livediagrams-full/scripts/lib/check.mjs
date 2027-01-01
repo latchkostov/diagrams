@@ -1,7 +1,3 @@
-// Checks a diagrams/v1 diagram the way the app will read it, and stricter where a mistake would make a
-// worse diagram. Every message says where the problem is and how to fix it. Standard library only, plus
-// the app's own validator (./app.mjs, bundled by `pnpm schemas`): a diagram that passes here opens in the
-// app exactly as written, with nothing dropped or repaired.
 import { readFileSync } from "node:fs";
 import {
   annotationGeometryError,
@@ -15,7 +11,6 @@ import {
   validateDiagram,
 } from "./app.mjs";
 
-/** Enums, the site's address and the stencils' other names, generated from the app (`pnpm schemas`). */
 export const spec = JSON.parse(readFileSync(new URL("./spec.json", import.meta.url), "utf8"));
 
 const STENCILS = new Map(stencils.map((s) => [s.id, s]));
@@ -40,7 +35,6 @@ const KNOWN_TOP = [
 ];
 const BROKERS = new Set(["topic", "queue", "stream"]);
 
-/** Drops a leading byte-order mark, which some editors write. */
 export const stripBom = (text) => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
 const isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
@@ -74,7 +68,6 @@ function editDistance(a, b) {
   return row[b.length];
 }
 
-/** Up to three stencils that look like what was meant. */
 export function suggestStencils(wanted, label = "") {
   const words = (s) =>
     String(s)
@@ -99,7 +92,6 @@ export function suggestStencils(wanted, label = "") {
     .map((x) => x.s);
 }
 
-/** Checks a value against one of the generated property schemas (type, range, enum). */
 function propProblem(value, schema) {
   if (schema.anyOf) return schema.anyOf.some((s) => !propProblem(value, s)) ? undefined : "has the wrong type";
   if (schema.type === "number" || schema.type === "integer") {
@@ -147,7 +139,6 @@ const peak = (shape) => {
   }
 };
 
-/** The `scale` the app would choose (src/sim/scale.ts autoScale): about 60 animated dots a second at most. */
 export function suggestedScale(sim, nodes) {
   const ids = new Set(nodes.map((n) => n.id));
   const traffic = Array.isArray(sim.traffic) ? sim.traffic : [];
@@ -162,7 +153,6 @@ export function suggestedScale(sim, nodes) {
   return [1, 2, 5, 10].find((v) => v * power >= required) * power;
 }
 
-/** Node ids a structurally valid simulation refers to, with where. */
 function simulationRefs(sim) {
   const refs = [];
   sim.traffic.forEach((t, j) => refs.push([t.node, `traffic[${j}].node`]));
@@ -180,10 +170,6 @@ function simulationRefs(sim) {
   return refs;
 }
 
-/**
- * The app's own structural check first (an invalid simulation is silently dropped when the app opens the
- * file), then references and live-view advice, which only ever see a structurally valid simulation.
- */
 function checkSimulation(sim, i, nodeIds, nodes, errors, warnings, diagram) {
   const where = `simulations[${i}]${isObj(sim) && isStr(sim.title) ? ` ${q(sim.title)}` : ""}`;
   const problem = simulationProblem(sim);
@@ -198,7 +184,6 @@ function checkSimulation(sim, i, nodeIds, nodes, errors, warnings, diagram) {
     if (f.kind === "link" && !canCutLink(diagram, f.edge))
       errors.push(`${where}: fault link ${q(f.edge)} must be a flow between two nodes.`);
   }
-  // Short bursts may animate many dots briefly; sustained traffic should stay near 60 dots a second.
   const scale = sim.scale ?? 1;
   const multiplier = sim.multipliers?.traffic ?? 1;
   const sustained = sim.traffic.filter((t) => t.shape.kind !== "burst").reduce((s, t) => s + peak(t.shape), 0);
@@ -215,7 +200,6 @@ function checkSimulation(sim, i, nodeIds, nodes, errors, warnings, diagram) {
   }
 }
 
-/** The first path where two JSON values differ (an absent key equals undefined), or undefined. */
 function firstDifference(a, b, path = "") {
   if (Object.is(a, b)) return undefined;
   if (
@@ -236,16 +220,11 @@ function firstDifference(a, b, path = "") {
   return undefined;
 }
 
-/**
- * Runs the app's own file validator: what it refuses, and anything it would drop, rename or repair when
- * the file or share link opens. A diagram with no problems here opens exactly as written.
- */
 function appProblems(d) {
   const app = validateDiagram(d);
   if (!app.ok) return [`The app would refuse this file: ${app.error}`];
   const problems = app.warnings.map((w) => `The app would change this when it opens the file: ${w}`);
   if (problems.length) return problems;
-  // Empty optional lists are dropped on open, which loses nothing.
   const emptyList = (key) => Array.isArray(d[key]) && !d[key].length;
   const written = Object.fromEntries(
     Object.entries(JSON.parse(JSON.stringify(d))).filter(([key]) =>
@@ -256,10 +235,6 @@ function appProblems(d) {
   return diff ? [`The app would drop or change ${diff} when it opens the file. Remove it or fix its value.`] : [];
 }
 
-/**
- * Checks a parsed diagram. Returns { errors, warnings, summary }: the diagram is valid when there are no
- * errors. Warnings point at things that work but read badly or behave unexpectedly in live view.
- */
 export function checkDiagram(d) {
   const errors = [];
   const warnings = [];
@@ -270,7 +245,6 @@ export function checkDiagram(d) {
   if (d.description !== undefined && !isStr(d.description)) errors.push('"description" must be a string.');
   if (d.direction !== undefined && !E.direction.includes(d.direction))
     errors.push(`"direction" must be ${list(E.direction)}.`);
-  // The app keeps a diagram private unless "private" is plainly false; an agent writes true or leaves it out.
   if (d.private !== undefined && d.private !== true)
     errors.push('"private" must be true (a Private diagram), or leave it out.');
   if (d.color !== undefined && !isColorValue(d.color))
@@ -297,7 +271,7 @@ export function checkDiagram(d) {
 
   const groups = Array.isArray(d.groups) ? d.groups : [];
   const annotations = Array.isArray(d.annotations) ? d.annotations : [];
-  const ids = new Map(); // id -> what owns it
+  const ids = new Map();
   const claim = (id, what, where) => {
     if (ids.has(id)) errors.push(`${where}: the id ${q(id)} is already used by ${ids.get(id)}. Ids must be unique.`);
     else ids.set(id, what);
@@ -307,7 +281,6 @@ export function checkDiagram(d) {
   let unplacedGroups = 0;
   let unplacedNodes = 0;
 
-  // Boundaries
   const groupIds = new Set();
   groups.forEach((g, i) => {
     const where = `groups[${i}]${isObj(g) && isStr(g.id) ? ` ${q(g.id)}` : ""}`;
@@ -324,7 +297,6 @@ export function checkDiagram(d) {
       errors.push(`${where}: its box is out of range.`);
   });
 
-  // Nodes
   const nodes = [];
   d.nodes.forEach((n, i) => {
     const where = `nodes[${i}]${isObj(n) && isStr(n.id) ? ` ${q(n.id)}` : ""}`;
@@ -361,7 +333,6 @@ export function checkDiagram(d) {
     errors.push(`${unplacedGroups} boundaries have no box (x, y, width, height). Run: node scripts/layout.mjs <file>.`);
   const nodeIds = new Set(nodes.map((n) => n.id));
 
-  // Annotations
   const shapeIds = new Set();
   annotations.forEach((a, i) => {
     const where = `annotations[${i}]${isObj(a) && isStr(a.id) ? ` ${q(a.id)}` : ""}`;
@@ -392,7 +363,6 @@ export function checkDiagram(d) {
       errors.push(`${where}: "color" must be a palette colour or a hex colour (#RGB, #RGBA, #RRGGBB or #RRGGBBAA).`);
   });
 
-  // Edges
   const edgeIds = new Set();
   const seenPairs = new Set();
   const flowOut = new Map();
@@ -428,7 +398,6 @@ export function checkDiagram(d) {
     seenPairs.add(pair);
     if ((e.relation ?? "flow") === "flow") flowOut.set(e.from, (flowOut.get(e.from) ?? 0) + 1);
   });
-  // A broker nobody consumes from fills up in live view, unless it's a dead-letter destination.
   const dlqTargets = new Set(d.edges.filter((e) => isObj(e) && e.props?.dlq === true).map((e) => e.to));
   for (const n of nodes) {
     if (!isStr(n.stencil) || !BROKERS.has(roleOf(n.stencil)) || flowOut.get(n.id) || dlqTargets.has(n.id)) continue;
@@ -436,7 +405,6 @@ export function checkDiagram(d) {
     warnings.push(`Node ${q(n.id)} (${roleOf(n.stencil)}) has no consumer, so messages pile up there in live view.`);
   }
 
-  // Boundary boxes should hold their members.
   for (const g of groups) {
     if (!isObj(g) || !box(g)) continue;
     const members = nodes.filter((n) => n.group === g.id);
@@ -457,7 +425,6 @@ export function checkDiagram(d) {
       if (!nodeIds.has(id) && !annotations.some((a) => a?.id === id))
         warnings.push(`"layerOrder" names ${q(id)}, which isn't a node or annotation; the app drops it.`);
 
-  // Simulations
   const sims = Array.isArray(d.simulations) ? d.simulations : [];
   const simIds = new Set();
   sims.forEach((sim, i) => {
@@ -471,7 +438,6 @@ export function checkDiagram(d) {
   const text = JSON.stringify(d);
   if (text.length > L.maxTextChars)
     errors.push(`The diagram is ${text.length} characters; the limit is ${L.maxTextChars}.`);
-  // Last, the app's own reading: document-wide budgets, and anything it would refuse, drop or repair.
   if (!errors.length) errors.push(...appProblems(d));
   if (nodes.length > 30)
     warnings.push(`${nodes.length} nodes: consider a smaller diagram, or split it into several, so it stays readable.`);
@@ -481,7 +447,6 @@ export function checkDiagram(d) {
   return { errors, warnings, summary };
 }
 
-/** Reads and checks a .diagram.json file. Never throws for a bad file: problems come back as errors. */
 export function checkFile(file) {
   let text;
   try {
@@ -498,7 +463,6 @@ export function checkFile(file) {
   try {
     return { ...checkDiagram(data), diagram: data };
   } catch (err) {
-    // A bug here must still leave a report, and let the next file be checked.
     return {
       errors: [
         `The checker failed on this file (${err.message}). Run validate.mjs on a simpler version to narrow it down.`,
