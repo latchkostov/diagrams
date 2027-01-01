@@ -113,7 +113,9 @@ describe("what a build may contain", () => {
   }, 30_000);
 
   it("the counting page has no inline script, and nothing in public/ carries it into every copy", () => {
-    expect(COUNT_PAGE.match(/<script\b[^>]*>[^<]*<\/script>/g)).toEqual(['<script src="./visit-count.js"></script>']);
+    const [, script, ...others] = COUNT_PAGE.toLowerCase().split("<script");
+    expect(script.startsWith(' src="./visit-count.js"></script>')).toBe(true);
+    expect(others).toEqual([]);
     for (const name of readdirSync("public").filter((f) => /\.(?:html|js)$/.test(f)))
       expect(readFileSync(`public/${name}`, "utf8"), name).not.toMatch(/_vercel|visit-count/);
   });
