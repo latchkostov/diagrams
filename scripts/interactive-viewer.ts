@@ -849,10 +849,11 @@ export function viewerSwaps(root: string): Plugin {
         }
         return code;
       }
-      // The run-end drill report and latency budgets stay in the app: the skill download keeps its size budget.
+      // The run-end drill report, story and latency budgets stay in the app: the skill download keeps its size budget.
       if (own(id, "/src/live/DrillReport.tsx")) return "export const DrillReport = () => null;";
       if (own(id, "/src/sim/drillReport.ts")) return "export const createDrillRecorder = () => undefined;";
       if (own(id, "/src/live/deploy/useHandDrills.ts")) return "export const useHandDrills = (state) => state;";
+      if (own(id, "/src/live/lazyRunStory.tsx")) return "export const RunStory = () => null;";
       if (own(id, "/src/live/LatencyBudget.tsx")) return "export const LatencyBudget = () => null;";
       if (own(id, "/src/editor/loadSimulationEdits.ts")) return "export const simulationEdit = () => {};";
       if (own(id, "/src/sim/latencyHops.ts")) return "export const latencyHops = () => undefined;";
@@ -862,7 +863,7 @@ export function viewerSwaps(root: string): Plugin {
           'engine.setLatencySinceFault(timeline.some((step) => step.action.do === "fault"));\n  const drills = undefined;',
         ],
         "/src/live/NoteCallout.tsx": [
-          '{result && ended.run?.drills && (\n          <DrillReport\n            key={state.generation}\n            windows={ended.run.drills}\n            diagram={ui.controller.currentDiagram}\n            context={report?.context ?? (state.needsRestart ? undefined : () => ui.controller.verificationContext())}\n          />\n        )}\n        {ended.withoutHand && (\n          <p className="lv-drill-more is-alone" data-testid="live-drill-without-hand">\n            {t("fault.reportWithoutHand")}\n          </p>\n        )}\n        {result && (state.running ?? state.simulation)?.expectations?.length ? (\n          <LatencyBudget\n            expectations={(state.running ?? state.simulation)!.expectations!}\n            results={state.run!.expectations}\n            diagram={ui.controller.currentDiagram}\n            nodes={state.snapshot.nodes}\n            run={state.needsRestart ? undefined : ui.controller}\n            untilMs={state.run!.time}\n          />\n        ) : null}',
+          '{/* A puzzle\'s run never says what went wrong, nor when (src/challenges/sealed.ts). */}\n        {result && !report && !inChallenge() && (\n          <RunStory controller={ui.controller} state={state} onJump={() => setExpanded(false)} />\n        )}\n        {result && ended.run?.drills && (\n          <DrillReport\n            key={state.generation}\n            windows={ended.run.drills}\n            diagram={ui.controller.currentDiagram}\n            context={report?.context ?? (state.needsRestart ? undefined : () => ui.controller.verificationContext())}\n          />\n        )}\n        {ended.withoutHand && (\n          <p className="lv-drill-more is-alone" data-testid="live-drill-without-hand">\n            {t("fault.reportWithoutHand")}\n          </p>\n        )}\n        {result && (state.running ?? state.simulation)?.expectations?.length ? (\n          <LatencyBudget\n            expectations={(state.running ?? state.simulation)!.expectations!}\n            results={state.run!.expectations}\n            diagram={ui.controller.currentDiagram}\n            nodes={state.snapshot.nodes}\n            run={state.needsRestart ? undefined : ui.controller}\n            untilMs={state.run!.time}\n          />\n        ) : null}',
           "",
         ],
         "/src/sim/engine/readouts.ts": [
