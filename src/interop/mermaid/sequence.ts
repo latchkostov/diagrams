@@ -26,8 +26,10 @@ export interface SequenceRead {
   said: string;
 }
 
-/** A label longer than this is cut, with "…". */
-const MAX_LABEL = 500;
+/** Longer names and descriptions are cut, with "…". */
+const MAX_TEXT = 500;
+/** A message is often a whole URL or sentence, and the layout makes room for all of a connection's label. */
+const MAX_LABEL = 60;
 const MAX_ID = 64;
 /** Participant data (`A@{ "type": "database" }`) longer than this isn't read. */
 const MAX_DATA = 2000;
@@ -98,7 +100,13 @@ const withoutTags = (s: string) =>
     tag.includes("=") || HTML.has(/^\/?([a-z0-9]{0,20})/i.exec(tag)![1].toLowerCase()) ? "" : whole,
   );
 
-const cut = (s: string) => (s.length > MAX_LABEL ? `${s.slice(0, MAX_LABEL - 1).trimEnd()}…` : s);
+const cut = (s: string, max = MAX_TEXT) =>
+  s.length > max
+    ? `${s
+        .slice(0, max - 1)
+        .replace(/[\uD800-\uDBFF]$/, "")
+        .trimEnd()}…`
+    : s;
 
 /** A label as plain lines: `<br/>` breaks a line, and `wrap:` only tells Mermaid how to draw it. */
 function plainLines(raw: string): string[] {
@@ -107,7 +115,7 @@ function plainLines(raw: string): string[] {
     .map((l) => cut(l.replace(/\s+/g, " ").trim()))
     .filter(Boolean);
 }
-const plain = (raw: string) => cut(plainLines(raw).join(" "));
+const plain = (raw: string, max?: number) => cut(plainLines(raw).join(" "), max);
 
 const DECLARES = /(?:create\s+)?(?:participant|actor)\s/iy;
 const ACCESSIBLE = /acc(?:title|descr)\s*([:{])/iy;
@@ -189,8 +197,8 @@ interface Step {
   both: boolean;
   /** `-)`: the sender doesn't wait. */
   open: boolean;
-  /** `->>-`: the sender's activation ends here. */
-  ends: boolean;
+  /** What follows the arrow: `+` starts the receiver's activation, `-` ends the sender's, `()` means nothing here. */
+  mark?: string;
   /** A half arrow with its head at the start points at the name before it. */
   reversed: boolean;
 }
@@ -218,7 +226,7 @@ function readStep(s: string): Step | undefined {
     dotted: arrow.includes("--"),
     both: arrow.startsWith("<<"),
     open: arrow.endsWith(")"),
-    ends: mark === "-",
+    mark,
     reversed: /^[/\\]/.test(arrow),
   };
 }
@@ -309,6 +317,7 @@ export function readSequence(src: string): SequenceRead {
   };
 
   const call = (step: Step) => {
+    if (step.mark === "+" || step.mark === "-") also.activations = true;
     // Both are made in the order they're written in.
     const ends = [participant(step.from), participant(step.to)];
     const [first, second] = step.reversed ? ends.reverse() : ends;
@@ -320,14 +329,14 @@ export function readSequence(src: string): SequenceRead {
     const out = pairs.get(key) ?? [];
     const back = pairs.get(`${second.order},${first.order}`) ?? [];
     const joined = out.length + back.length > 0;
-    if (joined && (step.dotted || step.both || (step.ends && !out.length))) {
+    if (joined && (step.dotted || step.both || (step.mark === "-" && !out.length))) {
       left.shared++;
       // Something answers, so the one that asked was waiting.
       if (!out.length) for (const c of back) if (c.assumed) c.edge.kind = c.kind = "sync";
       return;
     }
     const kind = step.open || (step.dotted && !step.both) ? "async" : "sync";
-    const label = plain(step.text) || undefined;
+    const label = plain(step.text, MAX_LABEL) || undefined;
     let shares = out.find((c) => c.kind === kind || c.assumed);
     if (shares) {
       left.shared++;

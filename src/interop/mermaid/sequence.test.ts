@@ -95,7 +95,8 @@ describe("arrows", () => {
       const { diagram, warnings } = read(line);
       expect(edges(diagram), line).toEqual([`${edge}: hi`]);
       expect(labels(diagram), line).toEqual(["A", "B"]);
-      expect(warnings, line).toEqual(["Left out: the order of the steps."]);
+      const bars = line.includes("+") ? " and activation bars" : "";
+      expect(warnings, line).toEqual([`Left out: the order of the steps${bars}.`]);
     }
   });
 
@@ -280,7 +281,8 @@ describe("hostile text", () => {
     const { diagram } = read(`${"a".repeat(100_000)}->>B: ${"word ".repeat(50_000)}`);
     expect(diagram.nodes[0].id).toHaveLength(64);
     expect(diagram.nodes[0].label).toHaveLength(500);
-    expect(diagram.edges[0].label!.length).toBeLessThanOrEqual(500);
+    expect(diagram.edges[0].label).toBe(`${"word ".repeat(11)}word…`);
+    expect(read(`A->>B: ${"🙂".repeat(80)}`).diagram.edges[0].label).toBe(`${"🙂".repeat(29)}…`);
   });
 
   it("stops at the importers' limits", () => {

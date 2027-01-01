@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "format": "mermaid",
+  "warnings": [
+    "Left out: the order of the steps, 4 replies or repeated calls, 1 step inside one component, 1 loop, 1 condition, 1 note, 1 box, activation bars, and step numbers."
+  ],
+  "report": null,
+  "reportEnglish": {},
+  "replay": null,
+  "checks": ["warning no-reader:Q"],
+  "diagram": {
+    "format": "diagrams/v1",
+    "title": "Checkout",
+    "direction": "LR",
+    "nodes": [
+      { "id": "Shopper", "stencil": "client.user", "label": "Shopper", "x": 40, "y": 40 },
+      { "id": "Web", "stencil": "azure.app-service", "label": "Web app", "x": 403.06, "y": 40 },
+      { "id": "API", "stencil": "service.dotnet", "label": "Order API", "sublabel": "ASP.NET Core", "x": 763.06, "y": 100 },
+      { "id": "Q", "stencil": "generic.queue", "label": "Orders", "x": 1123.06, "y": 160 },
+      { "id": "DB", "stencil": "generic.database", "label": "Orders DB", "x": 1123.06, "y": 40 },
+      { "id": "Worker", "stencil": "generic.service", "label": "Worker", "x": 40, "y": 160 },
+      { "id": "Mail", "stencil": "generic.service", "label": "Mail", "x": 403.06, "y": 160 }
+    ],
+    "edges": [
+      { "id": "e1-Shopper-Web", "from": "Shopper", "to": "Web", "label": "Press Buy", "kind": "sync" },
+      { "id": "e2-Web-API", "from": "Web", "to": "API", "label": "POST /orders", "kind": "sync" },
+      { "id": "e3-API-DB", "from": "API", "to": "DB", "label": "INSERT order", "kind": "sync" },
+      { "id": "e4-API-Q", "from": "API", "to": "Q", "label": "OrderPlaced", "kind": "async" },
+      { "id": "e5-Worker-Q", "from": "Worker", "to": "Q", "label": "Receive", "kind": "sync" },
+      { "id": "e6-Worker-Mail", "from": "Worker", "to": "Mail", "label": "Send a receipt", "kind": "sync" }
+    ]
+  }
+}

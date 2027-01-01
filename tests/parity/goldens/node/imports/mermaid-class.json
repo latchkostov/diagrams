@@ -1,0 +1,4 @@
+{
+  "ok": false,
+  "error": "Only Mermaid flowcharts and sequence diagrams can be opened, and this is another kind (classDiagram)."
+}

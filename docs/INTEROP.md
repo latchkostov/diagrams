@@ -57,16 +57,16 @@ level). The canvas right-click menu has the same actions. The top bar is: view t
 **View** (node and edge style; it replaced the two selects), **File**, **Present** and theme. Below 1100px,
 View, File and Present become icon-only, so the bar fits at 1024px without scrolling.
 
-| File menu               | Notes                                                                                                                                                                                                                                                                                                          |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Save** (Ctrl+S)       | Goes back to wherever the diagram came from or was last saved: the same device file (File System Access) or the same file in Google Drive, OneDrive or Dropbox. Otherwise it asks where to save (or downloads, in browsers without the API). Ctrl+Shift+S is "Save as".                                        |
-| **Open…** (Ctrl+O)      | `.diagram.json`, `.drawio`, `.xml`, `.drawio.svg`, `.mmd`, docker-compose, Kubernetes and AsyncAPI `.yml` / `.yaml` / `.json`, Terraform plan or state JSON (`terraform show -json`), exported traces (`.json`, `.jsonl`), several files at once. A draw.io file with several pages asks which page to open.   |
-| Open from ▸ / Save to ▸ | Only when at least one cloud provider is configured (see "Storage providers" below); otherwise hidden completely, and **Save as…** stays a plain row. Each lists **This device** first, then the configured providers. Save to ▸ always makes a new file.                                                      |
-| **Share…**              | Every way out, each saying who can open what it makes, safest first (`src/interop/ui/ShareChooser.tsx`, loaded on use): Interactive HTML… · Diagram file · Embed in your app… · Link with password… · then, folded behind **Public link or embed**: Share link… · Embed on a public page…. See "Share…" below. |
-| Privacy ▸               | Private diagram (this one) · New diagrams are private · Clear everything on this device…                                                                                                                                                                                                                       |
-| **Export PNG**          | 2×, whole diagram, independent of pan and zoom.                                                                                                                                                                                                                                                                |
-| Export as ▸             | Diagram file (`.diagram.json`, lossless, simulations included) · Image… (PNG or SVG; scale and transparent background behind **Options**) · **Interactive HTML…** (one self-contained file, below) · draw.io · Mermaid file (`.mmd`) · Copy as Mermaid                                                         |
-| Import from ▸           | Paste text… (JSON, draw.io XML, Mermaid, docker-compose, Kubernetes, AsyncAPI, Terraform JSON or traces, auto-detected) · Newer traces… (update the open diagram) · Share link…                                                                                                                                |
+| File menu               | Notes                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Save** (Ctrl+S)       | Goes back to wherever the diagram came from or was last saved: the same device file (File System Access) or the same file in Google Drive, OneDrive or Dropbox. Otherwise it asks where to save (or downloads, in browsers without the API). Ctrl+Shift+S is "Save as".                                                                |
+| **Open…** (Ctrl+O)      | `.diagram.json`, `.drawio`, `.xml`, `.drawio.svg`, `.mmd`, `.md` with Mermaid in it, docker-compose, Kubernetes and AsyncAPI `.yml` / `.yaml` / `.json`, Terraform plan or state JSON (`terraform show -json`), exported traces (`.json`, `.jsonl`), several files at once. A draw.io file with several pages asks which page to open. |
+| Open from ▸ / Save to ▸ | Only when at least one cloud provider is configured (see "Storage providers" below); otherwise hidden completely, and **Save as…** stays a plain row. Each lists **This device** first, then the configured providers. Save to ▸ always makes a new file.                                                                              |
+| **Share…**              | Every way out, each saying who can open what it makes, safest first (`src/interop/ui/ShareChooser.tsx`, loaded on use): Interactive HTML… · Diagram file · Embed in your app… · Link with password… · then, folded behind **Public link or embed**: Share link… · Embed on a public page…. See "Share…" below.                         |
+| Privacy ▸               | Private diagram (this one) · New diagrams are private · Clear everything on this device…                                                                                                                                                                                                                                               |
+| **Export PNG**          | 2×, whole diagram, independent of pan and zoom.                                                                                                                                                                                                                                                                                        |
+| Export as ▸             | Diagram file (`.diagram.json`, lossless, simulations included) · Image… (PNG or SVG; scale and transparent background behind **Options**) · **Interactive HTML…** (one self-contained file, below) · draw.io · Mermaid file (`.mmd`) · Copy as Mermaid                                                                                 |
+| Import from ▸           | Paste text… (JSON, draw.io XML, Mermaid, docker-compose, Kubernetes, AsyncAPI, Terraform JSON or traces, auto-detected) · Newer traces… (update the open diagram) · Share link…                                                                                                                                                        |
 
 **Export as ▸ Review report…** makes one document of what the panels know (the picture, components, capacity, saved
 simulations, outages, checks, monthly use) as a self-contained HTML page without scripts, or as Markdown with a Mermaid
@@ -499,6 +499,33 @@ reader for the same pipeline, in a lazy chunk of its own.
   fine dotted, tinted `linkStyle`. The metadata comment records each one (and a sync kind), so our own export
   round-trips exactly. Without metadata, a dotted link whose label starts with an implicit label or a
   relation word (`secret:`) becomes that dependency; any other dotted link stays an async message, as before.
+
+- **Sequence diagrams** (`sequence.ts`, import only). The syntax follows Mermaid's own grammar: every arrow in its
+  documentation, aliases, participant types, entity codes, `;` and comments. What becomes what:
+
+  | In the file                                                                                                                   | In the diagram                                              |
+  | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+  | A participant or actor, declared or only used                                                                                 | A component. The stencil comes from its name, then its type |
+  | A solid arrow (`->>`, `->`, `-x`, half arrows, `<<->>`)                                                                       | A Request, named after its first message                    |
+  | `-)`                                                                                                                          | A Message, apart from a Request between the same two        |
+  | The same call again                                                                                                           | Nothing new: it shares the connection                       |
+  | A dotted arrow between two that are connected already, either way                                                             | A reply or a retry: nothing new                             |
+  | A solid arrow that ends its sender's activation (`B->>-A`) after a call                                                       | A reply: nothing new                                        |
+  | A dotted arrow between two that aren't connected yet                                                                          | A Message, or a Request once something answers it           |
+  | A half arrow with its head at the start (`A /\|- B`)                                                                          | A connection from B to A                                    |
+  | A step of a component to itself                                                                                               | Left out, and counted                                       |
+  | `loop`, `alt`, `opt`, `par`, `critical`, `break`, `rect`, `box`, notes, activations, `autonumber`, `create`, `destroy`, links | Left out, and named                                         |
+  | `title`, `accDescr`                                                                                                           | The diagram's title and description                         |
+
+  One line says what was left out. Lines that can't be read are counted, and the first three are named with their line
+  numbers; the rest of the file still opens. A file with nothing to draw is refused with the reason. A solid arrow back
+  is drawn as a call of its own, because the file says no more than that. A label ends at 60 characters with "…", since
+  the layout makes room for all of it.
+
+- **Mermaid in Markdown.** A block fenced with ` ``` `, `~~~` or `:::` opens as the file would, from a paste or a `.md`
+  file. The first one that can be read opens, and a message says how many there are.
+- **Untrusted text.** Labels are plain text without HTML tags, ids are cleaned and never a name every object has, the
+  importers' limits hold, and every scan is linear (tested with hostile input of up to 1.5 million characters).
 
 ### Share links and embeds (`src/interop/share.ts`, `src/interop/embed/`)
 
@@ -1047,7 +1074,7 @@ again.
 | `src/interop/infra/*`                                      | Infrastructure imports: YAML, the compose, Kubernetes and AsyncAPI readers, stencils, settings, mapping, layout |
 | `src/interop/ui/ImportReportDialog.tsx`                    | The Import report (lazy)                                                                                        |
 | `src/interop/drawio/{read,write,mapping}.ts`               | draw.io converter plus fixtures in `drawio/fixtures/`                                                           |
-| `src/interop/mermaid/{read,write}.ts`                      | Mermaid converter                                                                                               |
+| `src/interop/mermaid/{read,write}.ts`                      | Mermaid converter; `sequence.ts` reads sequence diagrams                                                        |
 | `src/interop/share.ts`                                     | Share-link and embed URL helpers                                                                                |
 | `src/interop/gdrive/{config,client,google}.ts`             | Env gating, pure REST client, GIS / Picker glue                                                                 |
 | `src/interop/storage/types.ts`, `registry.ts`, `config.ts` | The `StorageProvider` interface; which providers this build offers (env-gated, lazy)                            |
