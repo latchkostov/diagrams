@@ -17,6 +17,7 @@ const ENGLISH_ONLY = [
   "src/test/**",
   "src/lab/!(FilePrompts).tsx",
   "src/lab/*.ts",
+  "src/lab/presets/**",
   "src/**/*Lab.tsx",
   "src/live/labDiagrams.ts",
   "src/collab/lab/**",
