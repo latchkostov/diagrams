@@ -313,7 +313,7 @@ it("bounds warm checkpoints with full fetch rings", () => {
       rule.counts = { ...rule.counts };
       // Successful tail misses populate the real runtime ring without overwriting the warm tracked items.
       for (let i = 0; i < 32; i++) {
-        const lookup = { rule, item: -1, outcome: "miss" as const, at: 0 };
+        const lookup = { rule, item: -1, outcome: "miss" as const, at: 0, size: 1 };
         const cache = node.cache!;
         cacheRuntime.start(cache, lookup, 1);
         cacheRuntime.settle(cache, lookup, 70, 1, true);

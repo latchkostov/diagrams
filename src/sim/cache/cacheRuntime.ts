@@ -360,7 +360,7 @@ export const cacheRuntime: CacheRuntime = {
     cache.window!.buckets[bucket] += size;
     if (!sync || (request && request.method !== "GET" && request.method !== "HEAD") || !rule || rule.policy.noStore) {
       add("notCached");
-      return { rule, item: -1, outcome: "not-cached", at: now };
+      return { rule, item: -1, outcome: "not-cached", at: now, size };
     }
     const currentRate = rate(rule, now, size),
       bands = rule.popularity!.bands;
@@ -431,6 +431,7 @@ export const cacheRuntime: CacheRuntime = {
     return {
       rule,
       item,
+      size,
       outcome: stale ? "stale" : hit ? "hit" : "miss",
       at: now,
       ...(revalidate ? { revalidate } : {}),

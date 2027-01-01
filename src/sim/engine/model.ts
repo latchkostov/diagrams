@@ -275,6 +275,9 @@ export interface Node {
 export interface Call extends LogicalCall {
   deferred?: { edge: Edge; lookup: string }[];
   aside?: Map<string, import("../cache/cacheAside").AsideFetch>;
+  /** Cache writes and reader notifications belong to the caller, so wait out its pause. */
+  pausedLookups?: Logical[];
+  pausedAside?: [Edge, boolean, OutcomeKind, number][];
   attempt: Attempt<Message>;
   replyMs?: number;
   replies?: number;

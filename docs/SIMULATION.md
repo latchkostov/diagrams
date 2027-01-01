@@ -19,8 +19,9 @@ cancels an in-flight fetch. Runs start warm; a purge at 0 ms starts cold. Purges
 
 For cache-aside, a service first calls its cache, then a sibling origin Request whose
 `caller.onMiss` names the unconditional cache connection. Only misses call the origin; success
-implicitly writes back. A reader joining another caller's fetch starts its own `onMiss` deadline at
-the miss. On expiry it leaves that wait and uses its own fallback or fails. Only the fetch owner
+implicitly writes back. A reader joining another caller's fetch starts its own origin deadline when
+it joins. This applies to both a service's `onMiss` request and a read-through cache that joins
+the same fetch. On expiry the reader uses its own fallback or fails. Only the fetch owner
 uses origin connections, counts attempts, retries or feeds the breaker. Other readers can still
 receive the fill. Caller thread holds include the miss share. All replicas share one cache;
 there are no per-location caches, eviction, storage limits or stale-if-error guarantees.
@@ -499,8 +500,9 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
   **wait** ("Messages wait in orders until it's back", "Down · 2/s waiting in orders"); "fail" is for nodes requests
   are pushed to. The `capacity` check calls a node saved down **down**, not one that can't keep up.
 - `paused` nodes accept and hold messages (backlog grows) but don't process or pull. A reply can
-  settle a downstream call during the pause. The caller must resume before it can finish the request.
-  If it goes down first, its unfinished work fails even when every dependency answered successfully.
+  settle a downstream call during the pause, and deadlines still run. The caller must resume before
+  it can send a queued call, retry, act on a cache miss, fill the cache or answer waiting readers.
+  If it goes down first, its unfinished work fails with `callee-down` regardless of the reply.
 
 ## Traffic & injection
 

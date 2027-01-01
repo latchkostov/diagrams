@@ -1,3 +1,4 @@
+import { watchCheckpoints } from "../test/checkpointProbe";
 import { describe, expect, it } from "vitest";
 import type { CacheTable } from "../model/caching";
 import type { DiagramFile } from "../model/types";
@@ -282,6 +283,144 @@ describe("a fetch several readers share is lost unless every reader was answered
     expect(read(e).nodes.other).toMatchObject({ processed: 1, degraded: 1 });
     expect(read(e).inSystem).toBe(0);
     expect(e.lostTotal()).toBe(0);
+  });
+
+  it.each(["up", "down"] as const)("a paused owner can only fill and release readers on resume (%s)", (status) => {
+    const d = twoReaders({}, { fallback: {} });
+    props(d, "database").latencyMs = 200;
+    const e = start(d);
+    e.inject("source", 1);
+    e.step(60);
+    e.setNodeStatus("service", "paused");
+    e.step(300);
+    expect(read(e).nodes.cache.cache!.fills).toBe(0);
+    expect(read(e).nodes.other.processed).toBe(0);
+    const cp = e.checkpoint();
+    const finish = () => {
+      e.setNodeStatus("service", status);
+      e.step(500);
+      return read(e);
+    };
+    const s = finish();
+    expect(s.nodes.cache.cache!.fills).toBe(status === "up" ? 1 : 0);
+    expect(s.nodes.service.failed).toBe(status === "up" ? 0 : 1);
+    expect(s.nodes.other.processed).toBe(1);
+    expect(s.nodes.other.degraded ?? 0).toBe(status === "up" ? 0 : 1);
+    expect(s.inSystem).toBe(0);
+    e.restore(cp);
+    expect(finish()).toEqual(s);
+  });
+
+  it("a stale refresh cannot fill from a reply received while the cache is paused and then lost", () => {
+    const d = cacheAsideFixture();
+    Object.assign((props(d, "cache").cache as CacheTable).default!, { coalesce: true, staleWhileRevalidateMs: 1000 });
+    const e = start(d);
+    e.inject("source", 1);
+    e.step(1500);
+    e.inject("source", 1);
+    e.step(60);
+    e.setNodeStatus("cache", "paused");
+    e.step(300);
+    e.setNodeStatus("cache", "down");
+    e.step(500);
+    expect(read(e).nodes.cache.cache).toMatchObject({ fills: 1, revalidations: 1 });
+    expect(read(e).inSystem).toBe(0);
+  });
+
+  it("the herd summary tracks readers joining and leaving the shared fetch", () => {
+    const d = twoReaders({}, { deadlineMs: 50 });
+    props(d, "database").latencyMs = 300;
+    const e = start(d);
+    e.inject("service", 30);
+    e.step(60);
+    const waiting = () => read(e).nodes.cache.cacheDetails!.herd!.waiting;
+    expect(waiting()).toBe(29);
+    e.inject("other", 30);
+    e.step(60);
+    expect(waiting()).toBe(59);
+    e.step(50);
+    expect(waiting()).toBe(e.observeCacheItem("cache", "", 1)!.waiting);
+    expect(waiting()).toBe(29);
+  });
+
+  it("a shared reader ignores the owner's timeout when its own deadline wins the same tick", () => {
+    const e = start(twoReaders({ deadlineMs: 50 }, { deadlineMs: 50, fallback: { latencyMs: 300 } }));
+    e.inject("source", 1);
+    e.step(150);
+    const watch = watchCheckpoints();
+    try {
+      e.checkpoint();
+      const [call] = watch.sources[0][0].get("other")!.calls.values();
+      expect(call.work.timeoutOrigin).toBeUndefined();
+      expect(call.work.failureCode).toBeUndefined();
+    } finally {
+      watch.stop();
+    }
+    e.step(500);
+    expect(read(e).nodes.other.degraded).toBe(1);
+  });
+
+  it.each([false, true])("a read-through reader on an aside lease keeps its deadline (fallback %s)", (fallback) => {
+    const d = cacheAsideFixture();
+    (props(d, "cache").cache as CacheTable).default!.coalesce = true;
+    props(d, "database").latencyMs = 300;
+    d.nodes.push({ ...node(d, "source"), id: "direct" });
+    d.edges.push(
+      { id: "read", from: "direct", to: "cache", kind: "sync" },
+      {
+        id: "origin",
+        from: "cache",
+        to: "database",
+        kind: "sync",
+        props: { caller: { deadlineMs: 50, ...(fallback && { fallback: {} }) } },
+      },
+    );
+    const e = start(d);
+    e.inject("service", 1);
+    e.step(60);
+    e.inject("direct", 1);
+    e.step(150);
+    expect(read(e).nodes.direct).toMatchObject({ processed: fallback ? 1 : 0, failed: fallback ? 0 : 1 });
+    expect(read(e).nodes.direct.degraded ?? 0).toBe(fallback ? 1 : 0);
+    expect(e.observeCacheItem("cache", "", 1)!.waiting).toBe(0);
+    e.step(500);
+    const s = read(e);
+    expect(s.nodes.cache.cache).toMatchObject({ requests: 2, misses: 1, coalesced: 1, fetches: 1, fills: 1 });
+    expect(s.edges.origin.delivered).toBe(0);
+    expect(s.inSystem).toBe(0);
+  });
+
+  it.each([true, false])("a scale edit during a lookup reclassifies only the counted misses (aside %s)", (aside) => {
+    const d = aside ? cacheAsideFixture() : cacheFixture();
+    (props(d, "cache").cache as CacheTable).default = { ttlMs: 1000, keys: 1, coalesce: true };
+    props(d, "cache").latencyMs = 100;
+    const e = start(d);
+    e.inject(aside ? "service" : "source", 2);
+    e.step(60);
+    expect(e.snapshot().nodes.cache.cache!.misses).toBe(2);
+    e.setScale(10);
+    e.step(100);
+    expect(e.snapshot().nodes.cache.cache).toMatchObject({ requests: 2, misses: 1, coalesced: 1 });
+    expect(e.observeCacheItem("cache", "", 1)!.waiting).toBe(aside ? 1 : 2);
+    e.step(500);
+    expect(e.snapshot().inSystem).toBe(0);
+  });
+
+  it("a paused caller waits to start an origin fetch after a miss", () => {
+    const d = cacheAsideFixture();
+    Object.assign(callerOf(d, "fetch"), { deadlineMs: 200 });
+    const e = start(d);
+    e.inject("service", 1);
+    e.step(20);
+    e.setNodeStatus("service", "paused");
+    e.step(300);
+    expect(read(e).edges.fetch.delivered).toBe(0);
+    expect(read(e).nodes.cache.cache!.fetches).toBe(0);
+    e.restore(e.checkpoint());
+    e.setNodeStatus("service", "up");
+    e.step(500);
+    expect(read(e).nodes.service.processed).toBe(1);
+    expect(read(e).inSystem).toBe(0);
   });
 
   it("cache-aside, two services", () => {
@@ -627,7 +766,7 @@ describe("a refused part is answered only by a caller that is there to answer", 
     expect(call(e)).toMatchObject({ failed: 6, fallback: 0, unanswered: 6 });
     expect(read(e).inSystem).toBe(0);
   });
-  it("going down also leaves the part refused by a half-open breaker unanswered", () => {
+  it("going down cancels a paused retry before it can probe a half-open breaker", () => {
     for (const wait of ["blocking", "non-blocking"] as const) {
       const d = fallbackFixture({
         wait,
@@ -641,13 +780,14 @@ describe("a refused part is answered only by a caller that is there to answer", 
       e.setNodeStatus("page", "paused");
       e.setNodeStatus("reviews", "up");
       e.step(3000);
-      expect(call(e)).toMatchObject({ failed: 95, fallback: 0 });
+      expect(call(e)).toMatchObject({ failed: 50, backingOff: 50, fallback: 0 });
       e.setNodeStatus("page", "down");
       e.step(2000);
       expect(read(e).nodes.page).toMatchObject({ processed: 0, failed: 50 });
       expect(read(e).nodes.page.degraded ?? 0).toBe(0);
       expect(call(e).fallback).toBe(0);
-      expect(call(e).unanswered).toBeCloseTo(45, 6);
+      expect(call(e)).toMatchObject({ failed: 50, backingOff: 0 });
+      expect(call(e).unanswered ?? 0).toBe(0);
       expect(read(e).inSystem).toBe(0);
     }
   });

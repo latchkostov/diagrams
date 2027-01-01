@@ -5,10 +5,12 @@ import { cacheFixture } from "../lab/cacheFixture";
 import { fallbackFixture } from "../lab/fallbackFixture";
 import type { CacheTable } from "../model/caching";
 import type { DiagramFile } from "../model/types";
+import { watchCheckpoints } from "../test/checkpointProbe";
 import { propertyRuns, propertyTimeout } from "../test/fastCheck";
 import { lossesFromTraces, wholeJourneys } from "../test/lossOracle";
 import { recoveryWorkMs } from "../test/resilienceRecovery";
 import { arbResilienceDiagram } from "../test/resilienceScenarios";
+import { assertCacheInvariants } from "./cacheInvariants";
 import { createEngine, observeEngineEvents } from "./engine";
 import "./cache/cacheRuntime";
 import { assertResilienceInvariants } from "./resilienceInvariants";
@@ -331,18 +333,27 @@ it("a shared fetch costs nothing when every reader was answered, and its readers
           };
           e.setFault({ kind: "purge", node: "cache" });
           play(transitions.slice(0, transitions.length >> 1));
-          const cp = e.checkpoint();
-          const finish = () => {
-            play(transitions.slice(transitions.length >> 1));
-            for (const id of targets) e.setNodeStatus(id, "up");
-            for (let i = 0; i < 60 && e.metrics().inSystem; i++) e.step(1000);
-            return e.snapshot();
-          };
-          const first = finish();
-          expect(first.inSystem).toBe(0);
-          e.restore(cp);
-          expect(finish()).toEqual(first);
-          return first;
+          const watch = watchCheckpoints();
+          try {
+            const cp = e.checkpoint();
+            const cache = watch.sources[0][0].get("cache")!.cache!;
+            assertCacheInvariants(cache);
+            const finish = () => {
+              play(transitions.slice(transitions.length >> 1));
+              for (const id of targets) e.setNodeStatus(id, "up");
+              for (let i = 0; i < 60 && e.metrics().inSystem; i++) e.step(1000);
+              return e.snapshot();
+            };
+            const first = finish();
+            expect(first.inSystem).toBe(0);
+            assertCacheInvariants(cache, true);
+            e.restore(cp);
+            expect(finish()).toEqual(first);
+            assertCacheInvariants(watch.copies[0][0].get("cache")!.cache!, true);
+            return first;
+          } finally {
+            watch.stop();
+          }
         };
         const s = run(d);
         const raw = Object.values(s.events).filter((event) => event.kind === "drop").length;
@@ -596,7 +607,7 @@ const refusals = (e: SimEngine) =>
   });
 
 it("the refused part of a cohort is answered once, by a caller that runs, and only if it completes the rest", () => {
-  const seen = { resumed: 0, failed: 0, shedReplied: 0, probedReplied: 0 };
+  const seen = { resumed: 0, failed: 0, shedReplied: 0, probeHeld: 0 };
   fc.assert(
     fc.property(
       fc.constantFrom(2, 4, 10, 50),
@@ -632,6 +643,11 @@ it("the refused part of a cohort is answered once, by a caller that runs, and on
         e.step(ticks * 10);
         const paused = read();
         expect(paused.edges.call.calls!.fallback).toBe(before.fallback);
+        if (probes && paused.edges.call.calls!.retried && ticks > 40) {
+          // A due retry cannot probe the breaker or have any of its cohort refused during the pause.
+          expect(paused.edges.call.calls!).toMatchObject({ backingOff: scale, failed: scale });
+          seen.probeHeld++;
+        }
         const held = refusals(e).filter((v) => v.refused > v.answered);
         e.setNodeStatus("page", resumes ? "up" : "down");
         for (let i = 0; i < 100 && e.metrics().inSystem; i++) e.step(1000);
@@ -658,8 +674,7 @@ it("the refused part of a cohort is answered once, by a caller that runs, and on
         if (resumes) seen.resumed++;
         else if (blocking && held.some((v) => v.replyAt !== undefined && v.replyAt <= paused.time)) {
           // Even a successful reply during the pause cannot complete the visit after shutdown.
-          if (probes) seen.probedReplied++;
-          else seen.shedReplied++;
+          seen.shedReplied++;
         } else seen.failed++;
       },
     ),

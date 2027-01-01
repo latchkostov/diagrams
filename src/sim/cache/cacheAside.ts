@@ -33,7 +33,6 @@ export function prepareAside(
   call: Call,
   edge: Edge,
   response: { cache: NodeCache; lookup: CacheLookup },
-  size: number,
   now: number,
   runtime: CacheRuntime,
   edges: Edge[] | undefined,
@@ -41,6 +40,7 @@ export function prepareAside(
   coverFor: (id: string) => Cover | undefined,
 ): "send" | "wait" | "skip" {
   const { cache, lookup } = response;
+  const size = lookup.size;
   if (lookup.outcome === "hit" || lookup.outcome === "stale") return "skip";
   const copy = { ...lookup, origin: edge.id, revalidate: undefined };
   const fetch: AsideFetch = { cache, lookup: copy, size };
@@ -54,16 +54,17 @@ export function prepareAside(
     const lease = leases.get(key);
     const filled = !lease && now < lookup.rule.freshUntil[lookup.item];
     const coalesced = size - (lease || filled ? 0 : 1);
-    cache.counts.misses -= coalesced;
-    cache.counts.coalesced += coalesced;
-    lookup.rule.counts.misses -= coalesced;
-    lookup.rule.counts.coalesced += coalesced;
+    for (const counts of [cache.counts, lookup.rule.counts]) {
+      counts.misses -= coalesced;
+      counts.coalesced += coalesced;
+    }
     if (filled) return "skip";
     fetch.key = key;
     if (lease) {
       fetch.waiting = true;
       lease.waiters.set(fetch, { call, edge });
       lease.waiting += size;
+      runtime.invalidateSummary(cache);
       lease.covers?.forEach((cover: Cover, id: string) => joinCover(cover, coverFor(id)));
     } else {
       fetch.covers = shareCovers(edges ?? [edge], coverFor);
@@ -92,6 +93,7 @@ export function finishAside(call: Call, edge: Edge, ok: boolean, now: number, ru
   if (fetch.waiting) {
     if (lease?.waiters.delete(fetch)) {
       lease.waiting -= fetch.size;
+      runtime.invalidateSummary(fetch.cache);
     }
     return [];
   }

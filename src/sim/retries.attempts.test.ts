@@ -179,3 +179,59 @@ it("a Request blocked by a deny rule is terminal upstream, as a missing route is
   expect(e.snapshot().nodes.caller.blocked).toBe(1);
   expect(e.snapshot().inSystem).toBe(0);
 });
+
+it.each(["blocking", "non-blocking"])("shutdown supersedes a paused downstream failure for %s callers", (wait) => {
+  const d = continuationChain({ ...transientOnly, backoffMs: 500 });
+  d.nodes[1].props = { latencyMs: 10, jitter: 0 };
+  d.edges[1].props!.caller = { wait };
+  d.edges[1].props!.networkDelayMs = 50;
+  d.nodes[2].props = { api: { latencyMs: 20, errorRate: 1 }, jitter: 0 };
+  const e = engine(1);
+  e.load(d);
+  e.inject("source", 1);
+  e.step(20);
+  e.setNodeStatus("caller", "paused");
+  e.step(300);
+  e.setNodeStatus("caller", "down");
+  e.step(100);
+  expect(retryReasons(e)).toEqual(["503"]);
+});
+
+it("a paused caller waits to send a due retry", () => {
+  const d = continuationChain();
+  d.nodes[1].props = { latencyMs: 10, jitter: 0 };
+  d.edges[1].props!.caller = { wait: "blocking", retry: { ...transientOnly, backoffMs: 200 } };
+  const e = engine(1);
+  e.load(d);
+  e.setNodeStatus("side", "down");
+  e.inject("source", 1);
+  e.step(100);
+  e.setNodeStatus("caller", "paused");
+  e.setNodeStatus("side", "up");
+  e.step(500);
+  expect(e.snapshot().edges["side-call"].delivered).toBe(1);
+  e.restore(e.checkpoint());
+  e.setNodeStatus("caller", "up");
+  e.step(500);
+  expect(e.snapshot().nodes.source.processed).toBe(1);
+});
+
+it("a connection freed during a pause cannot send the next request until resume", () => {
+  const d = continuationChain();
+  d.nodes[1].props = { latencyMs: 10, jitter: 0, concurrency: 2 };
+  d.nodes[2].props = { api: { latencyMs: 100, errorRate: 0 }, jitter: 0 };
+  d.edges[1].props!.caller = { poolConnections: 1 };
+  const e = engine(1);
+  e.load(d);
+  e.inject("source", 2);
+  e.step(50);
+  expect(e.snapshot().edges["side-call"].delivered).toBe(1);
+  e.setNodeStatus("caller", "paused");
+  e.step(300);
+  expect(e.snapshot().edges["side-call"].delivered).toBe(1);
+  e.setNodeStatus("caller", "up");
+  e.step(500);
+  expect(e.snapshot().edges["side-call"].delivered).toBe(2);
+  expect(e.snapshot().nodes.source.processed).toBe(2);
+  expect(e.snapshot().inSystem).toBe(0);
+});

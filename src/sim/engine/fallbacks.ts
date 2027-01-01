@@ -166,16 +166,17 @@ export function createFallbacks(
       branch.fallbackEvent = branch.fallbackDots = undefined;
       branch.state = "failed";
     },
-    /** An answer due while its caller is paused waits, still cancellable, until the caller resumes. */
-    function pauseFallback(event: Logical): void {
+    /** A retry or fallback due while its caller is paused waits, still cancellable, until the caller resumes. */
+    function pauseCallEvent(event: Logical): void {
       schedule({ ...event, end: Infinity });
     },
-    function resumeFallbacks(call: Call): void {
+    function resumeCallEvents(call: Call): void {
       settleParts(call, call.attempt.outcome?.ok !== false);
-      for (const { fallbackEvent } of call.branches.values()) {
-        const index = fallbackEvent === undefined ? undefined : logicalIndices().get(fallbackEvent);
+      for (const branch of call.branches.values()) {
+        const id = branch.fallbackEvent ?? branch.retryEvent;
+        const index = id === undefined ? undefined : logicalIndices().get(id);
         if (index === undefined || logical()[index].end !== Infinity) continue;
-        schedule({ ...removeDue(logical(), fallbackEvent!, logicalIndices())!, end: time() });
+        schedule({ ...removeDue(logical(), id!, logicalIndices())!, end: time() });
       }
     },
     settleParts,
