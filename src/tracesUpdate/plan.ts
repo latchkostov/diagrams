@@ -293,6 +293,7 @@ const edgeOf = (l: ImportLink, from: string, to: string, id: string): DiagramEdg
   from,
   to,
   ...(l.relation === "flow" ? { kind: l.kind ?? "async" } : { relation: l.relation }),
+  ...(l.inferred ? { kind: l.kind, relationOrigin: "inferred" as const } : {}),
   ...(l.label ? { label: l.label } : {}),
   ...(l.props && Object.keys(l.props).length ? { props: { ...l.props } } : {}),
 });
