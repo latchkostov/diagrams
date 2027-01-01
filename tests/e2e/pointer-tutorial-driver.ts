@@ -303,12 +303,19 @@ export async function finishSolution(page: Page, highlightsOff = false, capture?
     if (highlightsOff) await expect(page.getByTestId("tutorial-spot")).toHaveCount(0);
     const fieldCapture = capture && ["rule", "longer-ttl", "dont-store", "stale-window", "author"].includes(current);
     if (fieldCapture) await page.getByTestId("tutorial-show-me").click();
+    // Closing the editor starts the saved soft purge. Let the recipe restart it before
+    // simulated traffic reaches the result and the finish sheet covers the controls.
+    const softPurge =
+      current === "soft-result" &&
+      (await page.getByTestId("tutorial-app").getAttribute("data-tutorial")) === "cold-cache";
+    if (softPurge) await pauseClock(page);
     for (const [index, step] of steps.entries()) {
       if (fieldCapture && index === steps.length - 1) {
         await expect(page.getByTestId("coach-card")).toBeVisible();
         await page.screenshot({ path: join(capture, `${current}-field-coach.png`) });
       }
       await play(page, step);
+      if (softPurge && "click" in step && step.click === "live-restart") await page.clock.resume();
     }
     await expect(strip(page)).not.toHaveAttribute("data-step", current, { timeout: 20_000 });
   }
@@ -349,6 +356,9 @@ export async function skipAll(page: Page, clocked = false) {
     }
     if (lesson === "cache-stampede" && current === "replay") await page.getByTestId("live-speed").selectOption("4");
     await page.getByTestId("tutorial-skip").click();
+    // The first RAG replay mounts Live. Start the five-second simulation check
+    // after its modules arrive, while the simulation clock is still paused.
+    if (clocked && lesson === "study-rag" && current === "answer-within-budget") await waitForLiveSession(page);
     if (clocked)
       await advanceTutorialClock(page, async () => {
         if ((await strip(page).getAttribute("data-phase")) === "finished") return true;
@@ -382,10 +392,8 @@ export async function savedEntries(page: Page): Promise<{ slug: string; title: s
 }
 export async function runPointerSolution(page: Page, consoleErrors: string[], id: string) {
   test.slow(); // Live has to carry real traffic for the last step.
-  if (id === "cache-stampede") {
-    await installThreadVerification(page);
-    await page.clock.install();
-  }
+  if (id === "cache-stampede") await installThreadVerification(page);
+  if (id === "cache-stampede" || id === "cold-cache") await page.clock.install();
   await openTutorial(page, id);
   const caching = /^(cdn-cache|derived-hit-ratio|cache-latency|cache-stampede|stale-while-revalidate|cold-cache)$/.test(
     id,

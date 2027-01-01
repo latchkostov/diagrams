@@ -8,6 +8,7 @@ import {
   expect,
   gotoCanvas,
   STORAGE_KEYS,
+  waitForCameraIdle,
   waitForStableViewport,
   savedDiagram,
   expectNoErrors,
@@ -139,6 +140,11 @@ for (const fail of [false, true])
     ] as const);
     await gotoCanvas(page, "kafka-order-pipeline");
     await expect(page.getByTestId("edge-api-db")).toHaveAttribute("data-route", "custom");
+    // The held settings module also holds the opening fit. Take manual control so
+    // releasing the module cannot refit the label away from the stationary pointer.
+    await page.getByTestId("zoom-100").click();
+    await expect(page.getByTestId("zoom-100")).toHaveText("100%");
+    await waitForCameraIdle(page);
     await waitForStableViewport(page);
     await expect.poll(() => requested).toBe(true);
     await page.getByTestId("edge-label-api-db").hover();

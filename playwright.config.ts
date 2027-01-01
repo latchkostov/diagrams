@@ -138,7 +138,9 @@ export default defineConfig({
   metadata: { productionBaseURL: `http://localhost:${productionApp.port}` },
   testDir: "./tests/e2e",
   outputDir: "./tests/.output/results",
-  fullyParallel: true,
+  // Windows Nightly keeps expensive cases in one file from competing on the same host.
+  // Default mode continues after failures, so every case still runs.
+  fullyParallel: process.env.E2E_FILE_WORKERS !== "1",
   ...(diagnostic ? { grep: SLOWMO_DIAGNOSTIC_GREP } : {}),
   forbidOnly: GATE || CI,
   retries: 0,

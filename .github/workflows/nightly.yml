@@ -210,18 +210,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # On 2026-12-31 the 8/12 shards ended up to 30 tests short of their 25 minutes. Ten and sixteen
-          # duration-balanced shards leave room for the suite to grow.
-          - { os: windows-latest, shard: 1, total: 10 }
-          - { os: windows-latest, shard: 2, total: 10 }
-          - { os: windows-latest, shard: 3, total: 10 }
-          - { os: windows-latest, shard: 4, total: 10 }
-          - { os: windows-latest, shard: 5, total: 10 }
-          - { os: windows-latest, shard: 6, total: 10 }
-          - { os: windows-latest, shard: 7, total: 10 }
-          - { os: windows-latest, shard: 8, total: 10 }
-          - { os: windows-latest, shard: 9, total: 10 }
-          - { os: windows-latest, shard: 10, total: 10 }
+          # Three workers on four Windows cores stalled together in Live. Keep two workers
+          # on different files and preserve the same 30 browser slots across 15 runners.
+          - { os: windows-latest, shard: 1, total: 15 }
+          - { os: windows-latest, shard: 2, total: 15 }
+          - { os: windows-latest, shard: 3, total: 15 }
+          - { os: windows-latest, shard: 4, total: 15 }
+          - { os: windows-latest, shard: 5, total: 15 }
+          - { os: windows-latest, shard: 6, total: 15 }
+          - { os: windows-latest, shard: 7, total: 15 }
+          - { os: windows-latest, shard: 8, total: 15 }
+          - { os: windows-latest, shard: 9, total: 15 }
+          - { os: windows-latest, shard: 10, total: 15 }
+          - { os: windows-latest, shard: 11, total: 15 }
+          - { os: windows-latest, shard: 12, total: 15 }
+          - { os: windows-latest, shard: 13, total: 15 }
+          - { os: windows-latest, shard: 14, total: 15 }
+          - { os: windows-latest, shard: 15, total: 15 }
           - { os: macos-latest, shard: 1, total: 16 }
           - { os: macos-latest, shard: 2, total: 16 }
           - { os: macos-latest, shard: 3, total: 16 }
@@ -242,11 +247,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/toolchain
       - uses: ./.github/actions/chromium-cache
-      - name: Native production E2E shard, auto workers, no retries
+      - name: Native production E2E shard, no retries
         timeout-minutes: 25
         env:
-          E2E_TIMINGS: ${{ runner.os == 'macOS' && 'tests/e2e-timings-macos.json' || 'tests/e2e-timings.json' }}
-        run: pnpm gate full --no-docker --only e2e --shard ${{ matrix.shard }}/${{ matrix.total }}
+          E2E_TIMINGS: ${{ runner.os == 'macOS' && 'tests/e2e-timings-macos.json' || 'tests/e2e-timings-windows.json' }}
+          E2E_FILE_WORKERS: ${{ runner.os == 'Windows' && '1' || '0' }}
+        run: pnpm gate full --no-docker --only e2e --shard ${{ matrix.shard }}/${{ matrix.total }} ${{ runner.os == 'Windows' && '--workers 2' || '' }}
       - name: Compare native host candidates on the same runner
         if: always() && matrix.shard == 1
         timeout-minutes: 1
@@ -570,7 +576,7 @@ jobs:
             fi
             echo
             echo "Each test ran once on the dev server and three times on the production build, with no retries."
-            echo "Native Windows/macOS run unit tests in five shards, heavy tests in three and every production E2E project once across 10/16 duration-balanced shards, with auto workers and no retries. Interrupted counts are partial."
+            echo "Native Windows/macOS run unit tests in five shards, heavy tests in three and every production E2E project once across 15/16 duration-balanced shards, with two Windows workers, auto macOS workers and no retries. Interrupted counts are partial."
             echo "Random property tests explore new seeds with FC_RUN_MULTIPLIER=20; replay the failing test with its reported FC_SEED and FC_PATH."
             echo "Fix the cause; this issue stays open until someone closes it."
           } > body.md

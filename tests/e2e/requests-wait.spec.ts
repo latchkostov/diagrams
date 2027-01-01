@@ -1,4 +1,5 @@
 import { openLiveNodeDetails } from "./fixtures";
+import { chunk, holdChunk, releaseAndEvaluate } from "./chunk";
 import { cloudLesson, resourceLesson } from "../../src/model/autoscalingLessons";
 import { waitingFixture } from "../../src/lab/waitingFixture";
 import {
@@ -249,7 +250,11 @@ async function seedOverride(page: import("@playwright/test").Page) {
 test("the trouble fix updates the active waiting override and undo restores playback", async ({ page }) => {
   await seedOverride(page);
   await page.clock.install();
+  // The detector needs a baseline before the clock races through eleven simulated seconds.
+  const tracker = chunk("troubleTracker", "src/live/troubleTracker.ts");
+  const held = await holdChunk(page, tracker);
   await gotoLive(page, "./?view=canvas&example=blocking-call&live=1&paused=1&sim=override");
+  await releaseAndEvaluate(page, tracker, held.release);
   await pauseClock(page);
   await page.getByTestId("live-play").click();
   await page.clock.runFor(11000);
