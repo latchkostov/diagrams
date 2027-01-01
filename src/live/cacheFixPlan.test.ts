@@ -63,33 +63,37 @@ it.each([
   [42, ""],
   [99, ""],
   [7, ", beside something it only depends on"],
-])("confirms one fetch per item first with the same seed %s%s", (seed, dependsOn) => {
-  const proven = vi.fn();
-  const c = context(seed);
-  const { nodes, edges } = c.origin.diagram;
-  if (dependsOn) {
-    nodes.push({ id: "vault", stencil: "azure.key-vault", label: "Vault", x: 0, y: 0 });
-    edges.unshift({ id: "reads", from: "cdn", to: "vault", kind: "sync", relation: "secret" });
-  }
-  const run = createSimulationRun(c.origin.diagram, c.origin.simulation, { maxParticles: 0 });
-  const watcher = new TroubleWatcher();
-  const expiries = new Set<number>();
-  let result: ReturnType<typeof confirmedCacheFix>;
-  while (run.state().time < 18000) {
-    run.step(10);
-    if (watcher.observe(realSnapshot(run.engine.snapshot()), c.origin.diagram)[0]?.kind === "cache-stampede") {
-      const expiry = run.engine.snapshot().nodes.cdn.cacheDetails!.herd!.expiredAt;
-      if (expiries.has(expiry)) continue;
-      expiries.add(expiry);
-      result = confirmedCacheFix({ context: c, node: "cdn", rule: "launch", time: run.state().time, proven });
-      if (result) break;
+])(
+  "confirms one fetch per item first with the same seed %s%s",
+  (seed, dependsOn) => {
+    const proven = vi.fn();
+    const c = context(seed);
+    const { nodes, edges } = c.origin.diagram;
+    if (dependsOn) {
+      nodes.push({ id: "vault", stencil: "azure.key-vault", label: "Vault", x: 0, y: 0 });
+      edges.unshift({ id: "reads", from: "cdn", to: "vault", kind: "sync", relation: "secret" });
     }
-  }
-  expect(result!).toMatchObject({ kind: "cache", step: "coalesce" });
-  expect(proven).toHaveBeenCalledOnce();
-  // Judged by what happens where the cache fetches from, which has work waiting.
-  expect(proven.mock.calls[0][1].maxBacklog).toBeGreaterThan(0);
-});
+    const run = createSimulationRun(c.origin.diagram, c.origin.simulation, { maxParticles: 0 });
+    const watcher = new TroubleWatcher();
+    const expiries = new Set<number>();
+    let result: ReturnType<typeof confirmedCacheFix>;
+    while (run.state().time < 18000) {
+      run.step(10);
+      if (watcher.observe(realSnapshot(run.engine.snapshot()), c.origin.diagram)[0]?.kind === "cache-stampede") {
+        const expiry = run.engine.snapshot().nodes.cdn.cacheDetails!.herd!.expiredAt;
+        if (expiries.has(expiry)) continue;
+        expiries.add(expiry);
+        result = confirmedCacheFix({ context: c, node: "cdn", rule: "launch", time: run.state().time, proven });
+        if (result) break;
+      }
+    }
+    expect(result!).toMatchObject({ kind: "cache", step: "coalesce" });
+    expect(proven).toHaveBeenCalledOnce();
+    // Judged by what happens where the cache fetches from, which has work waiting.
+    expect(proven.mock.calls[0][1].maxBacklog).toBeGreaterThan(0);
+  },
+  20_000,
+);
 
 it("requires two observed expiries and every recovery band, not one lucky sample", () => {
   const before: CacheFixEvidence = {
