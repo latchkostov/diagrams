@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "0a549d9ee8f0eaac7d83a92b3497e5d4d6950ed3786268e86e2348c004d2a161", "bytes": 22911 },
+  "file": { "sha256": "038ed0051c6e79aafa289b66edd450d7039da1bff89125789112a7e2b050bad1", "bytes": 22899 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -76,7 +76,7 @@
             },
             {
               "atMs": 28000,
-              "action": { "do": "note", "text": "Giving the big shop's orders several keys would spread them like this. They would then no longer be packed in the order they came.", "focus": ["orders"] }
+              "action": { "do": "note", "text": "Giving the big shop's orders several keys would spread them like this. Then nothing keeps them in the order they came.", "focus": ["orders"] }
             }
           ],
           "expectations": [

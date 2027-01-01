@@ -8,7 +8,7 @@
   "shareLink": {
     "status": 0,
     "prefix": "https://www.livediagrams.dev/#d=",
-    "decoded": { "sha256": "04e0957efeb256d8d40149ed0a26558b9f9069fdd7212c605eef9e9d315c59e7", "bytes": 4107 },
+    "decoded": { "sha256": "b7ecf685220eb63b2f7ded460a1004e410f39141ab76a8c277846d37cba169e0", "bytes": 4095 },
     "sameAsFile": true,
     "warned": false
   },
@@ -150,7 +150,7 @@
               },
               {
                 "atMs": 28000,
-                "action": { "do": "note", "text": "Giving the big shop's orders several keys would spread them like this. They would then no longer be packed in the order they came.", "focus": ["orders"] }
+                "action": { "do": "note", "text": "Giving the big shop's orders several keys would spread them like this. Then nothing keeps them in the order they came.", "focus": ["orders"] }
               }
             ],
             "expectations": [

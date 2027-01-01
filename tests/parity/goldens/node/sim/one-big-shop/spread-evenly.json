@@ -10,7 +10,7 @@
       { "atMs": 0, "kind": "traffic", "label": "orders" },
       { "atMs": 1000, "kind": "note", "label": "The same 24 orders a second, spread evenly over the partitions. Each gets 4 a second." },
       { "atMs": 14000, "kind": "note", "label": "Three readers keep up, and no orders wait." },
-      { "atMs": 28000, "kind": "note", "label": "Giving the big shop's orders several keys would spread them like this. They would then no longer be packed in the order they came." },
+      { "atMs": 28000, "kind": "note", "label": "Giving the big shop's orders several keys would spread them like this. Then nothing keeps them in the order they came." },
       { "atMs": 45000, "kind": "traffic", "label": "orders ends" }
     ]
   },
@@ -153,7 +153,7 @@
   "notes": [
     { "atMs": 1000, "text": "The same 24 orders a second, spread evenly over the partitions. Each gets 4 a second.", "focus": ["shops", "orders"] },
     { "atMs": 14000, "text": "Three readers keep up, and no orders wait.", "focus": ["orders", "packing"] },
-    { "atMs": 28000, "text": "Giving the big shop's orders several keys would spread them like this. They would then no longer be packed in the order they came.", "focus": ["orders"] }
+    { "atMs": 28000, "text": "Giving the big shop's orders several keys would spread them like this. Then nothing keeps them in the order they came.", "focus": ["orders"] }
   ],
   "latency": {
     "journeys": { "done": 1050, "retried": 0, "deadLettered": 0, "dropped": 0, "blocked": 0, "partial": 0, "truncated": 0 },

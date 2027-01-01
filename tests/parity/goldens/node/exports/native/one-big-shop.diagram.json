@@ -265,7 +265,7 @@
           "atMs": 28000,
           "action": {
             "do": "note",
-            "text": "Giving the big shop's orders several keys would spread them like this. They would then no longer be packed in the order they came.",
+            "text": "Giving the big shop's orders several keys would spread them like this. Then nothing keeps them in the order they came.",
             "focus": [
               "orders"
             ]

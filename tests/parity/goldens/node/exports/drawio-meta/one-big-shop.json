@@ -1,7 +1,7 @@
 {
   "withIcons": {
-    "sha256": "1cfdc16cd950f924291e079c99967042700b13fd0e0aab38ab7a795d11aa7cfc",
-    "bytes": 21564,
+    "sha256": "d25a2840e1bf8fda46ce1dcace4ab10c7c22768354b54496e89786b5352be250",
+    "bytes": 21552,
     "inlined": { "client.browser": "client-browser 0022934839e05a07", "kafka.topic": "kafka 81e432d1da74c5fe", "postgres": "postgresql 9b3915a7d62ce5fd", "service.dotnet": "dotnet 625b7d68f63c47d9" }
   },
   "readBack": [
@@ -139,7 +139,7 @@
               },
               {
                 "atMs": 28000,
-                "action": { "do": "note", "text": "Giving the big shop's orders several keys would spread them like this. They would then no longer be packed in the order they came.", "focus": ["orders"] }
+                "action": { "do": "note", "text": "Giving the big shop's orders several keys would spread them like this. Then nothing keeps them in the order they came.", "focus": ["orders"] }
               }
             ],
             "expectations": [
