@@ -148,6 +148,7 @@ describe("example gallery", () => {
       "bad-release": ["requestsWait", "runHistory", "faultDrills"],
       "partitions-vs-subscriptions": ["partitions"],
       "shared-worker-pool": ["partitions"],
+      "one-big-shop": ["partitions"],
       "shared-api-quotas": ["rateLimits"],
       "inline-rate-limit": ["roundedRegions", "rateLimits"],
       "serverless-burst-buffer": [],

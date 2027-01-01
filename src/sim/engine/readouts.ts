@@ -3,6 +3,7 @@ import { latencyMetrics } from "../latency";
 import { retryWindow } from "../retryPolicy";
 import { roundDots } from "../units";
 import { replicaRange } from "../../model/resourceRuntime";
+import { readPartitionLag } from "../keyedLines";
 import type { CacheRuntime } from "../cache/cacheBridge";
 import type { SimEngine } from "../types";
 import { requireScalingRuntime } from "../scalingBridge";
@@ -49,6 +50,7 @@ export function createReadouts(
   | "measure"
   | "timeoutLosses"
   | "queuedCalls"
+  | "partitionLag"
   | "fallbackCalls"
   | "replicaBounds"
   | "observeCacheItem"
@@ -147,6 +149,7 @@ export function createReadouts(
     queuedCalls(edgeId: string): number {
       return faultEdges.get(edgeId)?.poolPending.length ?? 0;
     },
+    partitionLag: (nodeId, message) => readPartitionLag(nodes.get(nodeId), scale(), message),
     replicaBounds(nodeId) {
       const a = nodes.get(nodeId)?.props.autoscaling;
       if (a?.mode !== "on") return undefined;

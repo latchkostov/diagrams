@@ -508,6 +508,16 @@ const en = {
   "inspector.deadLetterRedrive": "Redeliver until a dead-letter route",
   "inspector.deadLetterSkip": "Retry in place, then skip",
   "inspector.hotKeyShare": "Messages with the hot key",
+  // {unit} is "shards" for an AWS Kinesis stream; every other log has partitions.
+  "inspector.hotKey": "Hot key",
+  "inspector.hotKeyEven": "Spread evenly",
+  "inspector.hotKeySummary": "One key gets {share}",
+  "inspector.hotKeyHint":
+    "Messages with the same key go to the same {unit, select, shards {shard} other {partition}}. One busy key, such as a big customer, can fill it.",
+  "inspector.hotKeyNote":
+    "With {partitions, number} {unit, select, shards {shards, shard} other {partitions, partition}} 1 gets about {share} of the messages: all of the key's, and its part of the others. In a real topic it may be another one.",
+  "inspector.hotKeyOnePartition":
+    "There is one {unit, select, shards {shard} other {partition}}, so it gets every message, whatever the key.",
   "inspector.redelivery": "Redelivery delay",
   "inspector.redeliveryHint":
     "How long a failed message stays hidden before the broker offers it again (a visibility timeout). On a log, the wait between attempts.",
@@ -4877,6 +4887,9 @@ const en = {
   "hover.published": "Published",
   "hover.lag": "Max lag",
   "hover.kept": "Kept",
+  // A topic where one key gets many of the messages (hotKeyShare). {number} is a partition's (or an AWS shard's) number.
+  "hover.partitionLag":
+    "{unit, select, shards {Shard} other {Partition}} {number, number}: {count} waiting. {others, plural, one {The other one: {rest}.} other {The other {others, number}: {rest}.}}",
   // Under a number in a narrow column, so at most about 12 characters: a broker's messages whose delivery failed and
   // that wait to be delivered again ("Waiting to retry" where there is room).
   "hover.toRetry": "To retry",
@@ -8645,6 +8658,9 @@ const en = {
   "liveView.endedKept": "Kept in {name}, unread",
   "liveView.endedWaiting": "Still waiting at {name}",
   "liveView.endedLag": "Still waiting at {name} · lag {count, number}",
+  // {count} messages wait in the same partition, this one too.
+  "liveView.endedPartition":
+    "Still waiting at {name}, in {unit, select, shards {shard} other {partition}} {number, number} · {count, number} waiting there",
   "liveView.endedQueued":
     "{count, plural, one {Still waiting at {name} · {count, number} queued} other {Still waiting at {name} · {count, number} queued}}",
   "liveView.endedBehind":

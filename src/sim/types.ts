@@ -526,9 +526,25 @@ export interface EngineCheckpoint {
   readonly bytes: number;
 }
 
+/** One partition's waiting messages beside all the others', in sampled units. Together they're the group's lag. */
+export interface PartitionLag {
+  group: string;
+  partitions: number;
+  /** Counted from 1, as people see it. The one with the most, the first of several. */
+  partition: number;
+  waiting: number;
+  others: number;
+}
+
 export interface SimEngine {
   /** Sampled calls waiting for a connection, read without changing playback or its snapshot format. */
   queuedCalls(edgeId: string): number;
+  /**
+   * Where the messages of a topic with a hot key wait, for the consumer group with the most, read without changing
+   * playback or its snapshot format. With a message, the partition that one waits in, if it does. Undefined when the
+   * topic has no key, one partition or no reader.
+   */
+  partitionLag(nodeId: string, message?: number): PartitionLag | undefined;
   /**
    * The replica range a scaled node's policy allows now (its controller at the run's current Capacity ×, after any
    * patch), read without changing playback or its snapshot format; undefined when autoscaling is off.

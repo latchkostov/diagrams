@@ -20,6 +20,7 @@ import { HoverCard } from "./HoverCard";
 import { formatCount } from "./format";
 import { callPolicy } from "../sim/callPolicy";
 import type { EdgeSimProps } from "../sim/types";
+import { hotPartitionText } from "./hotPartition";
 import { cacheOriginIndex } from "./cacheOrigins";
 
 const History = defineLazySurface({
@@ -82,6 +83,14 @@ export function NodeDetails(props: BadgeProps & { topology: CompiledTopology }) 
         count: s.threads.waitingOn[0][1],
         name: diagram.nodes.find((n) => n.id === waitingEdge.to)?.label ?? waitingEdge.to,
       }),
+      value: "",
+    });
+  // Right after what is wrong, so the card's two rows have it from the start.
+  const partition = groups && hotPartitionText(ui.controller, diagram, node.id, groups);
+  if (partition)
+    summary.facts.splice(Math.max(0, summary.problems.length - 1), 0, {
+      key: "partition",
+      label: partition,
       value: "",
     });
   return (

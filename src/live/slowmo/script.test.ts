@@ -284,6 +284,18 @@ describe("edge cases", () => {
       waiting: { lag: () => 1240 },
     });
     expect(lagged.summary).toMatch(/· lag 1,240$/);
+    // At a topic with a hot key, a copy that waits in a partition is behind that one's messages, not all of them.
+    const atTopic = {
+      trace: { ...cut, steps: cut.steps.filter((s) => !(s.id !== 4 && s.t >= 1180)) },
+      diagram: kafka,
+      roleOf: roles(kafka),
+      waiting: {
+        lag: () => 1240,
+        partition: () => ({ group: "g", partitions: 6, partition: 2, waiting: 1100, others: 140 }),
+      },
+    };
+    expect(buildScript(atTopic).summary).toMatch(/^Still waiting at .+, in partition 2 · 1,100 waiting there$/);
+    expect(buildScript({ ...atTopic, assignmentOf: () => "shards" }).summary).toContain(", in shard 2 ·");
   });
 
   it("a trace joined in flight starts where it was first seen", () => {

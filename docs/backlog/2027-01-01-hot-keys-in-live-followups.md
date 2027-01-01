@@ -1,0 +1,9 @@
+## Hot keys in Live: what step 2 left out
+
+- **"5 of 6 readers have room".** A count of free slots at one moment jumps with every message. It needs an average over the
+  last seconds, which the engine doesn't keep for each reader.
+- **The lag callout** says that the service doesn't keep up, and not that one partition is why. "More readers don't help" needs
+  the proof that Show capacity has (`hotRead` in `src/sim/capacity.ts`), for the settings that are played. It goes with the
+  check `hot-partition`, step 3 of [the plan](../research/hot-keys.md).
+- **Partitions of every group.** With several consumer groups, Live gives the numbers of the one with the most waiting only.
+- **Setting it for several topics at once** isn't in the panel for a selection of several components.

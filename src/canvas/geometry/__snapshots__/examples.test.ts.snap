@@ -10819,6 +10819,50 @@ exports[`public examples route cleanly (estimated card sizes) > one-bad-order.js
 ]
 `;
 
+exports[`public examples route cleanly (estimated card sizes) > one-big-shop.json 1`] = `
+[
+  {
+    "id": "publish",
+    "points": [
+      {
+        "x": 220,
+        "y": 116,
+      },
+      {
+        "x": 360,
+        "y": 116,
+      },
+    ],
+  },
+  {
+    "id": "read",
+    "points": [
+      {
+        "x": 580,
+        "y": 116,
+      },
+      {
+        "x": 720,
+        "y": 116,
+      },
+    ],
+  },
+  {
+    "id": "save",
+    "points": [
+      {
+        "x": 980,
+        "y": 116,
+      },
+      {
+        "x": 1080,
+        "y": 116,
+      },
+    ],
+  },
+]
+`;
+
 exports[`public examples route cleanly (estimated card sizes) > optional-reviews.json 1`] = `
 [
   {

@@ -15,6 +15,7 @@ import { t, useLocale } from "../i18n";
 import { formatList } from "../i18n/format";
 import { DockedLive } from "../live/DockedLive";
 import { dockedNodeVitals, nodeHealthy, nodeSummary } from "../live/hoverSummary";
+import { hotPartitionText } from "../live/hotPartition";
 import { NodeSections as NodeDetailSections } from "../live/lazyNodeSections";
 import { LiveContext, type LiveUi } from "../live/context";
 import type { LiveState } from "../live/controller";
@@ -156,6 +157,12 @@ export function LiveDetails({
   const sizing = useScenarioSizing(d, simulation, s.id);
   if (sizing) summary.sections.push({ key: "scaling", label: t("admission.scaling"), summary: sizing });
   if (!node || !live || !state) return null;
+  const partition = hotPartitionText(
+    live.controller,
+    d,
+    s.id,
+    new Map([...groups].map(([group, names]) => [group, formatList(names)])),
+  );
   return (
     <LiveContext value={live}>
       {s.resources && s.fleet && <ScalingAnnouncement label={node.label} fleet={s.fleet} />}
@@ -207,6 +214,7 @@ export function LiveDetails({
                       })}
                 </p>
               ))}
+              {partition && <p data-testid="planning-live-partition">{partition}</p>}
             </div>
           ) : section === "scaling" ? (
             <div className="hover-rail-body" data-testid="autoscaling-plan">

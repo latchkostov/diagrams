@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { DiagramFile } from "../model/types";
 import { DESCRIBE_TYPE_CHARS, describeDiagram } from "./describe";
 import { messageTypesFixture } from "../lab/messageTypesFixture";
+import { world } from "../test/hotKeyWorld";
 import shaped from "../../tests/parity/corpus/hand-shaped-lines.diagram.json";
 
 it("describes fixed and partial sides and shaped routes, preserving geometry in JSON", () => {
@@ -274,4 +275,19 @@ describe("monthly use", () => {
     const priced = { ...many, nodes: [...nodes.slice(0, 2)] };
     expect(JSON.parse(describeDiagram(priced, { format: "json", cost: true, limit: 2 })).truncated).toBe(false);
   });
+});
+
+it("says what one key gets, and its partition with its part of the others, only where the topic uses it", () => {
+  const described = (stencil: string, hotKeyShare?: number) => {
+    const d = world({ partitions: 6, hotKeyShare }, [{}], 100, { stencil });
+    const nodes = JSON.parse(describeDiagram(d, { format: "json" })).nodes as { id: string; hotKey?: unknown }[];
+    return { json: nodes.find((n) => n.id === "topic")!.hotKey, text: describeDiagram(d) };
+  };
+  const hot = described("kafka.topic", 0.4);
+  expect(hot.json).toEqual({ share: 0.4, partition: 1, partitionShare: 0.5 });
+  expect(hot.text).toContain('hotKey={"share":0.4,"partition":1,"partitionShare":0.5}');
+  for (const none of [described("kafka.topic"), described("aws.sns", 0.4)]) {
+    expect(none.json).toBeUndefined();
+    expect(none.text).not.toContain("hotKey=");
+  }
 });

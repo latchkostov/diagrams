@@ -7,7 +7,7 @@ import { t } from "../../i18n";
 
 import type { SimRole } from "../../model/types";
 import { messageColor } from "../../sim/colors";
-import type { MessageTrace, TraceStep } from "../../sim/types";
+import type { MessageTrace, PartitionLag, TraceStep } from "../../sim/types";
 import { buildJourney, formatDuration, type DiagramLike } from "../../trace/journey";
 import { routeWords } from "../../trace/routeWords";
 import { fallbackReason } from "../../trace/fallbackWords";
@@ -136,11 +136,17 @@ export interface ScriptInput {
   trace: MessageTrace;
   diagram: DiagramLike;
   roleOf(nodeId: string): SimRole;
+  /** What a log calls its parts: partitions (the default) or shards. */
+  assignmentOf?(nodeId: string): string | undefined;
   /** An edge's on-screen length (px) at the slow-motion zoom. Default: 260 px (one second). */
   edgeLength?(edgeId: string): number;
   reduced?: boolean;
   /** The trace was cut at the look-ahead cap: what's known about where it waits. */
-  waiting?: { lag(nodeId: string): number | undefined };
+  waiting?: {
+    lag(nodeId: string): number | undefined;
+    /** The partition this copy waits in, at a topic with a hot key. */
+    partition?(nodeId: string, copy: number): PartitionLag | undefined;
+  };
 }
 
 interface Track {
@@ -800,13 +806,21 @@ export function buildScript(input: ScriptInput): SlowScript {
     // Lag belongs to a topic's consumer groups; a queue's messages are queued, a service's are waiting.
     const role = roleOf(where);
     const at = { name: name(where), count: lag ?? 0 };
-    summary = !at.count
-      ? t("liveView.endedWaiting", { name: at.name })
-      : role === "topic" || role === "stream"
-        ? t("liveView.endedLag", at)
-        : role === "queue"
-          ? t("liveView.endedQueued", at)
-          : t("liveView.endedBehind", at);
+    const line = waitingAt && input.waiting?.partition?.(where, waitingAt.id);
+    summary = line
+      ? t("liveView.endedPartition", {
+          name: at.name,
+          unit: input.assignmentOf?.(where) ?? "",
+          number: line.partition,
+          count: line.waiting,
+        })
+      : !at.count
+        ? t("liveView.endedWaiting", { name: at.name })
+        : role === "topic" || role === "stream"
+          ? t("liveView.endedLag", at)
+          : role === "queue"
+            ? t("liveView.endedQueued", at)
+            : t("liveView.endedBehind", at);
   } else
     summary = [
       deadLettered

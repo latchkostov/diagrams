@@ -185,6 +185,11 @@ const publicExamples: PublicExample[] = (
       summary: "Two inputs share four worker slots",
     },
     {
+      slug: "one-big-shop",
+      theme: "streaming",
+      summary: "One shop's orders fill one partition",
+    },
+    {
       slug: "sale-day",
       theme: "streaming",
       summary: "Compare order latency with one worker or three",

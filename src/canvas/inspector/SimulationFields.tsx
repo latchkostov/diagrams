@@ -4,6 +4,7 @@ import { flowEdges } from "../../model/relations";
 import { stencilRole } from "../../stencils/roles";
 import { NodeQueueFields } from "./QueueFields";
 import { DeliveryFields } from "./DeliveryFields";
+import { HotKeyField } from "./HotKeyField";
 import "../../styles/inspector-layout.css";
 import { resolveProps } from "../../sim/defaults";
 import { admissionFieldBindings, admissionFieldLabel } from "../../planning/admissionFieldBindings";
@@ -13,7 +14,7 @@ import { revisionAtLeast } from "../../model/revisions";
 import { type ReactNode, type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import { t, useLocale } from "../../i18n";
 import { galleryRoleMeta as simRoleMeta } from "../../i18n/galleryRoles";
-import { brokerSpec, isClusterWrapper } from "../../model/brokers";
+import { brokerSpec, hasKeys, isClusterWrapper } from "../../model/brokers";
 import { AdmissionFields, AutoscalingFields } from "../../planning/lazy";
 import { type NodeSimProps } from "../../sim/types";
 import { assignmentLabel } from "../../stencils/brokerVocabulary";
@@ -276,6 +277,14 @@ export function NodeSimulation({
                 set={(patch, key) => editor.setNodeProps(nodeId, patch, key ? merge(key) : undefined)}
               />
             </PairedFields>
+          )}
+          {hasKeys(stencil, meta.planning) && (
+            <HotKeyField
+              share={props.hotKeyShare}
+              partitions={resolveProps(role, "", props, stencil, meta.planning).partitions}
+              assignment={broker?.assignment}
+              set={(hotKeyShare) => editor.setNodeProps(nodeId, { hotKeyShare }, merge("hotKeyShare"))}
+            />
           )}
         </AutoscalingWorkload>
       ) : isClusterWrapper(stencil) ? (

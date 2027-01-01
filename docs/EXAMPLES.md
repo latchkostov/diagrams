@@ -66,6 +66,21 @@ fails by message, not by chance, so every queue meets the same bad orders. All f
 The five expectations ask that no queue loses or sets aside an order, so the first two runs fail some on purpose. The
 Checks finding on RabbitMQ (no dead-letter queue) is part of the lesson.
 
+## One busy key
+
+**One big shop, and packing falls behind** (`one-big-shop`): 24 orders a second in 6 partitions, and one shop sends 40% of
+them. A reader packs 10 a second.
+
+| Readers                 | Partition 1's reader gets | Orders pile up by |
+| ----------------------- | ------------------------- | ----------------- |
+| 3                       | 14.4/s, with partition 4  | 4.4 a second      |
+| 6                       | 12/s                      | 2 a second        |
+| 12, of which 6 can read | 12/s                      | 2 a second        |
+| 3, orders spread evenly | 8/s, with partition 4     | Nothing waits     |
+
+The first three are one run, the last is the second. The Checks finding that the topic can't keep up is the lesson, and the
+expectation fails in the first run on purpose. `src/examples/one-big-shop.test.ts` holds every note to what the run does.
+
 ## A bad version
 
 **A release that goes wrong** (`bad-release`) sends the same bad version of Checkout out twice, with the same seed and one

@@ -14,6 +14,9 @@ Stencil roles are listed in [stencils.md](stencils.md):
 - `store` ends messages; async outputs are CDC. `sink` ends without storage; `none` passes through.
 - Dependencies never carry traffic. Unread topics keep messages (no lag until a group reads);
   queues retain them. Partitions cap group readers, not publishing speed.
+- `props.hotKeyShare` (0 to 1, from `p4-w3`) on a Kafka-like topic: one key gets that part of the messages, all in
+  partition 1, which one reader reads. The others spread over every partition, so at 0.4 with 6 partitions, partition 1
+  gets 50%. More readers help only until that partition has its own.
 
 Broker-delivered processing failures retry up to `maxDeliveryCount` (default 3), then follow a
 broker edge with `props.dlq: true` (or a DLQ/dead-letter target label), or drop without one.

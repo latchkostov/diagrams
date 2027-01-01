@@ -47,6 +47,7 @@ import type {
   MessageTrace,
   NodeSimProps,
   NodeStatus,
+  PartitionLag,
   RealSimSnapshot,
   SimEngine,
   SimSnapshot,
@@ -136,6 +137,8 @@ export interface LookAhead {
   idle(): boolean;
   /** A node's backlog or lag, in real messages. */
   lag(nodeId: string): number | undefined;
+  /** The partition a message waits in, at a topic with a hot key. */
+  partitionLag(nodeId: string, message: number): PartitionLag | undefined;
   /** Back to the checkpoint, exactly. */
   restore(): void;
 }
@@ -208,6 +211,8 @@ export class LiveController {
   #snap!: SimSnapshot;
   #continuity = {};
   #real: RealSimSnapshot | null = null;
+  /** Of every topic with a hot key and a reader, as of the published snapshot. */
+  readonly #partitions = new Map<string, PartitionLag>();
   #health = new HealthWindow();
   /** Free play's fractional injection credit per node and type (runs keep their own). */
   #injector!: ReturnType<typeof createRealCountInjector>;
@@ -747,6 +752,11 @@ export class LiveController {
       diagramBasis: this.#structKey,
       trace: this.#readTrace(),
     };
+    this.#partitions.clear();
+    for (const id in snapshot.nodes) {
+      const lag = this.#readPartitionLag(id, resolveScale(snapshot.scale));
+      if (lag) this.#partitions.set(id, lag);
+    }
     for (const l of this.#listeners) l();
   }
 
@@ -915,6 +925,7 @@ export class LiveController {
         const n = snap.nodes[nodeId];
         return n ? Math.round(n.backlog * resolveScale(snap.scale)) : undefined;
       },
+      partitionLag: (nodeId, message) => this.#readPartitionLag(nodeId, resolveScale(engine.snapshot().scale), message),
       restore: () => {
         owner.restore(cp);
         runner?.setTraceActions(true);
@@ -1542,6 +1553,21 @@ export class LiveController {
   /** Observational pool count in real calls; snapshots and simulation results stay unchanged. */
   queuedCalls(edgeId: string): number {
     return this.engine.queuedCalls(edgeId) * this.scale;
+  }
+
+  /**
+   * Where a hot topic's messages wait (SimEngine.partitionLag), in real messages that add up to the lag of the published
+   * snapshot: read with it, as the engine goes on between two of them.
+   */
+  partitionLag(nodeId: string): PartitionLag | undefined {
+    return this.#partitions.get(nodeId);
+  }
+
+  #readPartitionLag(nodeId: string, scale: number, message?: number): PartitionLag | undefined {
+    const lag = this.engine.partitionLag(nodeId, message);
+    if (!lag) return undefined;
+    const waiting = Math.round(lag.waiting * scale);
+    return { ...lag, waiting, others: Math.round((lag.waiting + lag.others) * scale) - waiting };
   }
 
   updateDiagram(next: DiagramFile): DiagramUpdate {

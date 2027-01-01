@@ -1,17 +1,18 @@
 // Browser ports for the lazy replay: screen geometry and published painter readouts.
+import { brokerSpec } from "../../model/brokers";
 import { stencilRole } from "../../stencils/roles";
 import type { MessageTrace } from "../../sim/types";
 import type { DiagramLike } from "../../trace/journey";
 import type { PaintedLabel } from "./overlay";
 import type { SlowMotion } from "./session";
-import { buildScript, type SlowScript } from "./script";
+import { buildScript, type ScriptInput, type SlowScript } from "./script";
 
 /** Builds the screen-paced script after replay code has arrived. */
 export function screenScript(o: {
   trace: MessageTrace;
   diagram: DiagramLike;
   reduced: boolean;
-  waiting?: { lag(nodeId: string): number | undefined };
+  waiting?: ScriptInput["waiting"];
   root: ParentNode | null;
   zoom: number;
 }): SlowScript {
@@ -22,6 +23,8 @@ export function screenScript(o: {
     reduced: o.reduced,
     waiting: o.waiting,
     roleOf: (id) => stencilRole(stencils.get(id) ?? ""),
+    assignmentOf: (id) =>
+      brokerSpec(stencils.get(id) ?? "", stencilRole(stencils.get(id) ?? ""), o.diagram.planning)?.assignment,
     edgeLength: (id) => {
       const path = o.root?.querySelector<SVGPathElement>(
         `.react-flow__edge[data-id="${CSS.escape(id)}"] path.react-flow__edge-path`,

@@ -16,6 +16,7 @@ import { formatUtilization } from "../live/capacityModel";
 import { rankedNodes } from "../live/capacityView";
 import type { DiagramFile, DiagramNode, Simulation } from "../model/types";
 import { cutOff } from "../test/drillCases";
+import { world } from "../test/hotKeyWorld";
 import { ALL, outagesOf, shop, source } from "../test/reportSource";
 import type { OptionalSection } from "./document";
 import { toHtml } from "./html";
@@ -187,6 +188,15 @@ describe("stays honest", () => {
       /\| Orders API \| [^|]* \| Replicas 1 \(default\) · Concurrency 2 · Latency [^|]* \(default\) \|/,
     );
     expect(text).toMatch(/2 settings aren't set on the diagram/);
+  });
+
+  it("lists a topic's hot key, only where it does something", () => {
+    const text = (stencil: string) =>
+      toMarkdown(
+        buildReport(source(world({ partitions: 6, hotKeyShare: 0.4 }, [{}], 100, { stencil }), only("components"))),
+      );
+    expect(text("kafka.topic")).toContain("Messages with the hot key 40%");
+    expect(text("aws.sns")).not.toContain("hot key");
   });
 
   it("decides nothing for a run that was cut short", () => {
