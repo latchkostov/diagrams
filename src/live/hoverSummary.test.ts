@@ -10,10 +10,10 @@ import {
   edgeReadoutKind,
   flowSummary,
   nodeSummary,
-  PROBLEM_PRIORITY,
   requestHealthy,
   requestSummary,
 } from "./hoverSummary";
+import { PROBLEM_PRIORITY } from "./problems";
 
 const node = (patch: Partial<NodeSimState> = {}): NodeSimState => ({
   id: "api",
@@ -124,7 +124,8 @@ describe("problem-first summaries", () => {
   it("does not call retained unread messages lag, or deny-rule refusals losses", () => {
     const summary = nodeSummary(node({ role: "topic", noConsumer: true, backlog: 30, blocked: 4 }), [], true);
     expect(summary.vitals[1].label).toBe("Kept");
-    expect(summary.problems.map((p) => p.key)).toEqual(["unread"]);
+    // Kept for whoever reads it later: no tile, badge or collapsed boundary calls that a problem either.
+    expect(summary.problems).toEqual([]);
     expect(summary.vitals[3].value).toBe("0");
   });
   it("only calls lag growing when observed backlog grew", () => {

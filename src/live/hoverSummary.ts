@@ -7,7 +7,9 @@ import { stencilRole } from "../stencils/roles";
 import type { BreakerView } from "../sim/breaker";
 import type { NodeSimState, EdgeSimState } from "../sim/types";
 import { formatCount, formatRate } from "./format";
-import { currentHealth, retryPressure, callsSucceeding } from "./healthWindow";
+import { currentHealth, callsSucceeding } from "./healthWindow";
+import { allAnswered, FAILING, nodeProblems, retrying, type ProblemKey } from "./problems";
+import { isolate } from "./bidi";
 import { latencyDuration } from "./latencyFormat";
 import { cacheReadout } from "./cacheReadout";
 
@@ -49,84 +51,47 @@ export function dockedNodeVitals(s: NodeSimState): HoverFact[] {
   ];
 }
 
-/** Deliberate product priority. Counters describe recorded outcomes, never invented runtime state. */
-export const PROBLEM_PRIORITY = [
-  "down",
-  "timeout",
-  "threads",
-  "breaker",
-  "stampede",
-  "cold",
-  "retry",
-  "lag",
-  "loss",
-  "failed",
-  "memory",
-  "rejected",
-  "shed",
-  "unread",
-  "failover",
-  "paused",
-  "waiting",
-] as const;
-export function nodeSummary(
-  s: NodeSimState,
-  calls: NonNullable<EdgeSimState["calls"]>[],
-  growing = currentHealth(s).growing,
-): HoverSummary {
+/** What each problem says, from its count, and whether it is severe. */
+const PROBLEMS: Record<ProblemKey, [text: (count: number, s: NodeSimState) => string, severe?: boolean]> = {
+  down: [() => t("hover.downVerdict"), true],
+  timeout: [(count) => t("hover.timeoutVerdict", { count }), true],
+  threads: [(_, s) => t("hover.threadsVerdict", { count: formatCount(s.threads!.slots) }), true],
+  breaker: [() => t("health.breakerAttention")],
+  stampede: [() => t("cache.stampedeChip")],
+  cold: [(_, s) => cacheReadout(s)!.text],
+  retry: [(count) => t("hover.retryVerdict", { ratio: count.toFixed(1) }), true],
+  lag: [() => t("hover.lagVerdict")],
+  loss: [(count) => t("hover.lossVerdict", { count }), true],
+  failed: [(count) => t("hover.failedVerdict", { count })],
+  memory: [() => t("hover.memoryVerdict"), true],
+  rejected: [(count) => t("hover.rejectedVerdict", { count })],
+  shed: [(count) => t("resilience.shedCount", { count })],
+  unread: [() => t("hover.unreadVerdict")],
+  failover: [() => t("hover.failoverVerdict")],
+  paused: [() => t("hover.pausedVerdict")],
+  waiting: [() => t("health.queueGrowing")],
+};
+const describe = (s: NodeSimState, problems: ReturnType<typeof nodeProblems>): HoverProblem[] =>
+  problems.map(({ key, count }) => ({ key, text: PROBLEMS[key][0](count, s), severe: PROBLEMS[key][1] }));
+
+/** The verdict line of a component nothing is wrong with now. */
+export function nodeHealthy(s: NodeSimState): string {
+  const rate = formatRate(s.throughput);
+  return s.noConsumer
+    ? t("hover.unreadVerdict")
+    : currentHealth(s).degraded
+      ? t("fallback.verdict", { rate, count: Math.round(s.degraded!) })
+      : t("hover.healthyVerdict", { rate });
+}
+
+export function nodeSummary(s: NodeSimState, calls = currentHealth(s).calls, growing?: boolean): HoverSummary {
   const latency = s.cacheDetails?.latency?.total ?? s.latency;
   const busy = s.threads ? s.threads.working + s.threads.waiting : 0;
-  const exhausted = !!s.threads && busy > 0 && Number.isFinite(s.threads.slots) && busy >= s.threads.slots;
   const recent = currentHealth(s);
-  // Only what no fallback answered: a caller that kept answering has nothing to attend to.
-  const timeouts = calls.reduce((n, c) => n + currentHealth(c).unansweredTimeouts, 0);
-  const breakers = calls.filter((c) => currentHealth(c).breaker);
-  const breakerAnswered = breakers.length > 0 && breakers.every(allAnswered);
-  const requests = calls.reduce((n, c) => n + (c.windowRequests ?? 0), 0);
-  const attempts = calls.reduce((n, c) => n + (c.windowAttempts ?? 0), 0);
-  const retries = calls.reduce((n, c) => n + (c.windowRetried ?? 0), 0);
-  const amplification = requests > 0 ? attempts / requests : 1;
-  // Dead-lettered messages were moved, not lost: the dead-letter queue keeps them for reading or redrive.
-  const lost = recent.dropped;
   const broker = ["queue", "topic", "stream"].includes(s.role);
-  const candidates: Partial<Record<(typeof PROBLEM_PRIORITY)[number], HoverProblem>> = {
-    ...(cacheReadout(s)?.warming && { cold: { key: "cold", text: cacheReadout(s)!.text } }),
-    ...(s.status === "down" && { down: { key: "down", text: t("hover.downVerdict"), severe: true } }),
-    ...(timeouts > 0 && {
-      timeout: { key: "timeout", text: t("hover.timeoutVerdict", { count: timeouts }), severe: true },
-    }),
-    ...(breakers.length > 0 &&
-      !breakerAnswered && {
-        breaker: { key: "breaker", text: t("health.breakerAttention") },
-      }),
-    ...(exhausted && {
-      threads: { key: "threads", text: t("hover.threadsVerdict", { count: formatCount(busy) }), severe: true },
-    }),
-    ...(retryPressure({ windowRequests: requests, windowAttempts: attempts, windowRetried: retries }) && {
-      retry: { key: "retry", text: t("hover.retryVerdict", { ratio: amplification.toFixed(1) }), severe: true },
-    }),
-    ...(growing &&
-      !s.noConsumer && {
-        [broker ? "lag" : "waiting"]: {
-          key: broker ? "lag" : "waiting",
-          text: broker ? t("hover.lagVerdict") : t("health.queueGrowing"),
-        },
-      }),
-    ...(lost > 0 && { loss: { key: "loss", text: t("hover.lossVerdict", { count: lost }), severe: true } }),
-    ...(recent.failed > 0 && { failed: { key: "failed", text: t("hover.failedVerdict", { count: recent.failed }) } }),
-    ...(s.resources?.unsafe && { memory: { key: "memory", text: t("hover.memoryVerdict"), severe: true } }),
-    // Queue shedding increments rejected too; report each refusal once, in the same health window.
-    ...(recent.rejected > recent.shed && {
-      rejected: { key: "rejected", text: t("hover.rejectedVerdict", { count: recent.rejected - recent.shed }) },
-    }),
-    ...(recent.shed > 0 && {
-      shed: { key: "shed", text: t("resilience.shedCount", { count: recent.shed }) },
-    }),
-    ...(s.noConsumer && { unread: { key: "unread", text: t("hover.unreadVerdict") } }),
-    ...(s.failingOver && { failover: { key: "failover", text: t("hover.failoverVerdict") } }),
-    ...(s.status === "paused" && { paused: { key: "paused", text: t("hover.pausedVerdict") } }),
-  };
-  const problems = PROBLEM_PRIORITY.flatMap((key) => (candidates[key] ? [candidates[key]!] : []));
+  const problems = describe(s, nodeProblems(s, calls, growing));
+  const has = (key: ProblemKey) => problems.some((p) => p.key === key);
+  const breakerAnswered = !has("breaker") && calls.some((c) => currentHealth(c).breaker);
   const rate = {
     key: "rate",
     label: broker ? t("hover.published") : t("hover.throughput"),
@@ -136,7 +101,7 @@ export function nodeSummary(
     key: "backlog",
     label: broker ? (s.noConsumer ? t("hover.kept") : t("hover.lag")) : t("hover.queue"),
     value: formatCount(s.backlog),
-    bad: growing,
+    bad: has("lag") || has("waiting") || has("unread"),
   };
   const cpu = s.resources?.cpuRequestPct ?? s.resources?.cpuAllocatedPct;
   const vitals: HoverFact[] = broker
@@ -158,7 +123,7 @@ export function nodeSummary(
               label: t("hover.threads"),
               value: `${formatCount(busy)}/${formatCount(s.threads.slots)}`,
               ratio: busy / s.threads.slots,
-              bad: exhausted,
+              bad: has("threads"),
             }
           : { key: "inFlight", label: t("hover.inFlight"), value: formatCount(s.inFlight) },
         cpu !== undefined
@@ -230,9 +195,6 @@ export function nodeSummary(
   return { problems, degraded: recent.degraded > 0, vitals, facts, sections };
 }
 
-/** A fallback answered every call that failed lately. */
-const allAnswered = (c: EdgeSimState["calls"]) => currentHealth(c).answered > 0 && !currentHealth(c).unanswered;
-
 /**
  * What a connection's card describes. `request`: an active call whose caller waits (requests that wait, p3-w1 on):
  * thread, timeout, retry and breaker semantics. `flow`: messages, or a call this model doesn't simulate as waiting.
@@ -290,7 +252,7 @@ export function requestSummary(
     ...(recent.unanswered > timedOut
       ? [{ key: "failed", text: t("hover.failedVerdict", { count: recent.unanswered - timedOut }) }]
       : []),
-    ...(c && retryPressure(c)
+    ...(c && retrying(c)
       ? [{ key: "retry", text: t("hover.retryVerdict", { ratio: ratio.toFixed(1) }), severe: true }]
       : []),
   ];
@@ -328,9 +290,19 @@ export function requestSummary(
 }
 
 /** A message flow, or a dependency: what moved over it, with no caller-thread, retry or timeout semantics. */
-export function flowSummary(kind: "flow" | "dependency", s: EdgeSimState | undefined): HoverSummary {
+export function flowSummary(
+  kind: "flow" | "dependency",
+  s: EdgeSimState | undefined,
+  /** Where it leads, and its name: nothing counts what fails on this connection alone, so what fails there is said. */
+  to?: NodeSimState,
+  name = "",
+): HoverSummary {
+  const failing = kind === "flow" && to ? nodeProblems(to, []).filter(({ key }) => FAILING.has(key)) : [];
   return {
-    problems: [],
+    problems: describe(to!, failing).map((p) => ({
+      ...p,
+      text: t("hover.receiver", { name: isolate(name), problem: p.text }),
+    })),
     vitals:
       kind === "dependency"
         ? []

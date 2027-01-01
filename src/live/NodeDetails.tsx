@@ -10,14 +10,14 @@ import { useLive } from "./context";
 import type { BadgeProps } from "./NodeBadges";
 import type { LiveState } from "./controller";
 import type { DiagramFile } from "../model/types";
-import { edgeReadoutKind, flowSummary, nodeSummary, requestSummary, requestHealthy } from "./hoverSummary";
+import { edgeReadoutKind, flowSummary, nodeHealthy, nodeSummary, requestSummary, requestHealthy } from "./hoverSummary";
 import { EdgeDetailSection } from "./EdgeDetailSection";
 import { relationNoun } from "../i18n/chrome";
 import { flowEdges, relationOf } from "../model/relations";
 import type { CompiledTopology } from "../sim/topology";
 import { NodeSections as Sections } from "./lazyNodeSections";
 import { HoverCard } from "./HoverCard";
-import { formatCount, formatRate } from "./format";
+import { formatCount } from "./format";
 import { callPolicy } from "../sim/callPolicy";
 import type { EdgeSimProps } from "../sim/types";
 import { cacheOriginIndex } from "./cacheOrigins";
@@ -36,9 +36,6 @@ export function NodeDetails(props: BadgeProps & { topology: CompiledTopology }) 
   const { node, diagram, topology, s, pinned } = props;
   const ui = useLive();
   const snapshot = ui.controller.getState().snapshot;
-  const calls = diagram.edges
-    .filter((e) => e.from === node.id)
-    .flatMap((e) => (snapshot.edges[e.id]?.calls ? [snapshot.edges[e.id].calls!] : []));
   const resolved =
     s.role === "processor" || s.role === "gateway"
       ? resolveProps(
@@ -60,7 +57,7 @@ export function NodeDetails(props: BadgeProps & { topology: CompiledTopology }) 
     units: resolved?.device && resolved.device.ha !== "standalone" ? HA_LABEL[resolved.device.ha] : undefined,
     groups,
   };
-  const summary = nodeSummary(s, calls);
+  const summary = nodeSummary(s);
   const origins = useMemo(() => cacheOriginIndex(diagram), [diagram]);
   for (const e of flowEdges(diagram.edges)) {
     if (e.to !== node.id || e.kind !== "sync") continue;
@@ -97,11 +94,7 @@ export function NodeDetails(props: BadgeProps & { topology: CompiledTopology }) 
       focusClaim={props.focusClaim}
       presenting={ui.presenting}
       summary={summary}
-      healthy={
-        s.degraded
-          ? t("fallback.verdict", { rate: formatRate(s.throughput), count: Math.round(s.degraded) })
-          : t("hover.healthyVerdict", { rate: formatRate(s.throughput) })
-      }
+      healthy={nodeHealthy(s)}
     >
       {(section) =>
         section === "resources" ? (
@@ -154,10 +147,8 @@ export function EdgeDetails({
   const s = state.snapshot.edges[id];
   const c = s?.calls;
   const source = diagram.nodes.find((n) => n.id === edge.from);
-  const name = t("hover.edge", {
-    from: source?.label ?? edge.from,
-    to: diagram.nodes.find((n) => n.id === edge.to)?.label ?? edge.to,
-  });
+  const target = diagram.nodes.find((n) => n.id === edge.to)?.label ?? edge.to;
+  const name = t("hover.edge", { from: source?.label ?? edge.from, to: target });
   const kind = edgeReadoutKind(diagram, edge, topology);
   if (kind !== "request") {
     // Messages and dependencies have no caller thread, retries, timeouts or breaker: never a fabricated call.
@@ -177,7 +168,7 @@ export function EdgeDetails({
         }
         pinned={pinned}
         presenting={ui.presenting}
-        summary={flowSummary(kind, s)}
+        summary={flowSummary(kind, s, state.snapshot.nodes[edge.to], target)}
         healthy={
           kind === "dependency"
             ? t("hover.dependencyVerdict")

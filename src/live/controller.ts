@@ -713,7 +713,7 @@ export class LiveController {
   publish(): void {
     const snapshot = this.realSnapshot();
     this.runHistory.sample(snapshot, this.#generation);
-    this.#health.observe(snapshot, this.#generation);
+    this.#health.observe(snapshot, this.#generation, this.#diagram.edges);
     const configuration = this.engine.configuration();
     // Inputs, diagram edits, timeline actions and seeking can supersede a live tweak.
     // Keep only keys still present in the engine, preserving unrelated tweaks and old snapshots.
@@ -1736,9 +1736,10 @@ export class LiveController {
       trail: this.#trail.length,
       traffic: this.#traffic,
       health,
-      // Health samples contain five numeric node counters and three edge counters.
+      // Health samples contain ten numbers a node and six an edge.
       // Count their fixed shapes without cloning the observational history just to size it.
-      bytes: cp.bytes + 160 + health.length * (128 + 80 * this.#diagram.nodes.length + 64 * this.#diagram.edges.length),
+      bytes:
+        cp.bytes + 160 + health.length * (128 + 104 * this.#diagram.nodes.length + 72 * this.#diagram.edges.length),
     });
     this.checkpoints = trimCheckpoints(this.checkpoints);
   }

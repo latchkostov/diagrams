@@ -200,3 +200,11 @@ it("the pill says how much the fallback answers, while calls fail and while the 
     vi.unstubAllGlobals();
   }
 });
+
+it("calls that fail without timing out look failed, and say so", () => {
+  const markup = renderToStaticMarkup(
+    <CallPills calls={[{ id: "call", held: 0, inFlight: 2, timedOut: 0, unanswered: 12 }]} />,
+  );
+  expect(markup).toContain("is-timeout");
+  expect(markup).toContain("12 processing attempts failed");
+});

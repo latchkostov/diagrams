@@ -38,7 +38,14 @@ function ObservedEdge({ id, live }: { id: string; live: LiveUi }) {
   const policy = callPolicy(source?.stencil ?? "", edge.props?.caller as EdgeSimProps["caller"]);
   const kind = edgeReadoutKind(diagram, edge, topology);
   const summary =
-    kind === "request" ? requestSummary(s?.calls, s?.breaker, policy.blocking, s?.active ?? 0) : flowSummary(kind, s);
+    kind === "request"
+      ? requestSummary(s?.calls, s?.breaker, policy.blocking, s?.active ?? 0)
+      : flowSummary(
+          kind,
+          s,
+          state.snapshot.nodes[edge.to],
+          diagram.nodes.find((n) => n.id === edge.to)?.label ?? edge.to,
+        );
   if (kind === "request")
     summary.sections.sort(
       (a, b) => ["breaker", "outcomes", "retries"].indexOf(a.key) - ["breaker", "outcomes", "retries"].indexOf(b.key),

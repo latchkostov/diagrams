@@ -14,11 +14,11 @@ import type { DiagramFile } from "../model/types";
 import { t, useLocale } from "../i18n";
 import { formatList } from "../i18n/format";
 import { DockedLive } from "../live/DockedLive";
-import { dockedNodeVitals, nodeSummary } from "../live/hoverSummary";
+import { dockedNodeVitals, nodeHealthy, nodeSummary } from "../live/hoverSummary";
 import { NodeSections as NodeDetailSections } from "../live/lazyNodeSections";
 import { LiveContext, type LiveUi } from "../live/context";
 import type { LiveState } from "../live/controller";
-import { formatCount, formatRate } from "../live/format";
+import { formatCount } from "../live/format";
 import { latencyDuration } from "../live/latencyFormat";
 import type { NodeSimState } from "../sim/types";
 import { readoutDiagram } from "../live/readoutDiagram";
@@ -110,10 +110,7 @@ export function LiveDetails({
   const broker = resolved?.broker;
   const cpuAllocated = resolved?.autoscaling?.mode === "on" && resolved.autoscaling.modelRevision === "a3";
   const time = state?.snapshot.time ?? 0;
-  const calls = d.edges
-    .filter((e) => e.from === s.id)
-    .flatMap((e) => (state?.snapshot.edges[e.id]?.calls ? [state.snapshot.edges[e.id].calls!] : []));
-  const summary = nodeSummary(s, calls);
+  const summary = nodeSummary(s);
   summary.vitals = dockedNodeVitals(s);
   const cpu = s.resources?.cpuRequestPct ?? s.resources?.cpuAllocatedPct;
   summary.sections = [
@@ -178,11 +175,7 @@ export function LiveDetails({
         identity={(control) => <DockIdentity node={node} status={control} live />}
         broker={s.role === "topic" || s.role === "queue" || s.role === "stream"}
         summary={summary}
-        healthy={
-          s.degraded
-            ? t("fallback.verdict", { rate: formatRate(s.throughput), count: Math.round(s.degraded) })
-            : t("hover.healthyVerdict", { rate: formatRate(s.throughput) })
-        }
+        healthy={nodeHealthy(s)}
         time={time}
         value={s.throughput}
       >

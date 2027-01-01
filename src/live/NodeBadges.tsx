@@ -44,7 +44,8 @@ import type { CapacityView, NodeHeat } from "./capacityModel";
 import { CapacityChip, CapacityRing, IdleChip } from "./CapacityLayer";
 import { latencyLabel, latencySampling } from "./latencyFormat";
 import { readoutDiagram } from "./readoutDiagram";
-import { currentHealth, retryPressure } from "./healthWindow";
+import { currentHealth } from "./healthWindow";
+import { retrying } from "./problems";
 import { callPolicy } from "../sim/callPolicy";
 import type { EdgeSimProps } from "../sim/types";
 
@@ -161,9 +162,10 @@ export function NodeBadges({
     const queued = ui.controller.queuedCalls(e.id);
     const herd = e.kind === "sync" ? cacheHerd(state.snapshot.nodes[e.from] ?? {}, state.snapshot.scale) : undefined;
     const { unanswered, unansweredTimeouts: timedOut } = currentHealth(calls);
+    const pressed = retrying(calls);
     if (
       !(breaker && breaker.state !== "closed") &&
-      !(calls.held || calls.inFlight || timedOut || retryPressure(calls) || queued || calls.windowFallback)
+      !(calls.held || calls.inFlight || timedOut || pressed || queued || calls.windowFallback)
     )
       continue;
     // Pills only read the pool; source wait semantics are already measured by held/inFlight.
@@ -172,6 +174,7 @@ export function NodeBadges({
       ...calls,
       timedOut,
       unanswered,
+      pressed,
       breaker,
       herd:
         herd?.edge === e.id

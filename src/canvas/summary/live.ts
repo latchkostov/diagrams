@@ -1,5 +1,5 @@
 import type { Particle, RealSimSnapshot, SimSnapshot } from "../../sim/types";
-import type { currentHealth } from "../../live/healthWindow";
+import type { nodeHealth } from "../../live/problems";
 import type { DecorationInput } from "../../live/decorations";
 import type { SlowFrame } from "../../live/slowmo/script";
 import type { ChipState } from "../lowZoom";
@@ -22,7 +22,7 @@ export interface LiveSummary {
   run(
     snapshot: SimSnapshot,
     real: RealSimSnapshot,
-    health: typeof currentHealth,
+    health: typeof nodeHealth,
     runs: WeakMap<SimSnapshot, object>,
   ): SimSnapshot;
   /** Components → what stands for them on screen, each once. */
@@ -71,7 +71,7 @@ export class SummaryRun {
     this.edges = edges;
   }
 
-  observe(real: RealSimSnapshot, health: typeof currentHealth, run: unknown, inside: () => ReturnType<typeof insides>) {
+  observe(real: RealSimSnapshot, health: typeof nodeHealth, run: unknown, inside: () => ReturnType<typeof insides>) {
     const inner = inside();
     if (this.#read.get(real) === inner) return;
     this.#read.set(real, inner);

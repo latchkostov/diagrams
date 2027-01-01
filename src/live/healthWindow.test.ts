@@ -81,7 +81,7 @@ it("current failures need attention; recovered calls become healthy with histori
   for (let time = 2000; time <= HEALTH_WINDOW_MS + 2000; time += 1000) {
     const recovered = frame(
       time,
-      node({ failed: 2, dropped: 1 }),
+      node({ failed: 2, dropped: 1, processed: time / 10 }),
       calls({ timedOut: 2, failed: 2, succeeded: time / 10 }),
     );
     health.observe(recovered, 0);

@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { currentHealth } from "./healthWindow";
+import { FAILING, nodeProblems } from "./problems";
 import type { DecorationTargets } from "./decorationTargets";
 import type { DecorationInput } from "./decorations";
 
@@ -49,13 +49,8 @@ export function decorate(
     const id = el.dataset.id!,
       n = snapshot.nodes[id];
     if (!n) continue;
-    const recent = currentHealth(health.nodes[id]);
-    const state =
-      n.status === "down" || recent.failed + recent.dropped + recent.rejected + recent.shed > 0
-        ? "failing"
-        : n.status === "paused" || ((!n.noConsumer || n.role === "queue") && recent.growing)
-          ? "stressed"
-          : null;
+    const problems = nodeProblems(health.nodes[id]);
+    const state = problems.some(({ key }) => FAILING.has(key)) ? "failing" : problems.length ? "stressed" : null;
     attr(el, "data-live-trouble", state);
     if (state)
       for (const zone of zones?.get(id) ?? []) {

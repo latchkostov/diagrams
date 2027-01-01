@@ -2692,6 +2692,8 @@ const en = {
   // It answers "too many requests", because of a limit someone set or because it's full.
   "canvas.troubleRefusing": "{name} is turning requests away",
   "canvas.troublePaused": "{name} is paused",
+  // Anything else that Live calls "Needs attention" at a component inside a collapsed boundary, such as busy threads.
+  "canvas.troubleAttention": "{name} needs attention",
   // It was down, and is up again; what it lost still shows elsewhere.
   "canvas.troubleRecovering": "{name} is recovering",
   // In Live, the last line of the hover text of one line drawn for several connections. {rate} counts messages per
@@ -4719,7 +4721,9 @@ const en = {
   "health.queueGrowing": "Queue is growing: work is arriving faster than it finishes.",
   "health.sinceRestart": "Since restart",
   "health.window":
-    "Current conditions: failures in the last {seconds} seconds of simulation time, sustained queue growth and current runtime state.",
+    "Current conditions: failures in the last {seconds} seconds of simulation time (20 when hardly anything happens), sustained queue growth and current runtime state.",
+  // The run is over: {verdict} is a whole sentence about its last seconds, such as "2 requests timed out."
+  "health.atEnd": "When the run ended: {verdict}",
   "health.callsSucceeding": "Closed · calls succeeding",
   "health.breakerAttention": "A downstream breaker is open or testing recovery.",
   "hover.timeoutVerdict": "{count, plural, one {# request timed out.} other {# requests timed out.}}",
@@ -4735,7 +4739,10 @@ const en = {
   "hover.unreadVerdict": "Nobody reads this yet: published messages are kept.",
   "hover.failoverVerdict": "Failing over: traffic waits for the standby.",
   "hover.pausedVerdict": "Paused: work resumes when this node is restored.",
-  "hover.healthyVerdict": "Handling {rate}; no failures or losses recorded.",
+  // {rate} is requests per second, like "4.1k/s". Earlier failures may still be listed below it.
+  "hover.healthyVerdict": "Handling {rate}; no failures or losses in the last 10 seconds.",
+  // A connection's card, when the component {name} it leads to is in trouble: "Payments: 3 messages lost."
+  "hover.receiver": "{name}: {problem}",
   "hover.throughput": "Throughput",
   "hover.p95": "p95",
   "hover.threads": "Threads",

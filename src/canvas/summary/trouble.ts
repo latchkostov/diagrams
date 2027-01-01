@@ -1,6 +1,6 @@
 import type { SimSnapshot } from "../../sim/types";
 import { t } from "../../i18n";
-import type { currentHealth } from "../../live/healthWindow";
+import type { nodeHealth } from "../../live/problems";
 import { GROUP_PREFIX, isDiagramNode, isGroupNode, type FlowNode } from "../types";
 import { around, owners } from "./members";
 import type { Summary } from "./project";
@@ -10,7 +10,7 @@ import type { Summary } from "./project";
 // never says something the open boundary wouldn't.
 
 /** Worst first. The first three are red, as on the zoomed-out tiles. */
-const STATES = ["down", "losing", "failing", "behind", "refusing", "paused", "recovering"] as const;
+const STATES = ["down", "losing", "failing", "behind", "refusing", "paused", "attention", "recovering"] as const;
 type State = (typeof STATES)[number];
 const RED = 3;
 /** What a person did, and its end, which has a time of its own. */
@@ -45,6 +45,7 @@ const say: Record<State, (name: string) => string> = {
   behind: (name) => t("trouble.lagAnnounce", { name }),
   refusing: (name) => t("canvas.troubleRefusing", { name }),
   paused: (name) => t("canvas.troublePaused", { name }),
+  attention: (name) => t("canvas.troubleAttention", { name }),
   recovering: (name) => t("canvas.troubleRecovering", { name }),
 };
 
@@ -74,7 +75,7 @@ export class TroubleInside {
   read(
     snapshot: Pick<SimSnapshot, "time" | "nodes" | "faults">,
     { parts, names, within }: ReturnType<typeof insides>,
-    health: typeof currentHealth,
+    health: typeof nodeHealth,
     run?: unknown,
   ): Map<string, CardTrouble> {
     const { time } = snapshot;
@@ -133,7 +134,7 @@ export class TroubleInside {
     );
   }
 
-  #state(id: string, n: SimSnapshot["nodes"][string], health: typeof currentHealth, time: number): State | undefined {
+  #state(id: string, n: SimSnapshot["nodes"][string], health: typeof nodeHealth, time: number): State | undefined {
     if (n.status !== "up") return n.status;
     // The counts still hold what the outage did; after that, whatever is still wrong speaks for itself.
     const was = this.#down.get(id);
@@ -145,7 +146,7 @@ export class TroubleInside {
     // A topic nobody reads keeps its messages: that's not falling behind.
     if (recent.growing && (!n.noConsumer || n.role === "queue")) return "behind";
     if (often(recent.rejected)) return "refusing";
-    return undefined;
+    return recent.attention ? "attention" : undefined;
   }
 
   /** Worse shows at once, and so does what a person did. Better waits. */
