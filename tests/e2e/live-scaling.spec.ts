@@ -47,7 +47,8 @@ test("a run that scales waits for its policies before it starts, then starts ins
     await expect(page.getByTestId("live-controls")).toBeVisible();
     await pauseClock(page);
     await page.getByTestId("live-play").click();
-    await page.clock.runFor(45_000);
+    // Only as far as the policy's first step up: every virtual second draws 60 frames, whatever the machine takes.
+    for (let ran = 0; ran < 45_000 && (await badge(page, "desired")) <= 1; ran += 1000) await page.clock.runFor(1000);
     await expect(page.getByTestId("node-fleet-worker")).toBeVisible();
     await expect.poll(() => badge(page, "desired")).toBeGreaterThan(1);
   } finally {

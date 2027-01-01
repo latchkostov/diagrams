@@ -10,6 +10,7 @@ import {
   pauseClock,
   waitForCameraIdle,
   viewportTransform,
+  waitForDetail,
 } from "./fixtures";
 
 test("unselected dependency labels retain counter-scaling in Custom view", async ({ page }) => {
@@ -56,6 +57,7 @@ test("enlarged label floor measures the full text before collision placement", a
   await waitForCameraIdle(page);
   await page.getByTestId("zoom-out-button").click();
   await waitForCameraIdle(page);
+  await waitForDetail(page);
   const label = page.getByTestId("edge-label-request");
   await expect(label).toBeVisible();
   await expect(label).toHaveText("Checkout requested");

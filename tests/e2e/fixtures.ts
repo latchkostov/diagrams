@@ -119,17 +119,27 @@ export async function goToNode(page: Page, id: string, clock = false) {
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByTestId("command-input").fill(id);
   await page.getByTestId(`command-item-node:${id}`).click();
-  if (clock)
-    await expect
-      .poll(
-        async () => {
-          await page.clock.runFor(32);
-          return page.getByTestId("canvas-wrap").getAttribute("data-camera-state");
-        },
-        { intervals: [0] },
-      )
-      .toBe("idle");
-  await waitForCameraIdle(page);
+  // The palette closes a frame or more before the jump starts. The camera still reads idle from before it then, and
+  // focus is on the page, where the canvas's keys do nothing: the selection is what says the jump has begun.
+  const arrived = () =>
+    page
+      .getByTestId("canvas-wrap")
+      .evaluate(
+        (wrap, id) =>
+          wrap.querySelector(`[data-testid="rf__node-${id}"]`)?.classList.contains("selected") &&
+          wrap.getAttribute("data-interaction-state") === "idle" &&
+          wrap.getAttribute("data-camera-state") === "idle",
+        id,
+      );
+  await expect
+    .poll(
+      async () => {
+        if (clock) await page.clock.runFor(32);
+        return arrived();
+      },
+      clock ? { intervals: [0] } : {},
+    )
+    .toBe(true);
   if (clock) await page.clock.runFor(32);
   await expect(page.getByTestId(`node-${id}`)).toBeVisible();
 }
@@ -445,6 +455,22 @@ export async function waitForSelectionSettled(page: Page) {
  */
 export async function waitForCameraIdle(page: Page | FrameLocator) {
   await expect(page.getByTestId("canvas-wrap")).toHaveAttribute("data-camera-state", "idle");
+}
+
+/**
+ * Waits until the detail pass (src/canvas/FrameDetail.tsx) has drawn the cards and labels for the zoom the camera
+ * settled at: what's too small to read is dropped, and label text is held at its smallest readable size. It runs on a
+ * frame after the camera reads idle, so a size or a drawing read on idle alone can be the one from the zoom before.
+ */
+export async function waitForDetail(page: Page) {
+  await waitForCameraIdle(page);
+  await expect
+    .poll(() =>
+      page
+        .getByTestId("canvas-wrap")
+        .evaluate((el) => el.dataset.detailZoom === (el.style.getPropertyValue("--rf-zoom-exact") || "1")),
+    )
+    .toBe(true);
 }
 
 /** One command the canvas camera ran (e2e builds only; see src/canvas/camera/journal.ts). */
