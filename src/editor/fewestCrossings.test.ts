@@ -471,7 +471,7 @@ describe("choosing between layouts", () => {
       { x: 470, y: 36 },
     ];
     // Through the other line, and by a long way round.
-    const bent = (waypoints?: typeof around) => ({
+    const bent = (waypoints?: typeof around): Picture => ({
       ...clear,
       edges: [{ from: "a", to: "d", waypoints }, clear.edges[1]],
     });
