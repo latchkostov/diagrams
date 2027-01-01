@@ -375,7 +375,7 @@ Service time is resolved centrally by `hasServiceTime` in `src/sim/defaults.ts`:
   with a toast that says what changed and offers Undo ("2 connections are now Config: no messages flow over them").
   `edge.relationOrigin` says who set the relationship:
   - `inferred` (from the stencils: an edge drawn into a typed stencil, a stencil change, or an import from Terraform,
-    Kubernetes or Compose whose file only says that there is a connection): it follows its ends.
+    Kubernetes, Compose or traces whose file only says that there is a connection): it follows its ends.
     A node that stops being a config store, a secret store, an identity, a telemetry backend, a deployer or a
     depends-on stencil turns its inferred dependencies back into flows (or into what its new stencil implies).
   - `explicit` (someone chose it: Relationship ▸, the inspector, Ctrl+K, Make it a flow, the inspector's Apply): it

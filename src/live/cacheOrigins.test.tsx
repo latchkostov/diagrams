@@ -140,3 +140,34 @@ it("keeps origin hover work linear with parallel incoming cache connections", ()
   const small = run(100);
   expect(run(100 * GROWTH_FACTOR) / small).toBeLessThan(LINEAR_LIMIT);
 });
+
+it("names a cache's origin when the cache also depends on something, and never for the dependency", () => {
+  const d = cacheFixture();
+  d.nodes.push({ id: "vault", stencil: "azure.key-vault", label: "Vault", x: 640, y: 300 });
+  // As an import marks a relationship it inferred: it would be a Request if its ends were something else.
+  d.edges.unshift({ id: "reads", from: "cache", to: "vault", kind: "sync", relation: "secret" });
+  const e = createEngine({ seed: 7 });
+  e.load(d);
+  e.setTraffic(true);
+  e.step(1000);
+  state.snapshot = e.snapshot();
+  const labels = (id: string) => {
+    renderToStaticMarkup(
+      createElement(NodeDetails, {
+        node: { id, position: { x: 0, y: 0 }, data: { label: id, stencil: "generic.database" } } as BadgeProps["node"],
+        diagram: d,
+        topology: compileTopology(d),
+        s: state.snapshot!.nodes[id] ?? state.snapshot!.nodes.origin,
+        configuration: {},
+        fault: "",
+        properties: false,
+        hovered: false,
+        pinned: false,
+        showOutageLoss: false,
+      }),
+    );
+    return state.labels.filter((label) => label.includes("Edge cache sends"));
+  };
+  expect(labels("origin")).toHaveLength(1);
+  expect(labels("vault")).toEqual([]);
+});

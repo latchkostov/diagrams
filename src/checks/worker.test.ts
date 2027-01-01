@@ -22,6 +22,8 @@ describe("checks worker", () => {
       await import("./worker");
       const d = cacheFixture();
       for (let i = 0; i < 300; i++) d.nodes.push({ ...d.nodes[2], id: `other-${i}` });
+      // What the cache only depends on isn't where it fetches from.
+      d.edges.push({ id: "signs-in", from: "cache", to: "other-0", kind: "sync", relation: "secret" });
       const { planningRun } = await import("../planning/run");
       const simulation = { ...planningRun(d), seed: 7 };
       const { analyzePlanningCapacity } = await import("../sim/capacityPlanning");

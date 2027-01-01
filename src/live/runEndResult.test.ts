@@ -288,3 +288,21 @@ it("a fallback's result agrees with what was lost, and never hides an expectatio
   expect(goal(5)).toBe("No messages lost; other expectations failed");
   expect(goal(50)).toBe("Every request was answered, 30 from a fallback");
 });
+
+it("names where a cache fetches from, not what it only depends on", () => {
+  const diagram = cacheFixture();
+  diagram.nodes.push({ id: "vault", stencil: "azure.key-vault", label: "Vault", x: 640, y: 300 });
+  diagram.edges.unshift({ id: "reads", from: "cache", to: "vault", kind: "sync", relation: "secret" });
+  const state = {
+    run: { done: true, expectations: [] },
+    configuration: {},
+    snapshot: {
+      time: 1000,
+      nodes: { cache: { cache: { hits: 90, hitRatio: 0.9, fetches: 10, requests: 100 } }, origin: { backlog: 0 } },
+      edges: {},
+    },
+  } as unknown as import("./controller").LiveState;
+  const result = runEndResult(state, diagram);
+  expect(result).toContain("Origin");
+  expect(result).not.toContain("Vault");
+});

@@ -56,10 +56,22 @@ it("each ladder edit equals the inspector preset and the saved comparison; fresh
   expect(cacheLadder({ rules: [], default: { noStore: true } }, "")).toEqual([]);
 });
 
-it.each([1, 7, 17, 42, 99])("confirms one fetch per item first with the same seed %s", (seed) => {
+it.each([
+  [1, ""],
+  [7, ""],
+  [17, ""],
+  [42, ""],
+  [99, ""],
+  [7, ", beside something it only depends on"],
+])("confirms one fetch per item first with the same seed %s%s", (seed, dependsOn) => {
   const proven = vi.fn();
-  const c = context(seed),
-    run = createSimulationRun(c.origin.diagram, c.origin.simulation, { maxParticles: 0 });
+  const c = context(seed);
+  const { nodes, edges } = c.origin.diagram;
+  if (dependsOn) {
+    nodes.push({ id: "vault", stencil: "azure.key-vault", label: "Vault", x: 0, y: 0 });
+    edges.unshift({ id: "reads", from: "cdn", to: "vault", kind: "sync", relation: "secret" });
+  }
+  const run = createSimulationRun(c.origin.diagram, c.origin.simulation, { maxParticles: 0 });
   const watcher = new TroubleWatcher();
   const expiries = new Set<number>();
   let result: ReturnType<typeof confirmedCacheFix>;
@@ -75,6 +87,8 @@ it.each([1, 7, 17, 42, 99])("confirms one fetch per item first with the same see
   }
   expect(result!).toMatchObject({ kind: "cache", step: "coalesce" });
   expect(proven).toHaveBeenCalledOnce();
+  // Judged by what happens where the cache fetches from, which has work waiting.
+  expect(proven.mock.calls[0][1].maxBacklog).toBeGreaterThan(0);
 });
 
 it("requires two observed expiries and every recovery band, not one lucky sample", () => {

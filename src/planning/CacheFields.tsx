@@ -5,6 +5,7 @@ import type { DiagramFile } from "../model/types";
 import { checkCache, type CachePolicy, type CacheRule, type CacheTable, type Popularity } from "../model/caching";
 import { newCacheRule } from "../model/cacheEdits";
 import { oneFetchPerItem } from "../sim/cachePresets";
+import { flowEdges } from "../model/relations";
 import { revisionAtLeast } from "../model/revisions";
 import { matchText } from "../model/routingAppearance";
 import { MatchEditor } from "./RoutingFields";
@@ -351,10 +352,11 @@ export function CacheFields({
   const demand = configured?.analysis.cacheDemand?.[nodeId] ?? selected?.demand;
   const origin =
     selected?.origin ??
-    doc?.edges
-      .filter((e) => e.from === nodeId && e.kind === "sync")
-      .map((e) => doc.nodes.find((n) => n.id === e.to)?.label ?? e.to)
-      .join(", ");
+    (doc &&
+      flowEdges(doc.edges)
+        .filter((e) => e.from === nodeId && e.kind === "sync")
+        .map((e) => doc.nodes.find((n) => n.id === e.to)?.label ?? e.to)
+        .join(", "));
   useLayoutEffect(() => {
     if (focus.current) {
       (rows.current.get(focus.current) ?? add.current)?.focus();

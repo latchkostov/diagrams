@@ -26,6 +26,10 @@ it("offers one for a sender only where it waits for its calls", () => {
   expect(hasOwnLatency(beside("client.browser", "sync"), "it")).toBe(true);
   expect(hasOwnLatency(beside("client.browser", "async"), "it")).toBe(false);
   expect(hasOwnLatency(beside("client.browser", "sync", "p2"), "it")).toBe(false);
+  // It waits for nothing over a dependency, whatever its kind would be as a flow.
+  const reads = beside("client.browser", "sync");
+  reads.edges[0].relation = "secret";
+  expect(hasOwnLatency(reads, "it")).toBe(false);
   expect(hasOwnLatency(beside("client.browser", "sync"), "gone")).toBe(false);
   expect(hasOwnLatency(beside("client.browser", "sync"), undefined)).toBe(false);
 });

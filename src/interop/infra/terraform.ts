@@ -1097,8 +1097,8 @@ export function readTerraform(files: readonly SourceFile[], options: { everythin
   const PASS_THROUGH = new Set(["aws_ecs_task_definition", "aws_launch_template", "aws_iam_instance_profile"]);
   // A supporting resource runs as nothing and reads nothing: what it refers to is a plain dependency, never
   // Identity, Secret or Config (which would also count it as a service reading secrets).
-  const dependOn = (r: Resource, t: Resource) => {
-    if (drawn(t) && t !== r) links.dep(r.key, t.key, extras.has(r) ? "depends" : undefined, spec);
+  const dependOn = (r: Resource, t: Resource, stated?: EdgeRelation) => {
+    if (drawn(t) && t !== r) links.dep(r.key, t.key, extras.has(r) ? "depends" : stated, spec);
   };
   /**
    * The resources `r` refers to, each reference and each target once however often the plan repeats them, a pass-
@@ -1137,12 +1137,12 @@ export function readTerraform(files: readonly SourceFile[], options: { everythin
       // A state has no configuration: identities from the attributes that name them.
       const ROLES = is("aws_iam_role");
       for (const path of [["role"], ["role_arn"], ["execution_role_arn"], ["task_role_arn"]])
-        for (const t of targets(r, path[0], path, ROLES)) dependOn(r, t);
+        for (const t of targets(r, path[0], path, ROLES)) dependOn(r, t, "identity");
       for (const td of targets(r, "task_definition", ["task_definition"], is("aws_ecs_task_definition")))
         for (const path of [["execution_role_arn"], ["task_role_arn"]])
-          for (const t of targets(td, path[0], path, ROLES)) dependOn(r, t);
+          for (const t of targets(td, path[0], path, ROLES)) dependOn(r, t, "identity");
       for (const t of targets(r, "identity", ["identity", "identity_ids"], is("azurerm_user_assigned_identity")))
-        dependOn(r, t);
+        dependOn(r, t, "identity");
       const account = first(r, ["storage_account_name"]);
       if (account) for (const t of byName(r.file, ["azurerm_storage_account"], account)) dependOn(r, t);
     }

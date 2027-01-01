@@ -61,7 +61,7 @@ it("lets a connection follow when a wrong guess is corrected, and what was state
   expect(edges.find((e) => e.to === "legacy-vault")!.kind).toBe("sync");
 });
 
-it("marks a Terraform reference, and not an access policy", () => {
+it("marks a Terraform reference", () => {
   const read = (name: string) => ({ name, text: readFileSync(`tests/fixtures/imports/terraform/${name}`, "utf8") });
   const aws = Object.values(origins(importTerraform([read("aws-plan.json")])));
   expect(aws).toContain("identity inferred");
@@ -104,4 +104,67 @@ spec: { selector: { app: vault }, ports: [{ port: 8200 }] }
 `;
   const found = origins(importKubernetes([{ name: "app.yaml", text }]));
   expect(Object.values(found).sort()).toEqual(["config", "secret inferred"]);
+});
+
+const resources = (...list: { type: string; name: string; values: object }[]) =>
+  origins(
+    importTerraform([
+      {
+        name: "state.json",
+        text: JSON.stringify({
+          format_version: "1.0",
+          terraform_version: "1.9.5",
+          values: {
+            root_module: {
+              resources: list.map((r) => ({
+                address: `${r.type}.${r.name}`,
+                mode: "managed",
+                provider_name: "registry.terraform.io/hashicorp/x",
+                sensitive_values: {},
+                ...r,
+              })),
+            },
+          },
+        }),
+      },
+    ]),
+  );
+
+it("keeps the identity a Terraform state names, and what an access policy grants", () => {
+  const role = (name: string) => ({
+    type: "aws_iam_role",
+    name,
+    values: { name, arn: `arn:aws:iam::123456789012:role/${name}` },
+  });
+  expect(
+    Object.values(
+      resources(role("billing"), {
+        type: "aws_lambda_function",
+        name: "billing",
+        values: { function_name: "billing-fn", role: "arn:aws:iam::123456789012:role/billing" },
+      }),
+    ),
+  ).toEqual(["identity"]);
+  const group = "/subscriptions/s/resourceGroups/g/providers";
+  const identity = `${group}/Microsoft.ManagedIdentity/userAssignedIdentities/billing-id`;
+  const vault = `${group}/Microsoft.KeyVault/vaults/shared`;
+  const found = resources(
+    {
+      type: "azurerm_user_assigned_identity",
+      name: "billing",
+      values: { name: "billing-id", id: identity, principal_id: "11111111-1111-1111-1111-111111111111" },
+    },
+    { type: "azurerm_key_vault", name: "shared", values: { name: "shared", id: vault } },
+    {
+      type: "azurerm_linux_function_app",
+      name: "billing",
+      values: { name: "billing-app", identity: [{ type: "UserAssigned", identity_ids: [identity] }] },
+    },
+    {
+      type: "azurerm_key_vault_access_policy",
+      name: "billing",
+      values: { key_vault_id: vault, object_id: "11111111-1111-1111-1111-111111111111" },
+    },
+  );
+  expect(Object.values(found).sort()).toEqual(["identity", "secret"]);
 });

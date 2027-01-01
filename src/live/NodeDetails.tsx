@@ -13,7 +13,7 @@ import type { DiagramFile } from "../model/types";
 import { edgeReadoutKind, flowSummary, nodeSummary, requestSummary, requestHealthy } from "./hoverSummary";
 import { EdgeDetailSection } from "./EdgeDetailSection";
 import { relationNoun } from "../i18n/chrome";
-import { relationOf } from "../model/relations";
+import { flowEdges, relationOf } from "../model/relations";
 import type { CompiledTopology } from "../sim/topology";
 import { NodeSections as Sections } from "./lazyNodeSections";
 import { HoverCard } from "./HoverCard";
@@ -62,7 +62,7 @@ export function NodeDetails(props: BadgeProps & { topology: CompiledTopology }) 
   };
   const summary = nodeSummary(s, calls);
   const origins = useMemo(() => cacheOriginIndex(diagram), [diagram]);
-  for (const e of diagram.edges) {
+  for (const e of flowEdges(diagram.edges)) {
     if (e.to !== node.id || e.kind !== "sync") continue;
     const w = snapshot.nodes[e.from]?.cacheDetails?.window;
     if (!w?.requests || origins.outgoing.get(e.from) !== 1) continue;

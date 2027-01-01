@@ -10,6 +10,7 @@ import { planningHost } from "../live/planningHost";
 import type { EditorApi } from "../editor/types";
 import type { LiveUi } from "../live/context";
 import type { CacheTable } from "../model/caching";
+import { t } from "../i18n";
 import "../sim/cache/cacheRuntime";
 
 it.each([3, 257])(
@@ -134,3 +135,30 @@ it("takes a controlled Undo snapshot before the imperative document version catc
     await act(async () => root.unmount());
   }
 });
+
+it.each(["flow", "secret"] as const)(
+  "says a cache has no origin when all it has is a dependency: %s",
+  async (relation) => {
+    const diagram = cacheFixture();
+    diagram.edges[1].relation = relation;
+    const version = { identity: 1, revision: 0 };
+    const editor = { getDiagram: () => diagram, getDocumentVersion: () => version };
+    const host = document.createElement("div"),
+      root = createRoot(host);
+    try {
+      await act(async () =>
+        root.render(
+          <CacheFields
+            editor={editor as unknown as EditorApi}
+            nodeId="cache"
+            props={diagram.nodes[1].props!}
+            counts={{ nodes: 3, edges: 2 }}
+          />,
+        ),
+      );
+      expect(host.textContent!.includes(t("cache.noOrigin"))).toBe(relation === "secret");
+    } finally {
+      await act(async () => root.unmount());
+    }
+  },
+);
