@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Žádné soubory cookie a nic z vašich diagramů",
   "privacy.visitsSignal": "Vypnuto: váš prohlížeč žádá weby, aby vás nesledovaly",
   "privacy.visitsStorage": "Vypnuto: váš prohlížeč pro tento web neuchovává nastavení",
-  "visits.notice": "Live Diagrams počítá návštěvy s přibližnou polohou, prohlížečem a typem zařízení. Žádné soubory cookie a nic z vašich diagramů. Tato návštěva se započítá, jakmile byla tato zpráva na vaší obrazovce.",
+  "visits.notice": "Live Diagrams počítá návštěvy s přibližnou polohou, prohlížečem, operačním systémem a typem zařízení. Žádné soubory cookie a nic z vašich diagramů. Tato návštěva se započítá, když zprávu zavřete, nebo po 20 sekundách na obrazovce.",
   "visits.off": "Vypnout",
   "visits.isOff": "Vaše návštěvy se nebudou počítat.",
   "privacy.clear": "Vymazat vše v tomto zařízení…",

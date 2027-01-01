@@ -46,7 +46,11 @@ usual headers, as it does for every file of the site.
   (`default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'`, `Referrer-Policy: no-referrer`). Its script
   also refuses unless the app's own page frames it, its address has nothing added, the referrer is empty and the person was told.
 - **Time counts only while the line can be read.** Four times a second the page is asked what is on top at each line of its words and
-  each of its controls. Anything in front stops the clock: a dialog, the phone's Inspector sheet, a drawer, another tab.
+  each of its controls. Anything in front stops the clock: a dialog, the phone's Inspector sheet, a drawer, another tab. So does
+  whatever a phone's keyboard or zooming in leaves off the screen. The line shows only in the stencil gallery and in plain editing, never in Live.
+- **One decision.** `visitState()` in `src/visits/choice.ts` says whether a visit may be counted. The app, the count, the counting page and the
+  switch all ask it, so what is counted and what the switch shows can't differ. Storage that is full or read-only turns counting off, also
+  for somebody told earlier, because they couldn't turn it off. Turning it off always holds on that page, stored or not.
 - **What the frame is not.** It has our origin, so a script that set out to could still reach the app's page through
   `window.parent`. Vercel's doesn't, and Vercel already serves every script of this site. A sandboxed frame would close that,
   but its requests come from the origin `null`, and Vercel's endpoint doesn't answer those: a preflight to

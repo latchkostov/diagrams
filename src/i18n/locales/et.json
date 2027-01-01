@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Ei küpsiseid ega midagi teie diagrammidest",
   "privacy.visitsSignal": "Väljas: teie brauser palub saitidel teid mitte jälgida",
   "privacy.visitsStorage": "Väljas: teie brauser ei säilita selle saidi seadeid",
-  "visits.notice": "Live Diagrams loendab külastusi koos ligikaudse asukoha, brauseri ja seadme tüübiga. Ei küpsiseid ega midagi teie diagrammidest. See külastus loendatakse, kui see teade on olnud teie ekraanil.",
+  "visits.notice": "Live Diagrams loendab külastusi koos ligikaudse asukoha, brauseri, operatsioonisüsteemi ja seadme tüübiga. Ei küpsiseid ega midagi teie diagrammidest. See külastus loendatakse, kui sulgete selle teate, või pärast 20 sekundit ekraanil.",
   "visits.off": "Lülita välja",
   "visits.isOff": "Teie külastusi ei loendata.",
   "privacy.clear": "Kustuta selles seadmes kõik…",

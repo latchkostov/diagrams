@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Jokių slapukų ir nieko iš jūsų diagramų",
   "privacy.visitsSignal": "Išjungta: jūsų naršyklė prašo svetainių jūsų nesekti",
   "privacy.visitsStorage": "Išjungta: jūsų naršyklė nesaugo šios svetainės nuostatų",
-  "visits.notice": "„Live Diagrams“ skaičiuoja apsilankymus, kartu su apytiksle vieta, naršykle ir įrenginio tipu. Jokių slapukų ir nieko iš jūsų diagramų. Šis apsilankymas įskaičiuojamas, kai šis pranešimas pabuvo jūsų ekrane.",
+  "visits.notice": "„Live Diagrams“ skaičiuoja apsilankymus, kartu su apytiksle vieta, naršykle, operacine sistema ir įrenginio tipu. Jokių slapukų ir nieko iš jūsų diagramų. Šis apsilankymas įskaičiuojamas, kai uždarote šį pranešimą arba po 20 sekundžių ekrane.",
   "visits.off": "Išjungti",
   "visits.isOff": "Jūsų apsilankymai nebus skaičiuojami.",
   "privacy.clear": "Išvalyti viską šiame įrenginyje…",

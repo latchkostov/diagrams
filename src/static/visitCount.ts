@@ -1,12 +1,5 @@
-import { visitChoice } from "../visits/choice";
-import {
-  asksNotToTrack,
-  COUNT_SCRIPT,
-  isCountSent,
-  onlyTheVisit,
-  openedByTheApp,
-  type CountEvent,
-} from "../visits/rules";
+import { visitState } from "../visits/choice";
+import { COUNT_SCRIPT, isCountSent, onlyTheVisit, openedByTheApp, type CountEvent } from "../visits/rules";
 
 // The counting page's script: the only place Vercel's script loads. It runs in a hidden frame of its own, whose
 // address is always /visit-count.html and whose referrer is empty, so the diagram's address (its query, a link's
@@ -24,7 +17,7 @@ function parentAddress(): string | null {
 }
 
 /** Asked again as it sends: turned off in the meantime, nothing goes out. */
-const mayCount = () => visitChoice.get() === "told" && !asksNotToTrack();
+const mayCount = () => visitState().state === "told";
 
 if (openedByTheApp({ href: location.href, referrer: document.referrer, parent: parentAddress() }) && mayCount()) {
   const page = window as Window & { va?: (...command: Command) => void; vaq?: Command[] };

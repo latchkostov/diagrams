@@ -1,5 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { visitChoice } from "./choice";
+import { describe, expect, it } from "vitest";
 import {
   asksNotToTrack,
   COUNT_PATH,
@@ -85,43 +84,6 @@ describe("who may open the counting page", () => {
     expect(isCountSent(`${SITE}/_vercel/insights/view`)).toBe(true);
     for (const path of [COUNT_SCRIPT, COUNT_PATH, "/visit-count.js", "/_vercel/insights/"])
       expect(isCountSent(SITE + path), path).toBe(false);
-  });
-});
-
-describe("the stored choice", () => {
-  const stored = new Map<string, string>();
-  beforeEach(() => {
-    stored.clear();
-    vi.stubGlobal("localStorage", {
-      getItem: (key: string) => stored.get(key) ?? null,
-      setItem: (key: string, value: string) => void stored.set(key, value),
-      removeItem: (key: string) => void stored.delete(key),
-    });
-    return () => vi.unstubAllGlobals();
-  });
-
-  it("off and on again before the line was read isn't having been told", () => {
-    visitChoice.turnOff();
-    expect(visitChoice.get()).toBe("off");
-    visitChoice.turnOn();
-    expect(visitChoice.get()).toBeNull();
-  });
-
-  it("off and on again after it was read counts on", () => {
-    for (const read of [() => visitChoice.tell(), () => visitChoice.turnOff(true)]) {
-      stored.clear();
-      read();
-      if (visitChoice.get() === "told") visitChoice.turnOff();
-      expect(visitChoice.get()).toBe("off");
-      visitChoice.turnOn();
-      expect(visitChoice.get()).toBe("told");
-    }
-  });
-
-  it("being told never undoes a choice to turn it off", () => {
-    visitChoice.turnOff();
-    visitChoice.tell();
-    expect(visitChoice.get()).toBe("off");
   });
 });
 

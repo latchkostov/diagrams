@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Bez plików cookie i bez niczego z twoich diagramów",
   "privacy.visitsSignal": "Wyłączone: twoja przeglądarka prosi witryny, by cię nie śledziły",
   "privacy.visitsStorage": "Wyłączone: twoja przeglądarka nie zachowuje ustawień tej witryny",
-  "visits.notice": "Live Diagrams liczy wizyty wraz z przybliżoną lokalizacją, przeglądarką i typem urządzenia. Bez plików cookie i bez niczego z twoich diagramów. Ta wizyta jest liczona, gdy ten komunikat był już na twoim ekranie.",
+  "visits.notice": "Live Diagrams liczy wizyty wraz z przybliżoną lokalizacją, przeglądarką, systemem operacyjnym i typem urządzenia. Bez plików cookie i bez niczego z twoich diagramów. Ta wizyta jest liczona, gdy zamkniesz ten komunikat, albo po 20 sekundach na ekranie.",
   "visits.off": "Wyłącz",
   "visits.isOff": "Twoje wizyty nie będą liczone.",
   "privacy.clear": "Wyczyść wszystko na tym urządzeniu…",

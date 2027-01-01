@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Brez piškotkov in brez česar koli iz vaših diagramov",
   "privacy.visitsSignal": "Izklopljeno: brskalnik spletna mesta prosi, naj vam ne sledijo",
   "privacy.visitsStorage": "Izklopljeno: vaš brskalnik ne hrani nastavitev za to spletno mesto",
-  "visits.notice": "Live Diagrams šteje obiske s približno lokacijo, brskalnikom in vrsto naprave. Brez piškotkov in brez česar koli iz vaših diagramov. Ta obisk se šteje, ko je bilo to sporočilo na vašem zaslonu.",
+  "visits.notice": "Live Diagrams šteje obiske s približno lokacijo, brskalnikom, operacijskim sistemom in vrsto naprave. Brez piškotkov in brez česar koli iz vaših diagramov. Ta obisk se šteje, ko zaprete to sporočilo, ali po 20 sekundah na zaslonu.",
   "visits.off": "Izklopi",
   "visits.isOff": "Vaši obiski ne bodo šteti.",
   "privacy.clear": "Počisti vse v tej napravi…",

@@ -13,13 +13,18 @@ interface Box {
   bottom: number;
 }
 
-/** The bottom offset that keeps `toast` (its horizontal extent) clear of every bar below it. */
-export function toastBottom(toast: Pick<Box, "left" | "right">, bars: readonly Box[], viewportHeight: number): number {
+/** The bottom offset that keeps `toast` (its horizontal extent, and its height) clear of every bar below it. */
+export function toastBottom(
+  toast: Pick<Box, "left" | "right"> & { height: number },
+  bars: readonly Box[],
+  viewportHeight: number,
+): number {
   let bottom = TOAST_BOTTOM;
-  for (const b of bars) {
+  // From the lowest up: one that stands on others can be in the way only once those have raised the toast.
+  for (const b of [...bars].sort((a, b) => b.bottom - a.bottom)) {
     if (b.right <= toast.left || b.left >= toast.right) continue;
-    // Only bars in the bottom band matter (a bar higher up isn't in the toast's way).
-    if (b.bottom < viewportHeight - 200) continue;
+    // A bar above the bottom band matters only where the toast would reach it.
+    if (b.bottom < viewportHeight - 200 && b.bottom + GAP <= viewportHeight - bottom - toast.height) continue;
     bottom = Math.max(bottom, viewportHeight - b.top + GAP);
   }
   return Math.round(bottom);

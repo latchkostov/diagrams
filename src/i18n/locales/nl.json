@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Geen cookies, en niets uit je diagrammen",
   "privacy.visitsSignal": "Uit: je browser vraagt sites je niet te volgen",
   "privacy.visitsStorage": "Uit: je browser bewaart geen instellingen voor deze site",
-  "visits.notice": "Live Diagrams telt bezoeken, met globale locatie, browser en apparaattype. Geen cookies, en niets uit je diagrammen. Dit bezoek wordt geteld zodra dit bericht op je scherm heeft gestaan.",
+  "visits.notice": "Live Diagrams telt bezoeken, met globale locatie, browser, besturingssysteem en apparaattype. Geen cookies, en niets uit je diagrammen. Dit bezoek wordt geteld als je dit bericht sluit, of na 20 seconden op het scherm.",
   "visits.off": "Uitzetten",
   "visits.isOff": "Je bezoeken worden niet geteld.",
   "privacy.clear": "Alles wissen op dit apparaat…",

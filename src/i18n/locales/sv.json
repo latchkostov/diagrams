@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Inga cookies, och inget från dina diagram",
   "privacy.visitsSignal": "Av: din webbläsare ber webbplatser att inte spåra dig",
   "privacy.visitsStorage": "Av: din webbläsare sparar inga inställningar för den här webbplatsen",
-  "visits.notice": "Live Diagrams räknar besök, med ungefärlig plats, webbläsare och enhetstyp. Inga cookies, och inget från dina diagram. Det här besöket räknas när meddelandet har varit på din skärm.",
+  "visits.notice": "Live Diagrams räknar besök, med ungefärlig plats, webbläsare, operativsystem och enhetstyp. Inga cookies, och inget från dina diagram. Det här besöket räknas när du stänger meddelandet eller efter 20 sekunder på skärmen.",
   "visits.off": "Stäng av",
   "visits.isOff": "Dina besök räknas inte.",
   "privacy.clear": "Rensa allt på den här enheten…",

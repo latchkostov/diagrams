@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Không cookie, và không có gì từ sơ đồ của bạn",
   "privacy.visitsSignal": "Đang tắt: trình duyệt của bạn yêu cầu các trang không theo dõi bạn",
   "privacy.visitsStorage": "Đang tắt: trình duyệt của bạn không lưu cài đặt cho trang này",
-  "visits.notice": "Live Diagrams đếm lượt truy cập, kèm vị trí gần đúng, trình duyệt và loại thiết bị. Không cookie, và không có gì từ sơ đồ của bạn. Lượt này được đếm sau khi thông báo này đã hiện trên màn hình của bạn.",
+  "visits.notice": "Live Diagrams đếm lượt truy cập, kèm vị trí gần đúng, trình duyệt, hệ điều hành và loại thiết bị. Không cookie, và không có gì từ sơ đồ của bạn. Lượt này được đếm khi bạn đóng thông báo này, hoặc sau 20 giây trên màn hình.",
   "visits.off": "Tắt",
   "visits.isOff": "Lượt truy cập của bạn sẽ không được đếm.",
   "privacy.clear": "Xóa mọi thứ trên thiết bị này…",

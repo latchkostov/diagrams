@@ -15,7 +15,7 @@ const TICK_MS = 250;
 /** Once the visit is counted, only the line's place is left to look after. */
 const SLOW_TICK_MS = 1_000;
 
-// These outlive the line, which steps aside while presenting and beside a Private diagram.
+// These outlive the line, which steps aside in Live, while presenting and beside a Private diagram.
 let shownMs = 0;
 let closed = false;
 
@@ -24,15 +24,12 @@ let closed = false;
  * counted when it closes, or once it has been readable for SHOWN_MS in all. Somebody who leaves before then isn't
  * counted and sees it next time.
  */
-export function VisitNotice() {
+export function VisitNotice({ shown }: { shown: boolean }) {
   const [open, setOpen] = useState(!closed);
   useLayoutEffect(() => stopCounting, []);
-  if (!open) return null;
-  const close = () => {
-    closed = true;
-    setOpen(false);
-  };
-  // countVisit asks the stored choice again: another tab may have turned it off, or the browser not kept it.
+  // Turned off, here or in another tab, VisitsMount takes all of this away.
+  if (!open || !shown) return null;
+  // countVisit asks again: another tab may have turned it off, or the browser not kept it.
   const count = () => {
     visitChoice.tell();
     countVisit();
@@ -42,9 +39,9 @@ export function VisitNotice() {
       onRead={count}
       onClose={() => {
         count();
-        close();
+        closed = true;
+        setOpen(false);
       }}
-      onTurnedOff={close}
     />
   );
 }
@@ -53,34 +50,31 @@ interface LineProps {
   /** It has been readable for long enough. */
   onRead: () => void;
   onClose: () => void;
-  /** Here, in File ▸ Privacy or in another tab. */
-  onTurnedOff: () => void;
 }
 
-function Line({ onRead, onClose, onTurnedOff }: LineProps) {
+function Line({ onRead, onClose }: LineProps) {
   useLocale();
   const el = useRef<HTMLDivElement>(null);
   const region = useRef<HTMLDivElement>(null);
   // The empty live region comes first and the words later, or a screen reader says nothing. A dialog makes the page
   // behind it inert, and words put there are never said: they wait until it closes.
   const [said, setSaid] = useState(false);
-  const on = useRef({ onRead, onTurnedOff });
+  const read = useRef(onRead);
   useEffect(() => {
-    on.current = { onRead, onTurnedOff };
+    read.current = onRead;
   });
   useLayoutEffect(() => {
     if (el.current) place(el.current);
   }, [said]);
   useEffect(() => {
     const tick = () => {
-      if (visitChoice.get() === "off") return on.current.onTurnedOff();
       const line = el.current;
       if (!line) {
         if (!modalLayers.top && !region.current?.closest("[inert]")) setSaid(true);
       } else {
         if (shownMs < SHOWN_MS && isReadable(line)) {
           shownMs += TICK_MS;
-          if (shownMs >= SHOWN_MS) on.current.onRead();
+          if (shownMs >= SHOWN_MS) read.current();
         }
         // It doesn't move from under a pointer.
         if (!line.matches(":hover")) place(line);
@@ -109,7 +103,6 @@ function Line({ onRead, onClose, onTurnedOff }: LineProps) {
             className="link-btn"
             onClick={() => {
               visitChoice.turnOff(true);
-              onTurnedOff();
               notify(t("visits.isOff"));
             }}
             data-testid="visit-notice-off"
@@ -147,29 +140,45 @@ function isReadable(line: HTMLElement): boolean {
     const r = control.getBoundingClientRect();
     points.push([(r.left + r.right) / 2, (r.top + r.bottom) / 2]);
   }
-  return points.every(([x, y]) => line.contains(document.elementFromPoint(x, y)));
+  // Zoomed in, or with the keyboard up, only part of the page is on the screen.
+  const { offsetLeft = 0, offsetTop = 0, width = innerWidth, height = innerHeight } = window.visualViewport ?? {};
+  const onScreen = (x: number, y: number) =>
+    x >= offsetLeft && x <= offsetLeft + width && y >= offsetTop && y <= offsetTop + height;
+  return points.every(([x, y]) => onScreen(x, y) && line.contains(document.elementFromPoint(x, y)));
 }
 
-/** What it stands above, and never covers: the canvas's bottom bars, as a toast does, and its zoom controls too. */
-const BARS = "[data-toast-avoid], .workbench-view-controls";
+/**
+ * What it stands above, and never covers: the canvas's bottom bars, as a toast does, and its zoom controls too. Not the
+ * notice of an example's copy, which stands above the line: each above the other, they would climb for ever.
+ */
+const BARS = "[data-toast-avoid]:not(.example-copy-notice), .workbench-view-controls";
 
 /** The gap to the canvas's side, and the widest the line gets: a small box rather than a strip across the diagram. */
 const SIDE = 16;
 const WIDEST = 400;
 
-/** In the canvas's far corner, above its bottom bars and, on a phone, the tool rail below it. */
+/** A canvas narrower than this has no room for it (nor for a toast: Toaster.tsx). */
+const NARROWEST = 320;
+
+/**
+ * In the canvas's far corner, above its bottom bars and, on a phone, the tool rail below it. Between open side panels
+ * that leave the canvas too narrow, in the middle of them all, as a toast is.
+ */
 function place(line: HTMLElement) {
   const host = (line.closest("[data-toast-host]") ?? document.body).getBoundingClientRect();
   const area = document.querySelector("[data-toast-area]")?.getBoundingClientRect() ?? host;
-  const [from, to] = [Math.max(area.left, host.left) + SIDE, Math.min(area.right, host.right) - SIDE];
+  const fits = area.width >= NARROWEST;
+  const room = fits ? area : host;
+  const [from, to] = [Math.max(room.left, host.left) + SIDE, Math.min(room.right, host.right) - SIDE];
   line.style.maxWidth = `${Math.round(Math.min(WIDEST, to - from))}px`;
-  const { width } = line.getBoundingClientRect();
-  const left = Math.round(getComputedStyle(line).direction === "rtl" ? from : to - width);
+  const { width, height } = line.getBoundingClientRect();
+  const corner = getComputedStyle(line).direction === "rtl" ? from : to - width;
+  const left = Math.round(fits ? corner : (from + to - width) / 2);
   line.style.left = `${left}px`;
   const bars = [...document.querySelectorAll(BARS)]
     .filter((bar) => bar !== line)
     .map((bar) => bar.getBoundingClientRect())
     .filter((r) => r.width > 0 && r.height > 0);
-  const bottom = toastBottom({ left, right: left + width }, bars, window.innerHeight);
+  const bottom = toastBottom({ left, right: left + width, height }, bars, window.innerHeight);
   line.style.bottom = `${Math.max(bottom, Math.round(window.innerHeight - host.bottom) + 10)}px`;
 }

@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Keine Cookies und nichts aus Ihren Diagrammen",
   "privacy.visitsSignal": "Aus: Ihr Browser bittet Websites, Sie nicht zu verfolgen",
   "privacy.visitsStorage": "Aus: Ihr Browser speichert keine Einstellungen für diese Website",
-  "visits.notice": "Live Diagrams zählt Besuche mit ungefährem Standort, Browser und Gerätetyp. Keine Cookies und nichts aus Ihren Diagrammen. Dieser Besuch wird gezählt, sobald dieser Hinweis auf Ihrem Bildschirm zu sehen war.",
+  "visits.notice": "Live Diagrams zählt Besuche mit ungefährem Standort, Browser, Betriebssystem und Gerätetyp. Keine Cookies und nichts aus Ihren Diagrammen. Dieser Besuch wird gezählt, wenn Sie den Hinweis schließen oder er 20 Sekunden zu sehen war.",
   "visits.off": "Ausschalten",
   "visits.isOff": "Ihre Besuche werden nicht gezählt.",
   "privacy.clear": "Alles auf diesem Gerät löschen…",

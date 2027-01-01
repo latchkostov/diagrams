@@ -6,8 +6,7 @@ import { newDiagramsPrivate } from "../../lib/privacyPrefs";
 import type { Binding, InteropApi as Api } from "../useInterop";
 import { Menu, type MenuEntry } from "./Menu";
 import { Glyph } from "./glyphs";
-import { asksNotToTrack } from "../../visits/rules";
-import { visitChoice } from "../../visits/choice";
+import { visitChoice, visitState } from "../../visits/choice";
 import { countsHere } from "../../visits/site";
 import { t } from "../../i18n";
 
@@ -384,21 +383,24 @@ function privacyMenu(api: Api): MenuEntry[] {
   ];
 }
 
-/** The off switch for visitor counts, where there are any (livediagrams.dev). On again counts from the next visit. */
+/** The off switch for visitor counts, where there are any (livediagrams.dev). */
 function visitCounts(): MenuEntry[] {
-  const signal = asksNotToTrack();
-  // A choice the browser won't keep can't be offered, and without one nothing is counted.
-  const kept = visitChoice.canRemember();
-  const on = !signal && kept && visitChoice.get() !== "off";
+  const { state, because } = visitState();
+  const on = state !== "off";
   return [
     {
       type: "item",
       testId: "privacy-visits",
       title: t("privacy.visits"),
-      desc: signal ? t("privacy.visitsSignal") : kept ? t("privacy.visitsDesc") : t("privacy.visitsStorage"),
+      desc:
+        because === "signal"
+          ? t("privacy.visitsSignal")
+          : because === "storage"
+            ? t("privacy.visitsStorage")
+            : t("privacy.visitsDesc"),
       checked: on,
       checkbox: true,
-      disabled: signal || !kept,
+      disabled: !!because,
       onSelect: () => (on ? visitChoice.turnOff() : visitChoice.turnOn()),
     },
   ];

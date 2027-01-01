@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Nincsenek cookie-k, és semmi a diagramjaiból",
   "privacy.visitsSignal": "Ki: a böngészője arra kéri a webhelyeket, hogy ne kövessék",
   "privacy.visitsStorage": "Ki: a böngészője nem őrzi meg a webhely beállításait",
-  "visits.notice": "A Live Diagrams számolja a látogatásokat, hozzávetőleges hellyel, böngészővel és eszköztípussal. Nincsenek cookie-k, és semmi sem kerül ki a diagramjaiból. Ezt a látogatást akkor számoljuk, ha ez az üzenet már megjelent a képernyőjén.",
+  "visits.notice": "A Live Diagrams számolja a látogatásokat, hozzávetőleges hellyel, böngészővel, operációs rendszerrel és eszköztípussal. Nincsenek cookie-k, és semmi sem kerül ki a diagramjaiból. Ezt a látogatást akkor számoljuk, amikor bezárja ezt az üzenetet, vagy ha az 20 másodpercig látható volt.",
   "visits.off": "Kikapcsolás",
   "visits.isOff": "A látogatásait nem számoljuk.",
   "privacy.clear": "Minden törlése ezen az eszközön…",

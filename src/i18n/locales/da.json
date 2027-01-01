@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Ingen cookies og intet fra dine diagrammer",
   "privacy.visitsSignal": "Fra: din browser beder websteder om ikke at spore dig",
   "privacy.visitsStorage": "Fra: din browser gemmer ingen indstillinger for dette websted",
-  "visits.notice": "Live Diagrams tæller besøg med omtrentlig placering, browser og enhedstype. Ingen cookies og intet fra dine diagrammer. Dette besøg tælles, når denne besked har været på din skærm.",
+  "visits.notice": "Live Diagrams tæller besøg med omtrentlig placering, browser, operativsystem og enhedstype. Ingen cookies og intet fra dine diagrammer. Dette besøg tælles, når du lukker beskeden, eller efter 20 sekunder på skærmen.",
   "visits.off": "Slå fra",
   "visits.isOff": "Dine besøg bliver ikke talt med.",
   "privacy.clear": "Ryd alt på denne enhed…",

@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Çerez yok, diyagramlarınızdan hiçbir şey yok",
   "privacy.visitsSignal": "Kapalı: tarayıcınız sitelerden sizi izlememelerini istiyor",
   "privacy.visitsStorage": "Kapalı: tarayıcınız bu sitenin ayarlarını saklamıyor",
-  "visits.notice": "Live Diagrams ziyaretleri yaklaşık konum, tarayıcı ve cihaz türüyle birlikte sayar. Çerez yok, diyagramlarınızdan hiçbir şey yok. Bu ziyaret, bu mesaj ekranınızda kaldıktan sonra sayılır.",
+  "visits.notice": "Live Diagrams ziyaretleri yaklaşık konum, tarayıcı, işletim sistemi ve cihaz türüyle birlikte sayar. Çerez yok, diyagramlarınızdan hiçbir şey yok. Bu ziyaret, bu mesajı kapattığınızda veya ekranda 20 saniye kaldıktan sonra sayılır.",
   "visits.off": "Kapat",
   "visits.isOff": "Ziyaretleriniz sayılmayacak.",
   "privacy.clear": "Bu cihazdaki her şeyi temizle…",

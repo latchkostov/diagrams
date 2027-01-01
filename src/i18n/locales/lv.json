@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Bez sīkfailiem un bez nekā no jūsu diagrammām",
   "privacy.visitsSignal": "Izslēgts: jūsu pārlūks lūdz vietnēm jums nesekot",
   "privacy.visitsStorage": "Izslēgts: jūsu pārlūks nesaglabā šīs vietnes iestatījumus",
-  "visits.notice": "Live Diagrams skaita apmeklējumus kopā ar aptuvenu atrašanās vietu, pārlūku un ierīces veidu. Bez sīkfailiem un bez nekā no jūsu diagrammām. Šis apmeklējums tiek ieskaitīts, kad šis ziņojums ir bijis jūsu ekrānā.",
+  "visits.notice": "Live Diagrams skaita apmeklējumus kopā ar aptuvenu atrašanās vietu, pārlūku, operētājsistēmu un ierīces veidu. Bez sīkfailiem un bez nekā no jūsu diagrammām. Šis apmeklējums tiek ieskaitīts, kad aizverat šo ziņojumu, vai pēc 20 sekundēm ekrānā.",
   "visits.off": "Izslēgt",
   "visits.isOff": "Jūsu apmeklējumi netiks skaitīti.",
   "privacy.clear": "Notīrīt visu šajā ierīcē…",

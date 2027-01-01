@@ -1,9 +1,11 @@
-import { useLayoutEffect, useState, type ComponentType } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore, type ComponentType } from "react";
+import type { View } from "../lib/urlState";
+import { useCapacityOverlay } from "../live/capacityOverlay";
+import { paletteHost } from "../palette/host";
 import { whenIdle } from "../lib/lazyLoad";
 import { usePrivacyFlags } from "../lib/usePrivacy";
 import { withCatalogs } from "../i18n/surfaces";
-import { visitChoice } from "./choice";
-import { asksNotToTrack } from "./rules";
+import { visitChoice, visitState } from "./choice";
 import { countsHere } from "./site";
 
 /** Well after the first view: nothing of this competes with the app's own start. */
@@ -14,17 +16,19 @@ const AFTER_START_MS = 3_000;
  * the app is idle, and if it can't, nothing happens. A diagram that is Private, or becomes so, takes it all away before
  * the next paint: no outside script runs beside one (docs/PRIVACY-AUDIT.md, finding 3).
  */
-export function VisitsMount({ slug, presenting }: { slug: string; presenting: boolean }) {
+export function VisitsMount({ slug, view, presenting }: { slug: string; view: View; presenting: boolean }) {
   const { private: isPrivate, localOnly } = usePrivacyFlags(slug);
-  const allowed = !presenting && !isPrivate && !localOnly && !asksNotToTrack() && countsHere();
-  const [Notice, setNotice] = useState<ComponentType | null>(null);
+  const off = useSyncExternalStore(visitChoice.subscribe, visitChoice.isOff);
+  const plain = usePlainView(view);
+  const allowed = !presenting && !isPrivate && !localOnly && !off && countsHere();
+  const [Notice, setNotice] = useState<ComponentType<{ shown: boolean }> | null>(null);
   useLayoutEffect(() => {
     if (!allowed) return;
     let live = true;
     let stop = () => {};
     const cancel = whenIdle(() => {
-      const choice = visitChoice.get();
-      if (choice === "told")
+      const { state } = visitState();
+      if (state === "told")
         import("./count").then(
           (m) => {
             if (!live) return;
@@ -33,7 +37,7 @@ export function VisitsMount({ slug, presenting }: { slug: string; presenting: bo
           },
           () => {},
         );
-      else if (choice === null && visitChoice.canRemember())
+      else if (state === "ask")
         withCatalogs(["visits"], import("./VisitNotice")).then(
           (m) => live && setNotice(() => m.VisitNotice),
           () => {},
@@ -45,5 +49,20 @@ export function VisitsMount({ slug, presenting }: { slug: string; presenting: bo
       stop();
     };
   }, [allowed]);
-  return allowed && Notice && <Notice />;
+  return allowed && Notice && <Notice shown={plain} />;
+}
+
+const isEditing = () => {
+  const { canvas } = paletteHost.get();
+  return !!canvas && !canvas.live;
+};
+
+/**
+ * Where the line may show: the stencil gallery and plain editing. Live has its narration, transport and legends along the
+ * bottom, and the capacity colours have their own callout; the line waits rather than dodge each of them.
+ */
+function usePlainView(view: View): boolean {
+  const editing = useSyncExternalStore(paletteHost.subscribe, isEditing);
+  const capacity = useCapacityOverlay();
+  return view === "gallery" || (view === "canvas" && editing && !capacity);
 }

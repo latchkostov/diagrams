@@ -1869,9 +1869,9 @@ const en = {
   "privacy.visitsSignal": "Off: your browser asks sites not to track you",
   // The checkbox is off and can't be turned on: cookies and site data are blocked, so the choice can't be kept.
   "privacy.visitsStorage": "Off: your browser keeps no settings for this site",
-  // One line, shown to a new visitor until they close it, followed by the links Privacy and Turn off. "This" is the line.
+  // One line, shown to a new visitor until they close it, followed by the links Privacy and Turn off. "This" is the line; closing it counts the visit.
   "visits.notice":
-    "Live Diagrams counts visits, with rough location, browser and device type. No cookies, and nothing from your diagrams. This visit is counted once this has been on your screen.",
+    "Live Diagrams counts visits, with rough location, browser, operating system and device type. No cookies, and nothing from your diagrams. This visit is counted when you close this, or after 20 seconds on screen.",
   // A button: stops counting this browser's visits.
   "visits.off": "Turn off",
   // Said after Turn off.

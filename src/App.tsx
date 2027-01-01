@@ -730,7 +730,7 @@ function MainApp() {
         onOpenTutorial={tutorialRoute.open}
       />
       {/* livediagrams.dev only: false, and gone, in every other build (scripts/visitor-counts.ts). */}
-      {__VISITOR_COUNTS__ && <VisitsMount slug={slug} presenting={presenting} />}
+      {__VISITOR_COUNTS__ && <VisitsMount slug={slug} view={url.view} presenting={presenting} />}
     </div>
   );
 }

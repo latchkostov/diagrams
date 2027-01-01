@@ -144,6 +144,59 @@ const coverWithAnotherTab: Cover = async (page) => {
   await see("hidden");
   return () => see("visible");
 };
+/** No browser under test shows a phone's keyboard, so the part of the page it leaves is said for it. */
+const coverWithKeyboard: Cover = async (page) => {
+  const leave = (height: number | undefined) =>
+    page.evaluate((value) => {
+      const view = window.visualViewport;
+      if (!view) return;
+      if (value === undefined) Reflect.deleteProperty(view, "height");
+      else Object.defineProperty(view, "height", { get: () => value, configurable: true });
+    }, height);
+  await leave(420);
+  return () => leave(undefined);
+};
+const zoomPast: Cover = async (page) => {
+  const browser = await page.context().newCDPSession(page);
+  const zoom = async (pageScaleFactor: number) => {
+    await browser.send("Emulation.setPageScaleFactor", { pageScaleFactor });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(pageScaleFactor);
+  };
+  // Into the top left corner, far from the line.
+  await zoom(3);
+  return () => zoom(1);
+};
+const goLive: Cover = async (page) => {
+  await page.getByTestId("live-toggle").click();
+  await expect(page.getByTestId("canvas-view")).toHaveClass(/is-live/);
+  await expect(page.getByTestId("visit-notice")).toHaveCount(0);
+  return () => page.getByTestId("mode-edit").click();
+};
+const showCapacity: Cover = async (page) => {
+  await page.getByTestId("canvas-wrap").focus();
+  await page.keyboard.press("c");
+  await expect(page.getByTestId("visit-notice")).toHaveCount(0);
+  return () => page.keyboard.press("c");
+};
+const openTutorials: Cover = async (page) => {
+  await page.getByTestId("view-tutorials").click();
+  await expect(page.getByTestId("visit-notice")).toHaveCount(0);
+  return async () => void (await page.goBack());
+};
+const apart = (a: Box, b: Box) =>
+  a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+type Box = { x: number; y: number; width: number; height: number };
+const boxes = async (page: Page, ...testIds: string[]) => {
+  const all = await Promise.all(testIds.map((id) => page.getByTestId(id).boundingBox()));
+  return all.every((box) => box !== null) ? all : null;
+};
+/** Storage that is full or read-only: what it holds stays readable. */
+const fillStorage = (page: Page) =>
+  page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
 
 test.describe("visitor counts on livediagrams.dev", () => {
   test("a first visit is told first, once, and counted when the line closes", async ({ page, consoleErrors }) => {
@@ -219,13 +272,20 @@ test.describe("visitor counts on livediagrams.dev", () => {
     ["the stencil drawer's shade", null, "/?view=gallery", coverWithDrawer],
     ["a dialog", null, "/?view=canvas&example=kafka-order-pipeline", coverWithDialog],
     ["another tab in front", null, "/?view=canvas&example=kafka-order-pipeline", coverWithAnotherTab],
+    ["a phone's keyboard", phone, "/?view=canvas&example=kafka-order-pipeline", coverWithKeyboard],
+    ["a zoomed-in view", phone, "/?view=canvas&example=kafka-order-pipeline", zoomPast],
+    ["Live", null, "/?view=canvas&example=kafka-order-pipeline", goLive],
+    ["Live on a phone", phone, "/?view=canvas&example=kafka-order-pipeline", goLive],
+    ["the capacity colours", null, "/?view=canvas&example=kafka-order-pipeline", showCapacity],
+    ["the tutorials", null, "/?view=canvas&example=kafka-order-pipeline", openTutorials],
   ];
   for (const [name, size, at, cover] of covers)
     test(`no time passes behind ${name}`, async ({ page }) => {
       if (size) await page.setViewportSize(size);
       const { net, notice } = await firstVisit(page, at);
       const uncover = await cover(page);
-      await page.clock.runFor(90_000);
+      // Longer than the line needs, and no more: in Live every frame of it is simulated.
+      await page.clock.runFor(25_000);
       expect(net.counting()).toEqual([]);
       expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBeNull();
       await uncover();
@@ -284,6 +344,73 @@ test.describe("visitor counts on livediagrams.dev", () => {
       await expect(notice).toBeHidden();
     });
 
+  test("a toast stands clear of the line, however high that is", async ({ page }) => {
+    await page.setViewportSize(phone);
+    await serveSite(page.context());
+    await page.goto(`${SITE}/?view=canvas&example=kafka-order-pipeline`);
+    await expect(page.getByTestId("first-run-hint")).toBeVisible({ timeout: pageLoadTimeout() });
+    const notice = page.getByTestId("visit-notice");
+    await expect(notice).toBeVisible({ timeout: pageLoadTimeout() });
+    // Lifted past the bottom 200 px by the hint and the controls under it.
+    await expect
+      .poll(async () => {
+        const box = await notice.boundingBox();
+        return box ? phone.height - box.y - box.height : 0;
+      })
+      .toBeGreaterThan(200);
+    await page.getByTestId("import-input").setInputFiles({
+      name: "broken.json",
+      mimeType: "application/json",
+      buffer: Buffer.from("{"),
+    });
+    await expect(page.getByTestId("toast")).toBeVisible();
+    await expect
+      .poll(async () => {
+        const found = await boxes(page, "toast", "visit-notice");
+        return !!found && apart(found[0], found[1]);
+      })
+      .toBe(true);
+  });
+
+  test("the notice of an example's copy and the line don't push each other up", async ({ page }) => {
+    await page.setViewportSize(phone);
+    await serveSite(page.context());
+    await page.goto(`${SITE}/?view=canvas&example=kafka-order-pipeline`);
+    await expect(page.getByTestId("visit-notice")).toBeVisible({ timeout: pageLoadTimeout() });
+    await page.getByTestId("node-shopper").click();
+    await page.keyboard.press("Delete");
+    await expect(page.getByTestId("example-copy-notice")).toBeVisible();
+    const seen = new Set<string>();
+    await expect
+      .poll(async () => {
+        const found = await boxes(page, "example-copy-notice", "visit-notice");
+        return !!found && apart(found[0], found[1]);
+      })
+      .toBe(true);
+    for (let i = 0; i < 8; i++) {
+      const found = await boxes(page, "example-copy-notice", "visit-notice");
+      expect(found && apart(found[0], found[1])).toBe(true);
+      seen.add(JSON.stringify(found));
+      await page.evaluate(() => new Promise((done) => setTimeout(done, 250)));
+    }
+    expect([...seen]).toHaveLength(1);
+  });
+
+  test("between panels that leave no room for it on the canvas, the line keeps its width", async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 700 });
+    await serveSite(page.context());
+    await page.goto(`${SITE}/?view=canvas&example=kafka-order-pipeline`);
+    const notice = page.getByTestId("visit-notice");
+    await expect(notice).toBeVisible({ timeout: pageLoadTimeout() });
+    await page.addStyleTag({ content: ".canvas-column { flex: 0 0 240px !important; width: 240px !important; }" });
+    await expect.poll(async () => (await page.getByTestId("canvas-wrap").boundingBox())?.width).toBeLessThan(320);
+    // Past the line's next look at its place.
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 1_000)));
+    expect((await notice.boundingBox())?.width).toBeGreaterThan(320);
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    await page.getByTestId("visit-notice-close").click({ trial: true });
+  });
+
   test("leaving before 20 seconds, or before closing it, counts nothing, and it shows again", async ({ page }) => {
     const net = await serveSite(page.context());
     await page.goto(`${SITE}/`);
@@ -307,9 +434,63 @@ test.describe("visitor counts on livediagrams.dev", () => {
     const row = await openPrivacy(page);
     await expect(row).toHaveAttribute("aria-checked", "false");
     await row.click();
-    await page.reload();
     await expect.poll(() => net.views().length, { timeout: pageLoadTimeout() }).toBe(1);
     expectOneCount(net.counting());
+  });
+});
+
+test.describe("storage that fills up, or can only be read", () => {
+  test("after the person was told, nothing is counted, and the switch says so", async ({ page }) => {
+    await told(page);
+    await page.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("full", "QuotaExceededError");
+      };
+    });
+    const net = await serveSite(page.context());
+    await page.goto(`${SITE}/`);
+    await ready(page);
+    expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe("told");
+    await settle(page);
+    expect(net.counting()).toEqual([]);
+    const row = await openPrivacy(page);
+    await expect(row).toHaveAttribute("aria-checked", "false");
+    await expect(row).toBeDisabled();
+  });
+
+  test("as the line closes: a choice that can't be kept counts nothing", async ({ page }) => {
+    const net = await serveSite(page.context());
+    await page.goto(`${SITE}/`);
+    await expect(page.getByTestId("visit-notice")).toBeVisible({ timeout: pageLoadTimeout() });
+    await fillStorage(page);
+    await page.getByTestId("visit-notice-close").click();
+    await expect(page.getByTestId("visit-notice")).toBeHidden();
+    await settle(page);
+    expect(net.counting()).toEqual([]);
+  });
+
+  test("turning it off still works on that page: the frame goes, and nothing is sent after", async ({ page }) => {
+    const net = await serveSite(page.context());
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.context().route("**/_vercel/insights/script.js", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto(`${SITE}/`);
+    await page.getByTestId("visit-notice-close").click({ timeout: pageLoadTimeout() });
+    await expect(page.getByTestId("visit-count")).toBeAttached();
+    const row = await openPrivacy(page);
+    await expect(row).toHaveAttribute("aria-checked", "true");
+    await fillStorage(page);
+    await row.click();
+    await expect(page.getByTestId("visit-count")).toHaveCount(0);
+    release();
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 1_500)));
+    expect(net.views()).toEqual([]);
+    // The next visit asks again rather than count somebody who said no.
+    await page.reload();
+    await expect(page.getByTestId("visit-notice")).toBeVisible({ timeout: pageLoadTimeout() });
   });
 });
 

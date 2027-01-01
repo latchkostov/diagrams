@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Fără cookie-uri și nimic din diagramele dvs.",
   "privacy.visitsSignal": "Dezactivat: browserul dvs. cere site-urilor să nu vă urmărească",
   "privacy.visitsStorage": "Dezactivat: browserul dvs. nu păstrează setări pentru acest site",
-  "visits.notice": "Live Diagrams numără vizitele, cu locația aproximativă, browserul și tipul dispozitivului. Fără cookie-uri și nimic din diagramele dvs. Această vizită este numărată după ce acest mesaj a fost pe ecranul dvs.",
+  "visits.notice": "Live Diagrams numără vizitele, cu locația aproximativă, browserul, sistemul de operare și tipul dispozitivului. Fără cookie-uri și nimic din diagramele dvs. Această vizită este numărată când închideți acest mesaj sau după 20 de secunde pe ecran.",
   "visits.off": "Dezactivați",
   "visits.isOff": "Vizitele dvs. nu vor fi numărate.",
   "privacy.clear": "Ștergeți tot de pe acest dispozitiv…",

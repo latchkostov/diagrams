@@ -1255,7 +1255,7 @@
   "privacy.visitsDesc": "Sem cookies e sem nada dos seus diagramas",
   "privacy.visitsSignal": "Desativado: o seu navegador pede aos sites que não o sigam",
   "privacy.visitsStorage": "Desativado: o seu navegador não guarda definições deste site",
-  "visits.notice": "O Live Diagrams conta as visitas, com localização aproximada, navegador e tipo de dispositivo. Sem cookies e sem nada dos seus diagramas. Esta visita é contada depois de esta mensagem ter estado no seu ecrã.",
+  "visits.notice": "O Live Diagrams conta as visitas, com localização aproximada, navegador, sistema operativo e tipo de dispositivo. Sem cookies e sem nada dos seus diagramas. Esta visita é contada quando fecha esta mensagem ou após 20 segundos no ecrã.",
   "visits.off": "Desativar",
   "visits.isOff": "As suas visitas não serão contadas.",
   "privacy.clear": "Limpar tudo neste dispositivo…",
