@@ -58,17 +58,22 @@ first version and the risks for each.
 1. **Live moves on any diagram.** **Done** (#582): when nothing sends traffic, one press sends some.
 2. **What would help?** **Done** (#586): replay an outage with one change at a time and see what each did. It shows
    measurements; Live's own fix suggestions stay separate.
-3. **How much can it take?** Being built: raise the traffic in the simulation until the expectations fail.
+3. **How much can it take?** **Done** (#594): raise the traffic in the simulation until it stops holding, and see what gives
+   way first ([how it works](research/how-much-can-it-take.md),
+   [what is left](backlog/2027-01-01-how-much-can-it-take-followups.md)).
 4. **On-call practice.** **Done** (#588): challenges where you have to find the fault
    ([how it works](research/on-call-practice.md)).
-5. **Drill sheet.** Being built: one page for a game day, made from an outage's results.
-6. **The story of a run.** Being built: what happened first and what came after, in a few lines.
-7. **Open a Mermaid sequence diagram.**
-8. **Hot keys.** One busy key fills one partition, and more readers don't help.
-9. **Add a consumer without restarting the run** ([what it takes](backlog/2026-12-31-add-consumer-restarts.md)).
+5. **Drill sheet.** **Done** (#591): one page for a game day, made from an outage's results
+   ([what is left](backlog/2027-01-01-drill-sheet-followups.md)).
+6. **The story of a run.** **Done** (#593): what happened first and what came after, in a few lines
+   ([what is left](backlog/2027-01-01-run-story-followups.md)).
+7. **Open a Mermaid sequence diagram.** **Done** (#595) ([what is left](backlog/2027-01-01-mermaid-sequence.md)).
+8. **Hot keys.** Being built: one busy key fills one partition, and more readers don't help. The simulation and the capacity
+   sums have it (#596); the setting, Live and an example come next ([plan](research/hot-keys.md)).
+9. **Add a consumer without restarting the run.** Being built, Free play first ([what it takes](backlog/2026-12-31-add-consumer-restarts.md)).
 
-Beside it: [small ends of two settled decisions](backlog/2026-10-24-owner-decisions.md) about Live's fixes and run summaries,
-and visitor analytics without cookies, which waits for the owner's approval.
+Beside it: Live says the same about health everywhere, and a proven fix says what it costs, **done** (#590)
+([what is left](backlog/2027-01-01-live-health-leftovers.md)); and visitor analytics without cookies, which waits for the owner's approval.
 
 ## Features next, in order · 2026-12-25
 
