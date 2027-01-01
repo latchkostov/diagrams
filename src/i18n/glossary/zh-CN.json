@@ -211,7 +211,8 @@
     },
     "import": {
       "use": "导入",
-      "match": ["导入"]
+      "match": ["导入"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "私有",
@@ -230,7 +231,12 @@
     "checks": {
       "use": "检查",
       "match": ["检查"],
-      "except": ["tutorials.faults.liveGoal", "tutorials.healthChecks.withoutGoal", "tutorials.healthChecks.withGoal"]
+      "except": [
+        "tutorials.faults.liveGoal",
+        "tutorials.healthChecks.withoutGoal",
+        "tutorials.healthChecks.withGoal",
+        "challenge.outageThatStays.paid"
+      ]
     },
     "annotation": {
       "use": "注释",

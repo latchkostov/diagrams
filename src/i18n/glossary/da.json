@@ -236,6 +236,7 @@
       "match": ["kontrol"],
       "avoid": ["fejl", "problemer"],
       "except": [
+        "challenge.outageThatStays.paid",
         "tutorials.faults.liveGoal",
         "tutorials.healthChecks.withGoal",
         "tutorials.healthChecks.withoutGoal",

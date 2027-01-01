@@ -480,6 +480,6 @@ function GuessRow({
 
 // eslint-disable-next-line react-refresh/only-export-components -- optional strings share the component download lifecycle
 export async function reportWhenReady() {
-  await surfaceCatalogs(["stencils"]);
+  await surfaceCatalogs(["stencils", "imports"]);
   return ImportReportDialog;
 }

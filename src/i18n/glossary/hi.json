@@ -228,7 +228,8 @@
     "import": {
       "use": "इंपोर्ट",
       "keepEnglish": true,
-      "match": ["इंपोर्ट", "इम्पोर्ट"]
+      "match": ["इंपोर्ट", "इम्पोर्ट"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "निजी",
@@ -253,7 +254,8 @@
         "tutorials.faults.liveGoal",
         "tutorials.healthChecks.withGoal",
         "tutorials.healthChecks.withoutGoal",
-        "tutorials.studyRag.samplingGoalV2"
+        "tutorials.studyRag.samplingGoalV2",
+        "challenge.outageThatStays.paid"
       ]
     },
     "annotation": {

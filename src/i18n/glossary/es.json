@@ -218,7 +218,11 @@
         "tutorials.faults.liveGoal",
         "tutorials.healthChecks.withoutGoal",
         "tutorials.healthChecks.withGoal",
-        "tutorials.studyRag.samplingGoalV2"
+        "tutorials.studyRag.samplingGoalV2",
+        "stencil.education.wafFirewall.does",
+        "challenge.outageThatStays.paid",
+        "loadTest.checked",
+        "loadTest.script.expectations"
       ],
       "note": "rail.checks: short rail label; full name remains in tooltip and accessible name."
     },

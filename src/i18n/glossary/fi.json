@@ -121,7 +121,8 @@
       "except": [
         "tutorials.backoffBudget.runBudgetGoal",
         "tutorials.outbox.declineGoalVerified",
-        "tutorials.retryStorm.runGoal"
+        "tutorials.retryStorm.runGoal",
+        "hover.toRetry"
       ]
     },
     "diagram": {
@@ -225,7 +226,8 @@
     "import": {
       "use": "tuo",
       "match": ["tuo"],
-      "note": "Microsoft's Finnish command for import."
+      "note": "Microsoft's Finnish command for import.",
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "yksityinen",
@@ -244,6 +246,7 @@
       "use": "tarkistukset",
       "match": ["tarkist"],
       "except": [
+        "challenge.outageThatStays.paid",
         "tutorials.faults.liveGoal",
         "tutorials.healthChecks.withGoal",
         "tutorials.healthChecks.withoutGoal",

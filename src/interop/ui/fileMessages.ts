@@ -57,6 +57,5 @@ export function importTooLarge(name: string, bytes: number, traces = false): str
   return traces ? t("fileToast.tracesTooLarge", values) : t("fileToast.tooLarge", values);
 }
 
-export { formatImportMessage } from "./importMessages";
 // Which of the two importTooLarge says: read with it, only when a file is too large.
 export { sniffInfra } from "../sniff";

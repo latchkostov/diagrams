@@ -148,7 +148,7 @@ export const CompareDialog = lazyComponent(
 export const TracesUpdateDialog = lazyComponent(
   () =>
     withCatalogs(
-      ["compare", "exports", "inspector", "simulation", "livePanels", "checks"],
+      ["compare", "exports", "imports", "inspector", "simulation", "livePanels", "checks"],
       import("../../tracesUpdate/TracesUpdateDialog").then((m) => m.TracesUpdateDialog),
     ),
   loadingDialog(() => t("file.newerTraces")),

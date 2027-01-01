@@ -208,7 +208,8 @@
     },
     "import": {
       "use": "імпорт",
-      "match": ["імпорт"]
+      "match": ["імпорт"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "приватна",
@@ -232,7 +233,8 @@
         "tutorials.faults.liveGoal",
         "tutorials.healthChecks.withGoal",
         "tutorials.healthChecks.withoutGoal",
-        "tutorials.studyRag.samplingGoalV2"
+        "tutorials.studyRag.samplingGoalV2",
+        "challenge.outageThatStays.paid"
       ]
     },
     "annotation": {

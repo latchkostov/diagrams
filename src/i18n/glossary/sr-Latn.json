@@ -236,7 +236,8 @@
     },
     "import": {
       "use": "uvezi",
-      "match": ["uvoz", "uvez", "uvest"]
+      "match": ["uvoz", "uvez", "uvest"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "privatan",
@@ -261,7 +262,8 @@
         "tutorials.faults.liveGoal",
         "tutorials.healthChecks.withGoal",
         "tutorials.healthChecks.withoutGoal",
-        "tutorials.studyRag.samplingGoalV2"
+        "tutorials.studyRag.samplingGoalV2",
+        "challenge.outageThatStays.paid"
       ]
     },
     "annotation": {

@@ -204,7 +204,8 @@
     },
     "import": {
       "use": "uvozi",
-      "match": ["uvoz", "uvož"]
+      "match": ["uvoz", "uvož"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "zaseben",
@@ -237,7 +238,8 @@
         "tutorials.faults.liveGoal",
         "tutorials.healthChecks.withGoal",
         "tutorials.healthChecks.withoutGoal",
-        "tutorials.studyRag.samplingGoalV2"
+        "tutorials.studyRag.samplingGoalV2",
+        "challenge.outageThatStays.paid"
       ]
     },
     "annotation": {

@@ -98,6 +98,11 @@ const coreMessages = new Set<Key>([
   "planning.unsupportedPreset",
   "planning.unsupportedRevision",
   "threads.modelRequired",
+  // The stencil search's name, "+2 more", the report's own title and why a scaling rule is off: shown without an import.
+  "importDetail.scalingReason",
+  "importReport.importReport",
+  "importReport.more",
+  "importReport.searchStencils",
   // The example browser's tutorial links.
   "tutorials.examplesLink",
   "tutorials.openTutorials",

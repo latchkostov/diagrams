@@ -202,7 +202,8 @@
     },
     "import": {
       "use": "가져오기",
-      "match": ["가져오", "가져온", "가져올", "가져왔"]
+      "match": ["가져오", "가져온", "가져올", "가져왔"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "비공개",
@@ -225,7 +226,8 @@
         "tutorials.faults.liveGoal",
         "tutorials.healthChecks.withGoal",
         "tutorials.healthChecks.withoutGoal",
-        "tutorials.studyRag.samplingGoalV2"
+        "tutorials.studyRag.samplingGoalV2",
+        "challenge.outageThatStays.paid"
       ]
     },
     "annotation": {

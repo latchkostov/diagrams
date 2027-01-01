@@ -68,9 +68,10 @@ first version and the risks for each.
 6. **The story of a run.** **Done** (#593): what happened first and what came after, in a few lines
    ([what is left](backlog/2027-01-01-run-story-followups.md)).
 7. **Open a Mermaid sequence diagram.** **Done** (#595) ([what is left](backlog/2027-01-01-mermaid-sequence.md)).
-8. **Hot keys.** Being built: one busy key fills one partition, and more readers don't help. The simulation and the capacity
-   sums have it (#596); the setting, Live and an example come next ([plan](research/hot-keys.md)).
-9. **Add a consumer without restarting the run.** Being built, Free play first ([what it takes](backlog/2026-12-31-add-consumer-restarts.md)).
+8. **Hot keys.** **Done** (#596, #599, #602): one busy key fills one partition, and more readers don't help
+   ([how it works](research/hot-keys.md)).
+9. **Add a consumer without restarting the run.** **Done** in Free play (#601). Saved simulations are being built, shared runs
+   come after them ([what is left](backlog/2026-12-31-add-consumer-restarts.md)).
 
 Beside it: Live says the same about health everywhere, and a proven fix says what it costs, **done** (#590)
 ([what is left](backlog/2027-01-01-live-health-leftovers.md)); and visitor analytics without cookies, which waits for the owner's approval.
@@ -226,7 +227,7 @@ Rules: every user-visible feature ships with a showcase example. Every push pass
 9. **Languages.** Translate the inspector, live view, capacity, planning and checks screens once the branches above have merged; then the static pages.
 10. **Known gaps from reviews:**
 
-- Add a consumer restarts the run.
+- Add a consumer restarts a shared run, and a second reader always does.
 - Infrastructure imports don't mark inferred relations.
 - Dependency outages aren't simulated.
 - Follow-up review P2s from #123 (contrast budget caching, spatial-query budgets, raw autoscaling prop guards, AI-panel opening while Inputs is open).

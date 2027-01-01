@@ -214,7 +214,8 @@
     },
     "import": {
       "use": "nhập",
-      "match": ["nhập"]
+      "match": ["nhập"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "riêng tư",
@@ -238,7 +239,8 @@
         "tutorials.faults.liveGoal",
         "tutorials.healthChecks.withGoal",
         "tutorials.healthChecks.withoutGoal",
-        "tutorials.studyRag.samplingGoalV2"
+        "tutorials.studyRag.samplingGoalV2",
+        "challenge.outageThatStays.paid"
       ]
     },
     "annotation": {

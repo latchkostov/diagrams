@@ -1,5 +1,5 @@
 export const catalogBuckets = {
-  core: "toast rail workbench examples route node latency liveSession format cloud fileToast fileType importReport library importReason importDetail importKind exportToast storage workspaceLive live common topbar view file status shared privacy export gallery present start language edge keys menu command canvas edit chrome shape camera runResult trouble workspaceValidation fault liveMenu hover health".split(
+  core: "toast rail workbench examples route node latency liveSession format cloud fileToast fileType library exportToast storage workspaceLive live common topbar view file status shared privacy export gallery present start language edge keys menu command canvas edit chrome shape camera runResult trouble workspaceValidation fault liveMenu hover health".split(
     " ",
   ),
   tutorials: ["tutorials"],
@@ -60,6 +60,8 @@ export const catalogBuckets = {
   ],
   // The k6 script of a simulation, and its results beside it.
   loadTest: ["loadTest"],
+  // What an import read, guessed and left out: the import report.
+  imports: ["importReport", "importDetail", "importReason", "importKind"],
   // What opening a Mermaid sequence diagram leaves out, and what it can't read.
   mermaid: ["mermaidImport"],
   shortcuts: ["shortcuts"],
