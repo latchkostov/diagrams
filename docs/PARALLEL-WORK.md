@@ -22,8 +22,11 @@ than append PR decisions. New reviews belong in fragments; change a principle on
 
 ## Verification without local contention
 
-The default per-branch flow is `pnpm gate quick [spec...] --max-wait 1`, targeted regressions,
-`pnpm sync`, push, then PR CI as the full gate with zero retries. Timing-sensitive UI also needs the affected specs
+Agents share one computer, so before a push check only what your change touches: types (`pnpm exec tsc --noEmit`),
+ESLint and Prettier on the changed files, the related unit files by name (`pnpm exec vitest run --project unit <files>`),
+parity for changed outputs (`pnpm parity:node <area>`), and the size limits if the app or the skill grew (`pnpm size`).
+Then `pnpm sync` and push. PR CI runs the rest, with zero retries. Skip the full `pnpm gate quick`: one shared
+config file among the changes makes it run nearly every test, heavy ones included. Timing-sensitive UI also needs the affected specs
 and neighbours repeated under load (`--linux --repeat 5 --workers N`) before pushing.
 Do not start a full local gate for every branch. `pnpm gate full [--linux] --max-wait 1` stays
 available for flake hunts, red CI, and optional complete verification of a clean commit.

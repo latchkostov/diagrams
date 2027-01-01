@@ -18,7 +18,9 @@ owner's working reference and stay on this machine.
 
 ## Commands
 
-- Default per branch: `pnpm gate quick [spec...] --max-wait 1`, targeted specs, then push; PR CI is the full gate.
+- Before a push, check only what your change touches: types, lint and format of changed files, related unit files by
+  name, parity for changed outputs, size limits. Skip the full `pnpm gate quick` (a shared config file makes it run
+  nearly everything); PR CI runs the rest.
   For timing-sensitive UI, also run affected specs and neighbours under load (`--linux --repeat 5 --workers N`).
   `pnpm gate full [--linux] --max-wait 1` remains optional for flake hunts, red CI, or extra pre-push confidence;
   it requires a clean commit. Do not queue full gates by default. See `docs/QUALITY.md`.
@@ -60,6 +62,6 @@ check the chrome budget and prefer context menus and the inspector. Every featur
 - Add English messages beside their area's keys in `src/i18n/en.ts`, never at the end of the file.
 - Run `pnpm regen` for the other generated artifacts (no parity updates or translation stamping). Plugin updates
   track commits: do not add/bump a version.
-- Use `pnpm sync` to fetch/rebase onto origin/master and settle safe conflicts (it signs only if git is set up to). For real conflicts, resolve
-  and stage them, then `pnpm sync --continue`; abort with `git rebase --abort`. It never records parity goldens.
-  Review intended output changes with `pnpm parity:update`. Details: [parallel work](docs/PARALLEL-WORK.md).
+- Use `pnpm sync` to fetch/rebase onto origin/master and settle safe conflicts; it signs only if git is set up to.
+  For real conflicts, resolve and stage them, then `pnpm sync --continue`; abort with `git rebase --abort`. It never
+  records parity goldens. Review intended output changes with `pnpm parity:update`. Details: [parallel work](docs/PARALLEL-WORK.md).
