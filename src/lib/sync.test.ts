@@ -1,35 +1,38 @@
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { classifyConflict, mergeEnglish, mergeMessages, withoutGeneratedRegions } from "../../scripts/sync-lib";
+import { afterEach, describe, expect, it } from "vitest";
+import { classifyConflict, mergeEnglish, mergeMessages } from "../../scripts/sync-lib";
 import generated from "../../scripts/generated-files.json";
 import { gitRunner, invocation, sync, type Run } from "../../scripts/sync-runner";
 
-const fakeRoot = (prefix: string) => {
-  const root = mkdtempSync(join(tmpdir(), prefix));
-  mkdirSync(join(root, "scripts"));
-  writeFileSync(join(root, "scripts/generated-files.json"), JSON.stringify(generated), "utf8");
-  return root;
-};
-
 const en = (entries: Record<string, string>) => `const en = ${JSON.stringify(entries)} as const;\nexport default en;\n`;
 
-/** Real index stages and merge-file, with only network and regeneration replaced. `null` deletes a file. */
+type Files = Record<string, string | null>;
+const roots: string[] = [];
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+});
+
+/**
+ * A real repository with a branch, one commit per entry of `branch`, and an origin/master with one commit of its own;
+ * only the network and regeneration are replaced. `null` deletes a file.
+ */
 function repository(
-  base: Record<string, string>,
-  upstream: Record<string, string | null>,
-  branch: Record<string, string | null>,
-  regenerate: (root: string) => void,
+  base: Files,
+  upstream: Files,
+  branch: Files | Files[],
+  regenerate: (root: string) => void = () => {},
 ) {
-  const root = fakeRoot("diagrams-sync-repository-");
+  const root = mkdtempSync(join(tmpdir(), "diagrams-sync-"));
+  roots.push(root);
   const execute = gitRunner(root);
   const git = (...args: string[]) => {
     const result = execute("git", args);
     if (result.status !== 0) throw new Error(result.stderr || result.stdout);
     return result.stdout;
   };
-  const write = (files: Record<string, string | null>) => {
+  const write = (files: Files) => {
     for (const [name, text] of Object.entries(files)) {
       if (text === null) {
         rmSync(join(root, name));
@@ -39,58 +42,66 @@ function repository(
       writeFileSync(join(root, name), text, "utf8");
     }
   };
-  git("init", "-b", "feature");
-  git("config", "user.name", "Sync test");
-  git("config", "user.email", "sync@example.invalid");
-  git("config", "commit.gpgsign", "false");
-  git("config", "core.autocrlf", "false");
-  const commit = () => {
-    git("add", ".");
-    git("commit", "-m", "fixture");
+  const commit = (files: Files) => {
+    write(files);
+    git("add", "--all");
+    git("commit", "--quiet", "-m", "fixture");
   };
-  write(base);
-  commit();
-  git("checkout", "-b", "upstream");
-  write(upstream);
-  commit();
+  git("init", "--quiet", "-b", "feature");
+  writeFileSync(
+    join(root, ".git/config"),
+    "[user]\nname = Sync test\nemail = sync@example.invalid\n[commit]\ngpgsign = false\n[core]\nautocrlf = false\n",
+    { flag: "a" },
+  );
+  commit({ "scripts/generated-files.json": JSON.stringify(generated), ...base });
+  git("checkout", "--quiet", "-b", "upstream");
+  commit(upstream);
   git("update-ref", "refs/remotes/origin/master", "HEAD");
-  git("checkout", "feature");
-  write(branch);
-  commit();
+  git("checkout", "--quiet", "feature");
+  for (const files of [branch].flat()) commit(files);
+  const head = git("rev-parse", "HEAD").trim();
   const calls: string[][] = [];
-  const versions = new Map<string, string>();
-  const staged = new Map<string, string>();
   const run: Run = (command, args) => {
     calls.push([command, ...args]);
-    if (command === "pnpm") {
-      regenerate(root);
-      return { status: 0, stdout: "", stderr: "" };
-    }
-    if (args[0] === "fetch") return { status: 0, stdout: "", stderr: "" };
-    const result = execute(command, args);
-    if (args[0] === "show" && result.status === 0) versions.set(args[1], result.stdout);
-    if (args[0] === "add" && !args.includes("--all")) {
-      const name = args.at(-1)!;
-      staged.set(name, git("show", `:0:${name}`));
-    }
-    return result;
+    if (command === "pnpm") regenerate(root);
+    if (command === "pnpm" || args[0] === "fetch") return { status: 0, stdout: "", stderr: "" };
+    return execute(command, args);
   };
-  return { root, git, run, calls, versions, staged };
+  const log: string[] = [];
+  return {
+    root,
+    git,
+    write,
+    commit,
+    head,
+    calls,
+    log,
+    read: (name: string) => readFileSync(join(root, name), "utf8"),
+    /** The error's text, or "" when it finishes. */
+    sync: (continuing = false) =>
+      sync(root, run, (line) => log.push(line), continuing).then(
+        () => "",
+        (error: unknown) => String(error),
+      ),
+  };
 }
 
 describe("sync conflict classification", () => {
   it("only regenerates explicit outputs, preserving handwritten docs, translations, sources and goldens", () => {
-    expect(classifyConflict("vercel.json", generated)).toBe("generated");
     for (const file of [
+      "vercel.json",
       "skills/livediagrams-full/scripts/lib/app.mjs",
+      "skills/livediagrams-full/scripts/lib/viewer-12.js",
       "skills/livediagrams/SKILL.md",
-      "skills/released.json",
     ])
-      expect(classifyConflict(file, generated)).toBe("released");
+      expect(classifyConflict(file, generated)).toBe("generated");
     expect(classifyConflict("tests/parity/goldens/node/i18n/catalogs.json", generated)).toBe("messages");
     expect(classifyConflict("src/i18n/en.ts", generated)).toBe("english");
     expect(classifyConflict("tests/parity/goldens/node/skill.json", generated)).toBe("golden");
     for (const file of [
+      "skills/released.json",
+      "skills/livediagrams-full/SKILL.md",
+      "skills/livediagrams/notes.md",
       "src/ai/skill/files/SKILL.md",
       "src/ai/skill/files/reference/format.md",
       "src/i18n/locales/de.json",
@@ -104,13 +115,6 @@ describe("sync conflict classification", () => {
 
   it("keeps the empty region list that syncs from before the skill release read after their rebase", () => {
     expect(generated.regions).toEqual([]);
-  });
-
-  it("strips generated regions alone, leaving authored skill prose for a normal three-way merge", () => {
-    const text = "Authored\n<!-- BEGIN GENERATED fields -->\nold\n<!-- END GENERATED fields -->\nMore authored\n";
-    expect(withoutGeneratedRegions(text)).toBe(
-      "Authored\n<!-- BEGIN GENERATED fields -->\n\n<!-- END GENERATED fields -->\nMore authored\n",
-    );
   });
 });
 
@@ -199,189 +203,188 @@ describe("messages golden union", () => {
 });
 
 describe("sync git orchestration", () => {
-  const SOURCE = "src/ai/skill/files/reference/format.md";
-  const PUBLISHED = "skills/livediagrams-full/reference/format.md";
-  const app = "skills/livediagrams-full/scripts/lib/app.mjs";
-  const prose = (opening: string, closing: string, region: string) =>
-    `${opening}\n\nMiddle.\n\n${closing}\n\n<!-- BEGIN GENERATED fields -->\n${region}\n<!-- END GENERATED fields -->\n`;
+  const full = "skills/livediagrams-full";
+  const app = `${full}/scripts/lib/app.mjs`;
+  const outputs = `${full}/reference/outputs.md`;
+  const share = `${full}/scripts/share-link.mjs`;
+  const record = "skills/released.json";
+  const liteReadme = "skills/livediagrams/README.md";
+  const skill = { [app]: "base", [outputs]: "Outputs.\n", [share]: "share", [record]: "{}", [liteReadme]: "Lite.\n" };
+  const english = "src/i18n/en.ts";
+  const golden = "tests/parity/goldens/node/i18n/catalogs.json";
+  const entries = (data: Record<string, string>) => `${JSON.stringify(data, null, 2)}\n`;
+
+  it("syncs a normal branch: a source edit, a message on both sides, and a Lab preset", async () => {
+    const source = "src/ai/skill/files/reference/format.md";
+    const prose = (first: string, last: string) => `${first}\n\nMiddle.\n\n${last}\n`;
+    const fixture = repository(
+      {
+        ...skill,
+        [source]: prose("First.", "Last."),
+        [english]: en({ base: "Base" }),
+        [golden]: entries({ base: "0" }),
+      },
+      {
+        [source]: prose("Upstream.", "Last."),
+        [english]: en({ base: "Base", "round.upstream": "Upstream" }),
+        [golden]: entries({ base: "0", "round.upstream": "1" }),
+        [app]: "upstream",
+      },
+      {
+        [source]: prose("First.", "Branch."),
+        [english]: en({ base: "Base", "round.branch": "Branch" }),
+        [golden]: entries({ base: "0", "round.branch": "2" }),
+        "src/lab/presets/branch.tsx": "preset",
+      },
+    );
+    expect(await fixture.sync()).toBe("");
+    expect(fixture.read(source)).toBe(prose("Upstream.", "Branch."));
+    expect(fixture.read(english)).toContain('"round.upstream": "Upstream"');
+    expect(fixture.read(english)).toContain('"round.branch": "Branch"');
+    expect(fixture.read(golden)).toBe(entries({ base: "0", "round.branch": "2", "round.upstream": "1" }));
+    expect(fixture.git("diff", "--name-only", "origin/master", "HEAD", "--", "skills")).toBe("");
+    expect(fixture.git("status", "--porcelain")).toBe("");
+    // Nothing to regenerate, so no commit but the branch's own.
+    expect(fixture.git("rev-list", "--count", "origin/master..HEAD").trim()).toBe("1");
+  });
+
+  it("saves the old head, and the printed command brings it back", async () => {
+    const fixture = repository({ "a.md": "base" }, { "b.md": "upstream" }, { "a.md": "branch" });
+    fixture.git("branch", "--quiet", "-m", "team/feature");
+    expect(await fixture.sync()).toBe("");
+    const ref = "refs/sync-backup/team-feature";
+    expect(fixture.git("rev-parse", ref).trim()).toBe(fixture.head);
+    const undo = /git (reset --keep [0-9a-f]+)$/.exec(fixture.log[0])![1];
+    expect(fixture.log[0]).toContain(ref);
+    const synced = fixture.git("rev-parse", "HEAD").trim();
+    expect(synced).not.toBe(fixture.head);
+    fixture.git(...undo.split(" "));
+    expect(fixture.git("rev-parse", "HEAD").trim()).toBe(fixture.head);
+    // A later sync keeps the earlier save.
+    fixture.commit({ "a.md": "more" });
+    expect(await fixture.sync()).toBe("");
+    expect(fixture.git("rev-parse", `${ref}@{1}`).trim()).toBe(fixture.head);
+  });
+
+  it.each([
+    ["an edit", { [outputs]: "Mine.\n" }, `M ${outputs}`],
+    ["an addition", { [`${full}/reference/mine.md`]: "Mine.\n" }, `A ${full}/reference/mine.md`],
+    ["a deletion", { [share]: null }, `D ${share}`],
+    ["a generated file's deletion", { [liteReadme]: null }, `D ${liteReadme}`],
+    ["a rename", { [outputs]: null, [`${full}/reference/results.md`]: "Outputs.\n" }, `D ${outputs}`],
+    ["the record's deletion, with an edit", { [record]: null, [outputs]: "Mine.\n" }, `D ${record}`],
+    ["a release", { [record]: "{ }", [app]: "branch" }, `M ${record}`],
+  ])("stops before touching anything when the branch has %s in skills/", async (_what, change, listed) => {
+    const fixture = repository(skill, { "src/app.ts": "upstream" }, change);
+    const error = await fixture.sync();
+    expect(error).toContain(`\n  ${listed}\n`);
+    expect(error).not.toContain(app);
+    expect(fixture.git("rev-parse", "HEAD").trim()).toBe(fixture.head);
+    expect(fixture.git("status", "--porcelain")).toBe("");
+    // The command in the message is enough to go on.
+    fixture.git(.../git (restore .*)/.exec(error)![1].split(" "));
+    fixture.git("commit", "--quiet", "--allow-empty", "-m", "Put back");
+    expect(await fixture.sync()).toBe("");
+    expect(fixture.git("diff", "--name-only", "origin/master", "HEAD", "--", "skills")).toBe("");
+  });
+
+  it.skipIf(process.platform === "win32")("stops at an executable bit in skills/", async () => {
+    for (const file of [share, app]) {
+      const fixture = repository(skill, { "src/app.ts": "upstream" }, { "src/mine.ts": "branch" });
+      chmodSync(join(fixture.root, file), 0o755);
+      fixture.git("commit", "--quiet", "--all", "-m", "mode");
+      expect(await fixture.sync()).toContain(`\n  M ${file}\n`);
+      expect(fixture.git("ls-files", "-s", file)).toMatch(/^100755/);
+    }
+  });
 
   it.each([true, false])(
-    "keeps the published skill of master and moves hand-written edits to their source (conflict: %s)",
+    "drops an older branch's copies of generated skill files, and says which (conflict: %s)",
     async (conflict) => {
-      const fixture = repository(
-        {
-          [SOURCE]: prose("Opening.", "Closing.", ""),
-          [PUBLISHED]: prose("Opening.", "Closing.", "base\n"),
-          [app]: "base",
-        },
-        {
-          [SOURCE]: prose("Upstream source.", "Closing.", ""),
-          ...(conflict ? { [PUBLISHED]: prose("Opening.", "Closing.", "upstream\n"), [app]: "upstream" } : {}),
-        },
-        {
-          [PUBLISHED]: prose("Opening.", "Branch prose.", "branch\n"),
-          [app]: "branch",
-          "skills/livediagrams-full/scripts/lib/viewer-9.js": "branch",
-          "src/feature.ts": "feature",
-        },
-        () => {},
-      );
-      try {
-        await sync(fixture.root, fixture.run, () => {});
-        const published = fixture.git("diff", "--name-only", "origin/master", "HEAD");
-        expect(published.trim().split("\n")).toEqual([SOURCE, "src/feature.ts"]);
-        expect(fixture.git("show", `HEAD:${SOURCE}`)).toBe(prose("Upstream source.", "Branch prose.", ""));
-        expect(fixture.git("status", "--porcelain")).toBe("");
-        expect(fixture.calls.some((call) => call.includes("skill:release"))).toBe(false);
-      } finally {
-        rmSync(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-      }
+      const fixture = repository(skill, conflict ? { [app]: "upstream" } : { "src/app.ts": "upstream" }, {
+        [app]: "branch",
+        "src/mine.ts": "branch",
+      });
+      expect(await fixture.sync()).toBe("");
+      expect(fixture.git("diff", "--name-only", "origin/master", "HEAD").trim()).toBe("src/mine.ts");
+      expect(fixture.log.join("\n")).toContain(app);
+      expect(fixture.git("status", "--porcelain")).toBe("");
     },
   );
 
-  it("stops, naming the source, when a moved edit competes with master's", async () => {
+  it("never writes over a file that isn't committed: untracked while a rebase is stopped", async () => {
     const fixture = repository(
-      { [SOURCE]: "Base.\n", [PUBLISHED]: "Base.\n" },
-      { [SOURCE]: "Upstream.\n" },
-      { [PUBLISHED]: "Branch.\n" },
-      () => {},
+      { "a.md": "base\n", "docs/note.md": "base\n", "vercel.json": "{}" },
+      { "a.md": "upstream\n" },
+      [{ "docs/note.md": null, "vercel.json": null }, { "a.md": "branch\n" }, { "docs/note.md": "back\n" }],
+      (root) => writeFileSync(join(root, "vercel.json"), "regenerated"),
     );
-    try {
-      await expect(sync(fixture.root, fixture.run, () => {})).rejects.toThrow(`edit of ${PUBLISHED} -> ${SOURCE}`);
-      expect(fixture.git("show", `HEAD:${PUBLISHED}`)).toBe("Branch.\n");
-    } finally {
-      rmSync(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    }
+    expect(await fixture.sync()).toContain("Resolve these conflicts");
+    fixture.write({ "a.md": "both\n", "docs/note.md": "draft\n", "vercel.json": "draft" });
+    fixture.git("add", "a.md");
+    expect(await fixture.sync(true)).toMatch(/aren't committed[^]* {2}docs\/note\.md\n/);
+    expect(fixture.read("docs/note.md")).toBe("draft\n");
+    fixture.write({ "docs/note.md": null });
+    // The rest can be replayed without touching vercel.json; only regeneration would write it.
+    expect(await fixture.sync(true)).toMatch(/aren't committed[^]* {2}vercel\.json\n/);
+    expect(fixture.read("vercel.json")).toBe("draft");
+    expect(fixture.calls.some(([command]) => command === "pnpm")).toBe(false);
   });
 
-  it("never drops a published file it can't place: a rename, an addition, a deletion, or an unknown file", async () => {
-    const full = "skills/livediagrams-full";
-    const files = "src/ai/skill/files";
+  it("never writes over an ignored file, which Git itself would", async () => {
+    const fixture = repository({ "a.md": "base" }, { "local.txt": "upstream" }, { "a.md": "branch" });
+    writeFileSync(join(fixture.root, ".git/info/exclude"), "local.txt\n");
+    fixture.write({ "local.txt": "mine" });
+    expect(await fixture.sync()).toMatch(/ {2}local\.txt\n/);
+    expect(fixture.read("local.txt")).toBe("mine");
+    expect(fixture.git("rev-parse", "HEAD").trim()).toBe(fixture.head);
+  });
+
+  it.each(["upstream\n", "both\n"])("continuing keeps edits nobody staged (resolved as %j)", async (resolution) => {
+    const fixture = repository({ "a.md": "base\n", "b.md": "base\n" }, { "a.md": "upstream\n" }, [
+      { "a.md": "branch\n" },
+      { "c.md": "later\n" },
+    ]);
+    expect(await fixture.sync()).toContain("Resolve these conflicts");
+    fixture.write({ "a.md": resolution });
+    // Resolved, but not staged: still listed, and not written to.
+    expect(await fixture.sync(true)).toMatch(/Resolve these conflicts[^]* {2}a\.md\n/);
+    expect(fixture.read("a.md")).toBe(resolution);
+    fixture.git("add", "a.md");
+    fixture.write({ "b.md": "precious\n" });
+    expect(await fixture.sync(true)).toMatch(/aren't committed or staged[^]* {2}b\.md\n/);
+    expect(fixture.read("b.md")).toBe("precious\n");
+    fixture.write({ "b.md": "base\n" });
+    expect(await fixture.sync(true)).toBe("");
+    expect(fixture.git("show", "HEAD:a.md")).toBe(resolution);
+    expect(fixture.git("show", "HEAD:c.md")).toBe("later\n");
+    expect(fixture.git("status", "--porcelain")).toBe("");
+  });
+
+  it("a staged edit of a generated file stays in the branch's commit, and regeneration is a commit after it", async () => {
     const fixture = repository(
-      {
-        [`${files}/reference/outputs.md`]: "Outputs.\n",
-        [`${full}/reference/outputs.md`]: "Outputs.\n",
-        [`${files}/scripts/share-link.mjs`]: "share",
-        [`${full}/scripts/share-link.mjs`]: "share",
-        [SOURCE]: "Base.\n",
-        [PUBLISHED]: "Base.\n",
-        [app]: "base",
-      },
-      { "src/app.ts": "upstream" },
-      {
-        [`${full}/reference/outputs.md`]: null,
-        [`${full}/reference/results.md`]: "Outputs.\nMore prose.\n",
-        [`${full}/reference/another.md`]: "Another document.\n",
-        [`${full}/scripts/share-link.mjs`]: null,
-        "skills/livediagrams/notes.md": "Notes.\n",
-        [PUBLISHED]: "Branch.\n",
-        [app]: "branch",
-      },
-      () => {},
+      { "a.md": "base\n", "vercel.json": "{}" },
+      { "a.md": "upstream\n" },
+      { "a.md": "branch\n" },
+      (root) => writeFileSync(join(root, "vercel.json"), "regenerated"),
     );
-    try {
-      const error = await sync(fixture.root, fixture.run, () => {}).then(
-        () => "",
-        (e: unknown) => String(e),
-      );
-      for (const line of [
-        `deletion of ${full}/reference/outputs.md -> ${files}/reference/outputs.md`,
-        `addition of ${full}/reference/results.md -> ${files}/reference/results.md`,
-        `addition of ${full}/reference/another.md -> ${files}/reference/another.md`,
-        `deletion of ${full}/scripts/share-link.mjs -> ${files}/scripts/share-link.mjs`,
-        "addition of skills/livediagrams/notes.md",
-      ])
-        expect(error).toContain(`\n  ${line}\n`);
-      expect(error).not.toContain(app);
-      // Nothing moved or went back: the whole branch is still there, rebased, and the tree is clean.
-      expect(fixture.git("show", `HEAD:${full}/reference/results.md`)).toBe("Outputs.\nMore prose.\n");
-      expect(fixture.git("show", `HEAD:${PUBLISHED}`)).toBe("Branch.\n");
-      expect(fixture.git("show", `HEAD:${SOURCE}`)).toBe("Base.\n");
-      expect(fixture.git("status", "--porcelain")).toBe("");
-
-      // What the message asks for, then a second sync. The sources may say it all first, too.
-      fixture.git("mv", `${files}/reference/outputs.md`, `${files}/reference/results.md`);
-      writeFileSync(join(fixture.root, files, "reference/results.md"), "Outputs.\nMore prose.\n");
-      writeFileSync(join(fixture.root, files, "reference/another.md"), "Another document.\n");
-      fixture.git("rm", "--quiet", `${files}/scripts/share-link.mjs`);
-      fixture.git("rm", "--quiet", "skills/livediagrams/notes.md");
-      fixture.git("add", files);
-      fixture.git("commit", "-m", "Move to the sources");
-      await sync(fixture.root, fixture.run, () => {});
-      expect(fixture.git("diff", "--name-only", "origin/master", "HEAD", "--", "skills/")).toBe("");
-      expect(fixture.git("show", `HEAD:${SOURCE}`)).toBe("Branch.\n");
-      expect(fixture.git("show", `HEAD:${files}/reference/results.md`)).toBe("Outputs.\nMore prose.\n");
-      expect(fixture.git("status", "--porcelain")).toBe("");
-      // The command the message gives removes additions too.
-      writeFileSync(join(fixture.root, "skills/extra.md"), "x");
-      fixture.git("add", "--all");
-      fixture.git("restore", "--source=origin/master", "--staged", "--worktree", "--", "skills/");
-      expect(fixture.git("status", "--porcelain")).toBe("");
-    } finally {
-      rmSync(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    }
+    expect(await fixture.sync()).toContain("Resolve these conflicts");
+    fixture.write({ "a.md": "both\n", "vercel.json": "by hand" });
+    fixture.git("add", "a.md", "vercel.json");
+    expect(await fixture.sync(true)).toBe("");
+    expect(fixture.git("show", "HEAD~1:vercel.json")).toBe("by hand");
+    expect(fixture.git("show", "HEAD:vercel.json")).toBe("regenerated");
+    expect(fixture.log.join("\n")).toMatch(/Committed, on top of the branch:\n {2}vercel\.json/);
   });
 
-  it("leaves a conflict in a published file it doesn't know to a person", async () => {
-    const unknown = "skills/livediagrams/notes.md";
-    const fixture = repository({ "a.md": "a" }, { [unknown]: "Upstream.\n" }, { [unknown]: "Branch.\n" }, () => {});
-    try {
-      await expect(sync(fixture.root, fixture.run, () => {})).rejects.toThrow(
-        /Resolve these conflicts[^]*livediagrams\/notes\.md/,
-      );
-      expect(fixture.git("show", `:3:${unknown}`)).toBe("Branch.\n");
-    } finally {
-      rmSync(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    }
-  });
-
-  it("continuing never erases edits nobody staged, whether the step is empty or not", async () => {
-    for (const resolution of ["upstream\n", "both\n"]) {
-      const fixture = repository(
-        { "a.md": "base\n", "b.md": "base\n" },
-        { "a.md": "upstream\n" },
-        { "a.md": "branch\n" },
-        () => {},
-      );
-      const b = join(fixture.root, "b.md");
-      try {
-        await expect(sync(fixture.root, fixture.run, () => {})).rejects.toThrow(/Resolve these conflicts/);
-        writeFileSync(join(fixture.root, "a.md"), resolution);
-        fixture.git("add", "a.md");
-        writeFileSync(b, "precious\n");
-        await expect(sync(fixture.root, fixture.run, () => {}, true)).rejects.toThrow(/aren't staged[^]*b\.md/);
-        expect(readFileSync(b, "utf8")).toBe("precious\n");
-        expect(fixture.calls.some(([command, ...args]) => command === "pnpm" || args.includes("--skip"))).toBe(false);
-        // With the edit out of the way, the same command finishes.
-        writeFileSync(b, "base\n");
-        await sync(fixture.root, fixture.run, () => {}, true);
-        expect(fixture.git("show", "HEAD:a.md")).toBe(resolution);
-        expect(fixture.git("status", "--porcelain")).toBe("");
-      } finally {
-        rmSync(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-      }
-    }
-  });
-
-  it("gives way to a newer release as a whole, and releases again on a release branch that still applies", async () => {
-    const release = (who: string) => ({ [app]: who, "skills/released.json": who });
-    const superseded = repository(release("base"), release("upstream"), release("branch"), () => {});
-    const current = repository(release("base"), { "src/app.ts": "newer" }, release("branch"), (root) => {
-      for (const [name, text] of Object.entries(release("again"))) writeFileSync(join(root, name), text, "utf8");
-    });
-    try {
-      const log: string[] = [];
-      await sync(superseded.root, superseded.run, (line) => log.push(line));
-      expect(superseded.git("diff", "--name-only", "origin/master", "HEAD")).toBe("");
-      expect(log.join("\n")).toContain("run pnpm skill:release again");
-      await sync(current.root, current.run, () => {});
-      expect(current.calls).toContainEqual(["pnpm", "skill:release"]);
-      for (const name of Object.keys(release(""))) expect(current.git("show", `HEAD:${name}`)).toBe("again");
-      expect(current.git("status", "--porcelain")).toBe("");
-    } finally {
-      for (const { root } of [superseded, current])
-        rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    }
+  it("aborting restores the exact head", async () => {
+    const fixture = repository({ "a.md": "base" }, { "a.md": "upstream" }, [{ "b.md": "first" }, { "a.md": "branch" }]);
+    expect(await fixture.sync()).toContain("git rebase --abort");
+    expect(await fixture.sync()).toContain("Rebase in progress");
+    fixture.git("rebase", "--abort");
+    expect(fixture.git("rev-parse", "HEAD").trim()).toBe(fixture.head);
+    expect(fixture.git("branch", "--show-current").trim()).toBe("feature");
+    expect(await fixture.sync(true)).toContain("No rebase to continue");
   });
 
   it.each([false, true])(
@@ -394,90 +397,50 @@ describe("sync git orchestration", () => {
         { "authored.md": "branch", ...(conflicted ? { "new-output.json": "branch" } : {}) },
         (root) => writeFileSync(join(root, "new-output.json"), "regenerated", "utf8"),
       );
-      try {
-        await sync(fixture.root, fixture.run, () => {});
-        expect(fixture.staged.get("new-output.json")).toBe("regenerated");
-        expect(fixture.git("show", "HEAD:new-output.json")).toBe("regenerated");
-        expect(fixture.git("status", "--porcelain")).toBe("");
-      } finally {
-        rmSync(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-      }
+      expect(await fixture.sync()).toBe("");
+      expect(fixture.git("show", "HEAD:new-output.json")).toBe("regenerated");
+      expect(fixture.git("status", "--porcelain")).toBe("");
     },
   );
 
-  it("sync preserves both sides of authored conflicts", async () => {
-    const english = "src/i18n/en.ts";
-    const golden = "tests/parity/goldens/node/i18n/catalogs.json";
-    const lines = (entries: Record<string, string>) => `${JSON.stringify(entries, null, 2)}\n`;
-    const fixture = repository(
-      { [english]: en({ base: "Base" }), [golden]: lines({ base: "0" }) },
-      {
-        [english]: en({ base: "Base", "round.upstream": "Upstream" }),
-        [golden]: lines({ base: "0", "round.upstream": "1" }),
-      },
-      {
-        [english]: en({ base: "Base", "round.branch": "Branch" }),
-        [golden]: lines({ base: "0", "round.branch": "2" }),
-      },
-      () => {},
-    );
-    try {
-      await sync(fixture.root, fixture.run, () => {});
-      for (const name of [english, golden]) {
-        const stages = [1, 2, 3].map((stage) => fixture.versions.get(`:${stage}:${name}`));
-        expect(stages.every((text) => text !== undefined)).toBe(true);
-        expect(new Set(stages).size).toBe(3);
-      }
-      const mergedEnglish = fixture.staged.get(english);
-      expect(mergedEnglish).toContain('"round.upstream": "Upstream"');
-      expect(mergedEnglish).toContain('"round.branch": "Branch"');
-      expect(fixture.staged.get(golden)).toBe(lines({ base: "0", "round.branch": "2", "round.upstream": "1" }));
-      expect(fixture.git("status", "--porcelain")).toBe("");
-      expect(fixture.calls).toContainEqual(["git", "-c", "core.editor=true", "rebase", "--continue"]);
-    } finally {
-      rmSync(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    }
-  });
-
   it("signs when git is configured to, and only then", async () => {
     const files = [{ "a.md": "base" }, { "b.md": "upstream" }, { "a.md": "branch" }] as const;
-    const unsigned = repository(files[0], files[1], files[2], () => {});
-    const signed = repository(files[0], files[1], files[2], () => {});
-    try {
-      await sync(unsigned.root, unsigned.run, () => {});
-      expect(unsigned.git("log", "-1", "--format=%G?").trim()).toBe("N");
-      // A signer that always fails: the rebase stops and asks for a signed commit.
-      signed.git("config", "commit.gpgsign", "true");
-      signed.git("config", "gpg.program", join(signed.root, "no-such-signer"));
-      await expect(sync(signed.root, signed.run, () => {})).rejects.toThrow("git commit --amend '-S'");
-    } finally {
-      for (const { root } of [unsigned, signed])
-        rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    }
+    const unsigned = repository(...files);
+    expect(await unsigned.sync()).toBe("");
+    expect(unsigned.git("log", "-1", "--format=%G?").trim()).toBe("N");
+    // A signer that always fails: the rebase stops.
+    const signed = repository(...files);
+    signed.git("config", "commit.gpgsign", "true");
+    signed.git("config", "gpg.program", join(signed.root, "no-such-signer"));
+    expect(await signed.sync()).toContain("failed to sign");
   });
 
-  it("sync leaves competing authored edits unresolved", async () => {
+  it("leaves competing authored edits and other goldens to a person, without regenerating", async () => {
     const reference = "src/ai/skill/files/reference/format.md";
-    const english = "src/i18n/en.ts";
-    const fixture = repository(
-      { [english]: en({ same: "Base" }), [reference]: "Base prose.\n" },
-      { [english]: en({ same: "Upstream" }), [reference]: "Upstream prose.\n" },
-      { [english]: en({ same: "Branch" }), [reference]: "Branch prose.\n" },
-      () => {
-        throw new Error("Must not regenerate unresolved authored edits");
-      },
+    const other = "tests/parity/goldens/node/example.json";
+    const side = (who: string) => ({ [english]: en({ same: who }), [reference]: `${who}.\n`, [other]: who });
+    const fixture = repository(side("Base"), side("Upstream"), side("Branch"));
+    const error = await fixture.sync();
+    for (const file of [english, reference, other]) expect(error).toContain(`\n  ${file}\n`);
+    expect(fixture.git("diff", "--name-only", "--diff-filter=U").trim().split("\n")).toEqual(
+      [reference, english, other].sort(),
     );
-    try {
-      await expect(sync(fixture.root, fixture.run, () => {})).rejects.toThrow(/Resolve these conflicts/);
-      expect(fixture.git("diff", "--name-only", "--diff-filter=U").trim().split("\n")).toEqual(
-        [reference, english].sort(),
-      );
-      expect(fixture.staged.size).toBe(0);
-      expect(fixture.calls.some(([command, ...args]) => command === "pnpm" || args.includes("--continue"))).toBe(false);
-      expect(fixture.git("rev-parse", "--verify", "REBASE_HEAD").trim()).not.toBe("");
-    } finally {
-      rmSync(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    }
+    expect(fixture.calls.some(([command, ...args]) => command === "pnpm" || args.includes("--continue"))).toBe(false);
+  });
+
+  it("stops on a failed generator with the branch rebased and committed", async () => {
+    const fixture = repository({ "a.md": "base" }, { "b.md": "upstream" }, { "a.md": "branch" }, () => {
+      throw new Error("generator failed");
+    });
+    expect(await fixture.sync()).toContain("generator failed");
+    expect(fixture.git("status", "--porcelain")).toBe("");
+  });
+
+  it("refuses uncommitted work before fetching or rebasing", async () => {
+    const fixture = repository({ "a.md": "base" }, { "b.md": "upstream" }, { "a.md": "branch" });
+    fixture.write({ "c.md": "new" });
+    expect(await fixture.sync()).toContain("Commit your changes");
+    expect(fixture.calls.some(([, action]) => action === "fetch" || action === "rebase")).toBe(false);
   });
 
   it("uses a fixed Windows regeneration command and argv on macOS without interpolating shell arguments", () => {
@@ -488,136 +451,5 @@ describe("sync git orchestration", () => {
       command: "git",
       args: ["show", ":2:path with spaces"],
     });
-  });
-
-  it("creates a regeneration commit when the rebased branch has no commits beyond master", async () => {
-    const root = fakeRoot("diagrams-sync-upstream-");
-    const calls: string[][] = [];
-    try {
-      const run: Run = (command, args) => {
-        calls.push([command, ...args]);
-        let stdout = "";
-        if (command === "pnpm") writeFileSync(join(root, "vercel.json"), "fresh");
-        else if (args[0] === "rev-parse") stdout = args[1] === "--git-path" ? ".git/inactive" : "upstream";
-        else if (args[0] === "branch") stdout = "feature";
-        else if (args[0] === "diff") stdout = args.includes("--cached") ? "vercel.json" : "";
-        return { status: 0, stdout, stderr: "" };
-      };
-      await sync(root, run, () => {});
-      expect(calls).toContainEqual(["git", "commit", "-m", "Regenerate derived artifacts after sync"]);
-      expect(calls.some((call) => call.includes("--amend"))).toBe(false);
-    } finally {
-      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    }
-  });
-
-  it.each([false, true])(
-    "regenerates before continuing (empty commit: %s), and amends final output changes",
-    async (empty) => {
-      const root = fakeRoot("diagrams-fake-sync-");
-      const calls: string[][] = [];
-      let rebasing = true;
-      let conflict = true;
-      let staged = false;
-      let generations = 0;
-      try {
-        mkdirSync(join(root, ".git/rebase-merge"), { recursive: true });
-        const run: Run = (command, args) => {
-          calls.push([command, ...args]);
-          let stdout = "";
-          if (command === "pnpm") {
-            generations++;
-            writeFileSync(join(root, "vercel.json"), "fresh");
-          } else if (args[0] === "rev-parse")
-            stdout =
-              args[1] === "--git-path"
-                ? rebasing
-                  ? ".git/rebase-merge"
-                  : ".git/inactive"
-                : args[1] === "HEAD"
-                  ? "local"
-                  : "upstream";
-          else if (args[0] === "diff") {
-            if (args.includes("--diff-filter=U")) stdout = conflict ? "vercel.json\0" : "";
-            else stdout = staged && args.includes("--cached") ? "vercel.json\n" : "";
-          } else if (args[0] === "show") stdout = "upstream";
-          else if (args[0] === "add") {
-            conflict = false;
-            staged = !empty || generations > 1;
-          } else if (args.includes("rebase")) {
-            rebasing = false;
-            staged = false;
-            rmSync(join(root, ".git/rebase-merge"), { recursive: true });
-          }
-          return { status: 0, stdout, stderr: "" };
-        };
-        await sync(root, run, () => {}, true);
-        expect(generations).toBe(2);
-        expect(calls).toContainEqual(["git", "-c", "core.editor=true", "rebase", empty ? "--skip" : "--continue"]);
-        expect(calls).toContainEqual(["git", "commit", "--amend", "--allow-empty", "--no-edit"]);
-        expect(calls.some(([, action]) => action === "fetch")).toBe(false);
-        expect(calls.filter(([, action]) => action === "add").every((call) => call.at(-1) === "vercel.json")).toBe(
-          true,
-        );
-      } finally {
-        rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-      }
-    },
-  );
-
-  it("stops on a failed generator before continuing the rebase", async () => {
-    const root = fakeRoot("diagrams-failed-sync-");
-    const calls: string[][] = [];
-    try {
-      mkdirSync(join(root, ".git/rebase-merge"), { recursive: true });
-      const run: Run = (command, args) => {
-        calls.push([command, ...args]);
-        return {
-          status: command === "pnpm" ? 1 : 0,
-          stdout: args[0] === "rev-parse" ? ".git/rebase-merge" : "",
-          stderr: command === "pnpm" ? "generator failed" : "",
-        };
-      };
-      await expect(sync(root, run, () => {}, true)).rejects.toThrow("generator failed");
-      expect(calls.some(([, action]) => action === "commit" || action === "-c")).toBe(false);
-    } finally {
-      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    }
-  });
-
-  it("refuses dirty input before fetching or rebasing", async () => {
-    const calls: string[][] = [];
-    const run: Run = (_command, args) => {
-      calls.push(args);
-      return { status: 0, stdout: args[0] === "status" ? " M src/file.ts" : "no-rebase", stderr: "" };
-    };
-    await expect(sync(process.cwd(), run, () => {})).rejects.toThrow(/Commit or stash/);
-    expect(calls.some((args) => args[0] === "fetch" || args[0] === "rebase")).toBe(false);
-  });
-
-  it("lists real and golden conflicts without running generators or staging them", async () => {
-    const root = fakeRoot("diagrams-fake-git-");
-    const calls: string[][] = [];
-    let rebasing = false;
-    try {
-      const run: Run = (command, args) => {
-        calls.push([command, ...args]);
-        let stdout = "";
-        if (args[0] === "rev-parse") stdout = rebasing ? ".git/rebase-merge" : ".git/not-rebasing";
-        if (args[0] === "branch") stdout = "feature";
-        if (args[0] === "rebase") {
-          rebasing = true;
-          mkdirSync(join(root, ".git/rebase-merge"), { recursive: true });
-          return { status: 1, stdout: "conflict", stderr: "" };
-        }
-        if (args[0] === "diff") stdout = "src/real.ts\0tests/parity/goldens/node/example.json\0";
-        return { status: 0, stdout, stderr: "" };
-      };
-      await expect(sync(root, run, () => {})).rejects.toThrow(/src\/real.ts[\s\S]*goldens[\s\S]*pnpm parity:update/);
-      expect(calls).toContainEqual(["git", "fetch", "origin"]);
-      expect(calls.some(([command, action]) => command === "pnpm" || action === "add")).toBe(false);
-    } finally {
-      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    }
   });
 });

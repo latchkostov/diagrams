@@ -11,7 +11,6 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
   existsSync,
@@ -24,13 +23,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { publicExamples, specJson } from "../../../scripts/skill-gen";
 import { buildRelease, buildSkill, writeSkill } from "../../../scripts/skill-build";
 import { packageProblems } from "../../../scripts/skill-package";
-import { isGeneratedSkillFile, RELEASE_RECORD, skillSource } from "../../../scripts/sync-lib";
+import { isGeneratedSkillFile } from "../../../scripts/sync-lib";
 import { readSkill, withFresh, zipSkill } from "../../../scripts/skill-assets";
 import generated from "../../../scripts/generated-files.json";
 import { selfHostSamples } from "../../../scripts/self-host-headers";
 import { hostingTemplates } from "../../../scripts/self-host-templates";
 import {
-  applyRelease,
   FILE_LIMIT,
   iconMap,
   REGION_FILES,
@@ -39,7 +37,6 @@ import {
   SKILL_DIR,
   SKILL_SOURCE,
   type ReleaseFile,
-  type ReleaseFs,
 } from "../../../scripts/skill-viewer";
 import { buildViewer, buildViewerTemplate } from "../../../scripts/interactive-viewer";
 import {
@@ -1051,10 +1048,9 @@ describe("the next release", () => {
     const files = await buildRelease(root);
     expect(packageProblems(files)).toEqual([]);
     for (const file of Object.keys(files)) {
-      const source = skillSource(file);
-      expect(isGeneratedSkillFile(file), file).toBe(!(source && existsSync(path.join(root, source))));
+      const source = path.join(root, SKILL_SOURCE, path.relative(SKILL_DIR, file));
+      expect(isGeneratedSkillFile(file), file).toBe(!(file.startsWith(SKILL_DIR) && existsSync(source)));
     }
-    expect(isGeneratedSkillFile(RELEASE_RECORD)).toBe(true);
   }, 120_000);
 });
 
@@ -1361,56 +1357,6 @@ describe("releasing the viewer", () => {
     const plugin = read(path.join(skill, ".claude-plugin", "plugin.json"));
     expect(plugin).toHaveProperty("version", "1.0.0");
     expect(readSkill(skill).every((f) => f.name === "SKILL.md" || /^(reference|scripts)\//.test(f.name))).toBe(true);
-  });
-
-  it("a release that fails partway changes nothing, so a retry refreshes both assets", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "livediagrams-release-"));
-    try {
-      const asset = path.join(dir, "viewer-template.html");
-      const icons = path.join(dir, "icons.json");
-      writeFileSync(asset, "old template");
-      writeFileSync(icons, "old icons");
-      const files = { [asset]: "new template…", [icons]: "new icons" };
-      const state = () => [asset, icons].map((f) => readFileSync(f, "utf8"));
-      const listing = () => readdirSync(dir).sort();
-      const before = state();
-
-      // The second asset's swap fails: the assets already swapped get their old contents back.
-      let failIcons = true;
-      const fs: ReleaseFs = {
-        readFileSync: (f) => readFileSync(f),
-        writeFileSync: (f, t) => {
-          writeFileSync(f, t);
-        },
-        renameSync: (from, to) => {
-          if (failIcons && to === icons) throw new Error("disk full");
-          renameSync(from, to);
-        },
-        rmSync: (f, o) => rmSync(f, o),
-        existsSync: (f) => existsSync(f),
-      };
-      expect(() => applyRelease(files, fs)).toThrow(/disk full/);
-      expect(state()).toEqual(before);
-      expect(listing()).toEqual(["icons.json", "viewer-template.html"]);
-      // Staging fails: nothing is swapped at all.
-      failIcons = false;
-      const readOnly: ReleaseFs = {
-        ...fs,
-        writeFileSync: () => {
-          throw new Error("read-only");
-        },
-      };
-      expect(() => applyRelease(files, readOnly)).toThrow(/read-only/);
-      expect(state()).toEqual(before);
-
-      // The retry sees the same stale files, and completes.
-      applyRelease(files, fs);
-      expect(state()).toEqual(["new template…", "new icons"]);
-      expect(readFileSync(asset).subarray(0, 3).toString("hex")).not.toBe("efbbbf");
-      expect(listing()).toEqual(["icons.json", "viewer-template.html"]);
-    } finally {
-      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-    }
   });
 
   it("replaces the entire viewer asset set as chunks shrink and grow, preserving unrelated skill files", () => {

@@ -2,7 +2,6 @@
 // and partitioned icon JSON. The committed skill folder is a snapshot `pnpm skill:release` takes (scripts/skill-build.ts);
 // git installations use it, and the site, the ZIP and the tests use a fresh build.
 
-import * as nodeFs from "node:fs";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
@@ -158,50 +157,4 @@ export function releasedFiles(root: string, template: string): Record<string, Re
     JSON.stringify(groups.map((icons, i) => put(`icons-${i}.json`, JSON.stringify(icons) + "\n"))) + "\n",
   );
   return files;
-}
-
-/** The file operations a release uses (the test fails one of them). */
-export interface ReleaseFs {
-  readFileSync(file: string): Buffer;
-  writeFileSync(file: string, text: ReleaseFile): void;
-  renameSync(from: string, to: string): void;
-  rmSync(file: string, options: { force: true }): void;
-  existsSync(file: string): boolean;
-}
-
-const STAGED = ".release-tmp";
-/** A staged copy beside its target: a dotfile, so a crash never leaves one in the skill folder's ZIP. */
-const staged = (file: string) => path.join(path.dirname(file), `.${path.basename(file)}${STAGED}`);
-/** Whether a file is such a copy, left behind by a release that was killed. */
-export const isStaged = (file: string) => path.basename(file).startsWith(".") && file.endsWith(STAGED);
-
-/**
- * Publishes a release as one step that can't stop halfway: every refreshed file is written
- * to staged copies first (nothing changes if that fails), then swapped in by rename, in order. If a step
- * fails, the files already swapped or removed get their old contents back, so a retry sees the same stale files
- * and does the whole refresh again. `files`: path → new text, or null to remove it; only the ones that change.
- */
-export function applyRelease(files: Readonly<Record<string, ReleaseFile | null>>, fs: ReleaseFs = nodeFs): void {
-  const changes = Object.entries(files);
-  const before = new Map(changes.map(([file]) => [file, fs.existsSync(file) ? fs.readFileSync(file) : null]));
-  const cleanUp = () => {
-    for (const [file, text] of changes) if (text !== null) fs.rmSync(staged(file), { force: true });
-  };
-  const done: string[] = [];
-  try {
-    for (const [file, text] of changes) if (text !== null) fs.writeFileSync(staged(file), text);
-    for (const [file, text] of changes) {
-      if (text === null) fs.rmSync(file, { force: true });
-      else fs.renameSync(staged(file), file);
-      done.push(file);
-    }
-  } catch (err) {
-    for (const file of done) {
-      const old = before.get(file);
-      if (old === null || old === undefined) fs.rmSync(file, { force: true });
-      else fs.writeFileSync(file, old);
-    }
-    cleanUp();
-    throw err;
-  }
 }

@@ -6,27 +6,30 @@
 // records which commit they were made from and every file's hash. So a snapshot may be old, never half new: a script
 // in it always runs with the validator, the injection, the viewer and the docs it was released with.
 
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { buildViewerTemplate } from "./interactive-viewer";
 import { generateSkillFiles } from "./skill-gen";
 import { generateLiteFiles, LITE_DIR } from "./skill-lite";
 import { packageProblems } from "./skill-package";
-import {
-  applyRelease,
-  isStaged,
-  releasedFiles,
-  SKILL_DIR,
-  SKILL_SOURCE,
-  type ReleaseFile,
-  type ReleaseFs,
-} from "./skill-viewer";
+import { releasedFiles, SKILL_DIR, SKILL_SOURCE, type ReleaseFile } from "./skill-viewer";
 
 export const RELEASE_RECORD = "skills/released.json";
 
 export interface ReleaseRecord {
-  /** The commit of origin/master whose sources the snapshot was built from (releaseCommit). */
+  /** The commit of origin/master whose sources the snapshot was built from. */
   commit: string;
   /** The day it was made (YYYY-MM-DD). */
   date: string;
@@ -88,17 +91,28 @@ export const hashes = (files: Readonly<Record<string, ReleaseFile>>): Record<str
       .map((name) => [name, sha256(files[name])]),
   );
 
-/** The committed snapshot, by repository path. */
+/** The published snapshot, by repository path: every file in `skills/` but the record. */
 export function readRelease(root: string): Record<string, Buffer> {
   return Object.fromEntries(
-    [SKILL_DIR, LITE_DIR].flatMap((dir) =>
-      listFiles(path.join(root, dir)).map((name) => [`${dir}/${name}`, readFileSync(path.join(root, dir, name))]),
-    ),
+    listFiles(path.join(root, "skills"))
+      .map((name) => `skills/${name}`)
+      .filter((name) => name !== RELEASE_RECORD)
+      .map((name) => [name, readFileSync(path.join(root, name))]),
   );
 }
 
-export const readRecord = (root: string): ReleaseRecord =>
-  JSON.parse(readFileSync(path.join(root, RELEASE_RECORD), "utf8")) as ReleaseRecord;
+export function readRecord(root: string): ReleaseRecord {
+  try {
+    const record = JSON.parse(readFileSync(path.join(root, RELEASE_RECORD), "utf8")) as ReleaseRecord;
+    const { commit, date, files } = record;
+    if (/^[0-9a-f]{40}$/.test(commit) && !Number.isNaN(Date.parse(date)) && Object.keys(files).length) return record;
+  } catch {
+    // Missing or not JSON: the same answer.
+  }
+  throw new Error(
+    `${RELEASE_RECORD} is missing or invalid. Put it back: git restore --source=origin/master -- ${RELEASE_RECORD}`,
+  );
+}
 
 /** Names that differ between two sets of hashes: changed, added or missing. */
 export const differences = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>): string[] =>
@@ -107,58 +121,75 @@ export const differences = (a: Readonly<Record<string, string>>, b: Readonly<Rec
 /** Committed files that aren't the ones released together: a hand edit, a partial refresh or a bad merge. */
 export const editedByHand = (root: string): string[] => differences(readRecord(root).files, hashes(readRelease(root)));
 
-/** Everything a release could be built from: all but the snapshot itself and the docs. */
-const INPUTS = [".", ":(exclude)skills", ":(exclude)docs"];
-
 /**
- * The commit a release says it was built from, which has to be true: throws unless the working tree is clean and holds
- * exactly the sources of the origin/master commit it is based on. `git`: runs Git in the repository, throws on failure.
+ * Makes `skills/` a fresh build of the origin/master commit this branch is based on. Returns the names that changed.
+ *
+ * `build` gets that commit's files in a folder of their own, so nothing uncommitted, untracked or ignored can get in.
+ * The new snapshot is put together beside them and swapped in whole. `skills/` must be committed exactly as it was
+ * released: then nothing in it can be lost, and a release that was killed is undone with `git restore skills`.
+ * `first`: there is no snapshot record yet. `rename`: for the test of a failed swap.
  */
-export function releaseCommit(git: (...args: string[]) => string): string {
-  const dirty = git("status", "--porcelain", "--untracked-files=all", "--", ...INPUTS).trimEnd();
-  if (dirty)
-    throw new Error(`Commit or remove these changes first; a release is built from committed sources:\n${dirty}`);
-  const commit = git("merge-base", "HEAD", "origin/master").trim();
-  const own = git("diff", "--name-only", commit, "HEAD", "--", ...INPUTS).trimEnd();
-  if (own)
-    throw new Error(
-      `A release is built from origin/master, and this branch has sources of its own. Merge them first, then release from a new branch:\n${own}`,
-    );
-  return commit;
-}
-
-/**
- * Makes `fresh` the committed snapshot, files and record as one step; the record goes last, so it never vouches for
- * files that aren't there yet. Returns what changed, or undefined if the snapshot is already current. Throws, changing
- * nothing, for a build that wouldn't install and for an edit in `skills/` it would erase.
- */
-export function publishRelease(
+export async function release(
   root: string,
-  fresh: Readonly<Record<string, Buffer>>,
-  made: Pick<ReleaseRecord, "commit" | "date">,
-  fs?: ReleaseFs,
-): string[] | undefined {
-  const problems = packageProblems(fresh);
-  if (problems.length) throw new Error(`This build would not install or read correctly:\n${problems.join("\n")}`);
-  // Copies a killed release left; a listing would take them for published files.
-  for (const name of listFiles(path.join(root, "skills")).filter(isStaged)) rmSync(path.join(root, "skills", name));
+  build: (source: string) => Promise<Record<string, Buffer>>,
+  { first = false, rename = renameSync } = {},
+): Promise<string[]> {
+  const git = (args: string[], cwd = root, env: NodeJS.ProcessEnv = {}) => {
+    const r = spawnSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...env } });
+    if (r.status !== 0) throw new Error(r.stderr || `git ${args[0]} failed`);
+    return r.stdout.trimEnd();
+  };
+  const refuseToErase = () => {
+    const own = git(["status", "--porcelain", "--ignored", "--untracked-files=all", "--", "skills"]);
+    if (own)
+      throw new Error(
+        `A release replaces skills/, and these aren't committed:\n${own}\nMove them away or undo them first.`,
+      );
+    if (first && existsSync(path.join(root, RELEASE_RECORD)))
+      throw new Error(`${RELEASE_RECORD} exists: leave out --first.`);
+    const edited = first ? [] : editedByHand(root);
+    if (edited.length)
+      throw new Error(
+        `These aren't as they were released, and a release would undo that:\n${edited.join("\n")}\nMake the change in ${SKILL_SOURCE}/, and put the folder back: git restore --source=origin/master --staged --worktree -- skills`,
+      );
+  };
+  refuseToErase();
+  const commit = git(["merge-base", "HEAD", "origin/master"]);
+  // In the repository, so that the swap is a rename.
+  const temp = mkdtempSync(path.join(root, ".skill-release-"));
+  try {
+    const source = path.join(temp, "source");
+    mkdirSync(source);
+    const env = {
+      GIT_DIR: git(["rev-parse", "--absolute-git-dir"]),
+      GIT_WORK_TREE: source,
+      GIT_INDEX_FILE: path.join(temp, "index"),
+    };
+    git(["read-tree", commit], source, env);
+    git(["-c", "core.autocrlf=false", "checkout-index", "--all"], source, env);
 
-  const recorded = existsSync(path.join(root, RELEASE_RECORD)) ? readRecord(root).files : undefined;
-  const files = hashes(fresh);
-  const committed = hashes(readRelease(root));
-  const stale = differences(committed, files);
-  if (!stale.length && recorded && !differences(recorded, files).length) return undefined;
-  // A release killed halfway leaves each file as recorded or as it is now built. Anything else is somebody's edit.
-  const edited = recorded ? differences(recorded, committed).filter((name) => committed[name] !== files[name]) : [];
-  if (edited.length)
-    throw new Error(
-      `These files were edited by hand, and a release would erase that:\n${edited.join("\n")}\nMake the change in ${SKILL_SOURCE}/, then put the folder back: git restore --source=origin/master --staged --worktree -- skills/`,
-    );
+    // The build reads packages from its own root. Removing `temp` removes the link, not what it points to.
+    symlinkSync(path.join(root, "node_modules"), path.join(source, "node_modules"), "junction");
+    const fresh = await build(source);
+    const problems = packageProblems(fresh);
+    if (problems.length) throw new Error(`This build would not install or read correctly:\n${problems.join("\n")}`);
+    const files = hashes(fresh);
+    const changed = differences(hashes(readRelease(root)), files);
+    if (!changed.length && !first) return [];
+    const record: ReleaseRecord = { commit, date: new Date().toISOString().slice(0, 10), files };
+    writeSkill(path.join(temp, "new"), { ...fresh, [RELEASE_RECORD]: `${JSON.stringify(record, null, 2)}\n` });
 
-  const changes: Record<string, ReleaseFile | null> = {};
-  for (const name of stale) changes[path.join(root, name)] = Object.hasOwn(fresh, name) ? fresh[name] : null;
-  changes[path.join(root, RELEASE_RECORD)] = `${JSON.stringify({ ...made, files }, null, 2)}\n`;
-  for (const [file, data] of Object.entries(changes)) if (data) mkdirSync(path.dirname(file), { recursive: true });
-  applyRelease(changes, fs);
-  return stale.map((name) => `${Object.hasOwn(fresh, name) ? "wrote" : "removed"} ${name}`);
+    refuseToErase();
+    const [published, old] = [path.join(root, "skills"), path.join(temp, "old")];
+    rename(published, old);
+    try {
+      rename(path.join(temp, "new", "skills"), published);
+    } catch (error) {
+      renameSync(old, published);
+      throw error;
+    }
+    return changed;
+  } finally {
+    rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
 }

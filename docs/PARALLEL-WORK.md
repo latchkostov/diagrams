@@ -54,7 +54,7 @@ After a batch of merges, at least daily, and before anything is announced to ski
 
 ```sh
 git switch -c skill-release origin/master
-pnpm skill:release     # writes both folders and the record together, rolling back if a step fails
+pnpm skill:release     # builds origin/master's commit and swaps in both folders and the record
 git add --all skills && git commit -m "Release the skill" && git push -u origin skill-release
 ```
 
@@ -62,11 +62,13 @@ and opens a PR with only that. `pnpm skill:check` says how far the snapshot is b
 record holds every file's hash, and a unit test fails if a file was edited, added or removed by hand, so a snapshot
 may be old but never half new: its scripts, validator, viewer and docs always come from one commit.
 
-The release refuses to run with uncommitted sources, or on a branch whose sources differ from the origin/master commit
-it records (`docs/` and `skills/` aside); for a build that wouldn't install (a skill path, icon or relative link that
-leads nowhere, or anything but text in the lite folder); and if it would erase a hand edit in `skills/`. Unit tests
-hold both committed folders to the same install and link rules. CI does not rebuild the recorded commit: its checkouts
-are shallow, and an old commit needs its own dependencies. If a release is killed halfway, run it again.
+The release builds the origin/master commit it records, from Git and in a folder of its own, so nothing uncommitted or
+ignored gets in, and swaps the result in whole. It stops, changing nothing, if `skills/` holds anything uncommitted or
+not as released, if the record is missing or invalid (`--first` makes the first one), or if the build wouldn't install:
+a skill path, icon or relative link that leads nowhere, or anything but text in the lite folder. Unit tests hold both
+committed folders to the same install and link rules. CI does not rebuild the recorded commit: its checkouts are shallow,
+and an old commit needs its own dependencies. If a release is killed, delete its `.skill-release-*` folder and run
+`git restore skills`.
 
 ## Shared lists
 
@@ -118,27 +120,30 @@ permission or action that pushes to master.
 
 ## Sync
 
-Start with a clean, committed branch, then run `pnpm sync`. It fetches origin and rebases onto origin/master.
-Commits are signed only if git is set up to sign (`commit.gpgsign`). At a conflict it:
+Start with a clean, committed branch, then run `pnpm sync`. It saves the branch's head as `refs/sync-backup/<branch>`
+(with `-` for `/`) and prints the command that brings it back; `git reflog show <ref>` lists earlier saves. Then it rebases
+onto origin/master, signing only if git is set up to (`commit.gpgsign`). At a conflict it:
 
-1. Takes upstream's copy of generated files, then runs `pnpm regen` before continuing, and again at the end.
-2. Keeps upstream's `skills/`. Generated files there are dropped, and an edit of a hand-written one moves to
-   `src/ai/skill/files/`. Sync stops, discarding nothing, at an edit that competes with the source's, and at any added,
-   deleted or renamed file the sources don't already match. A release branch is released again on the new master.
-3. Joins English keys and messages-golden lines by key. Separate additions and identical edits merge; competing edits,
+1. Takes master's copy of generated files.
+2. Joins English keys and messages-golden lines by key. Separate additions and identical edits merge; competing edits,
    deletion versus edit, unknown syntax and duplicate keys stop for review. It parses data without executing it.
-4. Lists remaining real conflicts and stops. Resolve and `git add` each file, then `pnpm sync --continue`.
-   Use `git rebase --abort` while the rebase is in progress to return to the starting point. Continuing stops if a
-   tracked file has changes that aren't staged, because finishing an empty step would erase them.
+3. Lists the other conflicts and stops. Resolve and `git add` each file, then `pnpm sync --continue`, or
+   `git rebase --abort` to return to the starting point.
+
+After the rebase it runs `pnpm regen`. Changes to generated files go into a commit of their own on top of the branch.
+
+Sync stops before it changes anything when:
+
+- **The branch changes `skills/`.** It lists the paths and how to move the change to `src/ai/skill/files/`. Only an
+  ordinary content change of a generated file, which older branches committed, is dropped, and named. A release branch
+  isn't synced: release again from a new branch.
+- **A file it would write isn't committed**: untracked, ignored or unstaged, also with `--continue`.
 
 **Branches from before the skill release (2026-12-31)** start with their own, older sync, which doesn't know the new
-layout. Run `pnpm sync` a second time after it finishes: the new sync then moves edits of published skill files to the
-sources. `"regions": []` in `scripts/generated-files.json` is there for that older sync; remove it once no such branch is open.
+layout. Run `pnpm sync` a second time after it finishes: the new sync then checks `skills/`. `"regions": []` in
+`scripts/generated-files.json` is there for that older sync; remove it once no such branch is open.
 
-Only files named by these rules are staged automatically. If the final steps change files, sync amends the last
-branch commit; if HEAD is master itself, it makes a new commit instead. Review the rewritten branch before pushing.
-A signing or generator failure stops the command and leaves its edits available for review. There is no implicit
-stash or push.
+Review the rewritten branch before pushing. There is no implicit stash or push.
 
 Sync never records goldens. Joining the messages golden only keeps lines each branch already recorded; every other
 golden conflict stops for review. After any rebase run i18n/skill checks, tests and parity; a clean merge is not

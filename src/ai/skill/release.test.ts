@@ -15,166 +15,178 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   editedByHand,
   hashes,
-  publishRelease,
+  listFiles,
   readRecord,
   readRelease,
-  releaseCommit,
+  release,
   RELEASE_RECORD,
   writeSkill,
 } from "../../../scripts/skill-build";
-import { SKILL_DIR, type ReleaseFs } from "../../../scripts/skill-viewer";
+import { SKILL_DIR } from "../../../scripts/skill-viewer";
 
-const made = { commit: "c0ffee", date: "2026-12-31" };
 const installed = readRelease(process.cwd());
 const app = `${SKILL_DIR}/scripts/lib/app.mjs`;
 const gone = `${SKILL_DIR}/scripts/lib/icons-9.json`;
-const added = `${SKILL_DIR}/scripts/new/icons-8.json`;
 const prose = `${SKILL_DIR}/reference/outputs.md`;
-/** The release before (its own record included), and the build that replaces it: one file changed, one gone, one new. */
+/** The release before the one under test: one file changes, one goes, and the sources (below) add one. */
 const old = { ...installed, [app]: Buffer.from("old"), [gone]: Buffer.from("[]") };
-const fresh = { ...installed, [app]: Buffer.from("new"), [added]: Buffer.from("{}") };
 
 const roots: string[] = [];
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
-const folder = () => {
-  const root = mkdtempSync(path.join(tmpdir(), "livediagrams-publish-"));
+
+/** A real repository on origin/master, with a release in it. */
+function released() {
+  const root = mkdtempSync(path.join(tmpdir(), "livediagrams-release-"));
   roots.push(root);
-  return root;
-};
-const released = () => {
-  const root = writeSkill(folder(), old);
-  writeFileSync(path.join(root, RELEASE_RECORD), JSON.stringify({ ...made, files: hashes(old) }));
-  return root;
-};
-const nodeFs: ReleaseFs = { readFileSync: (f) => readFileSync(f), writeFileSync, renameSync, rmSync, existsSync };
-const state = (root: string) => [hashes(readRelease(root)), readFileSync(path.join(root, RELEASE_RECORD), "utf8")];
-
-describe("publishing a release", () => {
-  it("writes, adds and removes files with a record that matches them", () => {
-    const root = released();
-    expect(publishRelease(root, fresh, made)).toEqual([`wrote ${app}`, `removed ${gone}`, `wrote ${added}`]);
-    expect(hashes(readRelease(root))).toEqual(hashes(fresh));
-    expect(readRecord(root)).toEqual({ ...made, files: hashes(fresh) });
-    expect(publishRelease(root, fresh, made)).toBeUndefined();
+  const git = (...args: string[]) => {
+    const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    if (r.status !== 0) throw new Error(r.stderr);
+    return r.stdout.trim();
+  };
+  const write = (file: string, text: string) => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  };
+  const commit = () => {
+    git("add", "--all");
+    git("commit", "--quiet", "-m", "fixture");
+  };
+  git("init", "--quiet");
+  git("config", "user.name", "Release test");
+  git("config", "user.email", "release@example.invalid");
+  git("config", "commit.gpgsign", "false");
+  git("config", "core.autocrlf", "false");
+  writeSkill(root, old);
+  write(RELEASE_RECORD, JSON.stringify({ commit: "0".repeat(40), date: "2026-12-31", files: hashes(old) }));
+  write("src/added.md", "Added.\n");
+  write(".gitignore", "node_modules\n");
+  write("node_modules/package.json", "{}");
+  commit();
+  git("update-ref", "refs/remotes/origin/master", "HEAD");
+  const state = () =>
+    listFiles(path.join(root, "skills")).map((f) => [f, readFileSync(path.join(root, "skills", f), "utf8")]);
+  return { root, git, write, commit, state, master: git("rev-parse", "HEAD") };
+}
+/** Publishes whatever is in the sources it is given; like the real build, it reads packages there too. */
+const build = (source: string) =>
+  Promise.resolve({
+    ...(readFileSync(path.join(source, "node_modules/package.json"), "utf8") && {}),
+    ...installed,
+    [app]: Buffer.from("new"),
+    ...Object.fromEntries(
+      listFiles(path.join(source, "src")).map((f) => [
+        `${SKILL_DIR}/reference/${f}`,
+        readFileSync(path.join(source, "src", f)),
+      ]),
+    ),
   });
+const added = `${SKILL_DIR}/reference/added.md`;
+const leftovers = (root: string) => readdirSync(root).filter((name) => name.startsWith(".skill-release-"));
 
-  it("changes nothing when any step fails, the removal and the record included, and then a retry works", () => {
-    const fails = (what: string, method: "renameSync" | "rmSync", target: string) => ({ what, method, target });
-    for (const { what, method, target } of [
-      fails("a swap", "renameSync", app),
-      fails("the removal", "rmSync", gone),
-      fails("the record", "renameSync", RELEASE_RECORD),
-    ]) {
-      const root = released();
-      const before = state(root);
-      const order: string[] = [];
-      const touch = (file: string, from: "renameSync" | "rmSync") => {
-        order.push(file);
-        if (method === from && file === path.join(root, target)) throw new Error("disk full");
-      };
-      const fs: ReleaseFs = {
-        ...nodeFs,
-        renameSync: (from, to) => {
-          touch(to, "renameSync");
-          renameSync(from, to);
-        },
-        rmSync: (file, options) => {
-          touch(file, "rmSync");
-          rmSync(file, options);
-        },
-      };
-      expect(() => publishRelease(root, fresh, made, fs), what).toThrow("disk full");
-      if (target === RELEASE_RECORD) expect(order[3]).toBe(path.join(root, RELEASE_RECORD));
-      expect(state(root), what).toEqual(before);
-      publishRelease(root, fresh, made);
-      expect(editedByHand(root), what).toEqual([]);
-    }
-  });
-
-  it("finishes what a killed release left: staged copies, and files already swapped", () => {
-    const root = released();
-    for (const file of [app, RELEASE_RECORD]) {
-      const { dir, base } = path.parse(path.join(root, file));
-      writeFileSync(path.join(dir, `.${base}.release-tmp`), "half");
-    }
-    writeFileSync(path.join(root, app), fresh[app]);
-    rmSync(path.join(root, gone));
-    publishRelease(root, fresh, made);
-    expect(hashes(readRelease(root))).toEqual(hashes(fresh));
+describe("a release", () => {
+  it("replaces the whole snapshot and its record, and then has nothing to do", async () => {
+    const { root, git, master, commit } = released();
+    expect(await release(root, build)).toEqual([added, app, gone].sort());
+    expect(existsSync(path.join(root, gone))).toBe(false);
     expect(editedByHand(root)).toEqual([]);
-    expect(readdirSync(path.join(root, "skills")).sort()).toEqual([
-      "livediagrams",
-      "livediagrams-full",
-      "released.json",
-    ]);
+    expect(readRecord(root).commit).toBe(master);
+    expect(leftovers(root)).toEqual([]);
+    expect(existsSync(path.join(root, "node_modules/package.json"))).toBe(true);
+    commit();
+    expect(await release(root, build)).toEqual([]);
+    expect(git("status", "--porcelain")).toBe("");
   });
 
-  it("refuses to erase an edit, addition or deletion made by hand", () => {
-    for (const change of [
-      (root: string) => writeFileSync(path.join(root, prose), "Written here."),
-      (root: string) => writeFileSync(path.join(root, `${SKILL_DIR}/reference/mine.md`), "Written here."),
-      (root: string) => rmSync(path.join(root, prose)),
-    ]) {
-      const root = released();
-      change(root);
-      const before = state(root);
-      expect(() => publishRelease(root, fresh, made)).toThrow(/edited by hand[^]*reference\/(outputs|mine)\.md/);
-      expect(state(root)).toEqual(before);
+  it("is built from the commit it records, whatever the folder holds", async () => {
+    const { root, git, master, write, commit } = released();
+    write("src/committed.md", "On this branch only.\n");
+    commit();
+    write("src/added.md", "Edited.\n");
+    write("src/untracked.md", "Untracked.\n");
+    write("src/hidden.md", "Hidden.\n");
+    writeFileSync(path.join(root, ".git/info/exclude"), "src/hidden.md\n");
+    await release(root, build);
+    expect(readFileSync(path.join(root, added), "utf8")).toBe("Added.\n");
+    expect(
+      listFiles(path.join(root, SKILL_DIR, "reference")).filter((f) => /committed|untracked|hidden/.test(f)),
+    ).toEqual([]);
+    expect(readRecord(root).commit).toBe(master);
+    // The checkout is as it was, its index included.
+    expect(
+      git("status", "--porcelain", "--", "src")
+        .split("\n")
+        .map((l) => l.trim()),
+    ).toEqual(["M src/added.md", "?? src/untracked.md"]);
+  });
+
+  it("stops at anything in skills/ that isn't committed, ignored files too", async () => {
+    for (const [file, ignored] of [
+      ["skills/.personal.release-tmp", false],
+      [`${SKILL_DIR}/reference/draft.md`, true],
+      [prose, false],
+    ] as const) {
+      const { root, write, state } = released();
+      if (ignored) writeFileSync(path.join(root, ".git/info/exclude"), "draft.md\n");
+      write(file, "Mine.");
+      const before = state();
+      await expect(release(root, build)).rejects.toThrow(file);
+      expect(state()).toEqual(before);
     }
   });
 
-  it("refuses a build that wouldn't install", () => {
-    const root = released();
-    const before = state(root);
-    const skill = `${SKILL_DIR}/SKILL.md`;
-    const broken = { ...fresh, [skill]: Buffer.from(`${String(fresh[skill])}\n[Gone](reference/gone.md)\n`) };
-    expect(() => publishRelease(root, broken, made)).toThrow(/broken link to reference\/gone\.md/);
-    expect(state(root)).toEqual(before);
+  it("stops at a committed edit, addition or deletion it would undo", async () => {
+    for (const change of [
+      (f: ReturnType<typeof released>) => f.write(prose, "Mine."),
+      (f: ReturnType<typeof released>) => f.write("skills/mine.md", "Mine."),
+      (f: ReturnType<typeof released>) => rmSync(path.join(f.root, prose)),
+    ]) {
+      const fixture = released();
+      change(fixture);
+      fixture.commit();
+      const before = fixture.state();
+      await expect(release(fixture.root, build)).rejects.toThrow(/as they were released[^]*(outputs|mine)\.md/);
+      expect(fixture.state()).toEqual(before);
+    }
   });
-});
 
-describe("the commit a release names", () => {
-  it("is the origin/master commit whose sources it has, and nothing else will do", () => {
-    const root = folder();
-    const git = (...args: string[]) => {
-      const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
-      if (r.status !== 0) throw new Error(r.stderr);
-      return r.stdout;
-    };
-    const write = (file: string, text: string) => {
-      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-      writeFileSync(path.join(root, file), text);
-    };
-    const commit = () => {
-      git("add", "--all");
-      git("-c", "user.name=T", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-m", "c");
-    };
-    git("init", "--quiet");
-    write("src/app.ts", "1");
-    write("skills/a.md", "1");
-    commit();
-    git("update-ref", "refs/remotes/origin/master", "HEAD");
-    const master = git("rev-parse", "HEAD").trim();
-    expect(releaseCommit(git)).toBe(master);
+  it("stops without a valid record; only --first makes the first one", async () => {
+    for (const text of [undefined, "{", "[]", '{ "files": {} }']) {
+      const { root, write, commit, state } = released();
+      if (text === undefined) rmSync(path.join(root, RELEASE_RECORD));
+      else write(RELEASE_RECORD, text);
+      write(prose, "Mine.");
+      commit();
+      const before = state();
+      await expect(release(root, build)).rejects.toThrow(/released\.json is missing or invalid/);
+      expect(state()).toEqual(before);
+      if (text !== undefined) await expect(release(root, build, { first: true })).rejects.toThrow(/leave out --first/);
+      else {
+        await release(root, build, { first: true });
+        expect(editedByHand(root)).toEqual([]);
+      }
+    }
+  });
 
-    // A release branch has the last release, committed or not, and its notes.
-    write("skills/a.md", "2");
-    write("docs/note.md", "1");
-    commit();
-    write("skills/a.md", "3");
-    expect(releaseCommit(git)).toBe(master);
-
-    write("src/app.ts", "2");
-    expect(() => releaseCommit(git)).toThrow(/Commit or remove[^]*src\/app\.ts/);
-    git("add", "src/app.ts");
-    expect(() => releaseCommit(git)).toThrow(/Commit or remove/);
-    write("src/app.ts", "1");
-    git("add", "src/app.ts");
-    write("src/new.ts", "1");
-    expect(() => releaseCommit(git)).toThrow(/Commit or remove[^]*src\/new\.ts/);
-    commit();
-    expect(() => releaseCommit(git)).toThrow(/sources of its own[^]*src\/new\.ts/);
+  it("changes nothing when the build or the swap fails", async () => {
+    const { root, state } = released();
+    const before = state();
+    const gives = (name: string, text: string) => async (source: string) => ({
+      ...(await build(source)),
+      [name]: Buffer.from(text),
+    });
+    await expect(release(root, gives(prose, "[Gone](gone.md)"))).rejects.toThrow(/broken link to gone\.md/);
+    for (const failing of [1, 2]) {
+      let n = 0;
+      const rename: typeof renameSync = (from, to) => {
+        if (++n === failing) throw new Error("disk full");
+        renameSync(from, to);
+      };
+      await expect(release(root, build, { rename })).rejects.toThrow("disk full");
+    }
+    expect(state()).toEqual(before);
+    expect(leftovers(root)).toEqual([]);
+    expect(await release(root, build)).toContain(app);
   });
 });

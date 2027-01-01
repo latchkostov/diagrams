@@ -34,10 +34,10 @@ export function packageProblems(files: Readonly<Record<string, ReleaseFile>>): s
     const skills = Array.isArray(manifest.skills) ? (manifest.skills as unknown[]) : [];
     need(skills.length, `${manifestFile}: no skills`);
     for (const entry of skills) {
-      const file = path.posix.join(dir, String(entry), "SKILL.md");
+      const file = typeof entry === "string" ? path.posix.join(dir, entry, "SKILL.md") : "";
       need(
         file.startsWith(`${dir}/`) && /^---\r?\nname: livediagrams\r?\ndescription: [^\r\n]+/.test(text(file)),
-        `${manifestFile}: no skill at ${String(entry)}`,
+        `${manifestFile}: no skill at ${JSON.stringify(entry)}`,
       );
     }
     if (manifest.icon !== undefined) {
@@ -49,7 +49,10 @@ export function packageProblems(files: Readonly<Record<string, ReleaseFile>>): s
 
   for (const file of Object.keys(files).filter((name) => name.endsWith(".md"))) {
     const dir = file.startsWith(`${LITE_DIR}/`) ? LITE_DIR : SKILL_DIR;
-    for (const [, href] of text(file).matchAll(/\]\(([^)#:]+)(?:#[^)]*)?\)/g)) {
+    // Inline, [text](file.md "Title"), and by reference, [id]: file.md.
+    for (const [, inline, reference] of text(file).matchAll(/\]\(\s*<?([^\s)>]+)|^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)/gm)) {
+      const href = (inline ?? reference).replace(/#.*/, "");
+      if (!href || /^[a-z][a-z\d+.-]*:/i.test(href)) continue;
       const target = path.posix.join(path.posix.dirname(file), href);
       need(target.startsWith(`${dir}/`) && has(target), `${file}: broken link to ${href}`);
     }

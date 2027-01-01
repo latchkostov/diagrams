@@ -6,23 +6,16 @@ import ts from "typescript";
  */
 export type GeneratedPolicy = { files: string[]; regions?: string[] };
 
-/** The published skill folders: only `pnpm skill:release` writes them (scripts/skill-build.ts). */
-export const RELEASED_DIR = "skills/";
-export const RELEASE_RECORD = "skills/released.json";
-const SKILL_DIR = "skills/livediagrams-full/";
+/** The published skill: only `pnpm skill:release` writes it (scripts/skill-build.ts). */
+export const PUBLISHED = "skills";
 /** The one golden that holds a line per message, so entries from two branches can be put together by key. */
 export const MESSAGES_GOLDEN = "tests/parity/goldens/node/i18n/catalogs.json";
 
-/** Where a published skill file is written by hand, if it is: the caller checks that the source exists. */
-export const skillSource = (file: string): string | undefined =>
-  file.startsWith(SKILL_DIR) ? `src/ai/skill/files/${file.slice(SKILL_DIR.length)}` : undefined;
-
 /**
- * Published files the release build generates, so sync may drop a branch's copy of one. Everything else in `skills/`
- * could be somebody's work. An explicit list: skill.heavy.test.ts compares it with a fresh build.
+ * Published files the release build generates, so sync may drop an older branch's copy of one. Everything else in
+ * `skills/` could be somebody's work. An explicit list: skill.heavy.test.ts compares it with a fresh build.
  */
 export const isGeneratedSkillFile = (file: string): boolean =>
-  file === RELEASE_RECORD ||
   /^skills\/livediagrams\/(?:\.claude-plugin\/plugin\.json|(?:SKILL|README|LICENSE)\.md|reference\/(?:format|simulation)\.md)$/.test(
     file,
   ) ||
@@ -33,20 +26,12 @@ export const isGeneratedSkillFile = (file: string): boolean =>
 export function classifyConflict(
   file: string,
   generated: GeneratedPolicy,
-): "golden" | "messages" | "released" | "generated" | "english" | "manual" {
+): "golden" | "messages" | "generated" | "english" | "manual" {
   if (file === MESSAGES_GOLDEN) return "messages";
   if (file.startsWith("tests/parity/goldens/")) return "golden";
-  if (generated.files.includes(file)) return "generated";
-  if (file.startsWith(RELEASED_DIR)) return "released";
+  if (generated.files.includes(file) || isGeneratedSkillFile(file)) return "generated";
   if (file === "src/i18n/en.ts") return "english";
   return "manual";
-}
-
-/** The skill's reference prose with its generated regions empty, as the sources keep them. */
-export function withoutGeneratedRegions(text: string): string {
-  return text
-    .replaceAll("\r\n", "\n")
-    .replace(/(<!-- BEGIN GENERATED ([\w-]+) -->\n)[\s\S]*?(<!-- END GENERATED \2 -->)/g, "$1\n$3");
 }
 
 /** Parse data, never execute either side of a conflicted catalog. Reject syntax we cannot merge safely. */

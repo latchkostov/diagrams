@@ -25,14 +25,21 @@ describe("directory-readable skill packaging", () => {
     for (const dir of [SKILL_DIR, LITE_DIR]) {
       const manifest = `${dir}/.claude-plugin/plugin.json`;
       const edit = (fields: object) => (text: string) => JSON.stringify({ ...JSON.parse(text), ...fields });
-      for (const entry of ["./missing/", "../", "../livediagrams/reference"])
-        expect(broken(manifest, edit({ skills: [entry] }))).toEqual([`${manifest}: no skill at ${entry}`]);
+      for (const entry of ["./missing/", "../", "../livediagrams/reference", ["./"]])
+        expect(broken(manifest, edit({ skills: [entry] }))).toEqual([
+          `${manifest}: no skill at ${JSON.stringify(entry)}`,
+        ]);
       expect(broken(manifest, edit({ skills: [] }))).toEqual([`${manifest}: no skills`]);
       expect(broken(manifest, edit({ icon: "./none.png" }))).toEqual([`${manifest}: no icon at ./none.png`]);
       expect(broken(manifest, () => "{")).toContain(`${manifest}: missing, or not JSON`);
-      expect(broken(`${dir}/SKILL.md`, (text) => `${text}\n[More](reference/none.md#part)\n`)).toEqual([
-        `${dir}/SKILL.md: broken link to reference/none.md`,
-      ]);
+      for (const link of [
+        "[More](reference/none.md#part)",
+        '[More](<reference/none.md> "Title")',
+        "[More][id]\n\n[id]: reference/none.md",
+      ])
+        expect(broken(`${dir}/SKILL.md`, (text) => `${text}\n${link}\n`)).toEqual([
+          `${dir}/SKILL.md: broken link to reference/none.md`,
+        ]);
       // A link out of the folder works in the repository and nowhere else.
       const outside = `../${dir === SKILL_DIR ? "livediagrams" : "livediagrams-full"}/SKILL.md`;
       expect(broken(`${dir}/SKILL.md`, (text) => `${text}\n[Other](${outside})\n`)).toEqual([
