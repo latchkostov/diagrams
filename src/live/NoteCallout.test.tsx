@@ -8,11 +8,11 @@ import type { DiagramFile, Simulation } from "../model/types";
 import { loadScaling } from "../sim/scalingBridge";
 import { LiveContext, type LiveUi } from "./context";
 import { LiveController } from "./controller";
-import { drillsByHand } from "./deploy/lazy";
+import { drillsByHand } from "./deploy/handDrills";
 import { NoteCallout } from "./NoteCallout";
 
-vi.mock("./deploy/lazy", async (original) => {
-  const real = await original<typeof import("./deploy/lazy")>();
+vi.mock("./deploy/handDrills", async (original) => {
+  const real = await original<typeof import("./deploy/handDrills")>();
   return { ...real, drillsByHand: vi.fn(real.drillsByHand) };
 });
 

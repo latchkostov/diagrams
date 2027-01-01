@@ -2,9 +2,8 @@ import { t } from "../i18n";
 import { tRich } from "../i18n/rich";
 import { runEndResult } from "./runEndResult";
 import type { VerificationContext } from "../sim/headless";
-import type { DrillWindow } from "../sim/drillReport";
 import { DrillReport } from "./DrillReport";
-import { drillsByHand } from "./deploy/lazy";
+import { useHandDrills } from "./deploy/useHandDrills";
 import { LatencyBudget } from "./LatencyBudget";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -48,33 +47,9 @@ export function NoteCallout({
   const restoreNoteFocus = useRef(false);
   const noteNavigation = useRef<HTMLButtonElement | null>(null);
   const interaction = useInteraction();
-  // What was broken or restored by hand in a saved simulation joins its report once the run has been played again.
-  const played = state.run?.done && !report && !state.needsRestart ? ui.controller.verificationContext() : undefined;
-  const byHand = played?.controls.some(
-    ({ op }) => (op.kind === "fault" && op.fault.kind !== "purge") || (op.kind === "status" && op.status === "down"),
-  )
-    ? played
-    : undefined;
-  const [told, setTold] = useState<{ of: VerificationContext; windows?: DrillWindow[] }>();
-  useEffect(() => {
-    if (!byHand) return;
-    let gone = false;
-    const done = (windows?: DrillWindow[]) => {
-      if (!gone) setTold({ of: byHand, windows });
-    };
-    drillsByHand(byHand, () => gone).then(done, () => done());
-    return () => {
-      gone = true;
-    };
-  }, [byHand]);
-  const all = byHand && told?.of === byHand ? told : undefined;
-  const drills = all?.windows ?? state.run?.drills;
-  const result =
-    report?.text ??
-    runEndResult(
-      all?.windows ? { ...state, run: { ...state.run!, drills: all.windows } } : state,
-      ui.controller.currentDiagram,
-    );
+  const { drills, missing } = useHandDrills(state, !report);
+  const ended = drills ? { ...state, run: { ...state.run!, drills } } : state;
+  const result = report?.text ?? runEndResult(ended, ui.controller.currentDiagram);
   const note = result ? { text: result, focus: [], atMs: state.run!.time } : state.run?.note;
   const waiting = !!state.run?.waiting;
   const subject = troubleSubject ?? note?.focus[0];
@@ -298,14 +273,14 @@ export function NoteCallout({
         <p className="lv-note-text" data-testid={result ? "live-run-result" : "live-note-text"}>
           {note.text}
         </p>
-        {result && drills && (
+        {result && ended.run?.drills && (
           <DrillReport
-            windows={drills}
+            windows={ended.run.drills}
             diagram={ui.controller.currentDiagram}
             context={report?.context ?? (state.needsRestart ? undefined : () => ui.controller.verificationContext())}
           />
         )}
-        {all && !all.windows && (
+        {missing && (
           <p className="lv-drill-more" data-testid="live-drill-without-hand">
             {t("fault.reportWithoutHand")}
           </p>
