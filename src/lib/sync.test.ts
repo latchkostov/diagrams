@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -252,7 +252,7 @@ describe("sync git orchestration", () => {
     const fixture = repository({ "a.md": "base" }, { "b.md": "upstream" }, { "a.md": "branch" });
     fixture.git("branch", "--quiet", "-m", "team/feature");
     expect(await fixture.sync()).toBe("");
-    const ref = "refs/sync-backup/team-feature";
+    const ref = "refs/sync-backup/team%2Ffeature";
     expect(fixture.git("rev-parse", ref).trim()).toBe(fixture.head);
     const undo = /git (reset --keep [0-9a-f]+)$/.exec(fixture.log[0])![1];
     expect(fixture.log[0]).toContain(ref);
@@ -338,6 +338,50 @@ describe("sync git orchestration", () => {
     expect(await fixture.sync()).toMatch(/ {2}local\.txt\n/);
     expect(fixture.read("local.txt")).toBe("mine");
     expect(fixture.git("rev-parse", "HEAD").trim()).toBe(fixture.head);
+  });
+
+  it("never replaces a folder that holds an ignored file, also when continuing", async () => {
+    const branch = [{ "a.md": "branch\n" }, { later: "a file" }];
+    const fixture = repository({ "a.md": "base\n" }, { "a.md": "upstream\n", scratch: "a file" }, branch);
+    writeFileSync(join(fixture.root, ".git/info/exclude"), "draft.md\n");
+    fixture.write({ "scratch/draft.md": "mine" });
+    expect(await fixture.sync()).toMatch(/ {2}scratch\/draft\.md\n/);
+    expect(fixture.read("scratch/draft.md")).toBe("mine");
+    expect(fixture.git("rev-parse", "HEAD").trim()).toBe(fixture.head);
+    rmSync(join(fixture.root, "scratch"), { recursive: true });
+
+    expect(await fixture.sync()).toContain("Resolve these conflicts");
+    fixture.write({ "a.md": "both\n", "later/draft.md": "mine" });
+    fixture.git("add", "a.md");
+    expect(await fixture.sync(true)).toMatch(/ {2}later\/draft\.md\n/);
+    expect(fixture.read("later/draft.md")).toBe("mine");
+  });
+
+  it.skipIf(process.platform === "win32")("never regenerates through a symlink, to a file or a folder", async () => {
+    for (const [link, target] of [
+      ["vercel.json", "mine.txt"],
+      ["deploy", "mine"],
+    ]) {
+      const fixture = repository({ "a.md": "base" }, { "b.md": "upstream" }, { "a.md": "branch" });
+      writeFileSync(join(fixture.root, ".git/info/exclude"), "mine*\n");
+      fixture.write({ "mine.txt": "mine", "mine/self-host/nginx.conf": "mine" });
+      symlinkSync(target, join(fixture.root, link));
+      fixture.git("add", link);
+      fixture.git("commit", "--quiet", "-m", "link");
+      expect(await fixture.sync()).toMatch(new RegExp(`through these links[^]* {2}${link}$`));
+      expect(fixture.calls.some(([command]) => command === "pnpm")).toBe(false);
+    }
+  });
+
+  it.each(["--assume-unchanged", "--skip-worktree"])("stops at a file it would write marked %s", async (mark) => {
+    for (const file of ["b.md", "vercel.json"]) {
+      const fixture = repository({ "b.md": "base", "vercel.json": "{}" }, { "b.md": "upstream" }, { "a.md": "branch" });
+      fixture.git("update-index", mark, file);
+      fixture.write({ [file]: "mine" });
+      expect(await fixture.sync()).toMatch(new RegExp(`\\n {2}${file}\\n`));
+      expect(fixture.read(file)).toBe("mine");
+      expect(fixture.calls.some(([command]) => command === "pnpm")).toBe(false);
+    }
   });
 
   it.each(["upstream\n", "both\n"])("continuing keeps edits nobody staged (resolved as %j)", async (resolution) => {

@@ -25,12 +25,13 @@ describe("directory-readable skill packaging", () => {
     for (const dir of [SKILL_DIR, LITE_DIR]) {
       const manifest = `${dir}/.claude-plugin/plugin.json`;
       const edit = (fields: object) => (text: string) => JSON.stringify({ ...JSON.parse(text), ...fields });
-      for (const entry of ["./missing/", "../", "../livediagrams/reference", ["./"]])
+      for (const entry of ["./missing/", "../", "../livediagrams/reference", "/", ["./"]])
         expect(broken(manifest, edit({ skills: [entry] }))).toEqual([
           `${manifest}: no skill at ${JSON.stringify(entry)}`,
         ]);
       expect(broken(manifest, edit({ skills: [] }))).toEqual([`${manifest}: no skills`]);
-      expect(broken(manifest, edit({ icon: "./none.png" }))).toEqual([`${manifest}: no icon at ./none.png`]);
+      for (const icon of ["./none.png", "/SKILL.md", ["./SKILL.md"]])
+        expect(broken(manifest, edit({ icon }))).toEqual([`${manifest}: no icon at ${JSON.stringify(icon)}`]);
       expect(broken(manifest, () => "{")).toContain(`${manifest}: missing, or not JSON`);
       for (const link of [
         "[More](reference/none.md#part)",

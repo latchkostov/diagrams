@@ -19,6 +19,10 @@ export function packageProblems(files: Readonly<Record<string, ReleaseFile>>): s
     if (!ok) problems.push(problem);
   };
 
+  /** Where a manifest's path leads; nothing for one that isn't a relative string. */
+  const at = (dir: string, entry: unknown) =>
+    typeof entry === "string" && !path.posix.isAbsolute(entry) ? path.posix.join(dir, entry) : "";
+
   for (const [dir, licence] of [
     [SKILL_DIR, "LICENSE"],
     [LITE_DIR, "LICENSE.md"],
@@ -34,15 +38,15 @@ export function packageProblems(files: Readonly<Record<string, ReleaseFile>>): s
     const skills = Array.isArray(manifest.skills) ? (manifest.skills as unknown[]) : [];
     need(skills.length, `${manifestFile}: no skills`);
     for (const entry of skills) {
-      const file = typeof entry === "string" ? path.posix.join(dir, entry, "SKILL.md") : "";
+      const file = path.posix.join(at(dir, entry), "SKILL.md");
       need(
         file.startsWith(`${dir}/`) && /^---\r?\nname: livediagrams\r?\ndescription: [^\r\n]+/.test(text(file)),
         `${manifestFile}: no skill at ${JSON.stringify(entry)}`,
       );
     }
     if (manifest.icon !== undefined) {
-      const icon = path.posix.join(dir, String(manifest.icon));
-      need(icon.startsWith(`${dir}/`) && has(icon), `${manifestFile}: no icon at ${String(manifest.icon)}`);
+      const icon = at(dir, manifest.icon);
+      need(icon.startsWith(`${dir}/`) && has(icon), `${manifestFile}: no icon at ${JSON.stringify(manifest.icon)}`);
     }
     for (const name of ["README.md", licence]) need(text(`${dir}/${name}`).trim(), `${dir}/${name}: missing or empty`);
   }

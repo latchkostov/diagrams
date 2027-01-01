@@ -41,22 +41,26 @@ export async function sync(root: string, run: Run, log: (text: string) => void, 
   const active = () => ["rebase-merge", "rebase-apply"].some((name) => existsSync(gitPath(name)));
   const conflicts = () => list("diff", "--name-only", "--diff-filter=U", "-z");
 
+  const onDisk = (name: string) => lstatSync(path.join(root, name), { throwIfNoEntry: false });
+  /** Every folder a path is in, and the path itself. */
+  const steps = (file: string) => file.split("/").map((_, i, parts) => parts.slice(0, i + 1).join("/"));
+
   /** Stops if work that isn't committed is in the way of writing `files`: Git itself overwrites ignored files. */
   const refuseToOverwrite = (files: readonly string[]) => {
-    const tracked = new Set(list("ls-files", "-z"));
-    const inTheWay = files.flatMap((file) =>
-      file
-        .split("/")
-        .map((_, i, parts) => parts.slice(0, i + 1).join("/"))
-        .filter((name) => {
-          const found = lstatSync(path.join(root, name), { throwIfNoEntry: false });
-          return found && !found.isDirectory() && !tracked.has(name);
-        }),
-    );
-    const blocked = [...new Set([...list("diff", "--name-only", "-z"), ...inTheWay])];
+    const tags = new Map(list("ls-files", "-v", "-z").map((line) => [line.slice(2), line[0]]));
+    // Lower case is assume-unchanged and S is skip-worktree: Git wouldn't say whether those were edited.
+    const vouchedFor = (name: string) => /[A-RT-Z]/.test(tags.get(name) ?? "");
+    const inTheWay = files.flatMap(steps).filter((name) => {
+      const found = onDisk(name);
+      return found && !found.isDirectory() && !vouchedFor(name);
+    });
+    // A file that replaces a folder takes what Git doesn't track in there with it.
+    const folders = files.filter((file) => onDisk(file)?.isDirectory()).map((file) => `:(literal)${file}`);
+    const inside = folders.length ? list("ls-files", "--others", "-z", "--", ...folders) : [];
+    const blocked = [...new Set([...list("diff", "--name-only", "-z"), ...inTheWay, ...inside])];
     if (blocked.length)
       throw new Error(
-        `Sync would overwrite these files, and they aren't committed or staged:\n${lines(blocked)}\nMove them away or git add them, then run the same command again.`,
+        `Sync would overwrite these files, and they aren't committed or staged, or are marked assume-unchanged or skip-worktree:\n${lines(blocked)}\nMove them away, git add them or clear the mark, then run the same command again.`,
       );
   };
   /** Every path that replaying `head` onto `onto` can write. */
@@ -120,9 +124,9 @@ export async function sync(root: string, run: Run, log: (text: string) => void, 
     checked(git("fetch", "origin"));
     publishedCopies(read("merge-base", "origin/master", "HEAD"));
     refuseToOverwrite(replayed("origin/master", "HEAD"));
-    // The ref's log keeps earlier saves. One level deep, so that saving "a" never blocks saving "a/b".
+    // The ref's log keeps earlier saves. Encoded to one level, so that saving "a" never blocks saving "a/b".
     const head = read("rev-parse", "HEAD");
-    const backup = `refs/sync-backup/${branch.replaceAll("/", "-")}`;
+    const backup = `refs/sync-backup/${encodeURIComponent(branch)}`;
     checked(git("update-ref", "--create-reflog", "-m", `sync ${branch}`, backup, head));
     log(`Saved this branch as ${backup}. To undo the finished sync: git reset --keep ${head.slice(0, 12)}`);
     // Git signs when it is configured to (commit.gpgsign), and nothing here asks for more.
@@ -170,7 +174,10 @@ export async function sync(root: string, run: Run, log: (text: string) => void, 
   // Everything is committed now. What sync changes goes into one more commit, never into the branch's own.
   const copies = publishedCopies(read("rev-parse", "origin/master"));
   const { files } = loadPolicy(root);
-  refuseToOverwrite(files);
+  const links = [...new Set(files.flatMap(steps))].filter((name) => onDisk(name)?.isSymbolicLink());
+  if (links.length)
+    throw new Error(`Regeneration would write through these links; commit ordinary files instead:\n${lines(links)}`);
+  refuseToOverwrite([...files, ...copies]);
   if (copies.length) {
     checked(git("restore", "--source=origin/master", "--staged", "--worktree", "--", ...copies));
     log(`Dropping this branch's copies of generated skill files:\n${lines(copies)}`);

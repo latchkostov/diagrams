@@ -67,8 +67,8 @@ ignored gets in, and swaps the result in whole. It stops, changing nothing, if `
 not as released, if the record is missing or invalid (`--first` makes the first one), or if the build wouldn't install:
 a skill path, icon or relative link that leads nowhere, or anything but text in the lite folder. Unit tests hold both
 committed folders to the same install and link rules. CI does not rebuild the recorded commit: its checkouts are shallow,
-and an old commit needs its own dependencies. If a release is killed, delete its `.skill-release-*` folder and run
-`git restore skills`.
+and an old commit needs its own dependencies. If a release is killed, delete its `.skill-release-*` folder, run
+`git restore skills`, then look at `git status skills` and remove the files the release added.
 
 ## Shared lists
 
@@ -121,7 +121,7 @@ permission or action that pushes to master.
 ## Sync
 
 Start with a clean, committed branch, then run `pnpm sync`. It saves the branch's head as `refs/sync-backup/<branch>`
-(with `-` for `/`) and prints the command that brings it back; `git reflog show <ref>` lists earlier saves. Then it rebases
+(with `%2F` for `/`) and prints the command that brings it back; `git reflog show <ref>` lists earlier saves. Then it rebases
 onto origin/master, signing only if git is set up to (`commit.gpgsign`). At a conflict it:
 
 1. Takes master's copy of generated files.
@@ -137,10 +137,12 @@ Sync stops before it changes anything when:
 - **The branch changes `skills/`.** It lists the paths and how to move the change to `src/ai/skill/files/`. Only an
   ordinary content change of a generated file, which older branches committed, is dropped, and named. A release branch
   isn't synced: release again from a new branch.
-- **A file it would write isn't committed**: untracked, ignored or unstaged, also with `--continue`.
+- **A file it would write isn't committed**: untracked, ignored, unstaged, or marked assume-unchanged or
+  skip-worktree, also with `--continue`.
 
 **Branches from before the skill release (2026-12-31)** start with their own, older sync, which doesn't know the new
-layout. Run `pnpm sync` a second time after it finishes: the new sync then checks `skills/`. `"regions": []` in
+layout. **Always run `pnpm sync` a second time on such a branch, before pushing:** the first run leaves its changes to
+`skills/` in place, and only the second, with the new sync, drops or reports them. `"regions": []` in
 `scripts/generated-files.json` is there for that older sync; remove it once no such branch is open.
 
 Review the rewritten branch before pushing. There is no implicit stash or push.
