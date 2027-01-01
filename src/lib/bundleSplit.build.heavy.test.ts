@@ -260,14 +260,18 @@ it("minifies private Live controller and renderer member names", () => {
   ])
     expect(code, member).not.toContain(member);
   const live = liveChunk();
+  // An incident on call draws a run without the session, so the frame loop is in what the two share.
+  const loop = chunks.find((c) =>
+    Object.keys(c.modules).some((id) => id.endsWith("/src/live/session/RendererLoop.tsx")),
+  );
   expect(live).toBeDefined();
-  expect(live!.code).not.toContain(".getImageData(");
+  expect(loop).toBeDefined();
   // The ordinary production sub-path smoke reads these counters, without VITE_E2E.
-  expect(live!.code).toContain(".dataset.particles");
-  expect(live!.code).toContain(".dataset.frames");
-  expect(live!.code).not.toContain("__liveProbe");
-  expect(live!.code).not.toContain("__liveBench");
-  expect(live!.code).not.toContain(".dataset.traceLabels=JSON.stringify(");
+  expect(loop!.code).toContain(".dataset.particles");
+  expect(loop!.code).toContain(".dataset.frames");
+  for (const { code } of [live!, loop!])
+    for (const hook of [".getImageData(", "__liveProbe", "__liveBench", ".dataset.traceLabels=JSON.stringify("])
+      expect(code).not.toContain(hook);
 });
 
 const chunkIn = (b: Build, fileName: string) => {

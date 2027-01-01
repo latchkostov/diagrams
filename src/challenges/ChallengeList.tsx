@@ -3,14 +3,21 @@ import { Icon } from "../components/Icon";
 import { t } from "../i18n";
 import { tutorialRoute } from "../tutorials/route";
 import { challenges } from "./catalog";
+import { incidents } from "./incidents";
 import { challengesSnapshot, lastOpened, solvedChallenges, subscribeChallenges } from "./progress";
 import { CHALLENGE } from "./route";
+import type { Challenge, Incident } from "./types";
 
-/** The last section of Tutorials: the challenges, easy to hard, in the look of a chapter (src/tutorials/tutorials.css). */
+const ALL = [...challenges, ...incidents];
+
+/**
+ * The last section of Tutorials, in the look of a chapter (src/tutorials/tutorials.css): systems to fix, and then
+ * running ones to find the cause in. Each group goes from easy to hard.
+ */
 export function ChallengeList({ open, onToggle }: { open: boolean; onToggle(): void }) {
   const raw = useSyncExternalStore(subscribeChallenges, challengesSnapshot, () => "{}");
   const solved = solvedChallenges(raw);
-  const list = useRef<HTMLOListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   // Back from a challenge: its row is where you left it.
   useEffect(() => {
     const row = lastOpened.id && list.current?.querySelector(`[data-testid="challenge-card-${lastOpened.id}"]`);
@@ -37,13 +44,13 @@ export function ChallengeList({ open, onToggle }: { open: boolean; onToggle(): v
             <span>{t("challenge.sectionIntro")}</span>
           </span>
           <span className="tutorials-glyph-strip" aria-hidden="true">
-            {!open && challenges.map((c) => <Mark key={c.id} solved={solved.has(c.id)} />)}
+            {!open && ALL.map((c) => <Mark key={c.id} solved={solved.has(c.id)} />)}
           </span>
           <span className="tutorials-chapter-count">
             <b>
               {t("challenge.count", {
-                solved: challenges.filter((c) => solved.has(c.id)).length,
-                total: challenges.length,
+                solved: ALL.filter((c) => solved.has(c.id)).length,
+                total: ALL.length,
               })}
             </b>
           </span>
@@ -52,38 +59,57 @@ export function ChallengeList({ open, onToggle }: { open: boolean; onToggle(): v
           </span>
         </button>
       </h2>
-      <div id="challenges-list" hidden={!open}>
-        <ol className="tutorials-rows" ref={list}>
-          {challenges.map((challenge, i) => {
-            const done = solved.has(challenge.id);
-            const action = done ? t("challenge.openAgain") : t("challenge.open");
-            const state = done ? t("challenge.solved") : t("challenge.level", { level: challenge.level });
-            return (
-              <li key={challenge.id} className="tutorials-row" data-testid={`challenge-card-${challenge.id}`}>
-                <span className="tutorials-number">{i + 1}</span>
-                <Mark solved={done} />
-                <div className="tutorials-row-title">
-                  <h3>{challenge.title()}</h3>
-                  <p>{challenge.problem()}</p>
-                </div>
-                <span className="tutorials-row-meta">{state}</span>
-                <button
-                  className="btn btn-ghost"
-                  data-testid={`challenge-open-${challenge.id}`}
-                  aria-label={t("challenge.openNamed", { action, title: challenge.title(), state })}
-                  onClick={() => {
-                    lastOpened.id = challenge.id;
-                    tutorialRoute.open(`${CHALLENGE}${challenge.id}`);
-                  }}
-                >
-                  {action}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+      <div id="challenges-list" hidden={!open} ref={list}>
+        <Rows items={challenges} solved={solved} />
+        <p className="challenges-group" data-testid="challenges-on-call">
+          <b id="challenges-on-call">{t("challenge.onCall.section")}</b>
+          <span>{t("challenge.onCall.sectionIntro")}</span>
+        </p>
+        <Rows items={incidents} solved={solved} labelledBy="challenges-on-call" />
       </div>
     </section>
+  );
+}
+
+function Rows({
+  items,
+  solved,
+  labelledBy,
+}: {
+  items: readonly (Challenge | Incident)[];
+  solved: ReadonlySet<string>;
+  labelledBy?: string;
+}) {
+  return (
+    <ol className="tutorials-rows" aria-labelledby={labelledBy}>
+      {items.map((challenge, i) => {
+        const done = solved.has(challenge.id);
+        const action = done ? t("challenge.openAgain") : t("challenge.open");
+        const state = done ? t("challenge.solved") : t("challenge.level", { level: challenge.level });
+        return (
+          <li key={challenge.id} className="tutorials-row" data-testid={`challenge-card-${challenge.id}`}>
+            <span className="tutorials-number">{i + 1}</span>
+            <Mark solved={done} />
+            <div className="tutorials-row-title">
+              <h3>{challenge.title()}</h3>
+              <p>{challenge.problem()}</p>
+            </div>
+            <span className="tutorials-row-meta">{state}</span>
+            <button
+              className="btn btn-ghost"
+              data-testid={`challenge-open-${challenge.id}`}
+              aria-label={t("challenge.openNamed", { action, title: challenge.title(), state })}
+              onClick={() => {
+                lastOpened.id = challenge.id;
+                tutorialRoute.open(`${CHALLENGE}${challenge.id}`);
+              }}
+            >
+              {action}
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

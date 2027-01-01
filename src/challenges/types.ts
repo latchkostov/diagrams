@@ -1,3 +1,4 @@
+import type { Fault } from "../model/faults";
 import type { DiagramFile, Expectation, Simulation } from "../model/types";
 
 /**
@@ -11,6 +12,22 @@ export type ChallengeId =
   | "one-slow-service"
   | "everyone-asks-again"
   | "outage-that-stays";
+/** On call (docs/research/on-call-practice.md). It's in the address, so it names what users see and never the cause. */
+export type IncidentId = "slow-pages" | "failing-checkouts" | "stuck-bookings";
+
+/** What both kinds have: a system with a problem, which starts a run. */
+interface Puzzle {
+  /** A new version of the problem forgets old attempts, and keeps what was solved. */
+  version: number;
+  level: "easy" | "medium" | "hard";
+  title(): string;
+  problem(): string;
+  /** The starting diagram, without its simulation. */
+  start(): DiagramFile;
+  hints: readonly (() => string)[];
+  /** What the problem really was, once it's solved. */
+  lesson(): string;
+}
 
 /**
  * One measurement behind a goal. Measure what the customer got, where the customer is: how many *different* orders
@@ -52,23 +69,36 @@ export interface ChallengeRules {
   asks?: readonly { from: string; to: string; why?(): string }[];
 }
 
-export interface Challenge {
+export interface Challenge extends Puzzle {
   id: ChallengeId;
-  /** A new version of the problem forgets old attempts, and keeps what was solved. */
-  version: number;
-
-  level: "easy" | "medium" | "hard";
-  title(): string;
-  problem(): string;
-  /** The starting diagram, without its simulation. */
-  start(): DiagramFile;
   /** The run that shows the problem and tests the fix: traffic, faults and how long. */
   run: Pick<Simulation, "traffic" | "timeline"> & { durationMs: number };
   goals: readonly Goal[];
   /** At most this many replicas, in all services together. */
   replicas?: number;
   rules: ChallengeRules;
-  hints: readonly (() => string)[];
-  /** What the problem really was, once it's solved. */
-  lesson(): string;
+}
+
+/** What can be wrong with a component or a connection, as a person on call would say it. */
+export const TROUBLES = ["slow", "errors", "cut"] as const;
+export type Trouble = (typeof TROUBLES)[number];
+
+/**
+ * An incident on call: the system runs, something in it is wrong, and the task is to find what. Nothing a person can
+ * reach before they've answered may hold `cause`, `fault` or a clue (./sealed.ts, ./sealed.test.ts).
+ */
+export interface Incident extends Puzzle {
+  id: IncidentId;
+  /** How many requests a second each source sends. */
+  traffic: Readonly<Record<string, number>>;
+  /** What is done to the system, out of sight. */
+  fault: Fault;
+  cause: { at: string; trouble: Trouble };
+  /**
+   * What a wrong answer leads to: what to look at next, never what the answer is. By component or connection;
+   * `lines` is for any other connection, `others` for any other component.
+   */
+  clues: { at: Readonly<Record<string, () => string>>; lines(): string; others(name: string): string };
+  /** The right place, and the wrong trouble. */
+  nearly(): string;
 }

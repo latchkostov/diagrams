@@ -256,8 +256,8 @@ interface Props {
 export interface CanvasViewerOptions {
   /** Host platforms can prohibit outbound attribution links. Standalone viewers show them by default. */
   attribution?: ViewerAttribution;
-  /** Live view is offered (the Live toggle), starting as given: a simulation playing, or off. */
-  live: NonNullable<LiveViewProps["initial"]>;
+  /** Live view is offered (the Live toggle), starting as given: a simulation playing, or off. Absent: it isn't. */
+  live?: NonNullable<LiveViewProps["initial"]>;
   /** The wheel pans and Ctrl+wheel zooms, as in the app (a page of its own, not a frame in someone's page). */
   wheel: boolean;
   /**
