@@ -57,6 +57,11 @@ After a third one:
   own, as the second does. In the ranking it is not among the outages that "caught up by the end".
 - "Messages still held up at the end" was an estimate. It is now a count, "still on their way at the end", beside the usual.
 
+After a fourth one:
+
+- "1k/s from Web and Sale" named a sale that starts after the time that was played. The line now says who sent how many in
+  that time, as counted in the run, and the range where a rate changes: "600 messages from Web (10/s), in 60 s".
+
 ### Where it isn't
 
 Live, Present and read-only views don't have the Checks card, so they don't have this either. Somebody who may only view a

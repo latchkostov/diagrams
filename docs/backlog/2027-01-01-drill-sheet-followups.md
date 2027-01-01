@@ -4,7 +4,7 @@ Left out of the [first version](../research/drill-sheet.md).
 
 - **Outages that did no harm.** "Nothing should happen" is worth practising too, but What breaks first? only counts them.
 - **Translate the new messages** (`drillSheet`, `whatBreaks.drillSheet`, `whatBreaks.drillSheetHint`,
-  `whatBreaks.missingLarge`, `whatBreaks.shareLarge`, `whatBreaks.recoveryUnknown`, `whatHelps.backUnknown`, `report.trafficStarted` and `report.trafficStartedIn`). They show in
+  `whatBreaks.missingLarge`, `whatBreaks.shareLarge`, `whatBreaks.recoveryUnknown`, `whatHelps.backUnknown`, `report.trafficPlayed`, `report.trafficSent`, `report.trafficSentAt`, `report.trafficSentAtAndMore`, `report.trafficSentMore` and `report.trafficRange`). They show in
   English until then, also in a right-to-left sheet.
 - **How long trouble that comes and goes does so.** The sheet only says that the simulation can't tell. Playing a longer
   simulation would tell a slow recovery from none.

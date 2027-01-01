@@ -55,6 +55,7 @@ export const whatBreaksOutcomes: OutageOutcome[] = [
 
 const plan: OutagePlan = {
   simulation: { id: "own-rates", title: "", durationMs: 30_000, traffic: [] },
+  sent: [{ node: "Web", count: 1800, rate: { low: 60, high: 60 } }],
   startMs: 5000,
   cut: false,
   candidates: whatBreaksOutcomes.map((o) => o.node),

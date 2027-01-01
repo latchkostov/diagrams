@@ -295,6 +295,30 @@ export function disagreements(diagram: DiagramFile, target: OutageTarget, simula
       wrong.push(`${what}: says ${JSON.stringify(says)}, judged ${JSON.stringify(judged)}`);
   };
 
+  // What it was played with: as many as were started at each, and nobody who started none.
+  const sent = d.nodes
+    .map(({ id }, i) => ({ i, count: now.scale * usual.messages.filter((m) => JSON.parse(m.kind)[0] === id).length }))
+    .filter(({ count }) => count)
+    .sort((a, b) => b.count - a.count);
+  const text = toMarkdown(buildDrillSheet(s)).replace(/[\u2066-\u2069]/g, "");
+  const traffic = /Traffic assumed: (.*?), in ([\d.]+) s/.exec(text);
+  const named = [...(traffic?.[1] ?? "").matchAll(/([\d,]+) messages? from Q(\d+)Q/g)];
+  const number = (of = "") => Number(of.replace(/,/g, ""));
+  same(
+    "what each source sent",
+    named.map(([, count]) => number(count)),
+    sent.slice(0, 3).map(({ count }) => count),
+  );
+  same(
+    "what a source sent",
+    named.filter(([, count, i]) => sent.find((of) => of.i === Number(i))?.count !== number(count)).length,
+    0,
+  );
+  const others = /([\d,]+) messages? from \d+ other/.exec(traffic?.[1] ?? "")?.[1];
+  const unnamed = sent.slice(3).reduce((sum, { count }) => sum + count, 0);
+  same("what the others sent", number(others), unnamed);
+  same("in how long", Number(traffic?.[2]), plan.simulation.durationMs! / 1000);
+
   // Who, and since when.
   const since = new Map<number, number[]>();
   const troubled: number[] = [];

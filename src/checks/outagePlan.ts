@@ -35,10 +35,24 @@ export interface BoundaryMembers {
   keeps: string[];
 }
 
+/** What one source sent in the time played. */
+export interface SourceTraffic {
+  node: string;
+  /** Real messages, as many as the engine started there. */
+  count: number;
+  /**
+   * Real messages a second, the least and the most in that time. Missing: it only sent some at set moments. `more`: it
+   * sent some at set moments besides.
+   */
+  rate?: { low: number; high: number; more?: true };
+}
+
 /** What the sweep played, and against what. */
 export interface OutagePlan {
   /** The traffic, with nothing down: a saved simulation without its own outages, or the diagram's own rates. */
   simulation: Simulation;
+  /** What was sent in the run with nothing down, most first. An outage's run is sent the same. */
+  sent: SourceTraffic[];
   /** When each component goes down. */
   startMs: number;
   /** The simulation is longer than the sweep plays: its end-of-run expectations aren't judged. */

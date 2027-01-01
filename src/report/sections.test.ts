@@ -248,17 +248,36 @@ describe("for somebody who has only the document", () => {
     const quiet = shop();
     quiet.nodes[0].props = { ratePerSec: 0 };
     expect(summary(quiet)).toBe("");
-    // What a simulation's timeline starts by itself is traffic too.
-    const rebuild = example(cqrs);
-    expect(summary(rebuild, { traffic: "rebuild" })).toBe(
-      "140/s from Banking app · 2,000 messages started at Statement projection · simulation “Rebuild a read model”",
+    // Capacity and monthly use go by the rates, not by what a timeline starts at a moment of its own.
+    expect(summary(example(cqrs), { traffic: "rebuild" })).toBe(
+      "140/s from Banking app · simulation “Rebuild a read model”",
     );
-    // Only as much as the outages are played with, or would be.
-    expect(summary(cutOff, { traffic: "s" })).toBe("55 messages started at web in 60 s · simulation “Quiet hour”");
-    const gone = structuredClone(cutOff) as DiagramFile;
-    gone.nodes = gone.nodes.map((n) => (n.id === "web" ? { ...n, id: "other" } : n));
-    gone.edges = [];
-    expect(summary(gone, { traffic: "s" })).toBe("");
+    expect(summary(cutOff, { traffic: "s" })).toBe("");
+    // One after the other: never more than this, and not always this much.
+    const sale = structuredClone(many) as DiagramFile;
+    const shape = (ratePerSec: number, fromMs: number) =>
+      ({ kind: "constant", ratePerSec, fromMs, durationMs: 50_000 }) as const;
+    sale.simulations = [
+      {
+        ...{ id: "s", title: "S", durationMs: 120_000 },
+        traffic: [
+          { id: "a", node: web.id, shape: shape(10, 0) },
+          { id: "b", node: "w1", shape: shape(990, 70_000) },
+        ],
+      },
+    ];
+    expect(summary(sale, { traffic: "s" })).toBe("up to 1k/s from Shoppers and Client 1 · simulation “S”");
+  });
+
+  it("says what the outages were played with, beside their numbers", () => {
+    const played = (d: DiagramFile, traffic: string) => {
+      const s = source(d, { ...only("outages"), traffic, outages: { ok: outagesOf(d, traffic) } });
+      return /Traffic assumed: (.*)/.exec(plainText(section(s, "What breaks first")))?.[1];
+    };
+    expect(played(cutOff, "s")).toBe("55 messages from web, in 60 s");
+    expect(played(example(cqrs), "rebuild")).toBe(
+      "2,000 messages from Statement projection and 1,400 messages from Banking app (0/s to 140/s), in 27.5 s",
+    );
   });
 
   it("links the summary to the sections, in the page only", () => {

@@ -17,7 +17,7 @@ import { isolate } from "../live/bidi";
 import type { DiagramFile } from "../model/types";
 import { cleanReport, cleanText } from "./clean";
 import type { Block, DrillSectionId, Inline, List, ReportDocument } from "./document";
-import { assumedTraffic, joined, joinedSentences, labelled, madeWith, note, p, words } from "./parts";
+import { joined, joinedSentences, labelled, madeWith, note, p, playedTraffic, words } from "./parts";
 import { everyName } from "./sheetNames";
 
 // The drill sheet (docs/research/drill-sheet.md): one outage of What breaks first? as a page to run a drill with. What is
@@ -310,13 +310,7 @@ export function buildDrillSheet(s: DrillSource): ReportDocument {
   };
 
   const saved = d.simulations?.find((x) => x.id === s.traffic)?.title;
-  const traffic =
-    assumedTraffic(
-      d,
-      plan.simulation,
-      plan.simulation.durationMs!,
-      s.traffic === null ? undefined : (saved ?? plan.simulation.title),
-    ) ?? t("whatBreaks.ownRates");
+  const traffic = playedTraffic(d, plan, s.traffic === null ? undefined : (saved ?? plan.simulation.title));
   const revision = d.planning?.revision;
   const locale = getLocale();
   const date = formatDate(s.now, { day: "numeric", month: "long", year: "numeric" });

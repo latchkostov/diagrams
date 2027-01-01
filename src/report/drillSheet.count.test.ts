@@ -37,7 +37,6 @@ import { randomSystem } from "../test/randomSystems";
 import { troubledSystem } from "../test/troubledSystems";
 import { buildDrillSheet } from "./drillSheet";
 import { toMarkdown } from "./markdown";
-import { assumedTraffic } from "./parts";
 
 // What a sheet says against a second count that shares nothing with it (src/test/plainCount.ts): nobody has trouble after
 // "back to normal", everybody named was harmed at the time it says, nobody harmed is missing, and each number is the
@@ -171,9 +170,7 @@ it.each([
   const luck = createLuck(1);
   createSimulationRun(d, s.plan.simulation, { seed: 1, luck }).step(60_000);
   expect(luck.messages).toHaveLength(started);
-  const says = `${started} messages started at web in 60 s`;
-  expect(toMarkdown(buildDrillSheet(s))).toContain(`Traffic assumed: ${says}`);
-  expect(assumedTraffic(d, s.plan.simulation, 60_000)!.replace(/[\u2066-\u2069]/g, "")).toContain(says);
+  expect(toMarkdown(buildDrillSheet(s))).toContain(`Traffic assumed: ${started} messages from web, in 60 s`);
 });
 
 it("has no trouble after it's back to normal: what makes up for what is decided once", () => {

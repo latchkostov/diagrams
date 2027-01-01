@@ -65,7 +65,7 @@ describe("says what the simulation measured", () => {
     expect(text).toMatch(/^# Drill sheet: Orders down\n\nCorner shop\n/);
     expect(text).toContain("**Everything measured here comes from a simulation of the diagram.");
     expect(text).toContain(
-      "Simulated on January 1, 2027: 10 s of outage, 5 s into the run, and 15 s more to recover. Traffic assumed: 20/s from Shoppers",
+      "Simulated on January 1, 2027: 10 s of outage, 5 s into the run, and 15 s more to recover. Traffic assumed: 600 messages from Shoppers (20/s), in 30 s",
     );
     expect(text).toContain("Made with Live Diagrams, build abc1234. Seed");
     expect(text).toContain("Simulation model p3-w2.");
@@ -118,7 +118,7 @@ describe("says what the simulation measured", () => {
       ],
     });
     const text = sheet(drillSource(d, component("db"), { traffic: "sale" }));
-    expect(text).toContain("Traffic assumed: 5/s from Shoppers · simulation “The sale opens”");
+    expect(text).toContain("Traffic assumed: 150 messages from Shoppers (5/s), in 30 s · simulation “The sale opens”");
     expect(text).toContain("Seed 9.");
     expect(row(text, "Expectation: Nothing is lost")).toEqual(["no longer met", ""]);
   });
@@ -206,12 +206,30 @@ describe("says nothing the simulation didn't", () => {
 
   it("counts what a timeline starts as traffic, and names the simulation", () => {
     const only = sheet(drillSource(injected, component("api"), { traffic: "s" }));
-    expect(only).toContain("Traffic assumed: 50 messages started at web · simulation “Quiet hour”");
+    expect(only).toContain("Traffic assumed: 50 messages from web, in 32 s · simulation “Quiet hour”");
     const rebuild = sheet(
       drillSource(cqrs as unknown as DiagramFile, component("statement-proj"), { traffic: "rebuild" }),
     );
+    // That traffic stops after 10 s.
     expect(rebuild).toContain(
-      "Traffic assumed: 140/s from Banking app · 2,000 messages started at Statement projection · simulation “Rebuild a read model”",
+      "Traffic assumed: 2,000 messages from Statement projection and 1,400 messages from Banking app (0/s to 140/s), in 27.5 s · simulation “Rebuild a read model”",
+    );
+  });
+
+  it("adds up what the others sent, after the three that sent most", () => {
+    const s = drillSource(
+      many(6, (i) => `Till ${i + 1}`),
+      component("api"),
+    );
+    const sent = [500, 400, 300, 20, 2, 1].map((count, i) => ({ node: `client${i}`, count }));
+    const says = (sent: DrillSource["plan"]["sent"]) =>
+      /Traffic assumed: (.*)/.exec(sheet({ ...s, plan: { ...s.plan, sent } }))![1];
+    expect(says(sent)).toBe(
+      "500 messages from Till 1, 400 messages from Till 2, 300 messages from Till 3, and 23 messages from 3 other sources, in 30 s",
+    );
+    // So seldom that its rate would be "0/s".
+    expect(says([{ node: "client0", count: 1, rate: { low: 0.03, high: 0.03 } }])).toBe(
+      "1 message from Till 1, in 30 s",
     );
   });
 

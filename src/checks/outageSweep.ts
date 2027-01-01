@@ -17,6 +17,7 @@ import { startWork } from "./evidence";
 import { EVIDENCE_LIMITS } from "./evidenceLimits";
 import { damage, SAMPLE_MS, SOME, watch, type Account } from "./outageDamage";
 import { noticedBy, queuesOf, slowestAnswers } from "./outageMoments";
+import { trafficSent } from "./outageTraffic";
 import { troubleOf } from "./outageTrouble";
 import {
   AFTER_MS,
@@ -119,7 +120,7 @@ export function outageStart(sim: Simulation): number | undefined {
   return best.at;
 }
 
-type Traffic = Omit<OutagePlan, "candidates" | "idle" | "rare" | "boundaries" | "connections" | "beyond">;
+type Traffic = Omit<OutagePlan, "sent" | "candidates" | "idle" | "rare" | "boundaries" | "connections" | "beyond">;
 
 /** The traffic to play, with nothing down. A saved simulation's own outages, notes and traces are left out. */
 export function baseline(diagram: DiagramFile, id: string | undefined): Traffic | undefined {
@@ -457,6 +458,10 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
     );
     const plan: OutagePlan = {
       ...traffic,
+      sent: trafficSent(
+        normal.account.messages.map(({ kind }) => kind),
+        traffic.simulation,
+      ),
       candidates,
       idle: quiet.filter((id) => !reached.has(id)),
       rare: quiet.filter((id) => reached.has(id)),

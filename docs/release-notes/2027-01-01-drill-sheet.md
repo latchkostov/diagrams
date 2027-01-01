@@ -23,6 +23,7 @@ run What breaks first? again to make a new one.
   place than usual no longer counts.
 - **Callers hit** names only callers whose own messages met the outage, not every caller there is.
 - **Over 99%** and **under 1%** are told from all and nothing.
-- **Traffic assumed**, in the review report too, includes the messages a simulation starts by itself, such as 2,000 events of
-  a replay, as many as are started in the time simulated.
+- **Traffic assumed** says beside the outages, in the review report too, what they were played with: how many messages each
+  source sent in that time, and at which rate. A sale that only starts after it isn't in it, and 2,000 events that the
+  simulation starts by itself are. In the report's summary it is the rates that capacity and monthly use go by.
 - **Times** are exact to a tenth of a second. They were rounded to half a second.

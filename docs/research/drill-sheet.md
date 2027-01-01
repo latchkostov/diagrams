@@ -79,7 +79,7 @@ recovery. It needs nothing from the engine but its counters and what it reports 
 | Most waiting at a component, and when              | The most after any step since the outage began                                                                                                                                          |
 | How long 95 of 100 answers took                    | All answers up to and with the step in which the outage ends, and the same for before it, in the engine's own classes of up to 12% wide: so "at most". Not when there are fewer than 20 |
 | Who answers from a fallback, and how many          | The engine's own totals                                                                                                                                                                 |
-| Messages a simulation starts by itself             | Counted from its timeline, up to and with the last moment simulated                                                                                                                     |
+| Traffic assumed: who sent how many, at which rate  | Counted at each source in the run with nothing down. The rates are the lowest and highest of its profiles in the time played                                                            |
 | Traffic that didn't arrive                         | **An estimate**, the ranking's own. Each message is compared with itself, but what those still on their way would deliver is worked out from others of their kind (`damage()`)          |
 
 Nothing on the sheet comes from a sample taken now and then.

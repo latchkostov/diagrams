@@ -1371,11 +1371,19 @@ const en = {
   // The same for traffic that changes: {rate} is its peak.
   "report.trafficUpTo": "up to {rate} from {names}",
   "report.trafficUpToMany": "{count, plural, one {up to {rate} from # source} other {up to {rate} from # sources}}",
-  // Messages that the simulation starts by itself at a moment of its own: "2,000 messages started at Event store".
-  "report.trafficStarted": "{count, plural, one {# message started at {names}} other {# messages started at {names}}}",
-  // The same, when there are more that the simulation ends too soon for.
-  "report.trafficStartedIn":
-    "{count, plural, one {# message started at {names} in {seconds} s} other {# messages started at {names} in {seconds} s}}",
+  // What the outages were played with. {sent} is a list of the messages below, each from one source.
+  "report.trafficPlayed": "{sent}, in {seconds} s",
+  "report.trafficSent": "{count, plural, one {# message} other {# messages}} from {name}",
+  // {rate} comes with its unit ("10/s"), or is the message after this one.
+  "report.trafficSentAt": "{count, plural, one {# message} other {# messages}} from {name} ({rate})",
+  // The same, when a simulation starts some of them at a moment of its own, on top of the rate.
+  "report.trafficSentAtAndMore":
+    "{count, plural, one {# message} other {# messages}} from {name} ({rate}, and some at set moments)",
+  // The lowest and the highest rate in that time: "0/s to 80/s".
+  "report.trafficRange": "{low} to {high}",
+  // After those of a few sources: what all the others sent together.
+  "report.trafficSentMore":
+    "{count, plural, one {# message} other {# messages}} from {sources, plural, one {# other source} other {# other sources}}",
   // After one of those above: "up to 80/s from Shoppers · simulation “The sale opens”".
   "report.trafficIn": "simulation “{simulation}”",
   // Under the picture. {names} are boundaries, each drawn as one card instead of what's in it.
