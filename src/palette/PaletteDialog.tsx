@@ -213,7 +213,8 @@ export function PaletteDialog({
       // Finish Go to node in this handoff so it cannot undo the next selection or close Quick add.
       const navigate = navigateOnClose.current;
       navigateOnClose.current = null;
-      navigate?.();
+      // A microtask: React is still committing here, and nothing could flush. The next key comes only after it.
+      if (navigate) queueMicrotask(navigate);
     };
   }, []);
 
