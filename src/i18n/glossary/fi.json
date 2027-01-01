@@ -244,6 +244,7 @@
       "use": "tarkistukset",
       "match": ["tarkist"],
       "except": [
+        "challenge.outageThatStays.paid",
         "tutorials.faults.liveGoal",
         "tutorials.healthChecks.withGoal",
         "tutorials.healthChecks.withoutGoal",
