@@ -6,12 +6,12 @@ import { GROUP_PREFIX } from "../../canvas/types";
 import { t, useLocale } from "../../i18n";
 import { brokerRole } from "../../sim/topology";
 import { stencilRole } from "../../stencils/roles";
-import { formatMultiplier } from "../capacityModel";
 import { isolate } from "../bidi";
 import { LiveContext } from "../context";
 import { draftProblem } from "../draftProblem";
 import { uniqueSimId } from "../storm";
 import { componentNames } from "./names";
+import { multiplierText } from "./plan";
 import { tryRunsOf, type Workload } from "./tryRuns";
 import { TryResult } from "./TryResult";
 import { shown } from "./words";
@@ -89,7 +89,7 @@ export function TryTraffic({ workload, calculated, disabledHint, asked, onHandle
   const title = runs.title();
   // The run whose numbers are shown, as Play opens it. Live refuses it where the file would get too much traffic.
   const at = view.status === "done" ? shown(view) : undefined;
-  const traffic = at && view.status === "done" ? isolate(formatMultiplier(view.plan.levels[at.level])) : "";
+  const traffic = at && view.status === "done" ? isolate(multiplierText(view.plan.levels[at.level])) : "";
   const draft =
     at &&
     runs.simulationOf(at, {

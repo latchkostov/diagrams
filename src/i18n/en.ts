@@ -8923,7 +8923,7 @@ const en = {
   "tryTraffic.unsure.lost":
     "At {traffic}, {name} lost {count, number} of {total, number} messages. That doesn't prove that there was too much traffic, but it isn't holding either.",
   "tryTraffic.unsure.anyway":
-    "At {traffic}, {name} lost {count, number} of {total, number} messages. Something here also fails with little traffic, so that may not be the traffic's doing.",
+    "At {traffic}, {name} lost {count, number} of {total, number} messages. {itself} fails some messages by itself, with any traffic, so that may not be the traffic's doing.",
   // A fallback is the answer that a caller gives when its own call failed.
   "tryTraffic.unsure.fallback":
     "At {traffic}, nothing was lost, but {name} answered some requests with a fallback. Add an expectation that says whether that's good enough.",
@@ -8939,9 +8939,13 @@ const en = {
   "tryTraffic.missed": "Expectation not met: {label}",
   // {name} is a component. Another sentence follows that says how it gave way.
   "tryTraffic.first": "First to give way: {name}, {seconds} s into the run.",
+  // It was still working on what it had got.
+  "tryTraffic.firstAfter": "First to give way: {name}, {seconds} s after the traffic ended.",
   "tryTraffic.firstAtOnce": "First to give way: {name}, from the start of the run.",
   // {names} are two components or more, and nobody can tell which one was first.
   "tryTraffic.firstTogether": "First to give way, at the same moment: {names}, {seconds} s into the run.",
+  "tryTraffic.firstTogetherAfter":
+    "First to give way, at the same moment: {names}, {seconds} s after the traffic ended.",
   // One of them, and a sentence like "It turned away 5% of what reached it."
   "tryTraffic.each": "{name}: {how}",
   "tryTraffic.waiting": "What waited there kept growing, to {count, number} by the time the traffic ended.",

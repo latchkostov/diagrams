@@ -2,7 +2,6 @@ import { t } from "../../i18n";
 import { formatList } from "../../i18n/list";
 import { formatNumber } from "../../i18n/number";
 import { isolate } from "../bidi";
-import { formatMultiplier } from "../capacityModel";
 import {
   answerOf,
   numbersOf,
@@ -14,6 +13,7 @@ import {
   type Reading,
   type Sign,
   type Unsure,
+  multiplierText,
 } from "./plan";
 import type { NoAnswer, TryView } from "./tryRuns";
 
@@ -25,7 +25,18 @@ export type NameOf = (id: string) => string;
 
 const seconds = (ms: number) => isolate(formatNumber(ms / 1000, { maximumFractionDigits: 1 }));
 const percent = (share: number) => isolate(formatNumber(share, { style: "percent" }));
-const levelOf = (view: Done, i: number) => isolate(formatMultiplier(view.plan.levels[i]));
+const levelOf = (view: Done, i: number) => isolate(multiplierText(view.plan.levels[i]));
+
+const firstAlone = (name: string, { atMs, afterMs }: Sign) =>
+  afterMs !== undefined
+    ? t("tryTraffic.firstAfter", { name, seconds: seconds(Math.max(100, afterMs)) })
+    : atMs
+      ? t("tryTraffic.first", { name, seconds: seconds(atMs) })
+      : t("tryTraffic.firstAtOnce", { name });
+const firstTogether = (names: string, { atMs, afterMs }: Sign) =>
+  afterMs !== undefined
+    ? t("tryTraffic.firstTogetherAfter", { names, seconds: seconds(Math.max(100, afterMs)) })
+    : t("tryTraffic.firstTogether", { names, seconds: seconds(atMs) });
 
 /** How one component gave way. */
 function how({ what, count, share = 0, because, failed }: Sign, name: NameOf): string {
@@ -81,7 +92,8 @@ function doubt(unsure: Unsure, traffic: string, name: NameOf): string {
     case "anyway": {
       const { node, count, total } = unsure;
       const what = { traffic, name: isolate(name(node)), count, total };
-      if (unsure.why === "anyway") return t("tryTraffic.unsure.anyway", what);
+      if (unsure.why === "anyway")
+        return t("tryTraffic.unsure.anyway", { ...what, itself: isolate(name(unsure.itself)) });
       return unsure.few ? t("tryTraffic.unsure.lostFew", what) : t("tryTraffic.unsure.lost", what);
     }
     case "fallback":
@@ -149,7 +161,7 @@ export function tryWords(
         : fails !== undefined
           ? !sure
             ? t("tryTraffic.soFar.fails", at)
-            : never
+            : never && levels.length > 1
               ? t("tryTraffic.failsAll", { lowest: traffic(levels[0]), highest: traffic(levels.at(-1)!) })
               : t("tryTraffic.fails", at)
           : t("tryTraffic.unclear");
@@ -172,19 +184,11 @@ export function tryWords(
       ...missed.slice(0, 3).map(({ label }) => t("tryTraffic.missed", { label: isolate(label) })),
       ...(together
         ? [
-            t("tryTraffic.firstTogether", {
-              names: formatList(together.map((s) => isolate(name(s.node)))),
-              seconds: seconds(first.atMs),
-            }),
+            firstTogether(formatList(together.map((s) => isolate(name(s.node)))), first),
             ...together.map((s) => t("tryTraffic.each", { name: isolate(name(s.node)), how: words(s) })),
           ]
         : first
-          ? [
-              first.atMs
-                ? t("tryTraffic.first", { name: isolate(name(first.node)), seconds: seconds(first.atMs) })
-                : t("tryTraffic.firstAtOnce", { name: isolate(name(first.node)) }),
-              words(first),
-            ]
+          ? [firstAlone(isolate(name(first.node)), first), words(first)]
           : missed.length
             ? [
                 missed[0].node
@@ -239,7 +243,7 @@ export function tryWords(
       notes.push(
         calculated === null
           ? t("tryTraffic.calculatedNone")
-          : t("tryTraffic.calculated", { traffic: isolate(formatMultiplier(calculated!)) }),
+          : t("tryTraffic.calculated", { traffic: isolate(multiplierText(calculated!)) }),
       );
   return { headline, lines, notes: notes.filter(Boolean) };
 }
@@ -250,7 +254,7 @@ export const levelWords = ({ plan, played }: Done) =>
     .sort(([a], [b]) => a - b)
     .map(([i, level]) => {
       const runs = level.filter((r): r is Reading => !!r).map((r) => verdictOf(plan, r));
-      const traffic = isolate(formatMultiplier(plan.levels[i]));
+      const traffic = isolate(multiplierText(plan.levels[i]));
       if (runs.includes("unclear")) return t("tryTraffic.level.unclear", { traffic });
       if (runs.some((v) => v !== runs[0])) return t("tryTraffic.level.mixed", { traffic });
       const held = runs[0] === "holds";

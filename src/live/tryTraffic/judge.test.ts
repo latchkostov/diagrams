@@ -278,35 +278,24 @@ it("dates a pile-up from when it began, not from when the place was last empty",
   expect(signs[2].atMs).toBeLessThan(7500);
 });
 
-it("doesn't take what waits for growing when it stopped growing, nor for done when nobody works it off", () => {
+it("holds when all of it got done, also if it waited, and can't tell when it didn't", () => {
   const d = diagram([source("in"), worker("api", 1, 100)], [["in", "api"]]);
   // 60 too many after 6 s, and then exactly as many as it can do.
   const flat: [string, TrafficShape][] = [
     ["in", constant(20, 6000)],
     ["in", constant(10, 6000, 6000)],
   ];
-  expect(playOnce(d, saved(flat, { durationMs: 12_000 }))).toMatchObject({
-    signs: [],
-    unsure: { why: "rising" },
-  });
-  // But it is done once it's all finished.
-  const reading = playOnce(d, saved(flat, { durationMs: 30_000 }));
-  expect(reading.signs).toEqual([]);
-  expect(reading.unsure).toBeUndefined();
-});
-
-it("can't tell when what waits only began to grow near the end", () => {
-  const d = diagram([source("in"), worker("api", 1, 100)], [["in", "api"]]);
-  const late: [string, TrafficShape][] = [
+  // It jumps at the end, by 90, and by 390, which takes longer than is waited for.
+  const jump = (rate: number): [string, TrafficShape][] => [
     ["in", constant(5, 10_000)],
-    ["in", constant(40, 2000, 10_000)],
+    ["in", constant(rate, 2000, 10_000)],
   ];
-  const reading = playOnce(d, saved(late, { durationMs: 12_000 }));
-  expect(reading).toMatchObject({ signs: [], unsure: { why: "rising" } });
-  // Played on until it's worked off, it was a peak.
-  const on = playOnce(d, saved(late, { durationMs: 30_000 }));
-  expect(on.signs).toEqual([]);
-  expect(on.unsure).toBeUndefined();
+  for (const traffic of [flat, jump(55)]) {
+    const reading = playOnce(d, saved(traffic, { durationMs: 12_000 }));
+    expect(reading).toMatchObject({ signs: [], missed: [] });
+    expect(reading.unsure).toBeUndefined();
+  }
+  expect(playOnce(d, saved(jump(205), { durationMs: 12_000 }))).toMatchObject({ signs: [], unsure: { why: "rising" } });
 });
 
 /** Two services that call each other for ever, and each time round also tell a database: no estimate sees it. */
@@ -470,25 +459,6 @@ it("counts work sent straight to a component among what reached it", () => {
 });
 
 const one = diagram([source("in"), worker("api", 1, 100)], [["in", "api"]], true);
-
-it("can't tell when what waits jumps at the end, and doesn't call it growing once it's flat", () => {
-  const jump: [string, TrafficShape][] = [
-    ["in", constant(10, 11_500)],
-    ["in", constant(200, 500, 11_500)],
-  ];
-  expect(playOnce(one, saved(jump, { durationMs: 12_000 }))).toMatchObject({
-    signs: [],
-    unsure: { why: "rising" },
-  });
-  const flat: [string, TrafficShape][] = [
-    ["in", constant(18, 6000)],
-    ["in", constant(10, 6000, 6000)],
-  ];
-  expect(playOnce(one, saved(flat, { durationMs: 12_000 }))).toMatchObject({
-    signs: [],
-    unsure: { why: "rising" },
-  });
-});
 
 it.each(["p50", "p95"])("judges %s of a service that is called, as the simulation does", (field) => {
   const d = diagram([source("in"), worker("api", 10, 100)], [["in", "api"]], true);
@@ -874,4 +844,178 @@ it("counts by how much an expectation was missed in the end, not when it first w
   const reading = playSimulation(d, plan, { ...simulationAt(d, plan, plan.start), scale: 5 });
   expect(reading.missed).toHaveLength(1);
   expect(reading.unsure).toBeUndefined();
+});
+
+/** An outside API: so many requests a minute, or so many of a hundred failing. */
+const outside = (api: Props) => node("api", "generic.external-api", { latencyMs: 50, api });
+const perMinute = (amount: number, burst = amount) => ({
+  quotas: [{ id: "q", unit: "requests", algorithm: "token-bucket", amount, windowMs: 60_000, burst }],
+});
+const from = (d: DiagramFile, revision: string) => ({ ...d, planning: { revision } }) as DiagramFile;
+const inject = (at: string, count: number, atMs = 0, spreadMs?: number): Partial<Simulation> => ({
+  timeline: [{ atMs, action: { do: "inject", node: at, count, ...(spreadMs && { spreadMs }) } }],
+});
+
+it("doesn't stop between two messages that are still to be sent", () => {
+  // One request a minute: 1 and then 9 of 10 turned away, over ten seconds that begin when the simulation ends.
+  const d = diagram([source("in"), outside(perMinute(1))], [["in", "api"]], true);
+  const sim = { ...saved([]), ...inject("in", 20, 10_000, 10_000), durationMs: 10_000 };
+  const reading = playOnce(d, sim);
+  expect(reading).toMatchObject({
+    signs: [{ node: "api", what: "refused", count: 19 }, { node: "in" }],
+    playedMs: 20_000,
+  });
+  expect(reading.unsure).toBeUndefined();
+  expect(search(d, sim).holds).toBe(undefined);
+});
+
+it.each([
+  ["azure.service-bus.queue", "p4"],
+  ["kafka.topic", "p4"],
+  ["azure.service-bus.queue", "p4-w2"],
+])("doesn't overlook what an API refuses from a broker that forgets it: %s, %s", (broker, revision) => {
+  const d = from(
+    diagram(
+      [source("in"), node("bus", broker), outside(perMinute(1)), worker("other", 20, 10)],
+      [
+        ["in", "bus"],
+        ["bus", "api", { group: "a" }],
+        ...(broker === "kafka.topic" ? [["bus", "other", { group: "b" }] as [string, string, Props]] : []),
+      ],
+    ),
+    revision,
+  );
+  const sim = saved([["in", { kind: "burst", count: 20 }]], { durationMs: 10_000 });
+  expect(playOnce(d, sim)).toMatchObject({ unsure: { why: "lost", node: "api", count: 19 } });
+  expect(search(d, sim)).toMatchObject({ holds: undefined });
+});
+
+it("wants all of it done, whichever way it got there", () => {
+  const broken = outside({ errorRate: 1 });
+  const unused = diagram([source("in"), broken], [["in", "api"]], true);
+  const both = diagram([source("in"), source("push"), broken], [["in", "api"]], true);
+  both.edges.push({ id: "push-api", from: "push", to: "api", kind: "async" });
+  const sims: [DiagramFile, Simulation][] = [
+    [unused, { ...saved([]), ...inject("api", 20), durationMs: 10_000 }],
+    [both, saved([["push", constant(2, 10_000)]], { durationMs: 10_000 })],
+  ];
+  for (const [d, sim] of sims) {
+    expect(playOnce(d, sim)).toMatchObject({ signs: [], unsure: { why: "anyway", node: "api", itself: "api" } });
+    expect(search(d, sim)).toMatchObject({ holds: undefined, fails: undefined });
+  }
+});
+
+it.each<[string, DiagramNode, Props?]>([
+  ["an API that always fails", outside({ errorRate: 1 })],
+  ["a deadline that is shorter than the work", worker("api", 50, 500), { caller: { deadlineMs: 300 } }],
+])("doesn't blame the traffic for %s", (_, api, props) => {
+  const d = diagram([source("in"), api], [["in", "api", props]], true);
+  const found = search(d, saved([["in", constant(2, 10_000)]], { durationMs: 10_000 }));
+  expect(found).toMatchObject({ holds: undefined, fails: undefined });
+  for (const level of found.played.values()) expect(level[0]).toMatchObject({ signs: [], unsure: { why: "anyway" } });
+  expect(
+    tryWords(
+      { status: "done", ...found },
+      (id) => id,
+      () => false,
+      undefined,
+    ).lines.join(" "),
+  ).toMatch(/fails some messages by itself, with any traffic/);
+});
+
+it("tries one at a time with the kind of message that is sent", () => {
+  // Only orders go to the API, which always answers too late.
+  const d = diagram(
+    [source("in"), worker("api", 50, 500)],
+    [["in", "api", { filter: ["Order"], caller: { deadlineMs: 300 } }]],
+    true,
+  );
+  const sim = saved([["in", constant(2, 10_000)]], { durationMs: 10_000 });
+  sim.traffic[0].messageType = "Order";
+  expect(playOnce(d, sim)).toMatchObject({ signs: [], unsure: { why: "anyway", node: "in" } });
+});
+
+it("still blames it where much more is lost than one at a time", () => {
+  // It does 20/s, and fails one in twenty anyway.
+  const d = diagram(
+    [source("in"), worker("api", 2, 100, { failureRate: 0.05 })],
+    [["in", "api", { caller: { deadlineMs: 400 } }]],
+    true,
+  );
+  const reading = playOnce(d, saved([["in", constant(60, 10_000)]], { durationMs: 10_000 }));
+  expect(reading.signs).toMatchObject([
+    { node: "in", what: "lost" },
+    { node: "api", what: "waiting" },
+  ]);
+  expect(reading.unsure).toBeUndefined();
+});
+
+it("names only what lost something in the end", () => {
+  // The first refuses 15 of 20, and all are tried again with success. The second refuses for good.
+  const again = {
+    deadlineMs: 5000,
+    retry: { maxAttempts: 10, backoffMs: 300, strategy: "fixed", retryOn: ["throttled"] },
+  };
+  const quick = { ...perMinute(5).quotas[0], id: "r", amount: 20, windowMs: 1000 };
+  const d = diagram(
+    [
+      source("in"),
+      source("late"),
+      node("first", "generic.external-api", { latencyMs: 50, api: { quotas: [quick] } }),
+      outside(perMinute(1)),
+    ],
+    [
+      ["in", "first", { caller: again }],
+      ["late", "api"],
+    ],
+    true,
+  );
+  const traffic: [string, TrafficShape][] = [
+    ["in", { kind: "burst", count: 20 }],
+    ["late", { kind: "burst", count: 20, atMs: 2000 }],
+  ];
+  const reading = playOnce(from(d, "p4-w3"), saved(traffic, { durationMs: 10_000 }));
+  expect(reading.unsure).toBeUndefined();
+  expect(reading.signs.map((s) => s.node)).toEqual(["api", "late"]);
+  // And with only the first, all of it got done.
+  const fine = playOnce(from(d, "p4-w3"), saved(traffic.slice(0, 1), { durationMs: 10_000 }));
+  expect(fine).toMatchObject({ signs: [] });
+  expect(fine.unsure).toBeUndefined();
+});
+
+it("says how long after the traffic something gave way, and never that a run lasted for ever", () => {
+  // All are sent at the end, and get to the API half a second later.
+  const d = diagram(
+    [source("in"), worker("shop", 50, 500), outside(perMinute(1))],
+    [
+      ["in", "shop"],
+      ["shop", "api"],
+    ],
+    true,
+  );
+  const sim = saved([["in", { kind: "burst", count: 20, atMs: 10_000 }]], { durationMs: 10_000 });
+  const reading = playOnce(d, sim);
+  expect(reading.signs[0]).toMatchObject({ node: "api", afterMs: 510 });
+  const plan = planTry(d, sim, false)!;
+  const words = tryWords(
+    { status: "done", plan, played: new Map([[plan.start, [reading, reading]]]) },
+    (id) => id,
+    () => false,
+    undefined,
+  );
+  expect(words.lines.join(" ").replace(/[\u2068\u2069]/g, "")).toContain(
+    "First to give way: api, 0.5 s after the traffic ended.",
+  );
+  const none = playOnce(d, saved([["in", { kind: "burst", count: 20 }]], { durationMs: 0 }));
+  expect(none.playedMs).toBe(0);
+});
+
+it("judges a batch at the end like one at the start", () => {
+  // Thirty, one at a time: done in three seconds.
+  const d = diagram([source("in"), worker("api", 1, 100)], [["in", "api"]], true);
+  for (const atMs of [0, 10_000]) {
+    const reading = playOnce(d, saved([["in", { kind: "burst", count: 30, atMs }]], { durationMs: 10_000 }));
+    expect(reading).toMatchObject({ signs: [], missed: [], playedMs: 10_000 });
+    expect(reading.unsure).toBeUndefined();
+  }
 });

@@ -2,7 +2,7 @@ import "../../styles/try-traffic.css";
 import type { Ref } from "react";
 import { t, useLocale } from "../../i18n";
 import { isolate } from "../bidi";
-import { formatMultiplier } from "../capacityModel";
+import { multiplierText } from "./plan";
 import type { TryView } from "./tryRuns";
 import { aboutWords, levelWords, noAnswer, shown, tryWords, type NameOf } from "./words";
 
@@ -32,7 +32,7 @@ export function TryResult(props: Props) {
   const words = view.status === "done" ? tryWords(view, name, isQueue, calculated) : undefined;
   const off = stale ? t("tryTraffic.playStale") : disabledHint;
   const play = view.status === "done" ? shown(view) : undefined;
-  const traffic = view.status === "done" && play ? isolate(formatMultiplier(view.plan.levels[play.level])) : undefined;
+  const traffic = view.status === "done" && play ? isolate(multiplierText(view.plan.levels[play.level])) : undefined;
   return (
     <div className="cap-try" data-testid="try-traffic" data-status={view.status} data-stale={stale}>
       {/* Read out as it starts and when there's an answer, not at every step. */}
@@ -93,7 +93,7 @@ export function TryResult(props: Props) {
 }
 
 function nowPlaying(level: number, run: number): string {
-  const traffic = isolate(formatMultiplier(level));
+  const traffic = isolate(multiplierText(level));
   return run ? t("tryTraffic.nowAgain", { traffic }) : t("tryTraffic.now", { traffic });
 }
 

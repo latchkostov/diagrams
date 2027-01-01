@@ -13,6 +13,8 @@ export interface PlainReading {
   wrong: Partial<Record<Claim, string>>;
   /** The answer, where there's no doubt about it. */
   sure?: Claim;
+  /** The share that got lost at each place. */
+  lost?: Record<string, number>;
 }
 
 /** Simulated time without new traffic, for what is still under way. */
@@ -30,24 +32,69 @@ const COMPARE: Record<Expectation["op"], (a: number, b: number) => boolean> = {
 const onlyCounts = ({ metric, op, value }: Expectation) =>
   value > 0 && "node" in metric && metric.field === "processed" && !op.startsWith(">");
 
-/** Undefined: too much is sent at once for it to follow each message. */
-export function plainly(diagram: DiagramFile, simulation: Simulation): PlainReading | undefined {
+/** What is sent, from where, and until when: rates stop with the simulation, and a batch goes on to its end. */
+function sends({ traffic, timeline = [], durationMs = Infinity }: Simulation): { node: string; endMs: number }[] {
+  const batch = ({ atMs = 0, spreadMs = 0 }) => (atMs <= durationMs ? atMs + spreadMs : 0);
+  return [
+    ...traffic.map(({ node, shape }) => {
+      if (shape.kind === "burst") return { node, endMs: batch(shape) };
+      const fromMs = ("fromMs" in shape && shape.fromMs) || 0;
+      const ms = shape.kind === "ramp" ? shape.stages.reduce((sum, s) => sum + s.durationMs, 0) : shape.durationMs;
+      return { node, endMs: Math.min(durationMs, fromMs + ms) };
+    }),
+    ...timeline.flatMap(({ atMs, action }) =>
+      action.do === "inject" ? [{ node: action.node, endMs: batch({ atMs, spreadMs: action.spreadMs }) }] : [],
+    ),
+  ];
+}
+
+/** The same, but each message has the diagram to itself: six from each place, far enough apart for any limit to recover. */
+function lonely(diagram: DiagramFile, simulation: Simulation): Simulation {
+  const from = [...new Set(sends(simulation).map((s) => s.node))];
+  const windows = [...JSON.stringify(diagram).matchAll(/"windowMs":(\d+)/g)].map((m) => Number(m[1]));
+  const gapMs = 3000 + Math.max(0, ...windows);
+  return {
+    ...simulation,
+    durationMs: gapMs * from.length * 6,
+    multipliers: {},
+    expectations: undefined,
+    timeline: undefined,
+    traffic: from.flatMap((node, i) =>
+      Array.from({ length: 6 }, (_, k) => ({
+        id: `${node}-${k}`,
+        node,
+        shape: { kind: "burst" as const, count: 1, atMs: gapMs * (k * from.length + i) },
+      })),
+    ),
+  };
+}
+
+/**
+ * `says`: what the real one says, if that's known: whether it's the traffic's doing is only looked into where it matters.
+ * Undefined: too much is sent at once for it to follow each message.
+ */
+export function plainly(diagram: DiagramFile, simulation: Simulation, says?: string): PlainReading | undefined {
   const run = createSimulationRun(diagram, { ...simulation, scale: 1 }, { messageBudget: { remaining: 250_000 } });
   const { engine } = run;
   const dot = resolveScale(simulation.scale);
   engine.tracer.setHistory(1000);
   run.restart();
 
-  const from = (id: string) => diagram.edges.filter((e) => e.from === id);
   /**
    * Where a message a broker has should get to: behind a topic each group of readers, behind a queue any of them. Nobody
    * reads: it's kept, which is its end.
    */
-  const groupsOf = new Map(
-    diagram.nodes
-      .filter((n) => /topic|queue/.test(n.stencil))
-      .map((n) => [n.id, Map.groupBy(from(n.id), (e) => (n.stencil.includes("queue") ? "" : (e.group ?? e.to)))]),
-  );
+  const groupsOf = new Map<string, Map<string, string[]>>();
+  for (const { id, stencil } of diagram.nodes.filter((n) => /topic|queue/.test(n.stencil))) {
+    const groups = new Map<string, string[]>();
+    for (const e of diagram.edges.filter((edge) => edge.from === id)) {
+      const group = stencil.includes("queue") ? "" : String(e.props?.group ?? e.id);
+      groups.set(group, [...(groups.get(group) ?? []), e.to]);
+    }
+    groupsOf.set(id, groups);
+  }
+  /** Long ago nobody waited for an answer: what was sent was the receiver's affair. */
+  const waits = !/^(p0|p1|p2|p3(-a\d)?)$/.test(diagram.planning?.revision ?? "p0");
   /** For each place a message should end at: how many should, and how many did. */
   const owed: Record<string, number> = {};
   const ended: Record<string, number> = {};
@@ -76,14 +123,15 @@ export function plainly(diagram: DiagramFile, simulation: Simulation): PlainRead
         if (s.kind === "reject") note(times.rejected, s.node!, s.t);
         // Who sent it, or was given it straight, finishes it itself. A call is the caller's affair, tried again or not.
         const pushed = s.kind === "arrive" && diagram.edges.find((e) => e.id === s.edge);
-        if (s.kind !== "emit" && !(pushed && pushed.kind !== "sync" && !groupsOf.has(pushed.from))) continue;
+        if (s.kind !== "emit" && !(pushed && (pushed.kind !== "sync" || !waits) && !groupsOf.has(pushed.from)))
+          continue;
         add(owed, s.node!, 1);
         if (finished.some((f) => f.id === s.id && f.node === s.node)) add(ended, s.node!, 1);
       }
       for (const [broker, groups] of groupsOf) {
         const kept = finished.filter((s) => s.node === broker).length;
         for (const [group, readers] of groups) {
-          const read = finished.filter((s) => readers.some((e) => e.to === s.node)).length;
+          const read = finished.filter((s) => readers.includes(s.node!)).length;
           add(owed, `${broker} > ${group}`, kept);
           add(ended, `${broker} > ${group}`, Math.min(kept, read));
         }
@@ -124,13 +172,18 @@ export function plainly(diagram: DiagramFile, simulation: Simulation): PlainRead
     follow(state.time);
   }
   const overMs = state.time;
-  let soon = places.map(() => 0);
-  for (let ms = 10; ms <= PLAY_ON_MS && engine.metrics().inSystem > 0; ms += 10) {
+  /** When the last of it is sent: a batch goes on to its end. */
+  const sentMs = Math.max(0, ...sends(simulation).map((s) => s.endMs));
+  /** How long after that something was still on its way. */
+  let tookMs = 0;
+  for (let ms = 10; overMs + ms <= Math.max(overMs, sentMs) + PLAY_ON_MS; ms += 10) {
     engine.step(10);
-    if (ms === 1000) soon = places.map(({ metric }) => engine.measure(metric) ?? 0);
+    if (overMs + ms <= sentMs) places.forEach(({ metric }, i) => void waiting[i].push(engine.measure(metric) ?? 0));
     follow(overMs + ms);
-    // What only a queue nobody reads still has is done. (A batch may be spread over the first second.)
-    if (ms % 500 === 0 && ms > 2000 && engine.tracer.recent().every((r) => r.done)) break;
+    // Nothing is planned any more, and what there is has ended, or is in a queue nobody reads.
+    if (overMs + ms <= sentMs + 100 || ms % 100) continue;
+    if (engine.tracer.recent().every((r) => r.done)) break;
+    tookMs = overMs + ms - sentMs;
   }
   count(true);
   if (!whole) return undefined;
@@ -172,62 +225,55 @@ export function plainly(diagram: DiagramFile, simulation: Simulation): PlainRead
   if (open) wrong.holds = `${open} are still under way a minute later`;
 
   // Ten slices of the last half of the time in which something is sent.
-  let close = false;
+  let close = tookMs > 25_000;
   let piles = false;
-  const sent = [
-    ...simulation.traffic.map(({ shape }) =>
-      shape.kind === "burst"
-        ? (shape.atMs ?? 0) + (shape.spreadMs ?? 0)
-        : shape.kind === "ramp"
-          ? shape.stages.reduce((sum, s) => sum + s.durationMs, shape.fromMs ?? 0)
-          : (("fromMs" in shape && shape.fromMs) || 0) + shape.durationMs,
-    ),
-    ...(simulation.timeline ?? []).map((s) => (s.action.do === "inject" ? s.atMs + (s.action.spreadMs ?? 0) : 0)),
-  ];
-  const ticks = Math.round(Math.min(overMs, Math.max(...sent)) / 10);
+  const ticks = Math.round(sentMs / 10);
   places.forEach(({ node }, i) => {
     const w = waiting[i];
     const means = Array.from({ length: 10 }, (_, k) => {
       const part = w.slice(Math.floor((ticks * (10 + k)) / 20), Math.floor((ticks * (11 + k)) / 20) + 1);
       return part.reduce((a, b) => a + b, 0) / part.length;
     });
-    const highest = Math.max(0, ...w.slice(0, Math.floor(ticks * 0.85) + 1));
     const grew = means[9] - means[0];
-    // A jump that stays, and then hardly grows, isn't it.
-    const pilesUp = means[9] - means[5] > 3 && means.every((m, k) => !k || m > means[k - 1]);
-    if (pilesUp && grew > 5) {
+    // A jump isn't it, whether it comes early and stays, or comes at the end.
+    const both = means[4] - means[0] > 2 && means[9] - means[5] > 2;
+    if (both && means.every((m, k) => !k || m > means[k - 1])) {
       piles = true;
       why.push(`${node} piles up to ${w[ticks]}`);
       wrong.holds ??= why.at(-1);
-    }
-    // Far more than ever before, and still there a second after the run: it may go on.
-    else if (w.at(-1)! > 2 * highest + 10 && soon[i] > 3)
-      wrong.holds ??= `${node} ends at ${w.at(-1)}, and never had over ${highest}`;
-    // Or only that it takes its time.
-    else if (grew > 3 || w.at(-1)! > 3) close = true;
+    } else if (grew > 3) close = true;
   });
 
-  // What fails by chance, or because the simulation takes something down, isn't the traffic's doing. What only
-  // fails by chance and then plainly piles up is.
-  const calm: DiagramFile = {
-    ...diagram,
-    nodes: diagram.nodes.map((n) => (n.props?.failureRate ? { ...n, props: { ...n.props, failureRate: 0 } } : n)),
-  };
+  const reading: PlainReading = { wrong, lost: Object.fromEntries(lost.map((l) => [l.place, l.count / l.all])) };
+  if (!why.length) {
+    if (!close && !lost.length && !open) wrong.fails = "nothing was too much";
+    if (wrong.fails && !wrong.holds) reading.sure = "holds";
+    return reading;
+  }
+  if (says === "holds") return reading;
+  // What fails by itself, or because the simulation takes something down, isn't the traffic's doing. Without that it is.
+  const calm = JSON.parse(JSON.stringify(diagram), (key, value) =>
+    key === "failureRate" || key === "errorRate" ? 0 : value,
+  ) as DiagramFile;
+  const fails = JSON.stringify(calm) !== JSON.stringify(diagram);
+  const outage =
+    Object.values(simulation.setup?.status ?? {}).some((s) => s !== "up") ||
+    !!simulation.timeline?.some((s) => BREAKS.includes(s.action.do));
   const unbroken: Simulation = {
     ...simulation,
     setup: { ...simulation.setup, status: {} },
     timeline: simulation.timeline?.filter((s) => !BREAKS.includes(s.action.do)),
   };
-  const outage =
-    Object.values(simulation.setup?.status ?? {}).some((s) => s !== "up") ||
-    !!simulation.timeline?.some((s) => BREAKS.includes(s.action.do));
-  const broken = outage || diagram.nodes.some((n) => n.props?.failureRate);
-  if (!why.length) {
-    if (!close && !lost.length && !open) wrong.fails = "nothing was too much";
-  } else if (broken && !(piles && !outage) && plainly(calm, unbroken)?.wrong.fails)
-    wrong.fails = "nothing is too much when nothing breaks";
-  return {
-    wrong,
-    sure: wrong.fails && !wrong.holds ? "holds" : why.length && !broken ? "fails" : undefined,
-  };
+  // What only fails by chance and then plainly piles up is too much all the same.
+  if (outage || (fails && !piles)) {
+    if (plainly(calm, unbroken, says)?.wrong.fails) wrong.fails = "nothing is too much when nothing breaks";
+  } else if (!piles) {
+    // And so is what gets lost when it has the whole diagram to itself.
+    const alone = plainly(diagram, lonely(diagram, simulation), "holds")?.lost ?? {};
+    const same = lost.every((l) => (alone[l.place] ?? 0) >= l.count / l.all / 2);
+    // Unless it also had to wait for long: that may be the traffic's doing.
+    if (same && !close) wrong.fails = "as many are lost one at a time";
+    if (!same && !fails) reading.sure = "fails";
+  } else if (!fails) reading.sure = "fails";
+  return reading;
 }

@@ -42,8 +42,8 @@ export type Unsure =
   | { why: "close"; label: string }
   /** Some were lost there, but it isn't plain that it was too much traffic. `few`: because it's only so few. */
   | { why: "lost"; node: string; count: number; total: number; few?: true }
-  /** Some were, and something in the diagram fails at any traffic. */
-  | { why: "anyway"; node: string; count: number; total: number }
+  /** Some were, and `itself` fails some at any traffic, or loses as many when they are sent one at a time. */
+  | { why: "anyway"; node: string; count: number; total: number; itself: string }
   /** Nothing was lost, but some were answered with a fallback there. */
   | { why: "fallback"; node: string }
   /** More was under way at the end than in the middle, and it hadn't plainly piled up. */
@@ -71,6 +71,8 @@ export interface Sign {
   because?: string[];
   /** For what it gave up on: calls failed, and not because answers came too late. */
   failed?: true;
+  /** When it was first seen after the run was over: so long after the traffic had ended. On the first sign only. */
+  afterMs?: number;
   /** Others that gave way at the same moment, as far as the run can tell: on the first sign only. */
   beside?: string[];
   /** Its work is so short that the engine's 10 ms steps make it noticeably slower than it is. */
@@ -130,6 +132,18 @@ export function levelsFor(current: number): { levels: number[]; start: number } 
   const others = TRAFFIC_STOPS.filter((stop) => formatMultiplier(stop) !== formatMultiplier(now));
   const levels = [...others, now].sort((a, b) => a - b);
   return { levels, start: levels.indexOf(now) };
+}
+
+/**
+ * A multiplier in words, with as many digits as it takes to tell it from the other settings there are. (Two that read the
+ * same with two digits are never both played.)
+ */
+export function multiplierText(m: number): string {
+  for (let digits = 2; digits < 15; digits++) {
+    const text = (x: number) => String(Number(x.toFixed(digits)));
+    if (text(m) !== "0" && !TRAFFIC_STOPS.some((stop) => stop !== m && text(stop) === text(m))) return `${text(m)}×`;
+  }
+  return `${Number(m.toPrecision(12))}×`;
 }
 
 /** What grows with the traffic all by itself: work done and things counted from the start, not a state at the end. */

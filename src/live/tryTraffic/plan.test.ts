@@ -5,6 +5,7 @@ import {
   answerOf,
   isExact,
   levelsFor,
+  multiplierText,
   needsTraffic,
   nextRun,
   type Level,
@@ -199,4 +200,18 @@ it("puts a setting of one's own among the slider's", () => {
   expect(new Set(levels).size).toBe(levels.length);
   // No traffic at all: nothing to multiply, so it starts from 1×.
   expect(levelsFor(0).levels[levelsFor(0).start]).toBe(1);
+});
+
+it("says a setting with as many digits as tell it from the others", () => {
+  expect([1, 0.1, 2.5, 0.12, 1.001, 0.002, 0.00002, 1.0000001, 0.1 + 0.2].map(multiplierText)).toEqual([
+    "1×",
+    "0.1×",
+    "2.5×",
+    "0.12×",
+    "1.001×",
+    "0.002×",
+    "0.00002×",
+    "1.0000001×",
+    "0.3×",
+  ]);
 });

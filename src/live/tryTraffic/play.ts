@@ -1,6 +1,5 @@
 import "../../sim/cache/cacheRuntime";
 import "../../sim/scalingRuntime";
-import { isMonitoring } from "../../model/outageEligibility";
 import { QUOTA_UNITS, type Quota } from "../../model/admission";
 import type { DiagramFile, Simulation, TrafficProfile } from "../../model/types";
 import { SOURCE_VOLUME_CAP } from "../../sim/engine";
@@ -8,12 +7,11 @@ import { resolveNodeProps } from "../../sim/defaults";
 import { startWork } from "../../sim/headless";
 import { peakRate } from "../../sim/scale";
 import { createSimulationRun, sentBy, trafficWindow } from "../../sim/simulation";
-import { brokerRole, compileTopology } from "../../sim/topology";
 import { resolveMultiplier, resolveScale } from "../../sim/units";
-import { revisionAtLeast } from "../../model/revisions";
-import { stencilRole } from "../../stencils/roles";
 import { runSeed } from "../../checks/runSeed";
 import { DEFAULT_SEED } from "../storm";
+import { lostAlone } from "./alone";
+import { createBooks, failedCalls, type Counts } from "./books";
 import { createOutcomes } from "./outcomes";
 import { FEW, growth, isSteady, steps, type Amount } from "./growth";
 import { isExact, levelsFor, LOST_SHARE, TRY_LIMITS, type Reading, type Sign, type TryPlan, type Unsure } from "./plan";
@@ -30,11 +28,9 @@ const AIM = [50_000, 150_000];
 /** Where a dot is several messages, each source has to send at least so many dots. */
 const LEAST_DOTS = 100;
 /** How long a run plays on at the most when nothing more is sent, so that what is under way can finish. */
-const PLAY_ON_MS = 10_000;
+const PLAY_ON_MS = 30_000;
 /** What kept piling up was too much if it still waits so long after the traffic. */
 const CATCH_UP_MS = 1000;
-/** Work shorter than this loses more than a tenth of its pace to the engine's 10 ms steps. */
-const BRIEF_MS = 50;
 
 const scales = (diagram: DiagramFile, sim: Simulation) =>
   diagram.nodes.some((n) => resolveNodeProps(diagram, n, sim.setup?.props?.[n.id] ?? {}).autoscaling?.mode === "on");
@@ -153,17 +149,10 @@ export function simulationAt(diagram: DiagramFile, plan: TryPlan, level: number,
   return { ...sim, scale: Math.max(1, scale, messages / SOURCE_VOLUME_CAP) };
 }
 
-/** Why a component turned something away: one of its own limits. Not a request it has no route for, or can't read. */
-const overLimit = (reason: string) =>
-  reason === "concurrency" || reason.startsWith("shed: ") || QUOTA_UNITS.some((unit) => reason.endsWith(`: ${unit}`));
-
-/** The rate limits that take less than a few dots at once, as refusals name them: they take or refuse a whole dot. */
-function smallQuotas(diagram: DiagramFile, simulation: Simulation): Set<string> {
-  const scale = resolveScale(simulation.scale);
-  if (scale <= 1) return new Set();
+/** All rate limits, and what the dearest request takes of each unit: a component has them, its endpoints, or a route. */
+function quotasOf(diagram: DiagramFile, simulation: Simulation) {
   const quotas: Quota[] = [];
   const costs: Partial<Record<string, number>> = {};
-  // A component has them, its endpoints, a route's rule, or the whole diagram; the dearest request counts for all.
   const props = diagram.nodes.map((n) => resolveNodeProps(diagram, n, simulation.setup?.props?.[n.id] ?? {}));
   JSON.stringify([diagram, props], (key, value) => {
     if (value?.unit && value.windowMs) quotas.push(value);
@@ -171,29 +160,27 @@ function smallQuotas(diagram: DiagramFile, simulation: Simulation): Set<string> 
       for (const unit of QUOTA_UNITS) costs[unit] = Math.max(costs[unit] ?? 0, value?.[unit] ?? 0);
     return value;
   });
-  const room = (q: Quota) => (q.burst ?? q.amount) / (costs[q.unit] || 1);
-  return new Set(quotas.filter((q) => room(q) < FEW * scale).map((q) => `${q.id}: ${q.unit}`));
+  // In requests.
+  return quotas.map((q) => {
+    const cost = costs[q.unit] || 1;
+    return { ...q, amount: q.amount / cost, burst: (q.burst ?? q.amount) / cost };
+  });
 }
+
+/** What each component loses at the lightest load, for each simulation that was asked about. */
+const alone = new WeakMap<TryPlan, ReadonlyMap<string, number>>();
 
 /** What a component did that can be too much traffic's doing. */
 type Loss = Exclude<Sign["what"], "waiting">;
 const LOSSES: readonly Loss[] = ["refused", "lost", "dead"];
-/** A component's counters, in dots. */
-interface Counts extends Record<Loss, number> {
-  arrived: number;
-  /** Lost for good here, or maybe: what gets here both ways can also have a caller who tries again. */
-  gone: number;
-  /** Of those, what wouldn't be lost with less traffic. */
-  proof: number;
-}
-const NOTHING: Counts = { refused: 0, lost: 0, dead: 0, arrived: 0, gone: 0, proof: 0 };
+const NOTHING: Counts = { arrived: 0, refused: 0, lost: 0, dead: 0, gone: 0, sure: 0, blamed: 0 };
+
 /**
  * Plays one level, stopping now and then. Undefined: `outOfTime` said so first.
  *
- * An answer needs proof. It holds when the books balance: every message that nobody else answers for (sent by a source,
- * pushed, or put straight into a component) was finished where it got to, and what is still under way isn't more than in
- * the middle of the run. It doesn't hold when some were lost for good that wouldn't be without this much traffic, or when
- * what piled up is still there after the traffic. Everything else is neither.
+ * An answer needs proof. It holds when every message was finished that nobody else answers for (./books.ts). It doesn't
+ * hold when some were lost for good, clearly more than when they are sent one at a time (./alone.ts), or when what piled up
+ * is still there after the traffic. Everything else is neither.
  */
 export function* playLevel(
   diagram: DiagramFile,
@@ -201,102 +188,43 @@ export function* playLevel(
   simulation: Simulation,
   outOfTime: () => boolean,
 ): Generator<void, Reading | undefined, void> {
-  const topology = compileTopology(diagram);
-  const roles = new Map(diagram.nodes.map((n) => [n.id, stencilRole(n.stencil)]));
-  const waits = revisionAtLeast(diagram.planning?.revision, "p3-w1");
-  const put = new Set(sending(diagram, simulation).map((p) => p.node));
-  /** Something fails by chance, or is refused for what it is: at any traffic. */
-  let anyway = false;
-  const nodes = diagram.nodes.flatMap((n) => {
-    const role = roles.get(n.id)!;
-    if (role === "none" || isMonitoring(n.stencil)) return [];
-    const { latencyMs, failureRate } = resolveNodeProps(diagram, n, simulation.setup?.props?.[n.id] ?? {});
-    anyway ||= !!failureRate;
-    const into = topology.edges.filter((e) => e.to === n.id);
-    // A caller answers for its calls, and a broker for what it delivers: they try again, or count it as lost.
-    const answered = into.filter((e) => (e.sync && waits) || brokerRole(roles.get(e.from)!)).length;
-    return [
-      {
-        id: n.id,
-        broker: brokerRole(role),
-        brief: role === "processor" && latencyMs > 0 && latencyMs < BRIEF_MS,
-        into,
-        // Whether all that gets here has nobody else to answer for it, or some of it.
-        ends: !answered ? "all" : into.length > answered || put.has(n.id) ? "some" : "none",
-      },
-    ];
-  });
-  const ends = new Map(topology.edges.map((e) => [e.id, e.to]));
-  const keepsDead = new Set(topology.edges.filter((e) => e.dlq).map((e) => e.to));
-  const calls = topology.edges.filter((e) => e.sync);
-  const callIds = new Set(calls.map((e) => e.id));
+  const profiles = sending(diagram, simulation);
   const run = createSimulationRun(diagram, simulation, { messageBudget: { remaining: WORK } });
   run.setTraceActions(false);
   const { engine } = run;
+  const books = createBooks(diagram, simulation, new Set(profiles.map((p) => p.node)), engine);
+  const { nodes, topology, calls, callIds } = books;
   const scale = resolveScale(simulation.scale);
   const { fromMs } = plan;
   const durationMs = simulation.durationMs ?? Infinity;
-  const endMs = Math.min(
-    durationMs,
-    Math.max(0, ...sending(diagram, simulation).map((p) => trafficWindow(p.shape).endMs)),
+  // A batch that is spread over some time is sent to its end, also when that is after the simulation's own.
+  const endMs = Math.max(
+    0,
+    ...profiles.map(({ shape }) =>
+      Math.min(trafficWindow(shape).endMs, shape.kind === "burst" ? Infinity : durationMs),
+    ),
   );
   // Whether work piles up is judged in the last half of a simulation with its own ups and downs.
   const windowMs = plan.own ? fromMs : endMs / 2;
   const every = Math.min(SAMPLE_MS, steps(windowMs, endMs));
-  const caughtUpMs = endMs + CATCH_UP_MS;
 
   /** All that was under way anywhere, and all that waited. */
   const underway: Amount[] = [];
   const waiting: Amount[] = [];
-  /** Each component's counters when judging began, and now; and when each kind of loss was first seen. */
-  const base = new Map<string, Counts>();
-  const now = new Map<string, Counts>();
-  const since = new Map<string, number>();
   /** What waited, each time it was read: for each group of a broker's readers, for anything else under "". */
   const waited = new Map<string, { node: string; group: string; all: Amount[] }>();
-  let unknown = { node: "", count: 0 };
+  /** When each kind of loss was first seen at each component. */
+  const since = new Map<string, number>();
+  /** The counters when judging began. */
+  let base: ReadonlyMap<string, Counts> = new Map();
 
+  const keepsDead = new Set(topology.edges.filter((e) => e.dlq).map((e) => e.to));
   const look = (at: number) => {
-    const snapshot = engine.snapshot();
-    const late = engine.timeoutLosses(callIds);
-    const sent = dotsSent(diagram, simulation, at);
-    const all = sent.reduce((sum, s) => sum + s.dots, 0);
-    let left = engine.metrics().inSystem;
+    const given = dotsSent(diagram, simulation, at);
+    const sent = given.reduce((sum, s) => sum + s.dots, 0);
+    if (fromMs && at <= fromMs) base = books.read(given, false);
     let queued = 0;
-    const missing: { node: string; count: number }[] = [];
-    for (const { id, broker, into, ends: whose } of nodes) {
-      const n = snapshot.nodes[id];
-      if (!n) continue;
-      // What nobody reads is kept.
-      if (n.noConsumer) left -= n.backlog;
-      const rejected = n.rejected ?? 0;
-      const refused = Object.entries(n.rejectionReasons ?? {}).reduce(
-        (sum, [reason, count]) => sum + (overLimit(reason) ? count : 0),
-        0,
-      );
-      anyway ||= rejected - refused > 1e-6;
-      const arrived =
-        into.reduce((sum, e) => sum + (snapshot.edges[e.id]?.delivered ?? 0), 0) +
-        sent.reduce((sum, s) => sum + (s.node === id ? s.dots : 0), 0);
-      const dead = broker ? n.deadLettered + n.dropped : 0;
-      const gone = broker ? dead : whose === "none" ? 0 : n.dropped + rejected;
-      now.set(id, {
-        arrived,
-        refused,
-        lost: broker ? 0 : anyway ? (late[id] ?? 0) : n.dropped,
-        dead: anyway ? 0 : dead,
-        gone,
-        proof:
-          whose === "some"
-            ? (n.shedLost ?? 0)
-            : !anyway
-              ? gone
-              : broker || whose === "none"
-                ? 0
-                : (late[id] ?? 0) + refused,
-      });
-      if (whose === "all" && !broker) missing.push({ node: id, count: arrived - n.processed - gone });
-      if (fromMs && at <= fromMs) base.set(id, now.get(id)!);
+    for (const { id, broker } of nodes) {
       // A queue nobody reads, and one for dead letters, keeps what it gets at any traffic.
       const groups = !broker ? [""] : keepsDead.has(id) ? [] : (topology.groups.get(id) ?? []).map((g) => g.name);
       for (const group of groups) {
@@ -304,15 +232,12 @@ export function* playLevel(
         const key = JSON.stringify([id, group]);
         const place = waited.get(key);
         queued += left;
-        if (place) place.all.push({ at, left, sent: all });
-        else waited.set(key, { node: id, group, all: [{ at, left, sent: all }] });
+        if (place) place.all.push({ at, left, sent });
+        else waited.set(key, { node: id, group, all: [{ at, left, sent }] });
       }
     }
-    // Not finished, not counted as lost, and not under way either: whatever became of it, it's missing.
-    const count = missing.reduce((sum, m) => sum + m.count, 0) - left;
-    unknown = { ...missing.reduce((most, m) => (m.count > most.count ? m : most), { node: "", count: 0 }), count };
-    underway.push({ at, left, sent: all });
-    waiting.push({ at, left: queued, sent: all });
+    underway.push({ at, left: books.underWay(), sent });
+    waiting.push({ at, left: queued, sent });
   };
   /** Each step: when a component first lost something, turned it away or ran out of deliveries. */
   const FIRST = { refused: "rejected", lost: "dropped", dead: "deadLettered" } as const;
@@ -325,18 +250,32 @@ export function* playLevel(
         if (fields.some((field) => (engine.measure({ node: id, field }) ?? 0) > 1e-6)) since.set(key, at);
       }
   };
-
   const asked = (simulation.expectations ?? []).filter((_, i) => plan.judged.includes(i));
   const outcomes = asked.length ? createOutcomes(engine, asked, scale) : undefined;
 
+  /** What there still was when what was sent had had time to finish. */
+  const afterwards = (all: readonly Amount[]) => (all.find((r) => r.at >= endMs + CATCH_UP_MS) ?? all.at(-1)!).left;
+  /** Where what waited grew all the time, and whether it was still there afterwards. */
+  const grown = () =>
+    [...waited.values()].flatMap((place) => {
+      const how = growth(place.all, windowMs, endMs);
+      return how ? [{ ...place, ...how, stays: afterwards(place.all) > FEW, left: place.all.at(-1)!.left }] : [];
+    });
+
   let { time, done, waiting: paused } = run.state();
-  /** When the simulation itself was over. */
+  /** When the simulation itself was over, and all it planned was sent. */
   let overMs = Infinity;
+  /** Whether it's plain that something piled up: known a little after the traffic. */
+  let piled: boolean | undefined;
+  const over = () => {
+    if (!done || time < endMs || engine.metrics().pendingInjections) return false;
+    overMs = Math.min(overMs, time);
+    return !underway.at(-1)!.left || time >= overMs + PLAY_ON_MS || !!piled;
+  };
   look(0);
   watch(0);
   outcomes?.judge(0, done);
   // When the simulation is over, what it sent goes on, until nothing is under way or the time for that is up.
-  const over = () => done && (time >= overMs + PLAY_ON_MS || underway.at(-1)!.left < 1e-6);
   while (!over()) {
     if (outOfTime()) return undefined;
     const next = time + (time < endMs ? every : SAMPLE_MS);
@@ -350,85 +289,98 @@ export function* playLevel(
         ({ time, done, waiting: paused } = run.state());
         outcomes?.judge(time, done);
       }
-      if (done) overMs = Math.min(overMs, time);
       watch(time);
     }
     look(time);
+    if (time > endMs + CATCH_UP_MS) piled ??= grown().some((g) => g.on && g.stays);
     yield;
   }
 
   const last = engine.snapshot();
   const scaling = Object.values(last.nodes).some((n) => n.fleet && n.fleet.desired > n.fleet.ready);
+  const counts = books.read(dotsSent(diagram, simulation, time), !underway.at(-1)!.left);
+  const pileUps = grown();
+  /** How much of it since judging began, and its share of what got there. */
+  const judged = (id: string, what: keyof Counts) => {
+    const [now, before] = [counts.get(id) ?? NOTHING, base.get(id) ?? NOTHING];
+    const count = now[what] - before[what];
+    return { count, share: count / Math.max(now.arrived - before.arrived, count, 1e-9) };
+  };
+  const enough = ({ count, share }: { count: number; share: number }, than = 0) =>
+    count >= FEW && share > LOST_SHARE + 2 * than;
+  let blamed = nodes.filter((n) => enough(judged(n.id, "blamed")));
+  /** One that loses as much when messages are sent one at a time. */
+  let itself = books.itself();
+  if (blamed.length) {
+    let lost = alone.get(plan);
+    if (!lost) alone.set(plan, (lost = yield* lostAlone(diagram, plan.base, profiles, quotasOf(diagram, simulation))));
+    const clear = blamed.filter((n) => enough(judged(n.id, "blamed"), lost.get(n.id)));
+    if (!clear.length) itself ??= blamed[0].id;
+    blamed = clear;
+  }
+  // What was turned away and then tried again, and finished, was no loss: only what was lost in the end has causes.
+  const causes = books.behind(blamed.map((n) => n.id));
   const signs: Sign[] = [];
-  /** Whether enough was lost for good because of the traffic. */
-  let tooMuch = false;
-  /** The component that lost most, or may have. */
-  let most = { node: "", count: 0, total: 0 };
-  /** What there still was when what was sent had had time to finish. */
-  const afterwards = (all: readonly Amount[], ms = caughtUpMs) => (all.find((r) => r.at >= ms) ?? all.at(-1)!).left;
-  let grew = false;
-  for (const { node: id, group, all } of waited.values()) {
-    const grown = growth(all, windowMs, endMs);
-    grew ||= !!grown;
+  for (const { node: id, group, all, atMs, on, stays, left } of pileUps) {
     // Or it stopped growing just before the end, but isn't gone after all that time either.
-    if (!grown || (grown.on ? afterwards(all) : all.at(-1)!.left) <= FEW) continue;
+    if (on ? !stays : left <= FEW) continue;
     const { broker, brief } = nodes.find((n) => n.id === id)!;
     const threads = last.nodes[id]?.threads;
     const [edge, slots] = threads?.waitingOn[0] ?? ["", 0];
     const because = broker
       ? (topology.groups.get(id)?.find((g) => g.name === group)?.members ?? [])
       : threads && slots >= threads.slots / 2
-        ? [ends.get(edge)!]
+        ? [calls.find((e) => e.id === edge)!.to]
         : [];
     const count = Math.round(all.filter((r) => r.at <= endMs).at(-1)!.left * scale);
-    signs.push({ node: id, what: "waiting", atMs: grown.atMs, count, because, ...(brief && { brief }) });
+    signs.push({ node: id, what: "waiting", atMs, count, because, ...(brief && { brief }) });
   }
-  for (const { id, brief } of nodes) {
-    const [n, b] = [now.get(id), base.get(id) ?? NOTHING];
-    if (!n) continue;
-    const arrived = n.arrived - b.arrived;
-    if (n.gone > most.count) most = { node: id, count: n.gone, total: n.arrived };
-    const proof = n.proof - b.proof;
-    tooMuch ||= proof >= FEW && proof > LOST_SHARE * arrived;
-    for (const what of LOSSES) {
-      const count = n[what] - b[what];
-      const share = count / Math.max(arrived, count);
-      if (count < FEW || share <= LOST_SHARE) continue;
-      const failed = (e: (typeof calls)[number]) =>
-        e.from === id ? (last.edges[e.id]?.calls?.failed ?? 0) + (last.edges[e.id]?.calls?.timedOut ?? 0) : 0;
-      const worstCall = calls.reduce((most, e) => (failed(e) > failed(most) ? e : most), calls[0]);
+  for (const { id, brief } of nodes)
+    for (const what of causes.has(id) ? LOSSES : []) {
+      const lost = judged(id, what);
+      if (!enough(lost)) continue;
+      const failed = (e: (typeof calls)[number]) => (e.from === id ? failedCalls(last.edges[e.id]) : 0);
+      const worst = calls.reduce((most, e) => (failed(e) > failed(most) ? e : most), calls[0]);
       signs.push({
         node: id,
         what,
         atMs: since.get(`${what} ${id}`) ?? 0,
-        count: Math.round(count * scale),
-        share,
-        ...(what === "lost" && worstCall && failed(worstCall) && { because: [worstCall.to] }),
-        ...(what === "lost" && (engine.timeoutLosses(callIds)[id] ?? 0) < n.lost / 2 && { failed: true as const }),
+        count: Math.round(lost.count * scale),
+        share: lost.share,
+        ...(what === "lost" && worst && failed(worst) && { because: [worst.to] }),
+        ...(what === "lost" &&
+          (engine.timeoutLosses(callIds)[id] ?? 0) < counts.get(id)!.lost / 2 && { failed: true as const }),
         ...(brief && { brief }),
       });
     }
-  }
-  // What was turned away and then tried again, and finished, was no loss.
-  const proven = signs.filter((s) => s.what === "waiting" || tooMuch);
+  const playedMs = overMs;
   // Which was first is known to a step, or to a reading where something waited. Of those at the same moment, one that
   // called another only followed it: trouble travels back to the caller. What is left gave way together.
-  const earliest = Math.min(...proven.map((s) => s.atMs));
-  const same = proven.filter((s) => s.atMs - earliest < (s.what === "waiting" ? every : 10));
+  const earliest = Math.min(...signs.map((s) => s.atMs));
+  const same = signs.filter((s) => s.atMs - earliest < (s.what === "waiting" ? every : 10));
   const firsts = same.filter((s) => !same.some((o) => o.node !== s.node && calledBy(s.node).has(o.node)));
-  proven.sort((x, y) => Number(firsts.includes(y)) - Number(firsts.includes(x)) || x.atMs - y.atMs);
-  const beside = [...new Set(firsts.map((s) => s.node))].filter((id) => id !== proven[0].node);
-  if (beside.length) proven[0] = { ...proven[0], beside };
+  signs.sort((x, y) => Number(firsts.includes(y)) - Number(firsts.includes(x)) || x.atMs - y.atMs);
+  const beside = [...new Set(firsts.map((s) => s.node))].filter((id) => id !== signs[0].node);
+  if (signs.length) {
+    if (beside.length) signs[0] = { ...signs[0], beside };
+    if (earliest > playedMs) signs[0] = { ...signs[0], afterMs: signs[0].atMs - endMs };
+  }
   const missed = outcomes?.missed() ?? [];
-  const small = smallQuotas(diagram, simulation);
+  const small = new Set(
+    scale > 1
+      ? quotasOf(diagram, simulation)
+          .filter((q) => q.burst < FEW * scale)
+          .map((q) => `${q.id}: ${q.unit}`)
+      : [],
+  );
   const coarse = nodes.find(({ id }) => Object.keys(last.nodes[id]?.rejectionReasons ?? {}).some((r) => small.has(r)));
   const few = tooFew(diagram, simulation);
   const doubt =
     (coarse && { why: "coarse" as const, node: coarse.id }) ?? (outcomes ? outcomes.undecided() : unproven());
   // What did happen with each message a dot happened, however little another source sent.
-  const happened = scale === 1 && few?.why !== "none" && !doubt && !!(outcomes ? missed : proven).length;
+  const happened = scale === 1 && few?.why !== "none" && !doubt && !!(outcomes ? missed : signs).length;
   const unsure = happened ? undefined : (few ?? doubt);
-  return { signs: proven, missed, ...(unsure && { unsure }), scale, playedMs: overMs };
+  return { signs, missed, ...(unsure && { unsure }), scale, playedMs };
 
   /** All that a component calls, and what those call. */
   function calledBy(id: string, found = new Set<string>()): Set<string> {
@@ -442,30 +394,31 @@ export function* playLevel(
   /** Without expectations: why this is neither proof that it holds nor that it doesn't. */
   function unproven(): Unsure | undefined {
     const outage = breaksThings(simulation);
-    if (proven.length) return outage ? { why: "outage" } : scaling ? { why: "scaling" } : undefined;
-    if (most.count < 1e-6 && unknown.count > 1 + 1e-6) most = { ...unknown, total: underway.at(-1)!.sent };
-    const { node, count, total } = most;
-    if (count > 1e-6) {
+    if (signs.length) return outage ? { why: "outage" } : scaling ? { why: "scaling" } : undefined;
+    const [most] = [...counts].sort(([, a], [, b]) => b.gone - a.gone);
+    if (most && most[1].gone > 1e-6) {
       if (outage) return { why: "outage" };
-      const real = { count: Math.max(1, Math.round(count * scale)), total: Math.round(total * scale) };
-      if (anyway) return { why: "anyway", node, ...real };
+      const [node, { gone, arrived }] = most;
+      const real = { count: Math.max(1, Math.round(gone * scale)), total: Math.round(arrived * scale) };
+      if (itself) return { why: "anyway", node, ...real, itself };
       return {
         why: "lost",
         node,
         ...real,
-        ...((count < FEW || count <= LOST_SHARE * total) && { few: true as const }),
+        ...((gone < FEW || gone <= LOST_SHARE * arrived) && { few: true as const }),
       };
     }
     const spared = nodes.find(({ id }) => engine.fallbackCalls(id) > 1e-6);
     if (spared) return { why: "fallback", node: spared.id };
-    // What a saved simulation sends comes to an end, so that all of it was finished is enough. Steady traffic goes on:
-    // there, nothing may be waiting in the end, and what is under way may not have grown.
-    const held = plan.own
-      ? afterwards(waiting) <= FEW &&
-        waiting.at(-1)!.left < 1e-6 &&
-        isSteady(waiting, fromMs, endMs) &&
-        isSteady(underway, fromMs, endMs, Math.sqrt)
-      : !grew && underway.at(-1)!.left < 1e-6 && afterwards(waiting, Math.max(caughtUpMs, overMs)) <= FEW;
+    // What a saved simulation sends comes to an end, and then all of it was finished. Steady traffic goes on: there, what
+    // waits and what is under way may not have grown either.
+    const held =
+      !underway.at(-1)!.left &&
+      !pileUps.length &&
+      (!plan.own ||
+        (afterwards(waiting) <= FEW &&
+          isSteady(waiting, fromMs, endMs) &&
+          isSteady(underway, fromMs, endMs, Math.sqrt)));
     return held ? undefined : { why: "rising" };
   }
 }

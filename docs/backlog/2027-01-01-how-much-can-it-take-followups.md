@@ -13,5 +13,7 @@
   messages at once: the engine lets a whole dot through or none. Dots of their own size per source would solve both.
 - **Simulations that take something down, without expectations,** only get an answer when nothing was lost. What breaks first?
   compares such a run with one where nothing is down; the same could tell the traffic's doing from the outage's here.
-- **Diagrams with a failure rate** can be found not to hold, but never to hold, since some messages are lost at any traffic. A
-  run at little traffic to compare with could say "no worse than that".
+- **Diagrams with a failure rate** can be found not to hold, but never to hold, since some messages are lost at any traffic. The
+  run with one message at a time tells how many; "no worse than that" could become an answer.
+- **A component that gets its messages in several ways** (called and pushed to, say) mostly gets "couldn't tell" once it loses
+  something, because the engine counts them together. Counters for each connection would tell.

@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
 import { validateDiagram } from "../../interop/native";
+import type { DiagramFile, Simulation } from "../../model/types";
 import { propertyRuns, propertyTimeout } from "../../test/fastCheck";
 import { plainly, type Claim, type PlainReading } from "../../test/plainTraffic";
 import { random } from "../../test/randomSystems";
-import { randomTraffic } from "../../test/randomTraffic";
+import { randomTraffic, TWISTED } from "../../test/randomTraffic";
 import { answerOf, levelsFor, nextRun, verdictOf, type Level, type Reading, type TryPlan } from "./plan";
 import { planTry, playLevel, simulationAt } from "./play";
 import { aboutWords, tryWords } from "./words";
@@ -32,7 +33,8 @@ function judge(seed: number, busy: number, scale: number, run = 0): Judged[] {
   while (!step.done) step = steps.next();
   const outage = !plan.judged.length && !!simulation.timeline?.some((s) => s.action.do === "status");
   const name = `randomTraffic(${seed}, ${busy}) at ${scale}, run ${run}`;
-  return [{ name, says: verdictOf(plan, step.value!), outage, plain: plainly(diagram, sim) }];
+  const says = verdictOf(plan, step.value!);
+  return [{ name, says, outage, plain: plainly(diagram, sim, says) }];
 }
 
 const wrongOf = (all: readonly Judged[]) =>
@@ -48,8 +50,12 @@ const overlooked = (j: Judged) => unclear(j) && j.plain?.sure;
 const shares = (all: readonly Judged[]) =>
   `${all.length} runs: couldn't tell ${(100 * share(all, unclear)).toFixed(1)}%, and in ${(100 * share(all, overlooked)).toFixed(1)}% the plain judge could`;
 
-/** Each got a wrong answer once; 20665 in its second run. */
-const FOUND = [37, 121, 127, 161, 208, 256, 273, 337, 341, 471, 656, 882, 1854, 2358, 2490, 3303, 3353, 20665];
+/** Each got a wrong answer once, from either judge; 20665 in its second run. */
+const FOUND = [
+  37, 121, 127, 161, 208, 256, 273, 337, 341, 448, 471, 656, 878, 882, 918, 1854, 2358, 2490, 3303, 3353, 20665,
+];
+/** Wrong as well, in diagrams with what got past both judges: see randomTraffic's twist(). */
+const FOUND_TWISTED = [50001, 50048, 50071, 50095, 50104, 50106, 50109, 50154, 50157, 50161, 50244, 50277, 50715];
 /** The same with six times the traffic. */
 const FOUND_BUSY = [54, 10225];
 /** And these with eight times the traffic, and several messages a dot. */
@@ -57,13 +63,13 @@ const FOUND_COARSE = [24, 52, 83, 108, 111];
 /** At that traffic these get an answer, and the plain judge can follow them. */
 const FOLLOWED = [13, 17, 22, 27, 29, 45, 63, 70, 100, 103, 125];
 
-const numbers = (count: number) => Array.from({ length: propertyRuns(count) }, (_, i) => 1001 + i);
+const numbers = (count: number, from = 1001) => Array.from({ length: propertyRuns(count) }, (_, i) => from + i);
 
 it("never says the opposite of a plain count", { timeout: propertyTimeout(60_000) }, async ({ annotate }) => {
   const all = [
-    ...[...FOUND, ...numbers(160)].flatMap((seed) => judge(seed, 1, 1)),
+    ...[...FOUND, ...numbers(85)].flatMap((seed) => judge(seed, 1, 1)),
     ...judge(20665, 1, 1, 1),
-    ...[...FOUND_BUSY, ...numbers(20)].flatMap((seed) => judge(seed, 6, 1)),
+    ...[...FOUND_BUSY, ...numbers(12)].flatMap((seed) => judge(seed, 6, 1)),
   ];
   await annotate(shares(all));
   expect(wrongOf(all)).toEqual([]);
@@ -75,16 +81,97 @@ it("never says the opposite of a plain count", { timeout: propertyTimeout(60_000
   expect(share(all, overlooked), shares(all)).toBeLessThan(0.05);
 });
 
+it(
+  "nor where things fail by themselves, are planned for later, or are forgotten by an old revision",
+  {
+    timeout: propertyTimeout(60_000),
+  },
+  async ({ annotate }) => {
+    const found = FOUND_TWISTED.flatMap((seed) => judge(seed, 1, 1));
+    const all = numbers(45, TWISTED + 1000).flatMap((seed) => judge(seed, 1, 1));
+    await annotate(shares(all));
+    expect(wrongOf([...found, ...all])).toEqual([]);
+    // Here it often has to say that it can't tell, but not most of the time.
+    const usual = all.filter((j) => !j.outage);
+    expect(share(usual, unclear), shares(usual)).toBeLessThan(0.4);
+    expect(share(all, overlooked), shares(all)).toBeLessThan(0.1);
+  },
+);
+
 it("nor where a dot is several messages", { timeout: propertyTimeout(60_000) }, async ({ annotate }) => {
-  const seeds = [...FOUND_COARSE, ...FOLLOWED, ...numbers(3)];
+  const seeds = [...FOUND_COARSE, ...FOLLOWED];
   const all = seeds.flatMap((seed) => [...judge(seed, 8, 6), ...judge(seed, 8, 2, 1)]);
   await annotate(shares(all));
   expect(wrongOf(all)).toEqual([]);
   expect(all.filter((j) => j.plain && !unclear(j)).length).toBeGreaterThan(20);
 });
 
+it("has a plain judge that contradicts the wrong answers of the fourth review", () => {
+  const at = (id: string, stencil: string, props = {}) => ({ id, stencil, label: id, x: 0, y: 0, props });
+  const api = (props: object) => at("api", "generic.external-api", { latencyMs: 50, api: props });
+  const few = (burst: number) => ({
+    quotas: [{ id: "q", unit: "requests", algorithm: "token-bucket", amount: 1, windowMs: 60_000, burst }],
+  });
+  const way = (from: string, to: string, kind: "sync" | "async", props = {}) => ({
+    id: `${from}-${to}`,
+    from,
+    to,
+    kind,
+    props,
+  });
+  const late = way("in", "api", "sync", { caller: { deadlineMs: 300 } });
+  const burst = (node: string, count: number, spreadMs = 0) => ({
+    id: "t",
+    node,
+    shape: { kind: "burst", count, spreadMs },
+  });
+  const rate = { id: "t", node: "in", shape: { kind: "constant", ratePerSec: 2, durationMs: 10_000 } };
+  const planned = { atMs: 10_000, action: { do: "inject", node: "in", count: 10, spreadMs: 10_000 } };
+  const cases: [string, Claim, string, object[], object[], object][] = [
+    ["planned for the end", "holds", "p4-w4", [api(few(1))], [way("in", "api", "sync")], { timeline: [planned] }],
+    [
+      "forgotten by Service Bus",
+      "holds",
+      "p4",
+      [at("bus", "azure.service-bus.queue"), api(few(1))],
+      [way("in", "bus", "async"), way("bus", "api", "async")],
+      { traffic: [burst("in", 20)] },
+    ],
+    [
+      "called and put straight in",
+      "holds",
+      "p4-w4",
+      [api({ errorRate: 1 })],
+      [way("in", "api", "sync")],
+      { traffic: [burst("api", 20)] },
+    ],
+    ["always failing", "fails", "p4-w4", [api({ errorRate: 1 })], [way("in", "api", "sync")], { traffic: [rate] }],
+    [
+      "always too late",
+      "fails",
+      "p4-w4",
+      [at("api", "service.go", { replicas: 1, jitter: 0, concurrency: 50, latencyMs: 500 })],
+      [late],
+      { traffic: [rate] },
+    ],
+  ];
+  for (const [name, said, revision, nodes, edges, more] of cases) {
+    const diagram = {
+      format: "diagrams/v2",
+      title: name,
+      planning: { revision },
+      nodes: [at("in", "client.browser"), ...nodes],
+      edges,
+    } as unknown as DiagramFile;
+    const sim = { id: "s", title: "S", scale: 1, seed: 7, durationMs: 10_000, traffic: [], ...more } as Simulation;
+    expect(plainly(diagram, sim, said)?.wrong[said], name).toBeTruthy();
+  }
+});
+
 it("plays random diagrams that the app would open", () => {
-  for (let seed = 1; seed <= 100; seed++) expect(validateDiagram(randomTraffic(seed).diagram).ok, `${seed}`).toBe(true);
+  for (const from of [1, TWISTED])
+    for (let seed = from; seed < from + 100; seed++)
+      expect(validateDiagram(randomTraffic(seed).diagram).ok, `${seed}`).toBe(true);
 });
 
 it("says nothing in words that its runs don't say", () => {

@@ -19,6 +19,9 @@ export interface RandomTraffic {
   simulation: Simulation;
 }
 
+/** From this number on, diagrams also have what got past both judges once: see twist(). */
+export const TWISTED = 50_000;
+
 /** `busy`: so many times the traffic, and most limits with it. */
 export function randomTraffic(seed: number, busy = 1): RandomTraffic {
   const next = random(seed * 7919 + 1);
@@ -197,7 +200,7 @@ export function randomTraffic(seed: number, busy = 1): RandomTraffic {
   // Some also count exactly what today's traffic makes, by an id another one has too.
   if (seed % 7 === 0 && expectations.length)
     expectations.unshift({ ...expectations[0], metric: { node: "front", field: "processed" }, op: "==", value: 7 });
-  return {
+  const made: RandomTraffic = {
     diagram: {
       format: "diagrams/v2",
       title: `Random ${seed}`,
@@ -218,4 +221,64 @@ export function randomTraffic(seed: number, busy = 1): RandomTraffic {
       multipliers: { traffic: pick([0.5, 1, 1, 2, 4]) },
     },
   };
+  return seed >= TWISTED ? twist(made, random(seed * 104_729 + 7)) : made;
+}
+
+/**
+ * An outside API that fails by itself or takes a few requests a minute, reached in any way or in several; a batch that is
+ * sent after a quiet time, or goes on after the end; and planning revisions back to the first.
+ */
+function twist({ diagram, simulation }: RandomTraffic, next: () => number): RandomTraffic {
+  const pick = <T>(of: readonly T[]): T => of[Math.floor(next() * of.length)];
+  const { nodes, edges } = diagram;
+  const quota = (amount: number, windowMs: number, burst: number) => ({
+    quotas: [{ id: "few", unit: "requests", algorithm: "token-bucket", amount, windowMs, burst }],
+  });
+  const api = pick([
+    { errorRate: 1 },
+    { errorRate: 0.1 },
+    quota(1, 60_000, 1),
+    quota(5, 10_000, 3),
+    quota(50, 1000, 20),
+    {},
+  ]);
+  nodes.push(node("out", "generic.external-api", { latencyMs: pick([50, 400]), api }));
+  const ways = [
+    () => edges.push(edge("front", "out", "sync", next() < 0.5 ? { caller: { deadlineMs: pick([100, 1000]) } } : {})),
+    () => edges.push(edge("front", "out", "async")),
+    () => {
+      nodes.push(node("in9", "client.browser"));
+      edges.push(edge("in9", "out", pick(["sync", "async"])));
+      // Or it's there and sends nothing.
+      if (next() < 0.7)
+        simulation.traffic.push({
+          id: "t9",
+          node: "in9",
+          shape: { kind: "constant", ratePerSec: 2, durationMs: 4000 },
+        });
+    },
+    () => {
+      nodes.push(node("bus", pick(["azure.service-bus.queue", "kafka.topic"])));
+      edges.push(edge("front", "bus", "async"), edge("bus", "out", "async", { group: "out" }));
+      if (next() < 0.5) {
+        nodes.push(node("other", "service.go", { replicas: 1, jitter: 0, latencyMs: 20, concurrency: 5 }));
+        edges.push(edge("bus", "other", "async", { group: pick(["out", "other"]) }));
+      }
+    },
+  ];
+  const way = Math.floor(next() * ways.length);
+  ways[way]();
+  if (next() < 0.3) ways[(way + 1) % ways.length]();
+  const inject = (at: string, atMs: number, count: number, spreadMs?: number) =>
+    (simulation.timeline = [
+      ...(simulation.timeline ?? []),
+      { atMs, action: { do: "inject", node: at, count, ...(spreadMs && { spreadMs }) } },
+    ]);
+  const endMs = simulation.durationMs ?? 12_000;
+  if (next() < 0.25) inject("out", pick([0, endMs]), pick([1, 20]));
+  if (next() < 0.3) inject(pick(["in0", "front"]), pick([endMs / 2, endMs]), pick([5, 20]), pick([1000, 10_000]));
+  // Sometimes that is all there is.
+  if (simulation.timeline?.length && next() < 0.3) simulation.traffic = [];
+  diagram.planning = { revision: pick(["p2", "p3-w1", "p4", "p4-w2", "p4-w3", "p4-w4"] as const) };
+  return { diagram, simulation };
 }
