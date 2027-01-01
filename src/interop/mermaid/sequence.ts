@@ -248,18 +248,25 @@ function* statements(src: string): Generator<Statement> {
   }
 }
 
-/** Every arrow in the documentation, but for `-x` and `--x`: see findCross. Two dashes draw a dotted line. */
+/** Every arrow in the documentation, but for `-x`: see findCross. Each has a dotted form too, with two dashes. */
 const ARROWS = [
   // Both ways.
-  ["<<-->>", "<<->>"],
-  ["-->>", "->>", "-->", "->"],
+  "<<->>",
+  "->>",
+  "->",
   // The sender doesn't wait.
-  ["--)", "-)"],
+  "-)",
   // Half a head, at the end.
-  ["--|\\", "-|\\", "--|/", "-|/", "--\\\\", "-\\\\", "--//", "-//"],
+  "-|\\",
+  "-|/",
+  "-\\\\",
+  "-//",
   // Half a head, at the start: these point at the name before them.
-  ["/|--", "/|-", "\\|--", "\\|-", "//--", "//-", "\\\\--", "\\\\-"],
-].flat();
+  "/|-",
+  "\\|-",
+  "//-",
+  "\\\\-",
+].flatMap((solid) => [solid, solid.replace("-", "--")]);
 // The longest first: `->>` isn't `->` and a name that starts with ">".
 const ARROW = new RegExp(
   ARROWS.sort((a, b) => b.length - a.length)
