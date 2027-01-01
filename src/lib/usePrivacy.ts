@@ -16,8 +16,13 @@ export function usePrivacyFlags(slug: string): PrivacyFlags {
     setFlags(getPrivacyFlags(slug));
   }
   useEffect(() => {
+    let last: PrivacyFlags | undefined;
     const update = () => {
       const next = getPrivacyFlags(slug);
+      // Every save arrives here. Setting the same flags again isn't free: React keeps the update queued at its own
+      // priority, and the component's next urgent render needs a second, empty one to drop it.
+      if (last && same(last, next)) return;
+      last = next;
       setFlags((prev) => (same(prev, next) ? prev : next));
     };
     update();

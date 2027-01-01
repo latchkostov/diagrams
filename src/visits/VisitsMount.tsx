@@ -11,16 +11,27 @@ import { countsHere } from "./site";
 /** Well after the first view: nothing of this competes with the app's own start. */
 const AFTER_START_MS = 3_000;
 
+interface Props {
+  slug: string;
+  view: View;
+  presenting: boolean;
+}
+
+/** Startup's whole part in visitor counts. Where none are made, it runs no hook and subscribes to nothing. */
+export function VisitsMount(props: Props) {
+  return countsHere() && <Visits {...props} />;
+}
+
 /**
- * Startup's whole part in visitor counts. Where nothing may be counted, nothing more downloads; else the rest does once
- * the app is idle, and if it can't, nothing happens. A diagram that is Private, or becomes so, takes it all away before
- * the next paint: no outside script runs beside one (docs/PRIVACY-AUDIT.md, finding 3).
+ * Where nothing may be counted, nothing more downloads; else the rest does once the app is idle, and if it can't, nothing
+ * happens. A diagram that is Private, or becomes so, takes it all away before the next paint: no outside script runs
+ * beside one (docs/PRIVACY-AUDIT.md, finding 3).
  */
-export function VisitsMount({ slug, view, presenting }: { slug: string; view: View; presenting: boolean }) {
+function Visits({ slug, view, presenting }: Props) {
   const { private: isPrivate, localOnly } = usePrivacyFlags(slug);
   const off = useSyncExternalStore(visitChoice.subscribe, visitChoice.isOff);
   const plain = usePlainView(view);
-  const allowed = !presenting && !isPrivate && !localOnly && !off && countsHere();
+  const allowed = !presenting && !isPrivate && !localOnly && !off;
   const [Notice, setNotice] = useState<ComponentType<{ shown: boolean }> | null>(null);
   useLayoutEffect(() => {
     if (!allowed) return;
