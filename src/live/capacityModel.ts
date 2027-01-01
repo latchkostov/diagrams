@@ -15,10 +15,10 @@ import { type SizingChange } from "../sim/capacityInputs";
 import { resolveMultiplier } from "../sim/units";
 import { formatCount } from "./format";
 
-import { baseProps, sourceIds, freeRate, withoutProp, type LiveInputs } from "./playbackInputs";
+import { baseProps, sourceIds, freeRate, type LiveInputs } from "./playbackInputs";
+import { withoutProp } from "./inputEdits";
 export {
   emptyInputs,
-  hasInputs,
   baseProps,
   scaleShape,
   setEntryRate,
@@ -28,11 +28,9 @@ export {
   freePlaySimulation,
   freePlayProps,
   freePlayScale,
-  withFix,
-  inputsWithoutFix,
-  freePlaySaveProps,
   type LiveInputs,
 } from "./playbackInputs";
+export { hasInputs, withFix, inputsWithoutFix, freePlaySaveProps } from "./inputEdits";
 
 /** Roles whose capacity limits playback. Gateways, stores and sinks accept parallel work in the
  *  simulation, so their single-lane estimates would paint every database red; they stay neutral. */

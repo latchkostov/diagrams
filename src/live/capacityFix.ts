@@ -1,7 +1,7 @@
 import type { EditorApi } from "../editor/types";
 import { t } from "../i18n";
 import type { CapacityFix } from "./capacityModel";
-import { inputsWithoutFix, withFix } from "./playbackInputs";
+import { inputsWithoutFix, withFix } from "./inputEdits";
 import type { LiveSessionState } from "./session/useLiveSessionState";
 
 // The one live edit an exported file has too, where it changes the run alone (src/export/viewer/liveEdits.ts).

@@ -1,7 +1,8 @@
 import { resolveApiBehaviour } from "./admissionPolicy";
 import { compileCacheConfiguration } from "./cache/cacheAnalysis";
 import { fallbackDelay } from "./fallback";
-import { classifyOutcome, expectedRetries } from "./retryPolicy";
+import { classifyOutcome } from "./retryPolicy";
+import { expectedRetries } from "./expectedRetries";
 import type { RetryPolicy } from "../model/admission";
 import { revisionAtLeast } from "../model/revisions";
 import type { DiagramFile } from "../model/types";

@@ -2,7 +2,8 @@ import { expect, it } from "vitest";
 import kafka from "../examples/kafka-order-pipeline.json";
 import type { DiagramFile } from "../model/types";
 import { emptyInputs } from "./capacityModel";
-import { capacitySaveCandidate, capacitySaveError } from "./capacityPersistence";
+import { capacitySaveCandidate } from "./inputEdits";
+import { capacitySaveError } from "./capacityPersistence";
 import { validateDiagram } from "../interop/native";
 const d = kafka as DiagramFile;
 it.each([null, d.simulations!.find((s) => s.id === "black-friday")!])(

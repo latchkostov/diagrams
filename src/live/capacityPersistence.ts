@@ -1,31 +1,8 @@
 import { LIMITS, simulationProblem, validateDiagram } from "../interop/native";
-import type { DiagramFile, Simulation } from "../model/types";
-import { autoScale } from "../sim/scale";
+import type { DiagramFile } from "../model/types";
 import { t } from "../i18n/core";
-import { effectiveSimulation, freePlaySaveProps, type LiveInputs } from "./playbackInputs";
 
-/** Construct the complete prospective document; callers validate it before touching editor state. */
-export function capacitySaveCandidate(diagram: DiagramFile, base: Simulation | null, inputs: LiveInputs) {
-  if (base) {
-    const effective = effectiveSimulation(base, inputs);
-    const saved = { ...effective, scale: effective.scale ?? autoScale(effective, diagram) };
-    const simulations = [...(diagram.simulations ?? [])];
-    const index = simulations.findIndex((s) => s.id === saved.id);
-    if (index < 0) simulations.push(saved);
-    else simulations[index] = saved;
-    return { diagram: { ...diagram, simulations }, saved, patches: {} };
-  }
-  const patches = freePlaySaveProps(diagram, inputs);
-  return {
-    diagram: {
-      ...diagram,
-      nodes: diagram.nodes.map((n) => (patches[n.id] ? { ...n, props: { ...n.props, ...patches[n.id] } } : n)),
-    },
-    saved: null,
-    patches,
-  };
-}
-
+/** Why `diagram`, as ./inputEdits.ts would save it, can't be saved. */
 export function capacitySaveError(diagram: DiagramFile): string | null {
   const cannot = (problem: string) =>
     `${t("capacityView.cannotSave", { problem })} ${t("capacityView.saveLimits", { rate: LIMITS.maxRatePerSec, dots: LIMITS.maxTrafficVolume })}`;

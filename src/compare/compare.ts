@@ -6,7 +6,7 @@ import { annotationTitle } from "../canvas/annotations";
 import { FIELDS, diagramDiff, sameStructure as same, structuralText } from "../model/diagramDiff";
 import { foregroundLayerOrder } from "../model/layers";
 import { relationOf } from "../model/relations";
-import { routeName } from "../model/routingAppearance";
+import { routeName } from "../model/routeText";
 import type {
   DiagramAnnotation,
   DiagramEdge,

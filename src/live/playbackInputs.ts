@@ -1,14 +1,12 @@
 // Playback inputs stay independent of panel formatting, presets and analysis.
 import type { DiagramFile, DiagramNode, SimRole, Simulation, TrafficShape } from "../model/types";
-import type { CapacityFix } from "./capacityModel";
-import { replicaRange } from "../model/resourceRuntime";
 import { stencilRole } from "../stencils/roles";
 import { mixTotal, resolveNodeProps } from "../sim/defaults";
 import type { TrafficMix } from "../model/requestRouting";
 import { scaleMix } from "../model/routingAppearance";
 import { autoScale, peakRate } from "../sim/scale";
 import { trafficWindow } from "../sim/simulation";
-import { sourceTraffic, withSizing } from "../sim/capacityInputs";
+import { sourceTraffic } from "../sim/capacityInputs";
 import { resolveMultiplier, resolveScale } from "../sim/units";
 
 /** What the panel changes, on top of the saved simulation (or the diagram in free play). */
@@ -27,17 +25,7 @@ export interface LiveInputs {
 
 export const emptyInputs = (): LiveInputs => ({ props: {}, rates: {} });
 
-export function hasInputs(i: LiveInputs): boolean {
-  return (
-    i.traffic !== undefined ||
-    i.capacity !== undefined ||
-    i.scale !== undefined ||
-    Object.values(i.props).some((p) => Object.keys(p).length > 0) ||
-    Object.keys(i.rates).length > 0
-  );
-}
-
-const roleOf = (n: DiagramNode): SimRole => stencilRole(n.stencil);
+export const roleOf = (n: DiagramNode): SimRole => stencilRole(n.stencil);
 
 /** Node props as the simulation sees them: diagram props, then the saved setup, then overrides. */
 export function baseProps(
@@ -175,58 +163,4 @@ export function freePlayProps(d: DiagramFile, inputs: LiveInputs): Record<string
 /** Free play's dot weight: an explicit choice, or the automatic 1/2/5 scale for ≤ ~60 dots/s. */
 export function freePlayScale(d: DiagramFile, inputs: LiveInputs): number {
   return resolveScale(inputs.scale ?? autoScale(freePlaySimulation(d, { ...inputs, scale: undefined }), d));
-}
-
-/** Applies a fix to saved setup props (simulation) — returns a new simulation. */
-export function withFix(sim: Simulation, fix: CapacityFix): Simulation {
-  return withSizing(sim, fix.changes);
-}
-
-/** Drops the overrides a fix replaces, so the fix shows through. */
-export function inputsWithoutFix(inputs: LiveInputs, fix: CapacityFix): LiveInputs {
-  let props = inputs.props;
-  for (const c of fix.changes) props = withoutProp(props, c.nodeId, c.key);
-  return { ...inputs, props };
-}
-
-/** Removes one override (and the node's entry once it's empty). */
-export function withoutProp(
-  props: Record<string, Record<string, unknown>>,
-  id: string,
-  key: string,
-): Record<string, Record<string, unknown>> {
-  if (!props[id] || !(key in props[id])) return props;
-  const own = Object.fromEntries(Object.entries(props[id]).filter(([k]) => k !== key));
-  const rest = Object.fromEntries(Object.entries(props).filter(([k]) => k !== id));
-  return Object.keys(own).length ? { ...rest, [id]: own } : rest;
-}
-
-/** Free play's "Save to diagram": overrides plus Traffic × and Capacity × folded into rates and replicas. */
-export function freePlaySaveProps(d: DiagramFile, inputs: LiveInputs): Record<string, Record<string, unknown>> {
-  const out = freePlayProps(d, inputs);
-  const capacity = inputs.capacity ?? 1;
-  if (capacity !== 1)
-    for (const n of d.nodes) {
-      // Capacity × scales what has capacity in units: a service's replicas and a network device's units.
-      const props = baseProps(d, n, null, inputs.props[n.id]);
-      if (
-        (props.admission && props.admission.fixedSlotsPerReplica === undefined) ||
-        (roleOf(n) !== "processor" && !props.device)
-      )
-        continue;
-      if (props.autoscaling?.mode === "on") {
-        const autoscaling = structuredClone(props.autoscaling),
-          range = replicaRange(autoscaling.controller, capacity);
-        Object.assign(autoscaling.controller, {
-          minReplicas: range.min,
-          maxReplicas: range.max,
-          initialReplicas: range.initial,
-        });
-        out[n.id] = { ...out[n.id], autoscaling };
-      } else {
-        const replicas = Math.max(1, Math.round(props.replicas * capacity));
-        out[n.id] = { ...out[n.id], replicas };
-      }
-    }
-  return out;
 }

@@ -29,7 +29,7 @@ import {
   vendorDelivery,
 } from "../model/deliveryPolicy";
 import type { NodeSimProps } from "./types";
-import { profileOf, resolvePreset, FAMILIES, PROCESSOR_LESSON, type ResolutionEvidence } from "../stencils/profiles";
+import { profileOf, resolvePreset, FAMILIES, type ResolutionEvidence } from "../stencils/profiles";
 import type { PlanningModel } from "../model/types";
 import type { AdmissionPolicy } from "./admission";
 import { admissionPresetFor, ADMISSION_REVISION } from "../model/admissionPresets";
@@ -149,8 +149,6 @@ export function resolveProps(
     return typeof value === "number" && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
   };
   const device = role === "gateway" ? resolveDevice(props, number, stencil) : undefined;
-  const devicePreset = device ? resolvePreset(stencil, "device-size", "1", device.size) : undefined;
-  const evidencePreset = pinned ?? devicePreset;
   const ha = device?.ha ?? "standalone";
   const broker = brokerSpec(stencil, role, planning);
   // P4: vendor delivery defaults, and the authored policy keys, execute only from p4 (older files keep the lesson).
@@ -284,13 +282,6 @@ export function resolveProps(
       revision: planning?.revision ?? "legacy",
       preset: pinned?.id,
       presetRevision: pinned?.revision,
-      evidence: (evidencePreset?.sources ?? (role === "processor" ? PROCESSOR_LESSON.sources : [])).map((source) => ({
-        ...source,
-        ...(authored[source.key] !== undefined &&
-        JSON.stringify(authored[source.key]) !== JSON.stringify(evidencePreset?.values[source.key])
-          ? { evidence: "assumption" as const, note: "Configured workload assumption." }
-          : {}),
-      })),
       units: "real",
     },
     // A rates-mode traffic mix supplies the total (its stored ratePerSec stays dormant until the mix is removed).

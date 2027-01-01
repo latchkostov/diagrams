@@ -11,7 +11,7 @@ import * as inputs from "../live/playbackInputs";
 import * as verification from "../live/threadFixPlan";
 import { TroubleWatcher, type WatchedFrame } from "../live/observedTrouble";
 import { resolveNodeProps } from "../sim/defaults";
-import { requestResponseMs } from "../sim/timing";
+import { requestResponseMs } from "../sim/responseTime";
 
 afterEach(() => {
   registerRequestChecks(undefined);

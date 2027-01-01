@@ -41,7 +41,7 @@ import { formatCount, formatRate, heatOf } from "./format";
 import { heldCount, monoCount } from "./heldCount";
 import { LiveIcon } from "./icons";
 import type { CapacityView, NodeHeat } from "./capacityModel";
-import { CapacityChip, CapacityRing, IdleChip } from "./CapacityLayer";
+import { CapacityChip, CapacityRing, IdleChip } from "./capacityMarks";
 import { latencyLabel, latencySampling } from "./latencyFormat";
 import { readoutDiagram } from "./readoutDiagram";
 import { currentHealth } from "./healthWindow";

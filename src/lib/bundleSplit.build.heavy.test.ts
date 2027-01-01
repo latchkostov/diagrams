@@ -390,8 +390,6 @@ describe("production bundle split", () => {
       expect(extra.map((chunk) => chunk.name).sort()).toEqual([
         "LiveSession",
         "LiveSession",
-        "format",
-        "list",
         "live-helpers",
         "live-shared",
       ]);
@@ -831,6 +829,10 @@ describe("production bundle split", () => {
       ["scaling policies", /[/\\]src[/\\]sim[/\\](?:scalingRuntime|cloudScalers|keda|hpa)\.ts$/],
       ["Live overflow items", /[/\\]src[/\\]live[/\\]LiveMoreItems\.tsx$/],
       ["edit-mode capacity", /[/\\]src[/\\]live[/\\]session[/\\]EditCapacity\.tsx$/],
+      // A run needs none of these: panels, menus, callouts and their edits bring them.
+      ["panel icons", /[/\\]src[/\\]live[/\\]panelIcons\.tsx$/],
+      ["edits of the inputs", /[/\\]src[/\\]live[/\\]inputEdits\.ts$/],
+      ["preset evidence", /[/\\]src[/\\]stencils[/\\]presetEvidence\.ts$/],
       ["offers to send traffic", /[/\\]src[/\\]live[/\\](?:TrafficHint|TrafficOfferButtons|trafficOffers)\.tsx?$/],
     ];
     for (const build of [plain(), rooms]) {

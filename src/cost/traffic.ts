@@ -15,9 +15,11 @@ import {
 } from "../sim/capacity";
 import { analyzePlanningCapacity } from "../sim/capacityPlanning";
 import { resolveProps, type ResolvedProps } from "../sim/defaults";
-import { deliveryLimit, expectedRetries } from "../sim/retryPolicy";
+import { deliveryLimit } from "../sim/retryPolicy";
+import { expectedRetries } from "../sim/expectedRetries";
 import { chooseAction, compileFilter, compileRoutes, compileTable } from "../sim/routeMatching";
-import { requestResponseMs, resolvedTiming } from "../sim/timing";
+import { resolvedTiming } from "../sim/timing";
+import { requestResponseMs } from "../sim/responseTime";
 import {
   brokerRole,
   callEligible,

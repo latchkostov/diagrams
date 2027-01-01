@@ -13,6 +13,7 @@ import { useReducedMotion } from "../lib/useReducedMotion";
 import { LiveContext, useLiveState, type LiveUi } from "../live/context";
 import type { LiveController } from "../live/controller";
 import { LiveIcon } from "../live/icons";
+import { PanelIcon } from "../live/panelIcons";
 import { NodeBadges } from "../live/NodeBadges";
 import { useFrameLoop } from "../live/session/useFrameLoop";
 import type { Investigation } from "./investigation";
@@ -193,7 +194,7 @@ function Tools({ controller }: { controller: LiveController }) {
         data-testid="on-call-zoom-out"
         onClick={() => camera?.zoomByHand((k) => k / ZOOM_STEP, 150)}
       >
-        <LiveIcon name="minus" size={14} />
+        <PanelIcon name="minus" size={14} />
       </button>
       <button
         className="btn icon-only"
@@ -202,7 +203,7 @@ function Tools({ controller }: { controller: LiveController }) {
         data-testid="on-call-zoom-in"
         onClick={() => camera?.zoomByHand((k) => k * ZOOM_STEP, 150)}
       >
-        <LiveIcon name="plus" size={14} />
+        <PanelIcon name="plus" size={14} />
       </button>
       <button
         className="btn icon-only"

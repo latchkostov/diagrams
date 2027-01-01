@@ -2,7 +2,7 @@ import type { DiagramFile, Simulation } from "../model/types";
 import { advanceHeadless, createHeadlessRun, startWork } from "../sim/headless";
 import { realSnapshot } from "../sim/units";
 import { stencilRole } from "../stencils/roles";
-import { cacheHarmed } from "../live/cacheHerd";
+import { cacheHarmed } from "../live/cacheHarm";
 import { freePlaySimulation, THREAD_FIX_LIMITS, THREAD_FIX_WORK, threadFixWork } from "../live/threadFixPlan";
 
 export type CacheWork = { work: number; messages: { remaining: number } };

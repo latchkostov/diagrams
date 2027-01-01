@@ -16,7 +16,7 @@ import { runnerInitial, runnerMachine, targetsShown } from "./machine";
 import type { Tutorial } from "./types";
 import { editorHarness } from "../test/editorHarness";
 import { effectiveCallerPolicy } from "../editor/callerPolicy";
-import { capacitySaveCandidate } from "../live/capacityPersistence";
+import { capacitySaveCandidate } from "../live/inputEdits";
 import { solutionNow } from "./solution";
 
 describe("design studies", () => {

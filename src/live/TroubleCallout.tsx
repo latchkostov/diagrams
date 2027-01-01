@@ -3,6 +3,7 @@ import { t, msg } from "../i18n";
 import { inChallenge } from "../challenges/route";
 import { useInteraction } from "../canvas/interaction";
 import { LiveIcon } from "./icons";
+import { PanelIcon } from "./panelIcons";
 import type { Trouble, TroubleAction } from "./observedTrouble";
 import { planFixLabel } from "../planning/scalingPlanText";
 import { applyThreadFix, type ApplyThreadFix } from "./threadFixes";
@@ -154,7 +155,7 @@ export function TroubleCallout({ trouble, onAction, onDismiss, onShown, floating
           disabled={!!disabledHint}
           title={disabledHint}
         >
-          {action.icon && <LiveIcon name={action.icon} size={13} />}{" "}
+          {action.icon && <PanelIcon name={action.icon} size={13} />}{" "}
           {trouble.action.kind === "add-consumer" ? <span data-testid="trouble-add-consumer">{label}</span> : label}
         </button>
       )}

@@ -1,3 +1,4 @@
+import { settingEvidence } from "../stencils/presetEvidence";
 import { ReadoutDisclosure } from "../live/ReadoutDisclosure";
 import { useId, useState, type ReactNode } from "react";
 import type { NodeSimProps } from "../sim/types";
@@ -190,7 +191,7 @@ export function AdmissionFields({
           </p>
         ))}
         {advanced}
-        {resolved.profile.evidence
+        {settingEvidence(resolved, stencilRole(stencil), stencil, props)
           .filter((e) => e.url?.startsWith("https:"))
           .map((e) => (
             <p key={e.key} className="insp-note">

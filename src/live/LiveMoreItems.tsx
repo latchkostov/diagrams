@@ -9,6 +9,7 @@ import { msg, t, useLocale } from "../i18n";
 import type { LiveState } from "./controller";
 import { useLive, type TraceChoice } from "./context";
 import { LiveIcon } from "./icons";
+import { PanelIcon } from "./panelIcons";
 import { liveMutationGuard } from "./liveActions";
 import { preloadSlowMotion } from "./slowmo/door";
 
@@ -126,13 +127,13 @@ export function LiveMoreItems({
         title={traffic?.hint ?? mutations.hint()}
         data-testid="live-traffic"
       >
-        <LiveIcon name="traffic" size={14} />
+        <PanelIcon name="traffic" size={14} />
         <span>{t("liveView.continuousTraffic")}</span>
         <i className={`lv-switch${state.traffic ? " is-on" : ""}`} aria-hidden />
       </button>
       {slowOn ? (
         <button role="menuitem" onClick={pick(() => ui.slowmo.step(1), true)} data-testid="live-step">
-          <LiveIcon name="step" size={14} />
+          <PanelIcon name="step" size={14} />
           <span>{t("liveView.nextHop")}</span>
           <kbd>→</kbd>
         </button>
@@ -143,7 +144,7 @@ export function LiveMoreItems({
           disabled={state.needsRestart || waiting || !!state.run?.done || slowStatus === "capturing"}
           data-testid="live-step"
         >
-          <LiveIcon name="step" size={14} />
+          <PanelIcon name="step" size={14} />
           <span>{t("liveView.stepQuarter")}</span>
         </button>
       )}
@@ -163,7 +164,7 @@ export function LiveMoreItems({
         onClick={() => setTraceOpen((o) => !o)}
         data-testid="live-trace-message"
       >
-        <LiveIcon name="trace" size={14} />
+        <PanelIcon name="trace" size={14} />
         <span>{t("liveView.traceMessage")}</span>
         <i className={`lv-more-fold${traceOpen ? " is-open" : ""}`} aria-hidden>
           <LiveIcon name="chevron" size={12} />
@@ -184,7 +185,7 @@ export function LiveMoreItems({
         </div>
       )}
       <button role="menuitem" onClick={pick(() => ui.openRecord())} data-testid="live-record">
-        <LiveIcon name="record" size={14} />
+        <PanelIcon name="record" size={14} />
         <span>{t("liveView.recordVideo")}</span>
       </button>
       {ui.canEdit && !ui.presenting && (
@@ -195,7 +196,7 @@ export function LiveMoreItems({
           title={mutations.hint()}
           data-testid="live-edit-sims"
         >
-          <LiveIcon name="edit" size={14} />
+          <PanelIcon name="edit" size={14} />
           <span>{state.simulation ? t("liveView.editSimulation") : t("liveView.simulations")}</span>
         </button>
       )}

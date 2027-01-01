@@ -9,7 +9,7 @@ import * as retryPolicyModule from "./retryPolicy";
 import { retryBudgetPermits } from "./admission";
 import { realSnapshot } from "./units";
 import { analyzeCapacity } from "./capacity";
-import { expectedRetries } from "./retryPolicy";
+import { expectedRetries } from "./expectedRetries";
 import { assertResilienceInvariants } from "./resilienceInvariants";
 import { assertLedgerInvariants } from "./resourceInvariants";
 import { buildJourney } from "../trace/journey";

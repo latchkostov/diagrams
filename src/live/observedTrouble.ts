@@ -1,7 +1,8 @@
 import { revisionAtLeast } from "../model/revisions";
 import type { DiagramFile, SimRole } from "../model/types";
 import { stencilRole } from "../stencils/roles";
-import { brokerFeeds, compileTopology, deadLetterRoutes, type CompiledGroup } from "../sim/topology";
+import { compileTopology, deadLetterRoutes, type CompiledGroup } from "../sim/topology";
+import { brokerFeeds } from "../sim/brokerFeeds";
 import type { NodeStatus } from "../sim/types";
 import { formatCount } from "./format";
 import { formatList } from "../i18n/format";
@@ -16,10 +17,11 @@ import { resolveNodeProps } from "../sim/defaults";
 import { callFailureRate } from "./callFailureRate";
 import { isolate } from "./bidi";
 import { HEALTH_WINDOW_MS, HEALTH_SAMPLE_MS, queueGrowthThreshold } from "./healthWindow";
-import { requestResponseMs } from "../sim/timing";
+import { requestResponseMs } from "../sim/responseTime";
 import type { CacheTable } from "../model/caching";
 import { coalesceRule } from "../sim/cachePresets";
-import { cacheHerd, cacheHarmed } from "./cacheHerd";
+import { cacheHarmed } from "./cacheHarm";
+import { cacheHerd } from "./cacheHerd";
 
 // What playback shows going wrong, whatever the plan says (docs/research/sim-flows-review.md, F-1, F-5, F-32): a node
 // that's down, a node losing messages, a broker whose lag keeps rising. The live callout reports it on its own, with

@@ -1,7 +1,7 @@
 import { lossWords } from "../trace/lossWords";
 import { routeWords, type RouteWords } from "../trace/routeWords";
 import { RouteSwatch } from "../components/RouteSwatch";
-import { routeName } from "../model/routingAppearance";
+import { routeName } from "../model/routeText";
 import { getLocale, t, useLocale } from "../i18n";
 import { formatList } from "../i18n/list";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -19,6 +19,7 @@ import {
 import { stencilRole } from "../stencils/roles";
 import type { LiveTrace } from "./controller";
 import { LiveIcon } from "./icons";
+import { PanelIcon } from "./panelIcons";
 import { TRACE_CARD_FOOTPRINT } from "./traceCardLayout";
 import { cacheTraceWords } from "../trace/cacheWords";
 import { fallbackReason } from "../trace/fallbackWords";
@@ -186,7 +187,7 @@ export function TraceCard({
       >
         <header className="tr-head">
           <span className="tr-icon" aria-hidden>
-            <LiveIcon name="trace" size={14} />
+            <PanelIcon name="trace" size={14} />
           </span>
           <div className="tr-titles">
             <strong>{t("liveView.traceMessage")}</strong>
@@ -340,7 +341,7 @@ export function TraceCard({
           aria-expanded={sequenceOpen}
           data-testid="trace-sequence"
         >
-          <LiveIcon name="sequence" size={14} /> {t("planning.sequence.title")}
+          <PanelIcon name="sequence" size={14} /> {t("planning.sequence.title")}
         </button>
         {slowmo ? (
           <button

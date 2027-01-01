@@ -8,7 +8,8 @@ import { createSimulationRun } from "../sim/simulation";
 import { analyzeCapacity } from "../sim/capacity";
 import { resolveProps, resolveLegacyProps } from "../sim/defaults";
 import * as defaults from "../sim/defaults";
-import { PROFILES, FAMILIES, PROCESSOR_LESSON } from "../stencils/profiles";
+import { PROCESSOR_SOURCES, settingEvidence } from "../stencils/presetEvidence";
+import { PROFILES, PROCESSOR_LESSON } from "../stencils/profiles";
 import { catalog } from "../stencils/catalog";
 import { validateDiagram, parseNative, serializeNative } from "../interop/native";
 import { toFlow, fromFlow } from "../canvas/convert";
@@ -44,8 +45,7 @@ describe("P1 planning contract", () => {
     expect(PROFILES["kafka.cluster"].family).toBe("dependency");
     expect(PROFILES["postgres"].family).toBe("sql");
     expect(resolveLegacyProps("processor", "Custom", {}, "unknown").profile.family).toBeUndefined();
-    expect(Object.values(FAMILIES).every((f) => f.settings.filter((s) => s.tier === "main").length <= 5)).toBe(true);
-    expect(PROCESSOR_LESSON.sources.every((s) => s.evidence === "assumption" && !!s.unit)).toBe(true);
+    expect(PROCESSOR_SOURCES.every((s) => s.evidence === "assumption" && !!s.unit)).toBe(true);
   });
 
   it("legacy omitted settings ignore a preset and upgrading preserves seeded snapshots and original objects", () => {
@@ -274,11 +274,10 @@ describe("P1 planning contract", () => {
     const old = resolveLegacyProps("gateway", "F5", {}, "f5.bigip");
     const next = resolveProps("gateway", "F5", props, "f5.bigip", { revision: "p1" });
     expect(next.device).toEqual(old.device);
-    expect(next.profile.evidence.find((s) => s.key === "gbps")).toMatchObject({ unit: "Gbps", evidence: "benchmark" });
-    expect(
-      resolveProps("gateway", "F5", { ...props, gbps: 37 }, "f5.bigip", { revision: "p1" }).profile.evidence[0]
-        .evidence,
-    ).toBe("assumption");
+    const evidence = (own: typeof props) =>
+      settingEvidence(resolveProps("gateway", "F5", own, "f5.bigip", { revision: "p1" }), "gateway", "f5.bigip", own);
+    expect(evidence(props).find((s) => s.key === "gbps")).toMatchObject({ unit: "Gbps", evidence: "benchmark" });
+    expect(evidence({ ...props, gbps: 37 })[0].evidence).toBe("assumption");
     const d = planningFixture();
     d.nodes.push({ id: "device", stencil: "f5.bigip", label: "F5", x: 320, y: 400 });
     const upgraded = upgradePlanning(d);

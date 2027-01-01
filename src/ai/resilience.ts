@@ -6,7 +6,7 @@ import { revisionAtLeast } from "../model/revisions";
 import { stencilRole } from "../stencils/roles";
 import { retryIdempotency } from "../sim/resiliencePresets";
 import { compileWaitingPlan, waitingPlan } from "../sim/waitingPlan";
-import { expectedRetries } from "../sim/retryPolicy";
+import { expectedRetries } from "../sim/expectedRetries";
 import { BREAKER_DEFAULTS } from "../sim/breaker";
 import { FALLBACK_LATENCY_MS } from "../sim/fallback";
 

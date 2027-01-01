@@ -1,3 +1,4 @@
+import { settingEvidence } from "../stencils/presetEvidence";
 import { watchCheckpoints } from "../test/checkpointProbe";
 import { capacityView } from "../live/capacityView";
 import { sharedConcurrencyKey } from "./admissionPolicy";
@@ -935,7 +936,7 @@ describe("P3 managed admission", () => {
     const p = resolveNodeProps(d, d.nodes[0]);
     expect(p.admission?.api.quotas?.[0]).toMatchObject({ amount: 100, sharedGroup: "stripe-live-account" });
     expect(p.admission?.endpoints[0].behaviour?.quotas?.[0]).toMatchObject({ amount: 25 });
-    expect(p.profile.evidence.find((e) => e.key === "api")).toMatchObject({
+    expect(settingEvidence(p, "sink", "stripe", d.nodes[0].props!).find((e) => e.key === "api")).toMatchObject({
       evidence: "quota",
       checked: "2026-10-14",
       url: "https://docs.stripe.com/rate-limits",

@@ -15,6 +15,8 @@ import { upgradePlanning, legacyExport } from "../../../src/planning/migration";
 import { brokerAssignments } from "../../../src/sim/brokerAssignments";
 import { analyzeCapacity, type CapacityAnalysis, type NodeCapacity } from "../../../src/sim/capacity";
 import { compileTopology } from "../../../src/sim/topology";
+import { settingEvidence } from "../../../src/stencils/presetEvidence";
+import { stencilRole } from "../../../src/stencils/roles";
 import { sizingFix, redundancyFix, planningSimulation, FIX_ABOVE } from "../../../src/sim/capacityPlanning";
 import {
   applyPreset,
@@ -56,11 +58,15 @@ function analysisRecord(a: CapacityAnalysis) {
   };
 }
 
-/** Resolved settings per node; the profile's evidence notes are catalogue text, recorded by key only. */
-function resolvedRecord(a: CapacityAnalysis) {
+/** Resolved settings per node; the evidence notes are catalogue text, recorded by key only. */
+function resolvedRecord(d: DiagramFile, sim: Simulation, a: CapacityAnalysis) {
+  const nodes = new Map(d.nodes.map((n) => [n.id, n]));
   return Object.fromEntries(
     Object.entries(a.resolved).map(([id, r]) => {
-      const profile = r.profile && { ...r.profile, evidence: r.profile.evidence?.map((e) => e.key) };
+      const { stencil = "", props } = nodes.get(id) ?? {};
+      const { units, ...rest } = r.profile;
+      const evidence = settingEvidence(r, stencilRole(stencil), stencil, { ...props, ...sim.setup?.props?.[id] });
+      const profile = { ...rest, evidence: evidence.map((e) => e.key), units };
       return [id, { ...r, profile }];
     }),
   );
@@ -95,7 +101,7 @@ function planning(d: DiagramFile, state: LiveState | null) {
     capabilities: rows,
     sizing: sizingFix(d, planningSimulation(d, sim), nodes),
     redundancy: Object.fromEntries(hot.map((n) => [n.id, redundancyFix(d, planningSimulation(d, sim), n)])),
-    resolved: resolvedRecord(analysis),
+    resolved: resolvedRecord(d, sim, analysis),
   };
 }
 

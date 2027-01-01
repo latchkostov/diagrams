@@ -30,7 +30,8 @@ import {
   type RouteTable,
   type TrafficMix,
 } from "../model/requestRouting";
-import { matchText, routeName, addressText } from "../model/routingAppearance";
+import { addressText } from "../model/routingAppearance";
+import { matchText, routeName } from "../model/routeText";
 import { lookText } from "./routeLook";
 import {
   addMixRow,

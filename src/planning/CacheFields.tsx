@@ -7,7 +7,7 @@ import { newCacheRule } from "../model/cacheEdits";
 import { oneFetchPerItem } from "../sim/cachePresets";
 import { flowEdges } from "../model/relations";
 import { revisionAtLeast } from "../model/revisions";
-import { matchText } from "../model/routingAppearance";
+import { matchText } from "../model/routeText";
 import { MatchEditor } from "./RoutingFields";
 import { ReadoutDisclosure } from "../live/ReadoutDisclosure";
 import { configuredPlanning } from "./cache";

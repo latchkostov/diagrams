@@ -7,7 +7,8 @@ import {
   type Requirement,
 } from "./admissionPolicy";
 import type { PlanningModel } from "../model/types";
-import { overrideWork, type ResolvedTiming } from "./timing";
+import { type ResolvedTiming } from "./timing";
+import { overrideWork } from "./responseTime";
 
 type ManagedEntry = {
   id: string;

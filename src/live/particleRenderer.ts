@@ -12,7 +12,8 @@ import type { RouteMarker } from "../model/requestRouting";
 
 /** A request route's silhouette, or the refused reply's cross: identity never rests on colour alone. */
 export type ParticleMarker = RouteMarker | "cross";
-import { pointOnSamples, sampleIndex, type PathSamples } from "./pathSampler";
+import { type PathSamples } from "./pathSampler";
+import { pointOnSamples, sampleIndex } from "./pathPoint";
 import { CalmSampler } from "./slowmo/sampler";
 import { nearestOnBox, placeTraceLabels, traceLabelInk, type Box, type PlacedLabel } from "./traceLabels";
 

@@ -5,7 +5,7 @@ import type { NodeSimProps } from "../../sim/types";
 import kafka from "../../examples/kafka-order-pipeline.json";
 import { LiveController } from "../../live/controller";
 import { effectiveSimulation, emptyInputs } from "../../live/capacityModel";
-import { capacitySaveCandidate } from "../../live/capacityPersistence";
+import { capacitySaveCandidate } from "../../live/inputEdits";
 import { LiveSync } from "../../live/session/liveSync";
 import { autoscalingFixture } from "../../lab/autoscalingFixture";
 import { hpaLesson } from "../../model/autoscalingLessons";

@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { formatNumber } from "../i18n/format";
+import { formatNumber } from "../i18n/number";
 export const latencyDuration = (ms: number) =>
   t("latency.seconds", { value: formatNumber(ms / 1000, { maximumFractionDigits: ms < 1000 ? 3 : 1 }) });
 import type { LatencySummary, LatencyMetrics } from "../sim/types";
