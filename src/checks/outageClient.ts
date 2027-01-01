@@ -1,5 +1,5 @@
 import type { DiagramFile } from "../model/types";
-import { SWEEP_LIMITS, type OutageOutcome, type OutagePlan } from "./outagePlan";
+import { SWEEP_LIMITS, type OutageMoments, type OutageOutcome, type OutagePlan } from "./outagePlan";
 import type { SweepEnd, SweepOptions } from "./outageSweep";
 import type { OutageMessage, OutageRequest } from "./outageWorker";
 
@@ -9,7 +9,8 @@ import type { OutageMessage, OutageRequest } from "./outageWorker";
 
 export interface OutageEvents {
   plan(plan: OutagePlan): void;
-  outcome(outcome: OutageOutcome): void;
+  /** `moments`: when they were asked for. */
+  outcome(outcome: OutageOutcome, moments?: OutageMoments): void;
   /** Once, last: how it ended. `failed` and `unsupported` are about the workers, not the diagram. */
   end(end: SweepEnd | "failed" | "unsupported"): void;
 }
@@ -28,7 +29,7 @@ export const createWorker = () =>
 
 export interface SweepClientOptions extends Pick<
   SweepOptions,
-  "simulation" | "wallMs" | "only" | "done" | "componentsOnly"
+  "simulation" | "wallMs" | "only" | "done" | "componentsOnly" | "moments"
 > {
   /** Tests: the workers and how many. */
   create?: () => Worker;
@@ -66,7 +67,7 @@ export function playOutages(diagram: DiagramFile, on: OutageEvents, opts: SweepC
           // Every worker plays the same run with nothing down and makes the same plan.
           if (!planned) on.plan(data.plan);
           planned = true;
-        } else if (data.kind === "outcome") on.outcome(data.outcome);
+        } else if (data.kind === "outcome") on.outcome(data.outcome, data.moments);
         else if (data.kind === "error") finish("failed");
         else {
           ended.push(data.end);

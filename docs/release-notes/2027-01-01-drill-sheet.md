@@ -1,0 +1,14 @@
+## Drill sheet: practise an outage with one page
+
+**What breaks first?** says which outage costs the most. To practise one with your team, open it in that list and press
+**Drill sheet…**. You get one page to print, save as PDF, HTML or Markdown, or copy.
+
+- **What should happen, and when:** who has trouble first, where messages pile up, how much doesn't arrive and how soon
+  everything is back to normal, each with an empty space for what you saw.
+- **When to stop:** where the drill gets worse than the simulation, and lines for your own limit and whom to call.
+- **Lines for what only you know:** where the drill runs, who runs it, who decides to stop, how the component is taken down
+  and how it comes back. The app never fills these in.
+
+It works for components, whole boundaries and cut connections. The numbers come from a simulation of the diagram, and the
+sheet says so, with its date, length and traffic. The real system can behave differently. If the diagram has changed since,
+run What breaks first? again to make a new one.

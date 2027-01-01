@@ -641,6 +641,12 @@ div.check-row-head {
   font-size: 12px;
 }
 
+.checks-breaks-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* What would help?: under the row's buttons, on the row's own width. */
 .checks-help-slot {
   width: 100%;

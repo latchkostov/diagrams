@@ -109,6 +109,24 @@ export interface OutageMeasure {
   expectations: { id: string; label: string; met: boolean }[];
 }
 
+/** When things happen in one outage, for the drill sheet: times from its start, unless they say otherwise. Real messages. */
+export interface OutageMoments {
+  /**
+   * Who notices: each component that stayed up and lost, gave up on or turned away more than normally, or answered from a
+   * fallback, and when that began, to the next reading. The callers that were hit are always among them. Soonest first.
+   */
+  noticed: { node: string; fromMs: number }[];
+  /**
+   * Where more waited than with nothing down, most first: the most that waits normally and in the outage, and how long
+   * after the end of the outage that was over. Null: not by the end of the run.
+   */
+  queues: { node: string; usual: number; most: number; mostMs: number; clearMs: number | null }[];
+  /** How long 95 of 100 answers took at most, in ms, at the slowest source. Missing: too few answers to tell. */
+  answers?: { before: number; during: number };
+  /** How many real messages a simulated one stands for. */
+  scale: number;
+}
+
 /** How long a run goes on after the component is back: a saved simulation's can be longer than AFTER_MS. */
 export const watchedMs = ({ simulation, startMs }: Pick<OutagePlan, "simulation" | "startMs">) =>
   (simulation.durationMs ?? 0) - startMs - OUTAGE_MS;

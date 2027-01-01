@@ -47,6 +47,7 @@ import {
   outageWords,
 } from "../outageWords";
 import { readingRank } from "../readingRank";
+import { DrillSheet } from "./DrillSheet";
 import type { RowHost, RowState } from "./FindingRow";
 import { WhatHelps } from "./WhatHelps";
 
@@ -111,6 +112,8 @@ export interface WhatBreaksViewProps {
   onStop(): void;
   onSelect(id: string, kind: OutageKind): void;
   onPlay(outcome: OutageOutcome): void;
+  /** In an open row, beside Play: a page to run it as a drill (./DrillSheet.tsx). */
+  sheet?(outcome: OutageOutcome): ReactNode;
   /** Under an open row: what would help (./WhatHelps.tsx). */
   help?(outcome: OutageOutcome): ReactNode;
 }
@@ -323,16 +326,19 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
                     ))}
                     <li>{outageRecovery(o, plan)}</li>
                   </ul>
-                  <button
-                    type="button"
-                    className="btn checks-breaks-play"
-                    data-testid={`checks-breaks-play-${o.node}`}
-                    disabled={p.stale}
-                    title={p.stale ? t("whatBreaks.playStale") : t("whatBreaks.playHint")}
-                    onClick={() => p.onPlay(o)}
-                  >
-                    {t("whatBreaks.play")}
-                  </button>
+                  <div className="checks-breaks-acts">
+                    <button
+                      type="button"
+                      className="btn checks-breaks-play"
+                      data-testid={`checks-breaks-play-${o.node}`}
+                      disabled={p.stale}
+                      title={p.stale ? t("whatBreaks.playStale") : t("whatBreaks.playHint")}
+                      onClick={() => p.onPlay(o)}
+                    >
+                      {t("whatBreaks.play")}
+                    </button>
+                    {p.sheet?.(o)}
+                  </div>
                   {p.help?.(o)}
                 </div>
               )}
@@ -571,6 +577,21 @@ export function WhatBreaks({
           title: kind === "connection" ? t("whatBreaks.simulationCut", words) : t("whatBreaks.simulation", words),
         });
         if (!paletteHost.runSimulation(sim.id, undefined, sim)) notify(t("whatBreaks.playUnavailable"));
+      }}
+      sheet={(outcome) => {
+        const { id, kind } = targetOf(outcome);
+        return (
+          <DrillSheet
+            {...{ outcome, stale }}
+            within={within(id, kind)}
+            traffic={runs.usedTraffic()}
+            current={() => {
+              const now = editor.getDiagram();
+              if (!runs.isStale(now)) return now;
+              runs.lookNow(() => now);
+            }}
+          />
+        );
       }}
       help={(outcome) => (
         <WhatHelps

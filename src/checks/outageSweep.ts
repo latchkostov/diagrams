@@ -15,6 +15,7 @@ import { buildContext, isBroker, type CheckContext } from "./context";
 import { startWork } from "./evidence";
 import { EVIDENCE_LIMITS } from "./evidenceLimits";
 import { damage, SAMPLE_MS, SOME, watch, type Account } from "./outageDamage";
+import { recordMoments } from "./outageMoments";
 import {
   AFTER_MS,
   MOST,
@@ -26,6 +27,7 @@ import {
   type BoundaryMembers,
   wholeShare,
   type OutageMeasure,
+  type OutageMoments,
   type OutageOutcome,
   type OutagePlan,
   type OutageTarget,
@@ -57,6 +59,8 @@ export interface SweepOptions {
   done?: readonly string[];
   /** Components alone, without boundaries and connections. */
   componentsOnly?: boolean;
+  /** With `only`: when things happened in its outage, too. */
+  moments?: boolean;
   /** This sweep's share of the components, when several workers split them: every `of`-th from `part`. */
   part?: number;
   of?: number;
@@ -64,7 +68,8 @@ export interface SweepOptions {
 
 /** Some of a run was played: a moment to stop at. */
 type Slice = { kind: "slice" };
-export type SweepStep = { kind: "plan"; plan: OutagePlan } | { kind: "outcome"; outcome: OutageOutcome } | Slice;
+export type SweepStep =
+  { kind: "plan"; plan: OutagePlan } | { kind: "outcome"; outcome: OutageOutcome; moments?: OutageMoments } | Slice;
 
 /** How a sweep ended: every component tried, out of time, nothing to play, or too much for the engine (early or late). */
 export type SweepEnd = "complete" | "time" | "traffic" | "tooBig";
@@ -220,6 +225,9 @@ export interface Normal {
   pilesUp: boolean;
 }
 
+/** Keeps more of a run than its totals: what it returns is called at every reading. */
+type Recorder = (run: SimulationRun) => () => void;
+
 /** Plays the run with nothing down. What it gives back holds nothing of the run itself, which a worker needn't keep. */
 export function* playNormal(
   ctx: CheckContext,
@@ -227,12 +235,18 @@ export function* playNormal(
   { simulation, startMs }: Pick<OutagePlan, "simulation" | "startMs">,
   connections: readonly CompiledEdge[],
   outOfTime: () => boolean,
+  record?: Recorder,
 ): Generator<Slice, Normal | undefined, void> {
   const watched = watch(ctx, ends, simulation, startMs, connections);
   const { run } = watched;
   const endMs = simulation.durationMs!;
   const queues = growing(run, endMs);
-  if (!(yield* playThrough(watched, endMs, outOfTime, (at) => queues.look(at, ctx.nodes.keys())))) return undefined;
+  const reading = record?.(run);
+  const look = (at: number) => {
+    queues.look(at, ctx.nodes.keys());
+    reading?.();
+  };
+  if (!(yield* playThrough(watched, endMs, outOfTime, look))) return undefined;
   const account = watched.account();
   return {
     account,
@@ -313,12 +327,13 @@ export function* playOutage(
   normal: Normal,
   outage: Down,
   outOfTime: () => boolean,
+  record?: Recorder,
 ): Generator<Slice, { outcome: OutageOutcome; measure: OutageMeasure } | undefined, void> {
   const endMs = plan.simulation.durationMs!;
   const { node, boundary, connection } = outage;
   const watched = watch(ctx, ends, outageSimulation(plan, outage));
-  if (!(yield* playThrough(watched, endMs, outOfTime))) return undefined;
   const { run } = watched;
+  if (!(yield* playThrough(watched, endMs, outOfTime, record?.(run)))) return undefined;
   const account = watched.account();
   const usually = normal.account;
   const down = boundary?.down ?? (connection ? [] : [node]);
@@ -397,7 +412,8 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
   try {
     const ends = arrivalsOf(ctx, traffic.simulation);
     const connections = opts.componentsOnly ? [] : cuttable(ctx);
-    const normal = yield* playNormal(ctx, ends, traffic, connections, outOfTime);
+    const kept = opts.only && opts.moments ? recordMoments(ctx) : undefined;
+    const normal = yield* playNormal(ctx, ends, traffic, connections, outOfTime, kept?.record);
     if (!normal) return "time";
     const { totals, answering } = normal.account;
     // Monitoring only watches the traffic: like what sends it, it says nothing about what breaks.
@@ -457,9 +473,11 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
     const targets = only ? [only] : targetsOf(plan).filter((target) => !done.has(targetKey(target)));
     for (const [i, outage] of targets.flatMap(outageOf).entries()) {
       if (i % of !== part) continue;
-      const played = yield* playOutage(ctx, ends, plan, normal, outage, outOfTime);
+      const played = yield* playOutage(ctx, ends, plan, normal, outage, outOfTime, kept?.record);
       if (!played) return "time";
-      yield { kind: "outcome", outcome: played.outcome };
+      const { outcome } = played;
+      const moments = kept?.moments(outcome, plan.startMs);
+      yield { kind: "outcome", outcome, ...(moments && { moments }) };
     }
     return "complete";
   } catch (error) {

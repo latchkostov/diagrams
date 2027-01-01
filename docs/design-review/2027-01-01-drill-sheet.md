@@ -1,0 +1,33 @@
+## Drill sheet
+
+The plan, with the rules and their reasons, is in [the research note](../research/drill-sheet.md).
+
+- **One button, where the question comes up.** It is in the open row of an outage, beside **Play this outage**. Nothing was
+  added to the bars, the menus or the card itself.
+- **The same dialog as the review report**, with the same four buttons in the same places. What is shown is the page that is
+  saved.
+- **The outage is played again when the dialog opens**, for the times the ranking doesn't keep. That takes well under a
+  second for the examples. Until then the buttons are off and the dialog says what it is doing.
+- **Empty lines are part of the page.** The dialog says why they are empty, so nobody looks for a form to fill in.
+- **Stop before the numbers.** "When to stop" is beside the steps on paper, and above the tables on a screen.
+
+### UX review
+
+Tried at 1440×900 and 390×800, light and dark, in Arabic, on A4 and Letter, with keyboard and axe in the browser tests.
+
+- "Time" stood for the clock time of a step and for seconds from the start of the outage. They are now **Done at** and
+  **From the start**.
+- On a phone, a line under a long label left no room to write. It now has the height of a line of its own.
+- A sheet for a cut connection ran two lines onto a second page on Letter. It now fits, with the same room to write.
+- When an outage couldn't be played, a phone showed the border of an empty page. It shows only the reason and **Try again**.
+- **Try again** goes away when it is pressed, so focus moves to the sentence that says what happened.
+- Somebody else's edit while the dialog is open changes the sentence and the sheet, and Undo takes both back.
+
+### Where it isn't
+
+Live, Present and read-only views don't have the Checks card, so they don't have this either. Somebody who may only view a
+room can make a sheet: it changes nothing. Outages that did no harm have no row to open, so they have no sheet.
+
+### Not done
+
+See [the follow-ups](../backlog/2027-01-01-drill-sheet-followups.md).

@@ -99,21 +99,31 @@ export const outageShareShort = (o: OutageOutcome) =>
       ? percent(o.missing)
       : t("whatBreaks.shareSmall", { percent: percent(SMALL_SHARE) });
 
+/** The names of several components, for a list. */
+export function someNames(ids: readonly string[], name: (id: string) => string): string[] {
+  // The same part in each of several zones has the same name: said once, with how many there are.
+  const times = new Map<string, number>();
+  for (const id of ids) times.set(name(id), (times.get(name(id)) ?? 0) + 1);
+  const names = [...times].slice(0, NAMES);
+  const rest = ids.length - names.reduce((sum, [, count]) => sum + count, 0);
+  return [
+    ...names.map(([name, count]) =>
+      count > 1 ? t("whatBreaks.severalNamed", { name: isolate(name), count }) : isolate(name),
+    ),
+    ...(rest ? [t("whatBreaks.callersRest", { count: rest })] : []),
+  ];
+}
+
+/** Those that answered from a fallback, each with how many requests. */
+export const fallbackNames = (o: OutageOutcome, name: (id: string) => string) =>
+  o.fallback
+    .slice(0, NAMES)
+    .map((f) => t("whatBreaks.fallbackCaller", { name: isolate(name(f.node)), count: f.requests }))
+    .join("; ");
+
 /** The outcome's sentences, most important first. */
 export function outageWords(o: OutageOutcome, name: (id: string) => string): { key: string; text: string }[] {
-  const some = (ids: readonly string[]) => {
-    // The same part in each of several zones has the same name: said once, with how many there are.
-    const times = new Map<string, number>();
-    for (const id of ids) times.set(name(id), (times.get(name(id)) ?? 0) + 1);
-    const names = [...times].slice(0, NAMES);
-    const rest = ids.length - names.reduce((sum, [, count]) => sum + count, 0);
-    return [
-      ...names.map(([name, count]) =>
-        count > 1 ? t("whatBreaks.severalNamed", { name: isolate(name), count }) : isolate(name),
-      ),
-      ...(rest ? [t("whatBreaks.callersRest", { count: rest })] : []),
-    ];
-  };
+  const some = (ids: readonly string[]) => someNames(ids, name);
   const callers = some(o.callers);
   // So few that it's back to normal: they are only on their way.
   const waiting = o.recoveredMs === null ? o.waiting : 0;
@@ -130,17 +140,7 @@ export function outageWords(o: OutageOutcome, name: (id: string) => string): { k
       text: callers.length ? t("whatBreaks.callers", { names: formatList(callers) }) : t("whatBreaks.noCallers"),
     },
     ...(o.fallback.length
-      ? [
-          {
-            key: "fallback",
-            text: t("whatBreaks.fallback", {
-              names: o.fallback
-                .slice(0, NAMES)
-                .map((f) => t("whatBreaks.fallbackCaller", { name: isolate(name(f.node)), count: f.requests }))
-                .join("; "),
-            }),
-          },
-        ]
+      ? [{ key: "fallback", text: t("whatBreaks.fallback", { names: fallbackNames(o, name) }) }]
       : []),
     ...(o.boundary?.keeps.length
       ? [{ key: "keeps", text: t("whatBreaks.keeps", { names: formatList(some(o.boundary.keeps)) }) }]

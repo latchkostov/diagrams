@@ -1,4 +1,4 @@
-/* The review report's dialog (src/report/ReportDialog.tsx). The report itself has its own styles, inside its file. */
+/* The dialogs of the review report and the drill sheet (src/report/). The document itself has its own styles, inside its file. */
 .report {
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
@@ -65,6 +65,12 @@
 .report-status {
   font-weight: 600;
 }
+.report-status.is-failed {
+  color: var(--danger);
+}
+.drill-sheet-retry {
+  align-self: flex-start;
+}
 .report-preview {
   height: min(620px, calc(100vh - 230px));
   overflow: auto;
@@ -94,6 +100,10 @@
     height: auto;
     overflow: visible;
   }
+  /* No page yet: nothing, rather than an empty frame's border. */
+  .report-preview:empty {
+    display: none;
+  }
 }
 @media (max-width: 600px) {
   /* Two even rows of two. The ✕ above closes it. */
@@ -118,6 +128,7 @@
   .report-section .ix-check,
   .report-section .link-btn,
   .report-traffic select,
+  .drill-sheet-retry,
   .report-actions .btn {
     min-height: 44px;
   }

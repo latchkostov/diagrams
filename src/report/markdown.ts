@@ -1,9 +1,11 @@
 import { hasRtl, safeLink, type Block, type Inline, type List, type ReportDocument } from "./document";
 
-// The report as GitHub-flavoured Markdown, which Notion, Confluence and pull requests read too. Everything from the
+// A document as GitHub-flavoured Markdown, which Notion, Confluence and pull requests read too. Everything from the
 // diagram is escaped here and nowhere else (./clean.ts has already taken out what no document should carry).
 
 const ZERO_WIDTH = "\u200b";
+/** A line to fill in. Between spaces a run of underscores is only itself; alone on a line it would be a rule. */
+const BLANK = "_".repeat(20);
 
 /** Keeps the isolates around names only where the text needs them: in left-to-right text they are invisible litter. */
 const isolates = (text: string) => (hasRtl(text) ? text : text.replace(/[\u2066-\u2069]/g, ""));
@@ -61,6 +63,7 @@ function inlines(parts: readonly Inline[], cell: boolean): string {
         const text = inlines(part.text, cell);
         return href ? `[${text}](${linkTarget(href)})` : text;
       }
+      if ("blank" in part) return BLANK;
       return cell ? "<br>" : "\\\n";
     })
     .join("");
@@ -75,11 +78,12 @@ const startOfLine = (line: string) =>
 
 const lines = (parts: readonly Inline[]) => inlines(parts, false).split("\n").map(startOfLine).join("\n").trim();
 
-function list({ items, ordered, start = 1 }: List, indent: string): string {
+function list({ items, ordered, start = 1, tasks }: List, indent: string): string {
   return items
     .map((item, i) => {
-      const mark = ordered ? `${start + i}. ` : "- ";
-      const inner = indent + " ".repeat(mark.length);
+      const bullet = ordered ? `${start + i}. ` : "- ";
+      const mark = tasks ? `${bullet}[ ] ` : bullet;
+      const inner = indent + " ".repeat(bullet.length);
       const text = lines(item.text).replace(/\n/g, `\n${inner}`);
       return [indent + mark + text, ...(item.under ?? []).map((under) => list(under, inner))].join("\n");
     })
@@ -117,7 +121,7 @@ function block(b: Block, doc: ReportDocument): string {
         .map((line) => (line ? `> ${line}` : ">"))
         .join("\n");
     case "picture":
-      return doc.mermaid ? fenced(doc.mermaid, "mermaid") : lines([doc.noMermaid]);
+      return doc.mermaid ? fenced(doc.mermaid, "mermaid") : lines([doc.noMermaid ?? ""]);
   }
 }
 
