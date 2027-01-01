@@ -11,7 +11,9 @@ vi.mock("@xyflow/react", () => ({
   useStore: (select: (s: object) => unknown) => select({ transform: [0, 0, 1], domNode: null }),
   useStoreApi: () => ({ getState: () => ({ transform: [0, 0, 1] }) }),
 }));
-vi.mock("./context", () => ({ useLive: () => ({ controller: { currentDiagram: waitingFixture() } }) }));
+vi.mock("./context", () => ({
+  useLive: () => ({ controller: { currentDiagram: waitingFixture(), queuedCalls: () => 0 } }),
+}));
 vi.mock("../canvas/DiagramContext", () => ({ useDiagram: () => ({ editing: null }) }));
 vi.mock("../canvas/interaction", () => ({ useInteraction: () => null }));
 
@@ -96,4 +98,27 @@ it("counts terminal losses once and excludes failed attempts that recovered", ()
   } finally {
     nodes.length = 0;
   }
+});
+
+it("gives a pill to a connection whose calls fail without timing out, with nothing in flight", () => {
+  pills.mockClear();
+  const call = waitingFixture().edges.find((e) => e.kind === "sync")!.id;
+  const health = new HealthWindow();
+  const edges = (failed: number) => ({
+    [call]: {
+      id: call,
+      active: 0,
+      delivered: 0,
+      calls: { held: 0, inFlight: 0, timedOut: 0, late: 0, succeeded: 9, failed },
+    },
+  });
+  health.observe({ time: 0, nodes: {}, edges: edges(0) }, 0);
+  const snapshot = { time: 1000, nodes: {}, edges: edges(3) };
+  health.observe(snapshot, 0);
+  const state = { inputs: {}, configuration: {}, snapshot } as unknown as LiveState;
+  renderToStaticMarkup(<NodeBadges state={state} presenting={false} />);
+  expect(pills).toHaveBeenCalledWith(
+    expect.objectContaining({ calls: [expect.objectContaining({ id: call, unanswered: 3, timedOut: 0 })] }),
+    undefined,
+  );
 });

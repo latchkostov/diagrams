@@ -5,7 +5,7 @@ import { liveSummary, SummaryRun } from "../canvas/summary/live";
 import { toFlow } from "../canvas/convert";
 import type { DiagramFile } from "../model/types";
 import { LiveController } from "./controller";
-import { currentHealth } from "./healthWindow";
+import { nodeProblems } from "./problems";
 import { snapshotContinuity } from "./snapshotContinuity";
 
 // The run is the diagram's, whatever is drawn of it (src/canvas/summary/live.ts): with boundaries collapsed, opened and
@@ -29,7 +29,7 @@ function play(d: DiagramFile, sim: string, summarized: boolean) {
     c.advance(ms);
     c.publish();
     const snap = c.snapshot();
-    live?.run(snap, c.getState().snapshot, currentHealth, snapshotContinuity);
+    live?.run(snap, c.getState().snapshot, nodeProblems, snapshotContinuity);
     const { time, nodes, edges, particles, events, inSystem } = snap;
     told.push(JSON.stringify({ time, nodes, edges, particles, events, inSystem, note: c.getState().run?.note }));
     if (c.getState().run?.waiting) c.resume();

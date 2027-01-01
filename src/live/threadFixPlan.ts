@@ -122,7 +122,7 @@ export interface ThreadFixRequest {
 export function confirmedThreadFix(
   request: ThreadFixRequest,
   /** What waited without the change and with it; `failed`: a change was replayed to the end and didn't help. */
-  { proven, failed }: { proven?: (before: number, after: number) => void; failed?: () => void } = {},
+  { proven, failed }: { proven?: (before: number, after: number, peak?: boolean) => void; failed?: () => void } = {},
 ): TroubleAction | undefined {
   const { trouble, context } = request;
   if (trouble.action.kind !== "add-timeout" && trouble.action.kind !== "free-thread") return;
@@ -152,7 +152,11 @@ export function confirmedThreadFix(
     if (plan?.reason === "budget" || plan?.reason === "start") return;
     const scaling = plan?.suggestions.find((s) => s.node === trouble.node && s.fix && s.verified);
     if (scaling?.fix) {
-      proven?.(scaling.backlog, scaling.verified!.backlog);
+      // The planner judges more room by what still waits at the end, when something did, and a metric by the peak.
+      const { kind, verified } = scaling;
+      const end = kind !== "target" && kind !== "busyThreads" && verified!.endBacklog < scaling.endBacklog;
+      if (end) proven?.(scaling.endBacklog, verified!.endBacklog);
+      else proven?.(scaling.backlog, verified!.backlog, true);
       return {
         kind: "scale-threads",
         changes: scaling.fix,

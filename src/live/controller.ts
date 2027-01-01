@@ -713,7 +713,7 @@ export class LiveController {
   publish(): void {
     const snapshot = this.realSnapshot();
     this.runHistory.sample(snapshot, this.#generation);
-    this.#health.observe(snapshot, this.#generation, this.#diagram.edges);
+    this.#health.observe(snapshot, this.#generation, this.#diagram.edges, this.runner?.state().done);
     const configuration = this.engine.configuration();
     // Inputs, diagram edits, timeline actions and seeking can supersede a live tweak.
     // Keep only keys still present in the engine, preserving unrelated tweaks and old snapshots.

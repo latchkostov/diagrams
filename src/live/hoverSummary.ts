@@ -8,7 +8,7 @@ import type { BreakerView } from "../sim/breaker";
 import type { NodeSimState, EdgeSimState } from "../sim/types";
 import { formatCount, formatRate } from "./format";
 import { currentHealth, callsSucceeding } from "./healthWindow";
-import { allAnswered, FAILING, nodeProblems, retrying, type ProblemKey } from "./problems";
+import { allAnswered, FAILING, fallsBehind, nodeProblems, retrying, type Problem, type ProblemKey } from "./problems";
 import { isolate } from "./bidi";
 import { latencyDuration } from "./latencyFormat";
 import { cacheReadout } from "./cacheReadout";
@@ -37,14 +37,13 @@ export interface HoverSummary {
 /** The dock's stable four readings, independent of which detail section is open. */
 export function dockedNodeVitals(s: NodeSimState): HoverFact[] {
   const latency = s.cacheDetails?.latency?.total ?? s.latency;
-  const growing = currentHealth(s).growing && !s.noConsumer;
   return [
     { key: "rate", label: t("hover.throughput"), value: formatRate(s.throughput) },
     {
       key: "queue",
       label: s.role === "topic" ? t("hover.kept") : t("hover.queue"),
       value: formatCount(s.backlog),
-      bad: growing,
+      bad: s.backlog > 0 && fallsBehind(s),
     },
     { key: "inFlight", label: t("hover.inFlight"), value: formatCount(s.inFlight) },
     { key: "latency", label: t("hover.p95"), value: latency?.samples ? latencyDuration(latency.p95) : "—" },
@@ -55,11 +54,17 @@ export function dockedNodeVitals(s: NodeSimState): HoverFact[] {
 const PROBLEMS: Record<ProblemKey, [text: (count: number, s: NodeSimState) => string, severe?: boolean]> = {
   down: [() => t("hover.downVerdict"), true],
   timeout: [(count) => t("hover.timeoutVerdict", { count }), true],
-  threads: [(_, s) => t("hover.threadsVerdict", { count: formatCount(s.threads!.slots) }), true],
+  threads: [
+    (_, { threads: { slots, working, waiting } = { slots: 0, working: 0, waiting: 0 } }) =>
+      working + waiting < slots
+        ? t("hover.threadsLately", { count: formatCount(slots) })
+        : t("hover.threadsVerdict", { count: formatCount(slots) }),
+    true,
+  ],
   breaker: [() => t("health.breakerAttention")],
   cold: [(_, s) => cacheReadout(s)!.text],
   retry: [(count) => t("hover.retryVerdict", { ratio: count.toFixed(1) }), true],
-  lag: [() => t("hover.lagVerdict")],
+  lag: [(_, s) => (s.backlog ? t("hover.lagVerdict") : t("hover.grewLately"))],
   loss: [(count) => t("hover.lossVerdict", { count }), true],
   failed: [(count) => t("hover.failedVerdict", { count })],
   memory: [() => t("hover.memoryVerdict"), true],
@@ -68,9 +73,9 @@ const PROBLEMS: Record<ProblemKey, [text: (count: number, s: NodeSimState) => st
   unread: [() => t("hover.unreadVerdict")],
   failover: [() => t("hover.failoverVerdict")],
   paused: [() => t("hover.pausedVerdict")],
-  waiting: [() => t("health.queueGrowing")],
+  waiting: [(_, s) => (s.backlog ? t("health.queueGrowing") : t("hover.grewLately"))],
 };
-const describe = (s: NodeSimState, problems: ReturnType<typeof nodeProblems>): HoverProblem[] =>
+const describe = (s: NodeSimState, problems: readonly Problem[]): HoverProblem[] =>
   problems.map(({ key, count }) => ({ key, text: PROBLEMS[key][0](count, s), severe: PROBLEMS[key][1] }));
 
 /** The verdict line of a component nothing is wrong with now. */
@@ -83,14 +88,14 @@ export function nodeHealthy(s: NodeSimState): string {
       : t("hover.healthyNow", { rate });
 }
 
-export function nodeSummary(s: NodeSimState, calls = currentHealth(s).calls, growing?: boolean): HoverSummary {
+export function nodeSummary(s: NodeSimState, own?: NonNullable<EdgeSimState["calls"]>[]): HoverSummary {
   const latency = s.cacheDetails?.latency?.total ?? s.latency;
   const busy = s.threads ? s.threads.working + s.threads.waiting : 0;
   const recent = currentHealth(s);
   const broker = ["queue", "topic", "stream"].includes(s.role);
-  const problems = describe(s, nodeProblems(s, calls, growing));
+  const problems = describe(s, nodeProblems(s, own));
   const has = (key: ProblemKey) => problems.some((p) => p.key === key);
-  const breakerAnswered = !has("breaker") && calls.some((c) => currentHealth(c).breaker);
+  const breakerAnswered = !has("breaker") && (own ?? recent.calls).some((c) => currentHealth(c).breaker);
   const rate = {
     key: "rate",
     label: broker ? t("hover.published") : t("hover.throughput"),
@@ -100,7 +105,7 @@ export function nodeSummary(s: NodeSimState, calls = currentHealth(s).calls, gro
     key: "backlog",
     label: broker ? (s.noConsumer ? t("hover.kept") : t("hover.lag")) : t("hover.queue"),
     value: formatCount(s.backlog),
-    bad: has("lag") || has("waiting") || has("unread"),
+    bad: s.backlog > 0 && fallsBehind(s),
   };
   const cpu = s.resources?.cpuRequestPct ?? s.resources?.cpuAllocatedPct;
   const vitals: HoverFact[] = broker
@@ -122,7 +127,7 @@ export function nodeSummary(s: NodeSimState, calls = currentHealth(s).calls, gro
               label: t("hover.threads"),
               value: `${formatCount(busy)}/${formatCount(s.threads.slots)}`,
               ratio: busy / s.threads.slots,
-              bad: has("threads"),
+              bad: has("threads") && busy >= s.threads.slots,
             }
           : { key: "inFlight", label: t("hover.inFlight"), value: formatCount(s.inFlight) },
         cpu !== undefined

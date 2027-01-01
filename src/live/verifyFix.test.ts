@@ -7,6 +7,8 @@ import type { DiagramFile, Simulation } from "../model/types";
 import type { VerificationContext } from "../sim/replayControls";
 import "../sim/cache/cacheRuntime";
 import * as headless from "../sim/headless";
+import * as planner from "../sim/scalingPlanner";
+import type { PlanSuggestion } from "../sim/scalingPlanner";
 import type { TroubleAction } from "./observedTrouble";
 import type { ThreadFixRequest } from "./threadFixPlan";
 import { verifyFix } from "./verifyFix";
@@ -93,3 +95,46 @@ it(
     }
   },
 );
+
+it.each<[string, Partial<PlanSuggestion>, Partial<NonNullable<PlanSuggestion["verified"]>>, unknown]>([
+  ["a higher maximum that drained", { backlog: 500, endBacklog: 300 }, { backlog: 500 }, { before: 300, after: 0 }],
+  [
+    "a higher maximum, nothing left before either",
+    { backlog: 500 },
+    { backlog: 90 },
+    { before: 500, after: 90, peak: true },
+  ],
+  ["a higher maximum with the same peak", { backlog: 500 }, { backlog: 500 }, undefined],
+  [
+    "a warm minimum with a peak that rounds to the same",
+    { kind: "min", backlog: 500.4 },
+    { backlog: 499.6 },
+    undefined,
+  ],
+  [
+    "a lower target",
+    { kind: "target", backlog: 500, endBacklog: 9 },
+    { backlog: 90, endBacklog: 8 },
+    { before: 500, after: 90, peak: true },
+  ],
+])("more replicas say the number that got better, or none: %s", (_, before, after, measured) => {
+  const d = busy as DiagramFile;
+  const range = { startupBacklog: 0, endBacklog: 0 };
+  const suggestion = {
+    ...{ node: "caller", adapter: "hpa", kind: "max", from: 1, to: 2, wanted: 2, backlog: 0, ...range, ...before },
+    fix: [{ node: "caller", props: {} }],
+    verified: { backlog: 0, maxed: false, rejected: 0, ...range, ...after },
+  } as PlanSuggestion;
+  const spy = vi
+    .spyOn(planner, "planScaling")
+    .mockReturnValue([
+      { title: "", traffic: 1, status: "planned", suggestions: [suggestion] } as unknown as planner.ScalingPlan,
+    ]);
+  try {
+    const fix = verifyFix(ask(saved(d, d.simulations![0]), "caller", { kind: "free-thread", edge: "call" }));
+    expect(fix?.kind).toBe("scale-threads");
+    expect(fix!.measured).toEqual(measured);
+  } finally {
+    spy.mockRestore();
+  }
+});

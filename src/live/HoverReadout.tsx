@@ -23,14 +23,23 @@ export function HoverStatus({ summary }: { summary: HoverSummary }) {
     </span>
   );
 }
-export function HoverVerdict({ summary, healthy }: { summary: HoverSummary; healthy: string }) {
-  // Simulation time stands still once a run is over: the verdict stays what its last seconds were.
+interface Verdict {
+  summary: HoverSummary;
+  healthy: string;
+}
+/** The verdict in words. Simulation time stands still once a run is over: then it is what its last seconds were. */
+export function VerdictText({ summary, healthy }: Verdict) {
   const ended = useContext(LiveContext)?.controller.getState().run?.done;
   const verdict = summary.problems[0]?.text ?? healthy;
+  return ended ? t("health.atEnd", { verdict }) : verdict;
+}
+export function HoverVerdict(props: Verdict) {
   return (
     <p className="hover-verdict" data-testid="hover-verdict">
-      <span aria-hidden>{mark(summary)}</span>
-      <span>{ended ? t("health.atEnd", { verdict }) : verdict}</span>
+      <span aria-hidden>{mark(props.summary)}</span>
+      <span>
+        <VerdictText {...props} />
+      </span>
     </p>
   );
 }

@@ -142,7 +142,8 @@ export function confirmedResilienceFix({
       threads = 0,
       wasFault = false,
       integral = 0;
-    const health = new HealthWindow();
+    // Recovery is judged by the last ten seconds alone: a verdict that settles would refuse a fix that works.
+    const health = new HealthWindow(false);
     advanceHeadless(run, horizon, () => {
       const snapshot = realSnapshot(run.engine.snapshot()),
         now = snapshot.time;

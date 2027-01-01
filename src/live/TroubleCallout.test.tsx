@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { renderToStaticMarkup } from "react-dom/server";
 // @vitest-environment happy-dom
 import { createRoot } from "react-dom/client";
@@ -293,6 +294,27 @@ describe("what a replay showed", () => {
     expect(said[0]).toContain(proof);
     expect(said[0]).toContain("not 1,200");
     expect(said[1]).toContain(cost);
+  });
+  const described = (action: TroubleAction) => {
+    const host = document.createElement("div");
+    host.innerHTML = callout(action);
+    const ids = host.querySelector('[data-testid="trouble-action"]')!.getAttribute("aria-describedby")!.split(" ");
+    return ids.map((id) => host.querySelector(`[id="${id}"]`)!.textContent);
+  };
+  it("the button to serve stale copies is described by what that gives up", () => {
+    const stale: TroubleAction = { kind: "cache", node: "n", rule: "r", step: "stale", cache: { rules: [] } };
+    expect(described({ ...stale, measured })).toEqual([expect.stringContaining("1 fetch"), t("cache.staleTradeoff")]);
+  });
+  it.each([
+    ["max", "More replicas run while it is busy."],
+    ["min", "More replicas run all the time, also when idle."],
+  ] as const)("says what more replicas cost (%s), with or without a number", (kind, cost) => {
+    const action = { kind: "scale-threads", changes: [], plan: { kind, name: "A", to: 4 } } as unknown as TroubleAction;
+    expect(described(action)).toEqual([cost]);
+    expect(described({ ...action, measured: { before: 9, after: 2, peak: true } })).toEqual([
+      "Replaying this run with it: at most 2 messages waited, not 9.",
+      cost,
+    ]);
   });
   it("says so when changes were replayed and none solved it, and claims nothing when none was", () => {
     const none = callout({ kind: "events", node: "n", tried: 2 });

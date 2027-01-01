@@ -1,18 +1,23 @@
 import type { SimSnapshot } from "../../sim/types";
 import { t } from "../../i18n";
-import type { nodeHealth } from "../../live/problems";
+import type { nodeProblems, ProblemKey } from "../../live/problems";
 import { GROUP_PREFIX, isDiagramNode, isGroupNode, type FlowNode } from "../types";
 import { around, owners } from "./members";
 import type { Summary } from "./project";
 
 // What's going wrong inside each card while Live runs. Read from the published run (real units) at Live's own pace,
-// about eight times a second. The counts are Live's rolling ten seconds, the ones its badges and tiles use, so a card
-// never says something the open boundary wouldn't.
+// about eight times a second. What's wrong is what Live's cards and tiles say is wrong, so a card never says something
+// the open boundary wouldn't.
 
-/** Worst first. The first three are red, as on the zoomed-out tiles. */
-const STATES = ["down", "losing", "failing", "behind", "refusing", "paused", "attention", "recovering"] as const;
+/** Worst first. The first four are red, as on the zoomed-out tiles. */
+const STATES = ["down", "losing", "failing", "refusing", "behind", "paused", "attention", "recovering"] as const;
 type State = (typeof STATES)[number];
-const RED = 3;
+const RED = 4;
+/** What Live finds wrong, as a card says it; anything else needs attention. */
+const SAID: Partial<Record<ProblemKey, State>> = {
+  ...{ loss: "losing", timeout: "failing", failed: "failing", rejected: "refusing", shed: "refusing" },
+  ...{ lag: "behind", unread: "behind", waiting: "behind" },
+};
 /** What a person did, and its end, which has a time of its own. */
 const ACTS: ReadonlySet<State> = new Set(["down", "paused", "recovering"]);
 /** How far back Live's counts look, in the run's time. */
@@ -21,8 +26,6 @@ const WINDOW = 10_000;
 const RECOVERY = WINDOW + 2_000;
 /** How long any other state stays after it was last seen, so words on a card don't flicker. */
 const HOLD = 2_000;
-/** Failed or refused attempts say something from here on. Below it, retries are doing their job. */
-const SHARE = 0.1;
 
 export interface CardTrouble {
   bad: boolean;
@@ -75,7 +78,7 @@ export class TroubleInside {
   read(
     snapshot: Pick<SimSnapshot, "time" | "nodes" | "faults">,
     { parts, names, within }: ReturnType<typeof insides>,
-    health: typeof nodeHealth,
+    problems: typeof nodeProblems,
     run?: unknown,
   ): Map<string, CardTrouble> {
     const { time } = snapshot;
@@ -97,7 +100,7 @@ export class TroubleInside {
         this.#held.delete(id);
         continue;
       }
-      const state = this.#settle(id, this.#state(id, n, health, time), time);
+      const state = this.#settle(id, this.#state(id, n, problems, time), time);
       if (!state) continue;
       const by = state === "down" || state === "recovering" ? this.#down.get(id)?.by : undefined;
       const inner = by !== undefined && within(by, card);
@@ -134,19 +137,13 @@ export class TroubleInside {
     );
   }
 
-  #state(id: string, n: SimSnapshot["nodes"][string], health: typeof nodeHealth, time: number): State | undefined {
+  #state(id: string, n: SimSnapshot["nodes"][string], problems: typeof nodeProblems, time: number): State | undefined {
     if (n.status !== "up") return n.status;
     // The counts still hold what the outage did; after that, whatever is still wrong speaks for itself.
     const was = this.#down.get(id);
     if (was && time - was.at < RECOVERY) return "recovering";
-    const recent = health(n);
-    const often = (count: number) => count > 0 && count >= SHARE * (count + recent.processed);
-    if (recent.dropped > 0) return "losing";
-    if (often(recent.failed)) return "failing";
-    // A topic nobody reads keeps its messages: that's not falling behind.
-    if (recent.growing && (!n.noConsumer || n.role === "queue")) return "behind";
-    if (often(recent.rejected)) return "refusing";
-    return recent.attention ? "attention" : undefined;
+    const found = problems(n).map(({ key }) => STATES.indexOf(SAID[key] ?? "attention"));
+    return STATES[Math.min(...found)];
   }
 
   /** Worse shows at once, and so does what a person did. Better waits. */

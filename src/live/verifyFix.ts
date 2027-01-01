@@ -27,11 +27,13 @@ export function verifyFix({ context, trouble, time }: ThreadFixRequest): Trouble
           })
         : confirmedThreadFix(
             { context, trouble, time },
-            { failed, proven: (before, after) => (measured = { before, after }) },
+            { failed, proven: (before, after, peak) => (measured = { before, after, ...(peak ? { peak } : {}) }) },
           );
-  if (fix)
-    return measured
-      ? { ...fix, measured: { before: Math.round(measured.before), after: Math.round(measured.after) } }
-      : fix;
-  return tried ? { kind: "events", node: trouble.node, tried } : undefined;
+  if (!fix) return tried ? { kind: "events", node: trouble.node, tried } : undefined;
+  if (!measured) return fix;
+  const [before, after] = [Math.round(measured.before), Math.round(measured.after)];
+  // A change can be proven by something else, such as a goal it meets: a number that got no better isn't said.
+  return (fix.kind === "resilience" ? after > before : after < before)
+    ? { ...fix, measured: { ...measured, before, after } }
+    : fix;
 }

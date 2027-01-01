@@ -34,6 +34,8 @@ export type TroubleKind = "down" | "retry-storm" | "cache-stampede" | "dropping"
 export interface Measured {
   before: number;
   after: number;
+  /** Messages: the most that waited at once, not what waited at the end. */
+  peak?: boolean;
 }
 export type TroubleAction = { measured?: Measured } & (
   | {

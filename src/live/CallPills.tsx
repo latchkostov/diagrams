@@ -107,7 +107,7 @@ export const CallPills = memo(
         const showRetry = pressed ?? retryPressure(retry);
         const label = {
           id,
-          // Calls that fail look it, whatever made them fail; only timeouts have words of their own in the pill.
+          // Calls that fail look it, whatever made them fail; the pill has words for it when nothing else is going on.
           timedOut: timedOut || unanswered,
           title:
             unanswered && !timedOut
@@ -124,7 +124,9 @@ export const CallPills = memo(
                   ? t("threads.pillTimeout", { count: timedOut })
                   : held
                     ? t("threads.pillHeld", { count: held })
-                    : t("threads.pillFlight", { count: inFlight }),
+                    : unanswered && !inFlight
+                      ? t("threads.pillFailed", { count: unanswered })
+                      : t("threads.pillFlight", { count: inFlight }),
         };
         const answered = retry.windowFallback ?? 0;
         const share = answered / Math.max(1e-9, answered + (retry.windowSucceeded ?? 0));
@@ -139,7 +141,7 @@ export const CallPills = memo(
                   text !== pill.text
                     ? text
                     : // Nothing is on its way any more: the share is all there is to say.
-                      text === label.text && !timedOut && !held && !inFlight && !queued
+                      text === label.text && !label.timedOut && !held && !inFlight && !queued
                       ? t("fallback.pillOnly", { percent: fallback })
                       : t("fallback.pill", { calls: text, percent: fallback }),
                 title: t("fallback.pillTitle", { title: pill.title, from, count: answered }),

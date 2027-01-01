@@ -1,17 +1,18 @@
 // @vitest-environment happy-dom
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createProjection } from "../canvas/summary/project";
 import { insides, TroubleInside } from "../canvas/summary/trouble";
 import { toFlow } from "../canvas/convert";
 import type { DiagramFile } from "../model/types";
 import type { EdgeSimState, NodeSimState } from "../sim/types";
+import * as readout from "./cacheReadout";
 import { decorate } from "./chipInk";
 import { LiveContext, type LiveUi } from "./context";
-import { HealthWindow } from "./healthWindow";
+import { currentHealth, HealthWindow } from "./healthWindow";
 import { HoverVerdict } from "./HoverReadout";
-import { flowSummary, nodeHealthy, nodeSummary } from "./hoverSummary";
-import { nodeHealth } from "./problems";
+import { flowSummary, nodeHealthy, nodeSummary, requestSummary } from "./hoverSummary";
+import { nodeProblems } from "./problems";
 
 type Calls = NonNullable<EdgeSimState["calls"]>;
 const node = (patch: Partial<NodeSimState> = {}): NodeSimState => ({
@@ -41,7 +42,11 @@ const calls = (patch: Partial<Calls> = {}): Calls => ({
 const edges = [{ id: "call", from: "api" }];
 
 /** A run of `seconds`, a look a second: what each look finds wrong. */
-function play(seconds: number, at: (second: number) => { api?: Partial<NodeSimState>; call?: Partial<Calls> }) {
+function play(
+  seconds: number,
+  at: (second: number) => { api?: Partial<NodeSimState>; call?: Partial<Calls> },
+  over?: number,
+) {
   const health = new HealthWindow();
   return Array.from({ length: seconds + 1 }, (_, second) => {
     const { api, call } = at(second);
@@ -55,6 +60,7 @@ function play(seconds: number, at: (second: number) => { api?: Partial<NodeSimSt
       } as Parameters<HealthWindow["observe"]>[0],
       0,
       edges,
+      second === over,
     );
     return { n, c, keys: nodeSummary(n, [c]).problems.map((p) => p.key) };
   });
@@ -66,7 +72,8 @@ describe("a verdict settles", () => {
   it("threads that are all busy every other second need attention throughout, not every other second", () => {
     const looks = play(40, (second) => ({ api: { backlog: 3, threads: threads(second < 30 && second % 2 === 0) } }));
     expect(looks[20].keys).toEqual(["threads"]);
-    expect(looks[40].keys).toEqual([]);
+    // Last busy at 28 s: three seconds later it is over.
+    expect([looks[30].keys, looks[31].keys]).toEqual([["threads"], []]);
     expect(flips(looks)).toBe(2);
   });
   it("threads that are all busy for a moment now and then are at work, not in trouble", () => {
@@ -74,23 +81,63 @@ describe("a verdict settles", () => {
     expect(flips(looks, 10)).toBe(0);
     expect(looks[39].keys).toEqual([]);
   });
-  it("threads that went idle three seconds ago are not busy, however busy the window was", () => {
-    const looks = play(40, (second) => ({
-      api: second < 30 ? { backlog: 3, threads: threads(true) } : { threads: { ...threads(false), working: 0 } },
-    }));
-    expect(looks[29].keys).toEqual(["threads"]);
-    expect(looks[32].keys).toEqual([]);
-    expect(flips(looks)).toBe(2);
+  it("holds by the run's time, however far apart the looks are", () => {
+    const health = new HealthWindow();
+    const at = (time: number, busy: boolean) => {
+      const n = node({ processed: time, backlog: 3, threads: threads(busy) });
+      health.observe({ time, nodes: { api: n }, edges: {} }, 0);
+      return nodeSummary(n, []).problems.length > 0;
+    };
+    for (let time = 0; time <= 10_000; time += 1000) at(time, true);
+    expect([12_500, 15_000].map((time) => at(time, false))).toEqual([true, false]);
   });
-  it("retries around the threshold do not flip it", () => {
-    const looks = play(30, (second) => ({
-      call: { windowRequests: 100, windowAttempts: second % 2 ? 125 : 115, windowRetried: 20 },
+  const full = { backlog: 3, threads: threads(true) };
+  const idle = { backlog: 0, threads: { ...threads(false), working: 0 } };
+  it("threads are no longer busy at once without replicas", () => {
+    const none = { backlog: 3, threads: { ...threads(false), slots: 0 } };
+    const looks = play(20, (second) => ({ api: second < 15 ? full : none }));
+    expect([looks[14].keys, looks[15].keys]).toEqual([["threads"], []]);
+  });
+  it.each<[string, (second: number) => Partial<NodeSimState>, string, string]>([
+    [
+      "threads",
+      (second) => (second < 15 ? full : idle),
+      "All 4 threads are busy; new work waits.",
+      "All 4 threads were busy for much of the last 10 seconds.",
+    ],
+    [
+      "waiting",
+      (second) => ({ backlog: second < 15 ? 40 * second : 0 }),
+      "Queue is growing: work is arriving faster than it finishes.",
+      "Work piled up until a moment ago.",
+    ],
+  ])("%s: says what was, not what its numbers contradict, and ends with the run", (key, api, now, lately) => {
+    const ends = (over?: number) => play(15, (second) => ({ api: api(second) }), over).slice(14);
+    const [then, held] = ends();
+    expect([then, held].map(({ n }) => nodeSummary(n, []).problems)).toEqual(
+      [now, lately].map((text) => [expect.objectContaining({ key, text })]),
+    );
+    expect(nodeSummary(then.n, []).vitals.some((v) => v.bad)).toBe(true);
+    expect(nodeSummary(held.n, []).vitals.some((v) => v.bad)).toBe(false);
+    expect(ends(15)[1].keys).toEqual([]);
+  });
+  it.each([
+    ["none are sent again either", 0],
+    ["late retries are still sent", 30],
+  ])("retries add to nothing once there are no requests, when %s", (_, windowAttempts) => {
+    const looks = play(20, (second) => ({
+      call: {
+        windowRetried: 20,
+        ...(second < 15 ? { windowRequests: 10, windowAttempts: 30 } : { windowRequests: 0, windowAttempts }),
+      },
     }));
-    expect(looks[30].keys).toEqual(["retry"]);
-    expect(flips(looks)).toBe(1);
+    const said = ({ n, c }: (typeof looks)[number]) =>
+      [nodeSummary(n), requestSummary(c, undefined, true, 0)].map(({ problems }) => problems.map((p) => p.text));
+    expect(said(looks[14])).toEqual(Array(2).fill(["Retries amplify the load to 3.0× the original requests."]));
+    expect(said(looks[15])).toEqual([[], []]);
   });
   it("a queue that grows in steps keeps growing between them", () => {
-    const looks = play(40, (second) => ({ api: { backlog: 40 * Math.floor(second / 2) } }));
+    const looks = play(40, (second) => ({ api: { backlog: 40 * Math.floor(second / 3) } }));
     expect(flips(looks)).toBe(1);
   });
   it("one failing request every twelve seconds keeps needing attention", () => {
@@ -103,9 +150,35 @@ describe("a verdict settles", () => {
   });
   it("and lets go within twenty seconds of the last one", () => {
     const looks = play(40, (second) => ({ api: { processed: 0, failed: +(second > 0), dropped: +(second > 0) } }));
-    expect(looks[15].keys).toContain("loss");
-    expect(looks[26].keys).toEqual([]);
+    expect(looks[20].keys).toContain("loss");
+    for (const second of [21, 22, 23, 24]) expect(looks[second].keys).toEqual([]);
   });
+});
+
+it("with little traffic a fallback's answers count as long as the failures they made good", () => {
+  const looks = play(40, (second) => {
+    const gone = +(second > 0);
+    return {
+      api: { processed: gone, degraded: gone },
+      call: { succeeded: 0, failed: gone, unanswered: 0, fallback: gone, windowFallback: +(second > 0 && second < 11) },
+    };
+  });
+  for (const second of [5, 15, 20, 21]) {
+    const { n, c } = looks[second];
+    const places = [nodeSummary(n).degraded, requestSummary(c, undefined, true, 0).degraded];
+    expect(places, `${second} s`).toEqual(Array(2).fill(second < 21));
+  }
+});
+
+it("replays that judge recovery read the last ten seconds and nothing that settles", () => {
+  const strict = new HealthWindow(false);
+  const looks = Array.from({ length: 21 }, (_, second) => {
+    const n = node({ processed: 0, dropped: +(second > 0), backlog: 40 * Math.min(second, 10) });
+    strict.observe({ time: second * 1000, nodes: { api: n }, edges: {} }, 0);
+    return currentHealth(n);
+  });
+  expect([10, 11, 12].map((second) => looks[second].growing)).toEqual([true, true, false]);
+  expect([10, 11].map((second) => looks[second].dropped)).toEqual([1, 0]);
 });
 
 describe("every place agrees", () => {
@@ -119,16 +192,18 @@ describe("every place agrees", () => {
   const flow = toFlow(shop).nodes;
   const inside = insides(flow, createProjection()(flow, [], new Set(["orders"]))!);
 
-  it.each<[string, Partial<NodeSimState>, Partial<Calls>, boolean]>([
-    ["nothing wrong", {}, {}, false],
-    ["busy threads", { threads: threads(true), backlog: 3 }, {}, true],
-    ["busy threads that keep up", { threads: threads(true) }, {}, false],
-    ["a few failed attempts", { failed: 2 }, {}, true],
-    ["a caller whose requests time out", {}, { timedOut: 5, failed: 5 }, true],
-    ["retries that add load", {}, { windowRequests: 100, windowAttempts: 300, windowRetried: 200 }, true],
-    ["a standby taking over", { failingOver: true }, {}, true],
-    ["a topic nobody reads", { role: "topic", noConsumer: true, backlog: 900 }, {}, false],
-    ["lost messages", { dropped: 3 }, {}, true],
+  it.each<[string, Partial<NodeSimState>, Partial<Calls>, "failing" | "stressed" | null]>([
+    ["nothing wrong", {}, {}, null],
+    ["busy threads", { threads: threads(true), backlog: 3 }, {}, "stressed"],
+    ["busy threads that keep up", { threads: threads(true) }, {}, null],
+    ["a few failed attempts", { failed: 2 }, {}, "failing"],
+    ["a caller whose requests time out", {}, { timedOut: 5, failed: 5 }, "failing"],
+    ["retries that add load", {}, { windowRequests: 100, windowAttempts: 300, windowRetried: 200 }, "stressed"],
+    ["a standby taking over", { failingOver: true }, {}, "stressed"],
+    ["a topic nobody reads", { role: "topic", noConsumer: true, backlog: 900 }, {}, null],
+    ["lost messages", { dropped: 3 }, {}, "failing"],
+    ["requests over a limit", { rejected: 3 }, {}, "failing"],
+    ["a full queue's refusals", { rejected: 3, shed: 3 }, {}, "failing"],
   ])("%s", (_, api, call, attention) => {
     const { n, c, keys } = play(12, (second) => (second > 3 ? { api, call } : {})).at(-1)!;
     const tile = document.createElement("div");
@@ -139,12 +214,15 @@ describe("every place agrees", () => {
       { snapshot, health: snapshot } as unknown as Parameters<typeof decorate>[1],
       new Map(),
     );
-    const card = new TroubleInside().read(snapshot as never, inside, nodeHealth as never).get("orders");
-    expect({ card: keys.length > 0, tile: !!tile.dataset.liveTrouble, boundary: !!card }).toEqual({
-      card: attention,
+    const card = new TroubleInside().read(snapshot, inside, nodeProblems).get("orders");
+    expect({
+      tile: tile.dataset.liveTrouble ?? null,
+      boundary: !card ? null : card.bad ? "failing" : "stressed",
+    }).toEqual({
       tile: attention,
       boundary: attention,
     });
+    expect(keys.length > 0).toBe(!!attention);
     expect(c).toBeDefined();
   });
 
@@ -174,4 +252,20 @@ it("says what its verdict is about: the last ten seconds, or the run's last ones
     );
   expect(verdict(false)).not.toContain("When the run ended");
   expect(verdict(true)).toContain("When the run ended: Handling 30/s");
+});
+
+it("judges a component once per look at the run, however many places ask, and not again while it stands still", () => {
+  const verdicts = vi.spyOn(readout, "cacheReadout");
+  try {
+    const { n } = play(3, () => ({ api: { failed: 1 } })).at(-1)!;
+    const first = nodeProblems(n);
+    verdicts.mockClear();
+    for (let look = 0; look < 80; look++) expect(nodeProblems(n)).toBe(first);
+    expect(verdicts).not.toHaveBeenCalled();
+    // The same component looked at again is judged again.
+    new HealthWindow().observe({ time: 0, nodes: { api: n }, edges: {} }, 0);
+    expect(nodeProblems(n)).toEqual([]);
+  } finally {
+    verdicts.mockRestore();
+  }
 });

@@ -84,7 +84,9 @@ export function TroubleCallout({ trouble, onAction, onDismiss, onShown, floating
   // What the replay showed, and what the change costs: never in a challenge, where that would be the answer.
   const challenge = inChallenge();
   const proof = challenge ? undefined : replayProof(trouble.action);
-  const givesUp = !challenge && trouble.action.measured && fixCost(trouble.action);
+  const givesUp = !challenge && fixCost(trouble.action);
+  const stale = trouble.action.kind === "cache" && trouble.action.step === "stale" && !puzzle;
+  const described = [proof && id, (givesUp || stale) && `${id}-cost`].filter(Boolean).join(" ");
   useEffect(() => {
     return () => interaction?.dispatch({ type: "callout.closed", hadFocus: focused.current });
   }, [interaction]);
@@ -136,8 +138,8 @@ export function TroubleCallout({ trouble, onAction, onDismiss, onShown, floating
             {givesUp}
           </span>
         )}
-        {trouble.action.kind === "cache" && trouble.action.step === "stale" && !puzzle && (
-          <span className="trouble-stale-tradeoff" data-testid="trouble-stale-tradeoff">
+        {stale && (
+          <span className="trouble-stale-tradeoff" data-testid="trouble-stale-tradeoff" id={`${id}-cost`}>
             {t("cache.staleTradeoff")}
           </span>
         )}
@@ -148,7 +150,7 @@ export function TroubleCallout({ trouble, onAction, onDismiss, onShown, floating
           onClick={() => onAction(trouble.action, label, applyThreadFix)}
           data-testid="trouble-action"
           data-action={trouble.action.kind}
-          aria-describedby={proof && givesUp ? `${id} ${id}-cost` : proof ? id : undefined}
+          aria-describedby={described || undefined}
           disabled={!!disabledHint}
           title={disabledHint}
         >
@@ -179,18 +181,20 @@ function replayProof(action: TroubleAction): string | undefined {
       return t("trouble.provenCalls", { ...m });
     case "cache":
       return t("trouble.provenFetches", { ...m });
-    case "scale-threads":
-      return t("trouble.provenPeak", { ...m });
     default:
-      return t("trouble.provenWaiting", { ...m });
+      return m.peak ? t("trouble.provenPeak", { ...m }) : t("trouble.provenWaiting", { ...m });
   }
 }
 
 /** What the change gives up. Serving stale copies has its own words, which stay visible in a crowded pane. */
-function fixCost(action: TroubleAction): string | undefined {
-  const fix = action.kind === "resilience" || action.kind === "cache" ? action.step : action.kind;
-  if (fix === "stale") return;
-  return t("trouble.givesUp", { fix: fix === "add-timeout" ? "timeout" : fix === "free-thread" ? "thread" : fix });
+function fixCost(a: TroubleAction): string | undefined {
+  const fix =
+    a.kind === "resilience" || a.kind === "cache"
+      ? a.step
+      : a.kind === "scale-threads"
+        ? a.plan.kind
+        : { "add-timeout": "timeout", "free-thread": "thread" }[a.kind as string];
+  return fix && fix !== "stale" ? t("trouble.givesUp", { fix }) : undefined;
 }
 
 function resilienceFixLabel(step: import("./resilienceFixPlan").ResilienceStep): string {

@@ -165,7 +165,7 @@ export function NodeBadges({
     const pressed = retrying(calls);
     if (
       !(breaker && breaker.state !== "closed") &&
-      !(calls.held || calls.inFlight || timedOut || pressed || queued || calls.windowFallback)
+      !(calls.held || calls.inFlight || unanswered || timedOut || pressed || queued || calls.windowFallback)
     )
       continue;
     // Pills only read the pool; source wait semantics are already measured by held/inFlight.

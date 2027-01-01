@@ -3960,7 +3960,7 @@ const en = {
     "No fix is proven: {count, plural, one {# change was} other {# changes were}} replayed, and none solved this.",
   // What the suggested fix costs.
   "trouble.givesUp":
-    "{fix, select, jitter {Failed calls wait longer before they retry.} budget {Some failed calls are not retried.} breaker {While the breaker is open, calls fail at once.} shedding {Requests beyond the queue limit are refused.} attempts {Calls that fail twice fail for good.} coalesce {Readers of the item wait for its one fetch.} timeout {Calls that take longer fail.} thread {The caller has to handle replies as they arrive.} other {More replicas run while it is busy.}}",
+    "{fix, select, jitter {Failed calls wait longer before they retry.} budget {Some failed calls are not retried.} breaker {While the breaker is open, calls fail at once.} shedding {Requests beyond the queue limit are refused.} attempts {Calls that fail twice fail for good.} coalesce {Readers of the item wait for its one fetch.} timeout {Calls that take longer fail.} thread {The caller has to handle replies as they arrive.} min {More replicas run all the time, also when idle.} other {More replicas run while it is busy.}}",
   "trouble.restore": "Restore",
   "trouble.addConsumer": "Add a consumer",
   "trouble.addDlq": "Add dead-letter queue",
@@ -4701,6 +4701,8 @@ const en = {
     "{count, plural, one {# call in flight, no thread held} other {# calls in flight, no thread held}}",
   "threads.pillHeld": "⌛ {count, number} held",
   "threads.pillFlight": "↗ {count, number} in flight",
+  // Calls to another component that failed, and nothing made up for it.
+  "threads.pillFailed": "✕ {count, number} failed",
   "threads.freeCeiling":
     "{rate} req/s = {slots, number} {noun} ÷ {seconds} s per request ({work, number} ms work + {reply, number} ms reply handling)",
   "threads.exhausted": "{name} runs out of threads",
@@ -4742,6 +4744,10 @@ const en = {
   "health.breakerAttention": "A downstream breaker is open or testing recovery.",
   "hover.timeoutVerdict": "{count, plural, one {# request timed out.} other {# requests timed out.}}",
   "hover.threadsVerdict": "All {count} threads are busy; new work waits.",
+  // They are not all busy at this very moment, but were at half of the looks at the last ten seconds.
+  "hover.threadsLately": "All {count} threads were busy for much of the last 10 seconds.",
+  // A queue or a lag that grew and is empty at this very moment.
+  "hover.grewLately": "Work piled up until a moment ago.",
   "hover.retryVerdict": "Retries amplify the load to {ratio}× the original requests.",
   "hover.lagVerdict": "Lag is growing: consumers are falling behind.",
   "hover.lossVerdict": "{count, plural, one {# message lost.} other {# messages lost.}}",
