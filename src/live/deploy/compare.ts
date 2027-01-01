@@ -1,16 +1,16 @@
 import type { Simulation } from "../../model/types";
-import type { DeployFault } from "../../model/faults";
+import { faultTarget, type DeployFault } from "../../model/faults";
 import { deployStrategies, type DeployStrategy } from "../../model/deploy";
 import type { DeployOutcome, DrillWindow } from "../../sim/drillReport";
 import { advanceHeadless, createHeadlessRun, startWork, type VerificationContext } from "../../sim/headless";
 import { estimateTotalMs } from "../../sim/simulation";
-import { AFTER_MS, playInSlices, replayByHand } from "./handRun";
+import { drillsByHand, MESSAGES, START_WORK } from "./handDrills";
+import { AFTER_MS, playInSlices, replayByHand, starts } from "./handRun";
 
-/** Messages all the replays together may play, and what one run may start. */
-const MESSAGES = 1_000_000;
-const START_WORK = 250_000;
 /** Longest the page goes without answering: a slice of one replay. */
 const SLICE_MS = 12;
+/** What the controller calls a run of Free play. */
+const FREE_PLAY = "free-play";
 /** Free play has no end: how much longer than the deployment that was seen the others may take. */
 const LONGER_MS = 60_000;
 
@@ -100,7 +100,25 @@ export async function compareStrategies(
   const budget = { remaining: MESSAGES };
   const { fault } = window;
   const ways = waysOf(stencil, fault);
-  if (!withStrategy(simulation, window, ways[0])) {
+  const start = context.controls
+    .filter((c) => c.time === window.startMs && starts(c) && c.op.kind === "fault" && faultTarget(c.op.fault) === node)
+    .at(-1);
+  if (start && simulation.id !== FREE_PLAY) {
+    // By hand in a saved simulation: it has an end, and its timeline goes on as it did.
+    const rows: StrategyRow[] = [];
+    for (const way of ways) {
+      const op = { kind: "fault" as const, fault: otherWay(fault, way) };
+      const controls = context.controls.map((c) => (c === start ? { ...c, op } : c));
+      const windows = await drillsByHand({ ...context, controls }, stopped, budget);
+      const played = windows
+        ?.filter((w) => w.deploy && w.startMs === window.startMs && faultTarget(w.fault) === node)
+        .at(-1);
+      if (!played) return;
+      rows.push(rowOf(way, played));
+    }
+    return { rows };
+  }
+  if (start) {
     const { startMs, endMs = startMs, deploy } = window;
     const seenMs = Math.max(endMs, deploy?.outMs ?? 0, deploy?.undoneMs ?? 0, context.controls.at(-1)?.time ?? 0);
     return compareByHand(context, { fault, startMs }, seenMs, ways, budget, stopped);

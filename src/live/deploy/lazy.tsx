@@ -2,6 +2,7 @@ import { defineLazySurface } from "../../lib/lazySurface";
 import { withCatalogs } from "../../i18n/surfaces";
 import { loadScaling } from "../../sim/scalingBridge";
 import { InjectLoading } from "../InjectLoading";
+import type { VerificationContext } from "../../sim/headless";
 
 // Deploying a new version: each part arrives when it is first needed. The chip on a card has its own file
 // (./lazyRolloutChip.tsx), because an exported file shows it and leaves these out (scripts/interactive-viewer.ts).
@@ -38,6 +39,10 @@ export const HandReport = defineLazySurface({
   export: "skip",
   retryToast: true,
 });
+
+/** The drill report with what was done by hand in a saved simulation: another replay, once such a run has ended. */
+export const drillsByHand = async (context: VerificationContext, stopped: () => boolean) =>
+  (await import("./handDrills")).drillsByHand(context, stopped);
 
 export const DeployReport = defineLazySurface({
   id: "live.deploy-report",

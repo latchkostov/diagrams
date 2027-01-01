@@ -1,0 +1,135 @@
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import data from "../../examples/bad-release.json";
+import type { DeployFault } from "../../model/faults";
+import type { DiagramFile, Simulation } from "../../model/types";
+import { loadScaling } from "../../sim/scalingBridge";
+import { LiveController } from "../controller";
+import { compareStrategies } from "./compare";
+import { drillsByHand } from "./handDrills";
+
+const shop = data as DiagramFile;
+let controller: LiveController;
+beforeAll(() => loadScaling());
+afterEach(() => controller?.dispose());
+
+const never = () => false;
+const quiet: Simulation = {
+  id: "quiet",
+  title: "Quiet",
+  scale: 1,
+  durationMs: 20_000,
+  traffic: [{ id: "load", node: "shoppers", shape: { kind: "constant", ratePerSec: 60, durationMs: 20_000 } }],
+};
+const outage: Simulation = {
+  ...quiet,
+  id: "outage",
+  timeline: [
+    {
+      atMs: 4000,
+      action: { do: "fault", fault: { kind: "node", node: "stock", down: true }, drill: "dependency-outage" },
+    },
+    { atMs: 12_000, action: { do: "fault", fault: { kind: "node", node: "stock", down: false } } },
+  ],
+};
+
+/** A saved simulation to its end, with `acts` at their times, in steps like a screen's. */
+function play(simulation: Simulation, acts: Record<number, (c: LiveController) => void> = {}) {
+  controller = new LiveController({ ...shop, simulations: [simulation] });
+  controller.selectSimulation(simulation);
+  controller.setPlaying(true);
+  for (let t = 0; !controller.getState().run!.done; t += 100) {
+    acts[t]?.(controller);
+    controller.advanceTo((t + 100) / 10);
+    controller.publish();
+  }
+  return controller;
+}
+const told = async (c: LiveController) => (await drillsByHand(c.verificationContext(), never))!;
+
+describe("what was done by hand in a saved simulation", () => {
+  it.each([outage, ...shop.simulations!])("leaves the report of a run nobody touched as it is: $id", async (sim) => {
+    const own = play(sim).getState().run!.drills;
+    expect(own!.length).toBeGreaterThan(0);
+    expect(await told(controller)).toEqual(own);
+  });
+
+  it("has a window for a component taken down and restored, and none of its times", async () => {
+    const c = play(quiet, {
+      5000: (c) => c.setNodeStatus("stock", "down"),
+      9000: (c) => c.setNodeStatus("stock", "up"),
+    });
+    expect(c.getState().run!.drills).toBeUndefined();
+    const windows = await told(c);
+    expect(windows).toHaveLength(1);
+    const [window] = windows;
+    expect(window).toMatchObject({
+      fault: { kind: "node", node: "stock", down: true },
+      startMs: 5000,
+      endMs: 9000,
+      callers: ["checkout"],
+      recoveredMs: expect.any(Number),
+    });
+    expect(window.lost).toBeGreaterThan(50);
+    expect(window.p95During).toBeUndefined();
+  });
+
+  it("has the window a timeline with the same fault has", async () => {
+    const slow = { kind: "slow" as const, node: "checkout", factor: 5 as const };
+    const fine = { ...slow, factor: 1 as const };
+    const c = play(quiet, { 5000: (c) => c.setFault(slow), 9000: (c) => c.setFault(fine) });
+    const [window] = await told(c);
+    c.dispose();
+    const scripted = play({
+      ...quiet,
+      timeline: [
+        { atMs: 5000, action: { do: "fault", fault: slow } },
+        { atMs: 9000, action: { do: "fault", fault: fine } },
+      ],
+    }).getState().run!.drills![0];
+    expect(window.p95During).toBeGreaterThan(window.p95Before!);
+    expect({ ...window, drill: undefined }).toEqual({ ...scripted, drill: undefined });
+  });
+
+  it("ends the timeline's window where it was restored by hand, and tells both", async () => {
+    const c = play(outage, {
+      6000: (c) => c.setFault({ kind: "node", node: "stock", down: false }),
+      8000: (c) => c.setFault({ kind: "fail", node: "orders-db", rate: 0.5 }),
+    });
+    const windows = await told(c);
+    expect(windows.map(({ fault, drill, startMs, endMs }) => [fault.kind, drill, startMs, endMs])).toEqual([
+      ["node", "dependency-outage", 4000, 6000],
+      ["fail", undefined, 8000, undefined],
+    ]);
+  });
+
+  it("forgets what was done after the moment somebody went back to", async () => {
+    const c = play(quiet, { 5000: (c) => c.setNodeStatus("stock", "down") });
+    c.seek(3000);
+    c.seek(20_000);
+    expect(c.getState().run!.done).toBe(true);
+    expect(await told(c)).toEqual([]);
+  });
+
+  it("tells a deployment by hand, and compares it in the same simulation", async () => {
+    const bad: DeployFault = { kind: "deploy", node: "checkout", strategy: "rolling", rate: 0.5, rollbackAt: 5 };
+    const c = play(quiet, { 5000: (c) => c.setFault({ ...bad, startMs: 500, watchMs: 1000 }) });
+    const rollout = c.getState().snapshot.nodes.checkout.rollout!;
+    const [window] = await told(c);
+    expect(window).toMatchObject({
+      startMs: 5000,
+      endMs: rollout.endedAt,
+      deploy: { failed: rollout.failed, served: rollout.served, undoneMs: rollout.undoneAt },
+    });
+    const { rows, forMs } = (await compareStrategies(c.verificationContext(), window, never))!;
+    expect(forMs).toBeUndefined();
+    expect(rows.map((r) => r.strategy)).toEqual(["rolling", "canary", "blue-green", "all-at-once"]);
+    expect(rows[0]).toMatchObject({ met: window.deploy!.served, failed: window.deploy!.failedAll });
+    expect(rows[1].failed).toBeLessThan(rows[3].failed);
+  });
+
+  it("gives up when the run is too big, or when nobody waits for it", async () => {
+    const context = play(quiet, { 5000: (c) => c.setNodeStatus("stock", "down") }).verificationContext();
+    expect(await drillsByHand(context, never, { remaining: 100 })).toBeUndefined();
+    expect(await drillsByHand(context, () => true)).toBeUndefined();
+  });
+});

@@ -85,6 +85,29 @@ test("the report tells the story and plays the same run with every strategy", as
   expectNoErrors(consoleErrors);
 });
 
+test("the report at the end of a saved simulation has what was broken by hand too", async ({ page, consoleErrors }) => {
+  await gotoLive(page, `${URL}&paused=1&sim=canary`);
+  await waitForCameraIdle(page);
+  await page.getByTestId("node-stock").click({ button: "right" });
+  await item(page, "sim.fault").click();
+  await item(page, "sim.kill").click();
+  const input = page.getByTestId("live-timeline-input");
+  await expect(input).toBeEnabled();
+  await input.evaluate((el) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(el, el.getAttribute("max"));
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await input.dispatchEvent("pointerup");
+  // The outage by hand came first, so it is told first, and the timeline's deployment after it.
+  await expect(page.getByTestId("live-drill-window-0-title")).toContainText("never restored", { timeout: 30_000 });
+  await expect(page.getByTestId("live-drill-window-0-callers")).toContainText("Checkout");
+  await expect(page.getByTestId("live-deploy-report-1-story")).toContainText("met the new version");
+  expect(
+    (await new AxeBuilder({ page }).withTags(WCAG).include('[data-testid="live-drill-report"]').analyze()).violations,
+  ).toEqual([]);
+  expectNoErrors(consoleErrors);
+});
+
 test.describe("in a low window", () => {
   test.use({ viewport: { width: 1280, height: 720 } });
   test("the comparison of a canary in steps is read, scrolled and left with the keyboard", async ({ page }) => {

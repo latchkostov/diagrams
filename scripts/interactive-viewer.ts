@@ -517,7 +517,7 @@ export const EDITOR_ONLY: { name: string; path: string; stub: (root: string) => 
     name: "deploying a new version by hand, and its report",
     path: "/src/live/deploy/lazy.tsx",
     stub: () =>
-      "export const DeployDialog = () => null; export const DeployReport = () => null; export const HandReport = () => null;",
+      "export const DeployDialog = () => null; export const DeployReport = () => null; export const HandReport = () => null; export const drillsByHand = async () => undefined;",
   },
   {
     name: "the custom injection loading shell",

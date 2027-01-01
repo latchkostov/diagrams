@@ -4395,6 +4395,8 @@ const en = {
   "fault.reportRecoveredAtRestore": "Losses stopped at the restore",
   "fault.reportStillLosing": "Still losing messages when the run ended",
   "fault.reportNotRestored": "Not restored before the run ended",
+  "fault.reportWithoutHand":
+    "What you broke or restored by hand isn't in the report: this run is too big to play again.",
   "fault.reportMore": "and {count, plural, one {# more fault window} other {# more fault windows}}",
   "fault.slowDependency": "Slow dependency",
   "fault.errorSpike": "Error spike",
