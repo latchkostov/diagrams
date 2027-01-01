@@ -589,7 +589,8 @@ simulation picker, play and pause, speed, slow motion, trace and the rest of the
   only the icons it uses (SVG data URIs). Template 1,233 kB raw / 419 kB gzip (the password prompt and decryption
   added 6.7 kB / 2.2 kB); the Kafka example exported with both simulations and a banner 1,261 kB / 430 kB, and with a
   password about 1,250 kB (its payload is compressed before it's encrypted). The editing-only panels (inspector, stencil rail, start card,
-  first-run hint, shortcuts sheet, simulation editor) are stubbed out of it: the read-only canvas never shows them.
+  first-run hint, shortcuts sheet, simulation editor, video recorder) are stubbed out of it: the read-only canvas never
+  shows them.
 - **Zero requests.** A strict policy in a `<meta http-equiv="Content-Security-Policy">`: `default-src 'none'`,
   `script-src` and `style-src` each one `'sha256-…'` hash of the page's single inline script and style (no
   `'unsafe-inline'`), `img-src data: blob:`, `font-src data:`, `media-src blob:` (Record video's preview),
