@@ -86,6 +86,8 @@ it("says what partition 1 gets: the key's messages and its part of the others", 
   );
   await show({ partitions: 12, hotKeyShare: 0.4 });
   expect(note()).toContain("With 12 partitions, partition 1 gets about 45%");
+  await show({ partitions: 12, hotKeyShare: 1 });
+  expect(note()).toBe("With 12 partitions, partition 1 gets every message. In a real topic it may be another one.");
   await show({ partitions: 1, hotKeyShare: 0.4 });
   expect(note()).toBe("There is one partition, so it gets every message, whatever the key.");
   // A share too small to type is still shown as the file has it.

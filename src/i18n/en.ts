@@ -516,6 +516,8 @@ const en = {
     "Messages with the same key go to the same {unit, select, shards {shard} other {partition}}. One busy key, such as a big customer, can fill it.",
   "inspector.hotKeyNote":
     "With {partitions, number} {unit, select, shards {shards, shard} other {partitions, partition}} 1 gets about {share} of the messages: all of the key's, and its part of the others. In a real topic it may be another one.",
+  "inspector.hotKeyAll":
+    "With {partitions, number} {unit, select, shards {shards, shard} other {partitions, partition}} 1 gets every message. In a real topic it may be another one.",
   "inspector.hotKeyOnePartition":
     "There is one {unit, select, shards {shard} other {partition}}, so it gets every message, whatever the key.",
   "inspector.redelivery": "Redelivery delay",

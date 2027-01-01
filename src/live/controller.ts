@@ -211,8 +211,10 @@ export class LiveController {
   #snap!: SimSnapshot;
   #continuity = {};
   #real: RealSimSnapshot | null = null;
-  /** Of every topic with a hot key and a reader, as of the published snapshot. */
-  readonly #partitions = new Map<string, PartitionLag>();
+  /** As of the published snapshot, of the topics asked about (partitionLag). */
+  readonly #partitions = new Map<string, PartitionLag | undefined>();
+  /** Asked about since the last publish. Each publish counts these and starts over, so a closed card costs nothing. */
+  readonly #partitionsAsked = new Set<string>();
   #health = new HealthWindow();
   /** Free play's fractional injection credit per node and type (runs keep their own). */
   #injector!: ReturnType<typeof createRealCountInjector>;
@@ -752,11 +754,11 @@ export class LiveController {
       diagramBasis: this.#structKey,
       trace: this.#readTrace(),
     };
+    // Only what something on screen asked about since the last publish: counting goes over every waiting message.
     this.#partitions.clear();
-    for (const id in snapshot.nodes) {
-      const lag = this.#readPartitionLag(id, resolveScale(snapshot.scale));
-      if (lag) this.#partitions.set(id, lag);
-    }
+    for (const id of this.#partitionsAsked)
+      this.#partitions.set(id, this.#readPartitionLag(id, resolveScale(snapshot.scale)));
+    this.#partitionsAsked.clear();
     for (const l of this.#listeners) l();
   }
 
@@ -1557,9 +1559,13 @@ export class LiveController {
 
   /**
    * Where a hot topic's messages wait (SimEngine.partitionLag), in real messages that add up to the lag of the published
-   * snapshot: read with it, as the engine goes on between two of them.
+   * snapshot: read with it, as the engine goes on between two of them. Asking keeps it counted at the next publish. The
+   * first time there may be no answer until then: the engine is ahead of the lag shown beside it.
    */
   partitionLag(nodeId: string): PartitionLag | undefined {
+    this.#partitionsAsked.add(nodeId);
+    if (!this.#partitions.has(nodeId) && !this.#dirty && this.#real === this.#state.snapshot)
+      this.#partitions.set(nodeId, this.#readPartitionLag(nodeId, this.#state.scale));
     return this.#partitions.get(nodeId);
   }
 

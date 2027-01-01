@@ -157,12 +157,6 @@ export function LiveDetails({
   const sizing = useScenarioSizing(d, simulation, s.id);
   if (sizing) summary.sections.push({ key: "scaling", label: t("admission.scaling"), summary: sizing });
   if (!node || !live || !state) return null;
-  const partition = hotPartitionText(
-    live.controller,
-    d,
-    s.id,
-    new Map([...groups].map(([group, names]) => [group, formatList(names)])),
-  );
   return (
     <LiveContext value={live}>
       {s.resources && s.fleet && <ScalingAnnouncement label={node.label} fleet={s.fleet} />}
@@ -214,7 +208,7 @@ export function LiveDetails({
                       })}
                 </p>
               ))}
-              {partition && <p data-testid="planning-live-partition">{partition}</p>}
+              <HotPartition live={live} diagram={d} id={s.id} groups={groups} />
             </div>
           ) : section === "scaling" ? (
             <div className="hover-rail-body" data-testid="autoscaling-plan">
@@ -275,4 +269,11 @@ export function LiveOutcomes({ metrics: s }: { metrics: NodeSimState }) {
       )}
     </>
   );
+}
+
+/** On its own, so that the partitions are only counted while the readers are open. */
+function HotPartition(props: { live: LiveUi; diagram: DiagramFile; id: string; groups: Map<string, string[]> }) {
+  const groups = new Map([...props.groups].map(([group, names]) => [group, formatList(names)]));
+  const text = hotPartitionText(props.live.controller, props.diagram, props.id, groups);
+  return text ? <p data-testid="planning-live-partition">{text}</p> : null;
 }

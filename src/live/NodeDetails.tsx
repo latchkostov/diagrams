@@ -92,6 +92,7 @@ export function NodeDetails(props: BadgeProps & { topology: CompiledTopology }) 
       key: "partition",
       label: partition,
       value: "",
+      wraps: true,
     });
   return (
     <HoverCard

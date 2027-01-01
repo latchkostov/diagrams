@@ -7,3 +7,6 @@
   check `hot-partition`, step 3 of [the plan](../research/hot-keys.md).
 - **Partitions of every group.** With several consumer groups, Live gives the numbers of the one with the most waiting only.
 - **Setting it for several topics at once** isn't in the panel for a selection of several components.
+- **Right to left**, the percent field's room for its unit is on the wrong side, as in every number field with one
+  (`src/styles/canvas/inspector.css`, `.insp-unit-wrap`).
+- **A share under 0.05%** in a file edited by hand is shown as 0%. It plays as it is.

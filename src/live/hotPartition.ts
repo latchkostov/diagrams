@@ -2,6 +2,7 @@ import { t } from "../i18n";
 import { brokerSpec } from "../model/brokers";
 import type { DiagramFile } from "../model/types";
 import { stencilRole } from "../stencils/roles";
+import { isolate } from "./bidi";
 import type { LiveController } from "./controller";
 import { formatCount } from "./format";
 
@@ -26,5 +27,5 @@ export function hotPartitionText(
     others: lag.partitions - 1,
     rest: formatCount(lag.others),
   });
-  return groups && groups.size > 1 ? `${groups.get(lag.group) ?? lag.group} · ${text}` : text;
+  return groups && groups.size > 1 ? `${isolate(groups.get(lag.group) ?? lag.group)} · ${text}` : text;
 }

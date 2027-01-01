@@ -23,15 +23,17 @@ const shop: DiagramFile = {
     {
       id: "packing",
       stencil: "service.dotnet",
-      label: "Packing",
+      label: "Order fulfillment",
       x: 600,
       y: 0,
       props: { replicas: 3, latencyMs: 100, concurrency: 1, jitter: 0 },
     },
+    { id: "billing", stencil: "service.dotnet", label: "Billing", x: 600, y: 200, props: { latencyMs: 5 } },
   ],
   edges: [
     { id: "publish", from: "shops", to: "orders", kind: "async" },
     { id: "read", from: "orders", to: "packing", kind: "async", props: { group: "packing" } },
+    { id: "bill", from: "orders", to: "billing", kind: "async", props: { group: "billing" } },
   ],
 };
 
@@ -61,12 +63,19 @@ test("a hot key is set in Properties, and Live says which partition its messages
 
   await page.clock.runFor(8_000);
   await openInspectorLiveDetails(page, "readers");
-  const text = /Partition 1: \d+ waiting\. The other 5: \d+\./;
+  // What was just opened is counted with the next numbers that are shown.
+  await page.clock.runFor(500);
+  const text = /Order fulfillment.? · Partition 1: \d+ waiting\. The other 5: \d+\./;
   await expect(page.getByTestId("planning-live-partition")).toHaveText(text);
 
   await openLiveNodeDetails(page, "orders", "outcomes");
+  await page.clock.runFor(500);
   const card = page.getByTestId("node-detail-orders");
   await expect(card.getByTestId("hover-attention-partition")).toHaveText(text);
+  const line = card.getByTestId("hover-attention-partition").locator("span").nth(1);
+  expect(await line.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([
+    0, 0,
+  ]);
   // Both numbers are of the same moment as the lag above them.
   const words = await card.innerText();
   const waiting = [...words.matchAll(/(?:Partition 1|The other 5): (\d+)/g)].map(([, count]) => Number(count));

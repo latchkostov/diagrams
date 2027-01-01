@@ -19,6 +19,8 @@ export interface HoverFact {
   value: string;
   ratio?: number;
   bad?: boolean;
+  /** Its words go on to a second line instead of being cut off. */
+  wraps?: boolean;
 }
 export interface HoverProblem {
   key: string;

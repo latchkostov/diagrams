@@ -32,7 +32,7 @@ The engine and its sums are built ([how it works](../SIMULATION.md#a-hot-key)). 
 The setting, Live, slow motion and the example are built. Where that differs from the plan below:
 
 - **No part of `NodeSimState`.** Live asks the engine (`partitionLag`) whenever it publishes a snapshot, so both are of the
-  same moment. A run keeps nothing extra, and no snapshot or golden changes.
+  same moment, and only for a topic that a card or Properties shows. A run keeps nothing extra, and no snapshot or golden changes.
 - **The partition with the most is named**, not always partition 1. After an edit, or with a slow service for one type,
   another one can have more.
 - **"5 of 6 readers have room" isn't shown.** A reader has room at one moment and not the next, so the number would jump, and

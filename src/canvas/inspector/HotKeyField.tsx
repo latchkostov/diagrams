@@ -48,13 +48,15 @@ export function HotKeyField({
       />
       {!!part && (
         <p className="insp-note" data-testid="inspector-hot-key-note">
-          {partitions > 1
-            ? t("inspector.hotKeyNote", {
-                unit: assignment,
-                partitions,
-                share: formatPercent(partitionShare(0, part, partitions)),
-              })
-            : t("inspector.hotKeyOnePartition", { unit: assignment })}
+          {partitions < 2
+            ? t("inspector.hotKeyOnePartition", { unit: assignment })
+            : part === 1
+              ? t("inspector.hotKeyAll", { unit: assignment, partitions })
+              : t("inspector.hotKeyNote", {
+                  unit: assignment,
+                  partitions,
+                  share: formatPercent(partitionShare(0, part, partitions)),
+                })}
         </p>
       )}
     </Disclosure>

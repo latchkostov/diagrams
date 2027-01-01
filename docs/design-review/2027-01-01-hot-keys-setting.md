@@ -22,6 +22,14 @@ Tried at 1440×900, light and dark, in Properties, on the card (pointed at and p
   partition gets every message, whatever the key.
 - A component's subtitle in the example was cut off. It's shorter now.
 
+After an independent review:
+
+- Every topic with a key was counted eight times a second, also when nothing showed the numbers. Only what a card or Properties
+  shows is counted now. Opened while it plays, a card gets the line with the next numbers, an eighth of a second later.
+- A longer group name cut the line off. It now goes on to a second line, and the name keeps its own direction.
+- At 100% the note spoke of "its part of the others". It now says that partition 1 gets every message.
+- A card that was open when the key was set didn't get the line. It does now.
+
 ### Left as it is
 
 - While the field has focus, 2 stays in it and 5% is saved, as other number fields do with their limits. The field shows 5

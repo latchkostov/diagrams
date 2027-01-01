@@ -236,7 +236,11 @@ export function HoverCard({
         </header>
         <HoverVerdict summary={summary} healthy={healthy} />
         <HoverVitals summary={summary} />
-        <AttentionRows key={pinned ? "attention-pinned" : "attention-compact"} facts={summary.facts} />
+        {/* A topic's partitions are first counted at the publish after the card opened: the two rows are chosen again. */}
+        <AttentionRows
+          key={`${pinned ? "attention-pinned" : "attention-compact"}-${summary.facts.some((f) => f.key === "partition")}`}
+          facts={summary.facts}
+        />
         <SectionRows
           key={pinned ? "sections-pinned" : "sections-compact"}
           summary={summary}
@@ -260,7 +264,11 @@ function AttentionRows({ facts }: { facts: HoverFact[] }) {
       {order.map((key) => {
         const fact = facts.find((f) => f.key === key);
         return (
-          <div key={key} className={fact?.bad ? "is-bad" : ""} data-testid={`hover-attention-${key}`}>
+          <div
+            key={key}
+            className={fact?.bad ? "is-bad" : fact?.wraps ? "wraps" : ""}
+            data-testid={`hover-attention-${key}`}
+          >
             <span aria-hidden>{fact?.bad ? "⊗" : "·"}</span>
             <span title={fact?.label}>{fact?.label ?? t("hover.resolved")}</span>
             <b className="mono">
