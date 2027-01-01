@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { chunk, holdChunk, releaseAndEvaluate } from "./chunk";
 import {
   animationFrames,
+  emptyCanvasPoint,
   expect,
   expectNoErrors,
   gotoLive,
@@ -373,6 +374,34 @@ for (const then of ["an example becomes the person's own copy", "another diagram
       edits.release();
       await expect(page.getByTestId("live-notice")).toContainText("Saved");
       await expect(page.getByTestId("toast")).toHaveCount(0);
+    } finally {
+      edits.release();
+    }
+  });
+
+for (const then of ["stays", "goes to another control", "clicks the empty canvas"] as const)
+  test(`a fix that arrives late: the person ${then}`, async ({ page }) => {
+    const edits = await holdChunk(page, EDITS);
+    try {
+      await gotoLive(page, `${KAFKA}&traffic=0&sim=black-friday&paused=1`);
+      await page.getByTestId("live-capacity").click();
+      // 3×: one fix, and no other after it.
+      await page.getByTestId("capacity-traffic-mult").fill("14");
+      await page.getByTestId("capacity-close").click();
+      const callout = page.getByTestId("bottleneck-callout");
+      const apply = page.getByTestId("bottleneck-apply");
+      await apply.focus();
+      await page.keyboard.press("Enter");
+      await expect(apply).toBeFocused();
+      const control = page.getByTestId("live-sim-picker");
+      if (then === "goes to another control") await control.focus();
+      if (then === "clicks the empty canvas")
+        await page.getByTestId("canvas-wrap").click({ position: await emptyCanvasPoint(page) });
+      edits.release();
+      await expect(apply).toHaveCount(0);
+      if (then === "stays") await expect(callout).toBeFocused();
+      else if (then === "goes to another control") await expect(control).toBeFocused();
+      else expect(await callout.evaluate((el) => el.contains(document.activeElement))).toBe(false);
     } finally {
       edits.release();
     }
