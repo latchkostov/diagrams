@@ -233,23 +233,60 @@ it("starting it takes back the offer to Retry the start before", async () => {
   expect(status(door)).toBe("off");
 });
 
-it("any part's Retry stands for slow motion too, and an edit it brings goes first", async () => {
+it("any part's Retry stands for slow motion too, but not over an edit that it brings", async () => {
   const { door } = await setup();
-  const { loadFailed } = await import("../../lib/lazyLoad");
+  const { loadFailed, retryFailed } = await import("../../lib/lazyLoad");
   const edits = await import("../session/edits");
   let waiting = false;
   vi.spyOn(edits, "editsWaiting").mockImplementation(() => waiting);
+  const fail = async () => {
+    door.start(source);
+    net.pending.at(-1)!.reject();
+    await vi.waitFor(() => expect(status(door)).toBe("off"));
+  };
+  await fail();
+  loadFailed(() => (waiting = true));
+  net.notify.mock.calls[1][1].action.run();
+  // The edit changes the run that slow motion was asked for.
+  await vi.waitFor(() => expect(net.notify.mock.calls.at(-1)![0]).toBe(t("liveSession.askedChanged")));
+  waiting = false;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(status(door)).toBe("off");
+
+  await fail();
+  loadFailed(() => {});
+  retryFailed();
+  await vi.waitFor(() => expect(status(door)).toBe("capturing"));
+  net.pending.at(-1)!.resolve();
+  await plays(door);
+});
+
+it("a dialog that opens takes the offer back, and a Retry in it starts nothing", async () => {
+  const { door } = await setup();
+  const { retryFailed } = await import("../../lib/lazyLoad");
+  const { openModalLayer } = await import("../../lib/modalLayers");
   door.start(source);
   net.pending[0].reject();
   await vi.waitFor(() => expect(net.notify).toHaveBeenCalledTimes(1));
-  loadFailed(() => (waiting = true));
-  net.notify.mock.calls[1][1].action.run();
+  const close = openModalLayer(document.createElement("div"));
+  expect(net.dismiss).toHaveBeenCalledWith(7);
+  retryFailed();
+  close();
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(status(door)).toBe("off");
-  waiting = false;
-  await vi.waitFor(() => expect(status(door)).toBe("capturing"));
-  net.pending[1].resolve();
-  await plays(door);
+  expect(net.pending).toHaveLength(1);
+});
+
+it("a download that fails under a dialog is said, without a Retry there", async () => {
+  const { door } = await setup();
+  const { openModalLayer } = await import("../../lib/modalLayers");
+  door.start(source);
+  const close = openModalLayer(document.createElement("div"));
+  net.pending[0].reject();
+  await vi.waitFor(() => expect(net.notify).toHaveBeenCalledTimes(1));
+  close();
+  expect(net.notify.mock.calls[0]).toEqual([t("ai.loadFailed"), { kind: "error" }]);
+  expect(status(door)).toBe("off");
 });
 
 const ends: Record<string, (c: LiveController) => void> = {

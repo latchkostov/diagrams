@@ -4,7 +4,10 @@
 // code arrives. Until then it is slow motion switched off or, once asked for, waiting: live is held and the bar says
 // so, exactly as while the session waits for its script (./session.ts), and Esc gives live back.
 
+import { t } from "../../i18n";
+import { notify } from "../../interop/ui/toast";
 import { loadOnce, retryOffer } from "../../lib/lazyLoad";
+import { modalLayers } from "../../lib/modalLayers";
 import { isEditableTarget } from "../../editor/shortcuts";
 import { isRecordingActive } from "../record/framing";
 import { editsWaiting, sayDropped } from "../session/edits";
@@ -94,7 +97,6 @@ export function createSlowMotionDoor(options: SlowMotionOptions) {
   };
   const start = (source: SlowSource) => {
     offer.withdraw();
-    turn++;
     if (view ?? code) return begin(view ?? open(code!), source);
     // As the session's own start (./session.ts): a pending Inputs rebuild first, then live stays where it is.
     controller.flush();
@@ -132,31 +134,21 @@ export function createSlowMotionDoor(options: SlowMotionOptions) {
 
   // A failed download (this code's, or the script's): slow motion is off and live is back; this offers Retry, which any
   // other failed part's Retry stands for too (lib/lazyLoad.tsx). Retry starts through `start` (camera, selection), and
-  // asking again or leaving live takes the offer back.
+  // asking again, a dialog that opens or leaving live takes the offer back: slow motion never starts from, or under, a
+  // dialog.
   const offer = retryOffer();
-  /** The Retry that may still start something: each start, and leaving live, drops the one before. */
-  let turn = 0;
-  const modalOpen = () => !!document.querySelector('[aria-modal="true"]');
-  const retry = (source: SlowSource, was: Asked, mine: number) => {
-    if (mine !== turn || !connected) return;
-    // A dialog opened meanwhile keeps the keyboard and the screen: slow motion starts once it closes. And an edit that
-    // the same Retry brings goes first: during slow motion the run must not change.
-    if (modalOpen() || editsWaiting()) return void requestAnimationFrame(() => retry(source, was, mine));
-    if (stillThere(source, was)) start(source);
-    else sayDropped();
-  };
   function unavailable(source: SlowSource) {
     if (!connected) return;
+    if (modalLayers.top) return void notify(t("ai.loadFailed"), { kind: "error" });
     const active = document.activeElement;
-    // Retry takes the keyboard only from the live view that asked for slow motion, never from a dialog since.
-    const owns =
-      !modalOpen() && (!active || active === document.body || !!active.closest('[data-testid="canvas-wrap"]'));
+    // Retry takes the keyboard only from the live view that asked for slow motion.
+    const owns = !active || active === document.body || !!active.closest('[data-testid="canvas-wrap"]');
     const was = asked;
-    offer.make(() => {
-      const mine = ++turn;
-      // After every part that this Retry stands for has started again.
-      queueMicrotask(() => retry(source, was, mine));
-    }, owns);
+    offer.make(
+      // After every part that this Retry stands for has started again. An edit among them changes the run.
+      () => queueMicrotask(() => (editsWaiting() || !stillThere(source, was) ? sayDropped() : start(source))),
+      owns,
+    );
   }
 
   // Keys: Esc goes back to live; the view has the others (Space, ← →). Menus, dialogs, panels, text fields and a
@@ -235,12 +227,14 @@ export function createSlowMotionDoor(options: SlowMotionOptions) {
           sayDropped();
         }
       });
+      const onModal = () => modalLayers.top && offer.withdraw();
+      modalLayers.listeners.add(onModal);
       window.addEventListener("keydown", onKey, true);
       return () => {
         window.removeEventListener("keydown", onKey, true);
         unsubscribe();
         connected = false;
-        turn++;
+        modalLayers.listeners.delete(onModal);
         offer.withdraw();
         release(false);
         disconnect?.();
