@@ -215,7 +215,8 @@
     "import": {
       "use": "匯入",
       "match": ["匯入"],
-      "avoid": ["導入"]
+      "avoid": ["導入"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "私人",

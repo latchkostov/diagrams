@@ -211,7 +211,8 @@
     },
     "import": {
       "use": "导入",
-      "match": ["导入"]
+      "match": ["导入"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "私有",

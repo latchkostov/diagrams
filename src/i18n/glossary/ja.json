@@ -213,7 +213,8 @@
     },
     "import": {
       "use": "インポート",
-      "match": ["インポート"]
+      "match": ["インポート"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "非公開",

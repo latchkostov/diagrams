@@ -212,7 +212,8 @@
     },
     "import": {
       "use": "импортиране",
-      "match": ["импорт"]
+      "match": ["импорт"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "частна",

@@ -210,7 +210,8 @@
     },
     "import": {
       "use": "импорт",
-      "match": ["импорт"]
+      "match": ["импорт"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "приватная",

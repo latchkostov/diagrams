@@ -214,7 +214,8 @@
     },
     "import": {
       "use": "nhập",
-      "match": ["nhập"]
+      "match": ["nhập"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "riêng tư",

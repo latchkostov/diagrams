@@ -219,7 +219,8 @@
     },
     "import": {
       "use": "นำเข้า",
-      "match": ["นำเข้า"]
+      "match": ["นำเข้า"],
+      "except": ["importReport.tracesFaster"]
     },
     "private": {
       "use": "ส่วนตัว",
