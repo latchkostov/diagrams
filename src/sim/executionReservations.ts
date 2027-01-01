@@ -29,7 +29,14 @@ export interface ExecutionWork<Group> extends ResourceWork {
   workSegment?: boolean;
   continuation?: { ok: boolean; cpuMs: number };
   via?: { endpointId?: string };
-  delivery?: { group: Group; broker: { props: { broker?: { partitioned: boolean } } } };
+  delivery?: {
+    group: Group;
+    broker: { props: { broker?: { partitioned: boolean } } };
+    /** The one partition reader that has it, of a topic with a hot key: its replica does the CPU work. */
+    reader?: { index: number };
+  };
+  /** The most of that reader's slots it may take. */
+  lane?: number;
   group?: Group;
 }
 interface ExecutionNode<Group> {
@@ -70,6 +77,7 @@ export function createExecutionReservations<
   immediateHolds: () => boolean,
 ) {
   type Work = ExecutionWork<Group>;
+  const laneOf = (work: Work) => (work.delivery?.reader && work.lane) ?? Infinity;
   const usesLedger = (node: Node) => waits() && node.role === "processor";
   /** Real requests this work executes for: its message's represented size, fixed once its
    * thread, admission or CPU is sized. A live scale edit never resizes that cohort. */
@@ -129,7 +137,7 @@ export function createExecutionReservations<
         work,
         cohort(work),
         slots(node) - node.threadWeight.work - node.threadWeight.wait,
-        Math.min(retained?.weight ?? Infinity, work.message?.width ?? Infinity),
+        Math.min(retained?.weight ?? Infinity, work.message?.width ?? Infinity, laneOf(work)),
       );
       if (!thread) return false;
       thread.requestWeight = thread.weight;
@@ -146,6 +154,7 @@ export function createExecutionReservations<
       lease?.weight ?? Infinity,
       request?.weight ?? recovery?.request.weight ?? Infinity,
       work.message?.width ?? Infinity,
+      laneOf(work),
     );
     let requestCapacity = recovery?.request ?? work.lease;
     let threadCapacity = recovery?.thread ?? work.threadLease;
@@ -264,6 +273,7 @@ export function createExecutionReservations<
     // shared fleet ranges so every retained slot keeps running without another acquisition.
     node.sampledExecution ||=
       scale > 1 ||
+      !!work.delivery?.reader ||
       (usesLedger(node) &&
         node.threadWeight.work + node.threadWeight.wait > node.activeReplicas * node.props.concurrency + 1e-9);
     if (!node.sampledExecution && work.replica === undefined) {
@@ -278,7 +288,8 @@ export function createExecutionReservations<
       const eligible = partitioned
         ? Math.min(node.activeReplicas, work.group?.allocations.get(node.id) ?? 0)
         : node.activeReplicas;
-      work.cpuParts = sampledParts(f, eligible, cpuRemaining, () => resourceWork(node));
+      const reader = work.delivery?.reader;
+      work.cpuParts = sampledParts(f, reader ? 1 : eligible, cpuRemaining, () => resourceWork(node), reader?.index);
       if (!work.cpuParts) return false;
       creditSampledMemory(node, Math.max(0, (work.cpuBackoffUntil ?? time) - time), representedOf(work.message, scale));
     }

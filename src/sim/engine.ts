@@ -189,6 +189,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       node.threadWeight[reservation.phase] = --node.threadCount[reservation.phase]
         ? node.threadWeight[reservation.phase] - reservation.weight
         : 0;
+      if (node.lanes) laneDone(node, reservation.id);
       if (node.threadTails.delete(reservation.id)) {
         endResources(node, reservation as Reservation<Group>);
         if (reservation.phase === "work" && node.status === "up" && !node.fleet) admitPending(node);
@@ -1002,6 +1003,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       refreshGroupLimit(group);
       drainStaged(group);
     }
+    for (const id of Object.keys(patches)) if (nodes.has(id)) arrange(nodes.get(id)!);
     // A unit of an active-standby pair failed: its own unit count went down (a capacity multiplier never changes
     // it), at least one is left, and the run is under way (a unit missing at time zero is the starting state).
     for (const [node, before] of units)
@@ -2928,6 +2930,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       const d = work.delivery,
         units = Math.min(d.units, dotsOf(sibling));
       d.units -= units;
+      if (d.reader) d.reader.active = settled(d.reader.active - units);
       d.group.active = settled(d.group.active - units);
       d.group.activeByNode[d.edge.to.id] = settled((d.group.activeByNode[d.edge.to.id] ?? units) - units);
     }
@@ -3630,16 +3633,18 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           node.stagedUnits = --node.staged ? node.stagedUnits - work.queuedUnits! : 0;
           back.push(work);
         }
-        for (const work of back.reverse()) {
-          const { attempts, represented, workMs, travelMs, requested } = work.message;
-          const original = work.delivery!.original;
-          finishResident(node, work);
-          release(work);
-          settleDelivery(work.delivery!);
-          group.pending.unshift({ ...original, attempts, represented, workMs, travelMs, requested });
-          group.pendingUnits += dotsOf(work.message);
-          log.brokerPending++;
-        }
+        giveBack(
+          log,
+          group,
+          back.reverse().map((work) => {
+            const { attempts, represented, workMs, travelMs, requested } = work.message;
+            const original = work.delivery!.original;
+            finishResident(node, work);
+            release(work);
+            settleDelivery(work.delivery!);
+            return { ...original, attempts, represented, workMs, travelMs, requested };
+          }),
+        );
       }
   }
 
@@ -3966,6 +3971,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         admissionInFlight: admission.inFlight,
         partBudget,
         logical,
+        trips,
       });
     if (TEST_ORACLES && opts.verifyOutcomes) {
       for (const call of calls.values()) outcomeChecks.set(call.attempt.id, call.attempt);
@@ -4030,6 +4036,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       }
     resetNodes();
     assignReplicas(new Set(nodes.keys()));
+    for (const node of nodes.values()) arrange(node);
     resetEdges();
   }
 
@@ -4050,6 +4057,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     returned,
     pull,
     drainStaged,
+    arrange,
+    giveBack,
+    laneDone,
   ] = createBroker(
     nodes,
     groupsByConsumer,
@@ -4081,6 +4091,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     deliver,
     drop,
     travel,
+    () => seed,
+    (thread) => !!ledger.get(thread),
     ...(LUCK ? [opts.luck] : []),
   );
   const [

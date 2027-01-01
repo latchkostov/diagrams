@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Glyph } from "./glyphs";
+import { SmallGlyph } from "./smallGlyphs";
 import { subscribe, type ToastKind, type ToastState } from "./toast";
 import { pointer } from "./toastPointer";
 import { toast } from "./toastRuntime";
@@ -9,7 +9,7 @@ import { feedbackPlacement } from "./toastFeedback";
 import { modalLayers, type ModalLayer } from "../../lib/modalLayers";
 import { t as tr } from "../../i18n";
 
-const ICON: Record<ToastKind, Parameters<typeof Glyph>[0]["name"]> = {
+const ICON: Record<ToastKind, Parameters<typeof SmallGlyph>[0]["name"]> = {
   info: "info",
   success: "check-circle",
   error: "alert",
@@ -241,7 +241,7 @@ function ToastView({
     >
       {(t.kind !== "busy" || t.progress === undefined) && (
         <span className="ix-toast-icon" data-testid="toast-icon">
-          <Glyph name={ICON[t.kind]} size={16} />
+          <SmallGlyph name={ICON[t.kind]} size={16} />
         </span>
       )}
       <span className="ix-toast-text">{t.text}</span>
@@ -308,7 +308,7 @@ function ToastView({
           aria-label={tr("canvas.dismiss")}
           data-testid="toast-dismiss"
         >
-          <Glyph name="close" size={14} />
+          <SmallGlyph name="close" size={14} />
         </button>
       )}
     </div>,

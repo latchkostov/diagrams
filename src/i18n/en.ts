@@ -507,6 +507,7 @@ const en = {
   "inspector.deadLetterBuiltIn": "Built-in dead-letter queue",
   "inspector.deadLetterRedrive": "Redeliver until a dead-letter route",
   "inspector.deadLetterSkip": "Retry in place, then skip",
+  "inspector.hotKeyShare": "Messages with the hot key",
   "inspector.redelivery": "Redelivery delay",
   "inspector.redeliveryHint":
     "How long a failed message stays hidden before the broker offers it again (a visibility timeout). On a log, the wait between attempts.",
@@ -1641,6 +1642,8 @@ const en = {
   "cost.noteLeastTime": "Each run is billed as at least {time}.",
   // "On the way": between where the traffic starts and this component.
   "cost.noteBehind": "Something on the way gets more than it can handle. This counts all of it.",
+  "cost.noteSharedThreads":
+    "Consumer groups share a service's threads, so messages may pile up before it's full. This counts all of it.",
   // A circuit breaker stops calls to a service that keeps failing. Open: no calls go through.
   "cost.noteBreaker":
     "So many calls fail, time out or are too slow that a circuit breaker would open. This counts as if it stayed closed.",
@@ -8710,12 +8713,24 @@ const en = {
     "{count, plural, one {{name} and {count} more are near capacity} other {{name} and {count} more are near capacity}}",
   "capacityView.busy": "{name} is busy",
   "capacityView.busyDetail": "{text}. Still some headroom.",
+  "capacityView.mayLag": "{name} may not keep up",
+  // A service reads for several consumer groups. Lag: messages that wait to be read.
+  "capacityView.sharedThreads": "Consumer groups share the service's threads, so one may fall behind before it's full.",
+  // Messages with the same key all go to one partition, which one reader reads. Rates like "18/s".
+  "capacityView.hotRead":
+    "From the busiest partition of {topic} its reader gets {gets}. A free reader can take {takes}.",
+  "capacityView.keyFull": "More partitions or replicas won't be enough: spread the key, or make the reader faster.",
+  "capacityView.hotKeyHelp":
+    "Spreading the key, a faster reader, or more partitions with readers for them can help. Often it takes more than one: try it in the simulation.",
+  "capacityView.hotKeyHelpShared":
+    "Spreading the key, a faster reader, more partitions with readers for them, more replicas, or a service for each group can help. Often it takes more than one: try it in the simulation.",
   "capacityView.healthy": "Healthy: every service has headroom",
   "capacityView.busiest": "Busiest: {name} at {text}",
   // Messages go round in a circle, so the numbers never settled.
   "capacityView.unsettled": "A feedback loop didn't settle, so these are estimates.",
   "capacityView.partitionsUnread": "Nobody reads it yet, so more partitions change nothing.",
   // Partitions beyond the number of replicas in the group don't help.
+  "capacityView.partitionsHotKey": "The hot key's messages all stay in one partition, however many there are.",
   "capacityView.partitionsGroup":
     "{count, plural, one {Its consumer group has {count} replica: partitions past {count} add no speed.} other {Its consumer group has {count} replicas: partitions past {count} add no speed.}}",
   "capacityView.partitionsLargest":
@@ -8853,6 +8868,7 @@ const en = {
   "capacityPanel.checkZero": "No capacity",
   "capacityPanel.checkAdmission": "The limit lets nothing through",
   "capacityPanel.checkRouting": "Requests rejected by routing",
+  "capacityPanel.checkShared": "May not keep up: consumer groups share its threads",
   // {traffic} and {start} are multipliers of today's traffic, like "5×".
   "capacityPanel.checkFine": "No modelled overload at {traffic}",
   "capacityPanel.checkFineRange": "No modelled overload at tested settings from {start} to {traffic}",

@@ -307,6 +307,10 @@ export interface NodeSimProps {
   redeliveryMs?: number;
   /** Partitioned logs: available instance assignments per group (Kinesis shards). Default 3. P2 subscription/binding fan-out ignores it; legacy/p1 retain role-based limits. */
   partitions?: number;
+  /** Partitioned logs whose messages have keys (Kafka, Kinesis, Event Hubs), p4-w3 and later: the part of the messages,
+   *  0..1, that one key gets. They all go to partition 1, which one reader reads; the others are spread over every
+   *  partition. Default 0: spread evenly. */
+  hotKeyShare?: number;
   /** Message type emitted by sources / injection. Default derived from node label. */
   messageType?: string;
   /** Processors: the message type sent downstream. A string renames every message; a map renames by
@@ -625,9 +629,10 @@ export interface HandledMessage {
 
 /**
  * What a number decides: whether a message takes a connection, fails, how long it takes, which way it goes, which of
- * several equal targets has its turn (spread evenly, as taking turns is), or which cached item it asks for.
+ * several equal targets has its turn (spread evenly, as taking turns is), which cached item it asks for, or which
+ * partition of a topic with a hot key it goes to.
  */
-export type LuckKind = "share" | "failure" | "time" | "route" | "turn" | "item";
+export type LuckKind = "share" | "failure" | "time" | "route" | "turn" | "item" | "key";
 
 /** Who has the luck: a message its source sent (none for a cache's shared fetch), and which of its copies. */
 export interface Lucky {

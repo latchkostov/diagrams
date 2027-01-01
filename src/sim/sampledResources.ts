@@ -73,18 +73,50 @@ function split(f: Fleet, work: SampledWork, cut: number) {
     return [piece(p, p.first, cut - 1), piece(p, cut, p.last)];
   });
 }
+/** Where the ready replica after the first `skip` starts, in a range of its own (the last one, if there are fewer). */
+function skipReplicas(f: Fleet, skip: number, working: SampledWork[]): number | undefined {
+  let last: number | undefined;
+  for (let i = f.rangeHead; i < f.ranges.length; i++) {
+    const range = f.ranges[i],
+      count = size(range);
+    if (count <= 0) continue;
+    last = i;
+    if (skip === 0) return i;
+    if (skip < count || (skip >= count && i === f.ranges.length - 1)) {
+      const first = range.first + Math.min(skip, count - 1);
+      if (first === range.first) return i;
+      const splits = working.reduce(
+        (sum, work) => sum + (work.cpuParts ?? []).filter((part) => part.first < first && first <= part.last).length,
+        0,
+      );
+      if (f.partBudget.used + splits > MAX_CPU_PARTS) {
+        f.partBudget.blocked = true;
+        return undefined;
+      }
+      for (const work of working) split(f, work, first);
+      f.ranges.splice(i + 1, 0, { ...range, first });
+      range.last = first - 1;
+      return i + 1;
+    }
+    skip -= count;
+  }
+  return last;
+}
 /** Splits only cohort boundaries, never one object per represented message or replica. */
 export function sampledParts(
   f: Fleet,
   eligible: number,
   cpu: number,
   working: SampledWork[] | (() => SampledWork[]),
+  /** Leaves out this many replicas first: one reader of a hot topic works on a replica of its own. */
+  skip = 0,
 ): CpuPart[] | undefined {
   recycleIdleReplicas(f);
   compactReadyRanges(f, working);
+  const from = skip ? skipReplicas(f, skip, typeof working === "function" ? working() : working) : f.rangeHead;
+  if (from === undefined) return undefined;
   let available = 0;
-  for (let i = f.rangeHead; i < f.ranges.length && available < eligible; i++)
-    available += Math.max(0, size(f.ranges[i]));
+  for (let i = from; i < f.ranges.length && available < eligible; i++) available += Math.max(0, size(f.ranges[i]));
   eligible = Math.min(eligible, available);
   if (!eligible) return undefined;
   let resolved: SampledWork[] | undefined;
@@ -92,7 +124,7 @@ export function sampledParts(
   let left = eligible,
     countParts = 0,
     splits = 0;
-  for (let i = f.rangeHead; i < f.ranges.length && left > 0; i++) {
+  for (let i = from; i < f.ranges.length && left > 0; i++) {
     const range = f.ranges[i],
       count = Math.min(left, size(range));
     if (count <= 0) continue;
@@ -109,7 +141,7 @@ export function sampledParts(
   }
   const parts: CpuPart[] = [];
   left = eligible;
-  for (let i = f.rangeHead; i < f.ranges.length && left > 0; i++) {
+  for (let i = from; i < f.ranges.length && left > 0; i++) {
     const range = f.ranges[i],
       count = Math.min(left, size(range));
     if (count <= 0) continue;

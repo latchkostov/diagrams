@@ -62,4 +62,13 @@ describe("partitionsNotes", () => {
     expect(notes.get("t1")).toBe("Its consumer group has 1 replica: partitions past 1 add no speed.");
     expect(notes.size).toBe(200);
   });
+
+  it("says that more partitions don't spread a hot key", () => {
+    const d = topics(2);
+    d.planning = { revision: "p4-w4" };
+    const props = { t1: { partitions: 6, hotKeyShare: 0.4 } };
+    expect(partitionsNotes(d, null, { ...emptyInputs(), props }).get("t1")).toBe(
+      "The hot key's messages all stay in one partition, however many there are.",
+    );
+  });
 });

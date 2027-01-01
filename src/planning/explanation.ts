@@ -178,7 +178,12 @@ export function explainNode(
       ),
     );
   const min =
-    !n.managed && !n.resourcePlan?.max && n.role === "processor" && Number.isFinite(n.utilization) && n.capacity
+    !n.managed &&
+    !n.mayLag &&
+    !n.resourcePlan?.max &&
+    n.role === "processor" &&
+    Number.isFinite(n.utilization) &&
+    n.capacity
       ? baseNeeded(1)
       : undefined;
   const chosen = changes?.find((c) => c.nodeId === id && c.key === "replicas");

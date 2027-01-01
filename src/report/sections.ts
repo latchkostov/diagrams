@@ -31,7 +31,7 @@ import { formatList } from "../i18n/list";
 import { isRtl } from "../i18n/load";
 import { tRich } from "../i18n/rich";
 import { stencilLabel, stencilSubtitle } from "../i18n/stencils";
-import { formatUtilization } from "../live/capacityModel";
+import { usedPercent } from "../live/capacityModel";
 import type { CapacityView } from "../live/capacityModel";
 import { rankedNodes } from "../live/capacityView";
 import { deployStory } from "../live/deploy/words";
@@ -345,11 +345,7 @@ function capacity(s: ReportSource): Block[] {
                     [{ name: nodeName(n) }],
                     [rate(n.offered)],
                     [rate(n.capacity)],
-                    [
-                      n.level === "over" || n.level === "hot"
-                        ? { bold: [formatUtilization(n.utilization)] }
-                        : formatUtilization(n.utilization),
-                    ],
+                    [n.level === "over" || n.level === "hot" ? { bold: [usedPercent(n)] } : usedPercent(n)],
                   ],
             ),
           } satisfies Block,

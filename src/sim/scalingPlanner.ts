@@ -621,7 +621,13 @@ function planBounded(d: DiagramFile, sim: Simulation, counter: Counter): Scaling
   }
   // A fix the runs couldn't verify is offered only as words. A lower target or a warm minimum is a
   // speculative remedy: unless a rerun bears it out it isn't reported at all.
+  // More readers don't help the one that has to keep up with a hot key: unless a rerun says otherwise, they aren't the
+  // answer.
+  const hot = new Set(
+    watched.filter((w) => w.partitioned.some((id) => resolveNodeProps(d, nodes.get(id)!).hotKeyShare)).map((w) => w.id),
+  );
   suggestions = suggestions
+    .filter((s) => !((s.kind === "max" || s.kind === "partitions") && hot.has(s.node) && !(s.fix && s.verified)))
     .filter((s) => !((s.kind === "target" || s.kind === "busyThreads" || s.kind === "min") && !(s.fix && s.verified)))
     .map((s) => (s.fix && !s.verified ? { ...s, fix: undefined } : s));
   counter.ticks += local.ticks;

@@ -17,7 +17,14 @@ export interface TrafficLimit {
 export type TrafficCaveat =
   | { reason: "budget" | "nonconvergent" | "no-demand" | "no-limit" }
   | {
-      reason: "unknown-capacity" | "outage" | "no-reader" | "zero-capacity" | "admission" | "route-rejected";
+      reason:
+        | "unknown-capacity"
+        | "outage"
+        | "no-reader"
+        | "zero-capacity"
+        | "admission"
+        | "route-rejected"
+        | "shared-threads";
       nodeId: string;
     };
 
@@ -108,6 +115,7 @@ export function* trafficHeadroom(
         if (!waiting) caveats.push({ reason: "zero-capacity", nodeId });
       } else if (n.managed && !Number.isFinite(n.capacity)) gap("unknown-capacity", nodeId);
 
+      if (n.mayLag === nodeId && !(n.utilization > 1)) caveats.push({ reason: "shared-threads", nodeId });
       const comparable = modeled && n.capacity > 0 && Number.isFinite(n.capacity);
       if (comparable) finiteLimit = true;
       const over = comparable && n.utilization > 1 + 1e-9;

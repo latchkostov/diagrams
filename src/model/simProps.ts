@@ -77,6 +77,7 @@ export const nodeProperties = {
   deadLetter: { type: "string", enum: ["route", "built-in", "redrive", "skip"] },
   redeliveryMs: time,
   partitions: quantity,
+  hotKeyShare: fraction,
   messageType: { type: "string" },
   emits: {
     anyOf: [

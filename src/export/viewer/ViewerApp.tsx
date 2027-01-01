@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CanvasView, type CanvasViewerOptions } from "../../canvas/CanvasView";
 import { ViewerControls } from "./ViewerControls";
 import { Toaster } from "../../interop/ui/Toaster";
-import { Glyph } from "../../interop/ui/glyphs";
+import { SmallGlyph } from "../../interop/ui/smallGlyphs";
 import { CANT_UNLOCK_HERE, UnlockError } from "../lock";
 import { addIcons } from "./iconUrls";
 import { readPayload, unlockPayload, type LockedFile, type OpenPayload } from "./payload";
@@ -60,7 +60,7 @@ function LockedView({ locked, onOpen }: { locked: LockedFile; onOpen: (payload: 
         {/* No <form>: a frame sandboxed without allow-forms (as a wiki may frame the file) never submits one. */}
         <div className="xv-lock-card" aria-busy={busy} data-testid="viewer-lock">
           <span className="xv-lock-icon" aria-hidden>
-            <Glyph name="lock" size={20} />
+            <SmallGlyph name="lock" size={20} />
           </span>
           <h1 id={titleId} className="xv-lock-title">
             This diagram is password-protected
@@ -105,7 +105,7 @@ function LockedView({ locked, onOpen }: { locked: LockedFile; onOpen: (payload: 
               disabled={!password || busy || !supported}
               data-testid="viewer-password-submit"
             >
-              {busy && <Glyph name="spinner" size={14} />} {busy ? "Unlocking…" : "Open"}
+              {busy && <SmallGlyph name="spinner" size={14} />} {busy ? "Unlocking…" : "Open"}
             </button>
           </div>
           {error && (

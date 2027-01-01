@@ -18,6 +18,7 @@ import type { RetryPolicy, BreakerPolicy, FallbackPolicy } from "../../model/adm
 import type { BreakerState } from "../breaker";
 import type { NodeStatus, ParticleKind } from "../types";
 import type { Cover } from "../covers";
+import type { Keyed, Keys, Lines, Reader } from "../keyedLines";
 
 export interface Message {
   /**
@@ -62,13 +63,20 @@ export interface Message {
   request?: CompiledRoute;
   /** Which of its message's copies this is, whatever the others do (EngineOptions.luck). */
   lane?: number;
+  /** Only in a topic that has or had a hot key (keyedLines.ts): its number there, where its own luck puts it, and its
+   *  partition. */
+  order?: number;
+  place?: number;
+  partition?: number;
 }
 export interface Group {
+  /** Only on a topic with a hot key: its lines and who reads them. */
+  keyed?: Keyed;
   offThread: number;
   offByNode: Map<string, number>;
   name: string;
   edges: Edge[];
-  pending: Deque<Message>;
+  pending: Deque<Message> | Lines<Message>;
   /** Dots queued in pending (unitsOf): a partial dot counts its share. */
   pendingUnits: number;
   /** Dots delivered and not yet acknowledged (unitsOf); offThread, activeByNode and offByNode likewise. */
@@ -80,7 +88,7 @@ export interface Group {
   /** Deliveries that arrived and hold one of the group's slots at each consumer (waiting or in work). */
   heldByNode: Map<string, number>;
   /** Per consumer: deliveries that arrived while all of the group's slots there were held, in arrival order. */
-  staged: Map<string, Deque<Work>>;
+  staged: Map<string, Deque<Work> | Lines<Work>>;
   /** Per consumer: the longest travel time of the group's routes to it (deny rules aside), for its pipeline. */
   travelTo: Map<string, number>;
   members: string[];
@@ -92,6 +100,8 @@ export interface Delivery {
   /** Dots this delivery holds in its group's counters: the delivered (possibly partial) dot. */
   units: number;
   offThread?: boolean;
+  /** Which of the consumer's readers has it: only from a topic with a hot key. */
+  reader?: Reader;
   broker: Node;
   group: Group;
   edge: Edge;
@@ -142,7 +152,8 @@ export interface Work extends ExecutionWork<Group> {
   injected?: boolean;
   /** Holds one of its delivery group's slots at the node (see admit). */
   held?: boolean;
-  /** Real requests of a log's partitions it holds there (p4-w3, managed components): part of a sampled dot, maybe. */
+  /** Real requests of a log's partitions it holds there (p4-w3, managed components, and topics with a hot key): part of a
+   * sampled dot, maybe. */
   lane?: number;
   /** In the node's working set: it has one of the node's slots (an in-place retry keeps it). */
   slotted?: boolean;
@@ -158,6 +169,10 @@ export interface RouteDecision {
   quotas: QuotaRequirement[];
 }
 export interface Node {
+  /** Only once the topic has had a hot key. */
+  keys?: Keys;
+  /** By thread, a slot of a reader that is taken until the last of a sampled dot's requests is done. */
+  lanes?: Map<number, { group: Group; reader: Reader; weight: number }>;
   cache?: import("../cache/cacheState").NodeCache;
   activeMs: number;
   /** Last tick-loop admission phase completed by this node. */

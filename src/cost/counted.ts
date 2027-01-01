@@ -71,6 +71,8 @@ const props: Record<string, Answer> = {
   deadLetter: "counted",
   redeliveryMs: "counted",
   partitions: LIMIT,
+  // Which reader a message goes to, so how much gets through.
+  hotKeyShare: LIMIT,
   messageType: "counted",
   "emits.**": "counted",
   // A network device's size, and what it carries: how much gets through.

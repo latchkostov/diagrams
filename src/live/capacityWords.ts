@@ -72,7 +72,12 @@ export function partitionsNotes(d: DiagramFile, sim: Simulation | null, inputs: 
       );
       continue;
     }
-    const now = baseProps(d, node, sim, inputs.props[node.id]).partitions;
+    const { partitions: now, hotKeyShare } = baseProps(d, node, sim, inputs.props[node.id]);
+    // They take the other messages away from the busiest one, never the key's own.
+    if (hotKeyShare) {
+      notes.set(node.id, t("capacityView.partitionsHotKey"));
+      continue;
+    }
     const most = Math.max(...groups.map((g) => g.members.reduce((sum, id) => sum + replicas(id), 0)));
     if (!(most < now)) continue;
     notes.set(

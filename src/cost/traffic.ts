@@ -7,6 +7,7 @@ import { budgetRate } from "../sim/budgetRate";
 import { callPolicy } from "../sim/callPolicy";
 import {
   analyzeCapacity,
+  MAY_LAG,
   type CapacityAnalysis,
   type CapacityOptions,
   type NodeCapacity,
@@ -256,6 +257,7 @@ function analyze(diagram: DiagramFile, chosen: Simulation): Traffic {
   const room = (n: NodeCapacity) => (n.resourcePlan?.max === undefined ? n.capacity : n.resourcePlan.maxCapacity);
   const over = (n: NodeCapacity, rate: number) => rate > room(n) * 1.0005;
   const busy = new Set<string>();
+  const sharedThreads = new Set<string>();
   // Show capacity takes plain gateways and stores to answer at once. Waiting for them may leave too little room.
   const stuck = new Set<string>();
   const full = new Set(
@@ -278,7 +280,17 @@ function analyze(diagram: DiagramFile, chosen: Simulation): Traffic {
             ? (real.activeReplicas * design.props[id].concurrency * 1000) / Math.max(1, threadHoldMs || workMs)
             : Infinity;
       // Show capacity has the last word, but what it has room for may be for another mix of calls to a shared limit.
-      if ((over(n, work) && over(real, work)) || work > lanes * 1.0005) return [id];
+      // So does a topic with a hot key, and the one reader that gets it may be full while the others aren't.
+      const feeds = new Set(design.topology.edges.filter((e) => e.to === id).map((e) => e.from));
+      const hotKey = Math.max(
+        ...[...feeds].map(
+          (from) => counted.nodes[from].offered / (counted.nodes[from].hotKey?.readers[id] ?? Infinity),
+        ),
+      );
+      const most = hotKey * (real.offered ? work / real.offered : 1);
+      if ((over(n, work) && over(real, work)) || work > lanes * 1.0005 || most > 1.0005) return [id];
+      // Nobody knows that an autoscaled fleet grows in time, so this one is measured at its smallest.
+      if (real.offered && (real.sharesThreads ?? 0) * (work / real.offered) >= MAY_LAG) sharedThreads.add(id);
       const going = (rate: number) => (rate * Math.max(1, threadHoldMs)) / 1000;
       if (over(real, work)) stuck.add(id);
       // One that refuses what it has no room for does so now and then before it's full on average.
@@ -336,7 +348,9 @@ function analyze(diagram: DiagramFile, chosen: Simulation): Traffic {
       const workMs = usual + (all ? (work - calls * usual + kept) / all : 0);
       return { workMs, ms: workMs + (wait ? wait.memoryResidenceMs - wait.workMs : 0) };
     },
-    unsure: unsure(design, chances, brokers, asked, new Set([...full, ...stuck]), busy, (id) => tried.get(id)!),
+    unsure: unsure(design, chances, brokers, asked, new Set([...full, ...stuck]), busy, sharedThreads, (id) =>
+      tried.get(id)!,
+    ),
     endless: brokers.endless(),
     sent: sim.traffic.some((p) => steadyRate(p.shape) > 0),
   };
