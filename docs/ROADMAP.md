@@ -50,6 +50,21 @@ The October plan below this section is out of date. This table records where eac
 
 Also shipped and never on this roadmap: caching (#427–#445, #467), the tutorial curriculum (#398–#438), the workbench shell (#358, #359), connection shaping (#248–#283), message types (#247–#312), sampling accuracy (#226–#238), and security hardening (#244, #274, #440, #448).
 
+## Proposed: the next round · 2026-12-31
+
+**Proposed, not decided.** The owner can accept, reorder or cut it. The [research](research/next-round-2027.md) has the
+reasons, a first version and the risks for each.
+
+1. **Live moves on any diagram.** When nothing sends traffic, offer to add a source in one press.
+2. **What would help?** Replay an outage with one change at a time and show what each did. The owner should first confirm
+   that this is separate from the open decision on [Live's fix suggestions](backlog/2026-10-24-owner-decisions.md).
+3. **How much can it take?** Raise the traffic in the simulation until the expectations fail.
+4. **On-call practice.** Challenges where you have to find the fault.
+5. **Drill sheet.** One page for a game day, made from an outage's results.
+6. **The story of a run.** What happened first and what came after, in a few lines.
+7. **Open a Mermaid sequence diagram.**
+8. **Hot keys.** One busy key fills one partition, and more readers don't help.
+
 ## Features next, in order · 2026-12-25
 
 The first round (below) is done, apart from the follow-ups it names. This round goes from drawing a system to checking it
