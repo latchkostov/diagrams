@@ -62,6 +62,8 @@ export interface PlanSuggestion {
   backlog: number;
   startupBacklog: number;
   endBacklog: number;
+  /** A topic it reads in which one key's messages all go to one partition. */
+  hotTopic?: string;
   /** The same-seed rerun with every suggestion applied. */
   verified?: { backlog: number; startupBacklog: number; endBacklog: number; maxed: boolean; rejected: number };
   /** One undoable fix: complete replacement policies and/or broker partitions. Absent unless a rerun verified it. */
@@ -444,6 +446,26 @@ function planBounded(d: DiagramFile, sim: Simulation, counter: Counter): Scaling
   /** Replicas playback ran (at Capacity × `m`, the simulation's unless a replayed control changed it) as authored. */
   const authored = (n: number, m = multiplier) => Math.min(10_000, Math.max(1, Math.ceil(n / m)));
   let suggestions: PlanSuggestion[] = [];
+  /** A topic's hot key in this simulation, from its start through its timeline. */
+  const hotKeys = (id: string) => {
+    const at = (props?: object) =>
+      !!resolveNodeProps(d, { ...nodes.get(id)!, props: { ...nodes.get(id)!.props, ...props } }).hotKeyShare;
+    const setup = sim.setup?.props?.[id];
+    return [
+      at(setup),
+      ...(sim.timeline ?? []).flatMap(({ action }) =>
+        action.do === "props" && action.node === id && "hotKeyShare" in action.props
+          ? [at({ ...setup, ...action.props })]
+          : [],
+      ),
+    ];
+  };
+  /** By scaler that reads one: a topic that has such a key all the time, if there is one. */
+  const hot = new Map(
+    watched
+      .filter((w) => w.partitioned.some((id) => hotKeys(id).includes(true)))
+      .map((w) => [w.id, w.partitioned.find((id) => !hotKeys(id).includes(false))]),
+  );
   /** The Capacity × each suggestion's `wanted` was seen under, kept with it through every refinement. */
   const wantedAt = new Map<string, number>();
   /** More partitions, and the maximum to read them, as one fix. */
@@ -608,9 +630,10 @@ function planBounded(d: DiagramFile, sim: Simulation, counter: Counter): Scaling
                 ? after.endBacklog < before.endBacklog
                 : !after.maxed;
       if (improved) return { ...s, verified };
-      // Raising the maximum didn't drain the backlog: the input's partitions bound its useful readers.
+      // Raising the maximum didn't drain the backlog: the input's partitions bound its useful readers. Not so with a
+      // hot key: its messages wait for one reader, however many there are.
       const w = watched.find((x) => x.id === s.node)!;
-      if (s.kind === "max" && w.partitioned.length) {
+      if (s.kind === "max" && w.partitioned.length && !hot.has(s.node)) {
         refined = true;
         const a = nodes.get(s.node)!.props!.autoscaling as AutoscalingConfig;
         return { ...s, ...partitionFix(w, a, w.partitioned[0], s.wanted) };
@@ -621,15 +644,14 @@ function planBounded(d: DiagramFile, sim: Simulation, counter: Counter): Scaling
   }
   // A fix the runs couldn't verify is offered only as words. A lower target or a warm minimum is a
   // speculative remedy: unless a rerun bears it out it isn't reported at all.
-  // More readers don't help the one that has to keep up with a hot key: unless a rerun says otherwise, they aren't the
-  // answer.
-  const hot = new Set(
-    watched.filter((w) => w.partitioned.some((id) => resolveNodeProps(d, nodes.get(id)!).hotKeyShare)).map((w) => w.id),
-  );
+  // More readers don't help the one that has to keep up with a hot key: what no rerun has tried isn't said at all.
   suggestions = suggestions
-    .filter((s) => !((s.kind === "max" || s.kind === "partitions") && hot.has(s.node) && !(s.fix && s.verified)))
+    .filter((s) => !((s.kind === "max" || s.kind === "partitions") && hot.has(s.node) && !s.verified))
     .filter((s) => !((s.kind === "target" || s.kind === "busyThreads" || s.kind === "min") && !(s.fix && s.verified)))
-    .map((s) => (s.fix && !s.verified ? { ...s, fix: undefined } : s));
+    .map((s) => (s.fix && !s.verified ? { ...s, fix: undefined } : s))
+    .map((s) =>
+      (s.kind === "max" || s.kind === "partitions") && hot.has(s.node) ? { ...s, hotTopic: hot.get(s.node) } : s,
+    );
   counter.ticks += local.ticks;
   counter.runs += runs;
   return { ...base, status: "planned", suggestions, runs, ticks: local.ticks };

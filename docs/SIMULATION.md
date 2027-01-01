@@ -488,6 +488,14 @@ of them. The same limit keeps the one-click fix and the scaling planner from off
 wouldn't help, and lets Monthly use say that a reader gets more than it can handle while the service as a whole has
 room.
 
+**In Checks.** `hot-partition` (**Hot key**) finds a topic that can't keep up because of its key and only because of it.
+One place decides (`src/checks/hotTopics.ts`): the capacity analysis says the topic gets more than it can handle, and the
+same analysis without that topic's key says that neither the topic nor its readers do. Its numbers are Show capacity's,
+and so are its words about the reader and about what can help; it has no fix. Autoscaled readers count at their maximum
+there, and the finding says so. It replaces `capacity` for the topic, and for a reader that is over its limit for the same
+reason. It leaves the topic to `capacity` when an even spread wouldn't be enough either, when a reader is down or shares
+its threads with other groups, when messages come back in a circle, and for more than twenty such topics.
+
 Not modelled: several hot keys, a pause while a group rebalances, KEDA's option to count only partitions with lag, and
 what one partition can take in.
 
@@ -1150,7 +1158,9 @@ Kafka caps its own recommendation at topic partitions unless `allowIdleConsumers
 independent of P2 assignment: eight ready workers on a three-partition input still have three assigned
 and five idle there. HTTP, queues or other subscriptions can use spare replicas in the shared fleet.
 The scaler introduces no rebalance delay or delivery/retry policy of its own. With a [hot key](#a-hot-key) it reads the
-group's whole lag, so it scales to its maximum and the lag may still grow.
+group's whole lag, so it scales to its maximum and the lag may still grow. The scaling planner then says what its rerun showed ("Raising it to
+4 didn't help in a rerun, so no fix is offered") and that one key's messages all go to one partition, never that the
+partitions bound the readers. It says the second only when the simulation has the key from start to end.
 
 Broker metric lookup uses a compiled broker/group index and real-unit pending/outstanding counters,
 never a message/partition/particle scan. Each due evaluation reads at most sixteen triggers plus resource

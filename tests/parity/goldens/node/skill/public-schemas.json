@@ -67,6 +67,6 @@
       "LegacySimulation"
     ]
   },
-  "ops.v1.json": { "sha256": "0b475017a58c000a1a0d81ed8b4526c5a48fe54c526826f75c366c8ab39bab75", "bytes": 2768342, "properties": ["ops", "layout", "dryRun", "summary"], "defs": ["Ref", "NodeProps", "Tone", "Collapsed", "PropsPatch", "Side"] },
+  "ops.v1.json": { "sha256": "1038c10dad3a650cb8c3280c43b541ab37e2f14b055a507b4b5e5527cd0e35a3", "bytes": 2768440, "properties": ["ops", "layout", "dryRun", "summary"], "defs": ["Ref", "NodeProps", "Tone", "Collapsed", "PropsPatch", "Side"] },
   "stencils.json": { "sha256": "1cae6a3ec6610ee4d986fb5e9d48ae626930a1a3bc2932b1b01202de92cbe5fb", "bytes": 99730, "properties": [], "defs": [] }
 }

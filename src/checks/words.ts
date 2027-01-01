@@ -64,6 +64,20 @@ export type FindingWords =
       estimate: boolean;
     }
   | {
+      kind: "hot-partition";
+      name: string;
+      unset?: { rate: number; all: boolean };
+      offered: number;
+      capacity?: number;
+      percent?: number;
+      /** What it would handle with its messages spread evenly. */
+      even: number;
+      /** The reader of the busiest partition (NodeCapacity.hotRead). */
+      read?: { gets: number; takes: number; keyFull: boolean };
+      /** The numbers are with autoscaled readers at their maximum. */
+      scales: boolean;
+    }
+  | {
       kind: "single-point";
       name: string;
       entries: string[];

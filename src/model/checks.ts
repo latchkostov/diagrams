@@ -100,6 +100,7 @@ export const CHECK_RULES = [
   "shared-database",
   "entry-gateway",
   "capacity",
+  "hot-partition",
   "blocked-threads",
   "scaling-blind",
   "call-timeout",

@@ -35,6 +35,7 @@ export function planDescriptor(
     ...(s.target !== undefined ? { target: round(s.target) } : {}),
     ...(s.metricKind ? { metricKind: s.metricKind } : {}),
     ...(s.broker ? { broker: names(s.broker) } : {}),
+    ...(s.hotTopic ? { hotTopic: names(s.hotTopic) } : {}),
     startupBacklog: Math.round(s.startupBacklog),
     rejected: Math.round(s.verified?.rejected ?? 0),
     verified: !!s.fix,

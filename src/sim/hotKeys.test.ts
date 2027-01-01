@@ -1,3 +1,4 @@
+import { planMessage } from "../checks/scalingFindings";
 import { describe, expect, it } from "vitest";
 import { kedaLesson, resourceLesson } from "../model/autoscalingLessons";
 import type { DiagramFile, Simulation } from "../model/types";
@@ -316,9 +317,26 @@ describe("where more readers don't help", () => {
   };
   const answers = (d: DiagramFile) => planScaling(d).flatMap((plan) => plan.suggestions);
 
-  it("the planner doesn't ask for more instances or partitions, and does when the key is spread", () => {
-    expect(answers(scaled({})).map(({ kind, fix }) => [kind, !!fix])).toEqual([["max", true]]);
-    expect(answers(scaled({ hotKeyShare: 1 }))).toEqual([]);
+  it("the planner says what its rerun showed and why, and offers nothing that didn't help", () => {
+    const said = (d: DiagramFile) => answers(d).map(({ kind, fix, hotTopic }) => [kind, !!fix, hotTopic]);
+    expect(said(scaled({}))).toEqual([["max", true, undefined]]);
+    const hot = scaled({ hotKeyShare: 1 });
+    expect(said(hot)).toEqual([["max", false, "topic"]]);
+    // Never that the partitions bound its readers: six partitions are enough for the two it may have.
+    const [plan] = planScaling(hot);
+    expect(planMessage(plan, plan.suggestions[0], (id) => id)).toMatch(
+      /hits its maximum of 2.* Raising it to \d+ didn't help in a rerun, so no fix is offered\. One key's messages all go to one partition of topic\.$/,
+    );
+  });
+
+  it("the planner speaks of the key only where the played simulation has it all the time", () => {
+    const d = scaled({ hotKeyShare: 1 });
+    const [sim] = d.simulations!;
+    sim.setup = { props: { topic: { hotKeyShare: 0 } } };
+    expect(answers(d).map(({ kind, fix, hotTopic }) => [kind, !!fix, hotTopic])).toEqual([["max", true, undefined]]);
+    sim.setup = undefined;
+    sim.timeline = [{ atMs: 30_000, action: { do: "props", node: "topic", props: { hotKeyShare: 0 } } }] as never;
+    expect(answers(d).every(({ hotTopic }) => !hotTopic)).toBe(true);
   });
 
   it("Monthly use says the reader gets more than it can handle, from the rate its busiest partition can't follow", () => {

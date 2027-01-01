@@ -1,5 +1,5 @@
 {
-  "summary": "Nothing to check. 25 checks ran; 2 ignored.",
+  "summary": "Nothing to check. 26 checks ran; 2 ignored.",
   "findings": {
     "shared-database:sfn-to-orders-table": {
       "title": "Payment workflow uses a database in Ordering",
@@ -12,6 +12,6 @@
       "rationale": "Database per service: each service's data stays private to it and is reached only through its API. A second service using the same tables couples their deploys and schemas, so neither can change them alone."
     }
   },
-  "agentReport": { "findings": [], "summary": "Nothing to check. 25 checks ran; 2 ignored." },
-  "agentReportWarnings": { "findings": [], "summary": "Nothing to check. 25 checks ran; 2 ignored." }
+  "agentReport": { "findings": [], "summary": "Nothing to check. 26 checks ran; 2 ignored." },
+  "agentReportWarnings": { "findings": [], "summary": "Nothing to check. 26 checks ran; 2 ignored." }
 }

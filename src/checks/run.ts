@@ -10,6 +10,7 @@ import { syncChain } from "./rules/syncChain";
 import { sharedDatabase } from "./rules/sharedDatabase";
 import { entryGateway } from "./rules/entryGateway";
 import { capacity, WAIT_RULES } from "./rules/capacity";
+import { hotPartition } from "./rules/hotPartition";
 import { singlePoint } from "./rules/singlePoint";
 import { secretIdentity } from "./rules/secretIdentity";
 import { schemaRegistry } from "./rules/schemaRegistry";
@@ -33,6 +34,7 @@ export const RULES: readonly CheckRule[] = [
   sharedDatabase,
   entryGateway,
   capacity,
+  hotPartition,
   blockedThreads,
   scalingBlind,
   callTimeout,
@@ -145,12 +147,12 @@ export function askedWithEvidence(full: CheckResult, asked: CheckResult, rules?:
 
 /**
  * The rules a recheck of one rule's finding runs: the rule, and the rules it defers to (capacity leaves a caller to
- * the waiting checks when they run). Rules turned off stay off, so the finding comes out as the full check had it.
+ * the waiting checks, and a topic to the hot-key check, when they run). Rules turned off stay off, so the finding comes out as the full check had it.
  */
 export function recheckRules(rule: CheckRuleId): CheckRuleId[] {
   if (rule === "retry-budget" || rule === "call-breaker") return [rule, "retry-storm"];
   if (CACHE_RULES.includes(rule as (typeof CACHE_RULES)[number])) return [...CACHE_RULES];
-  return rule === "capacity" ? ["capacity", ...WAIT_RULES, "cache-stampede"] : [rule];
+  return rule === "capacity" ? ["capacity", "hot-partition", ...WAIT_RULES, "cache-stampede"] : [rule];
 }
 
 /** Warnings first, then rule order, then reading order (`rank`), then id: the order every list of findings uses. */

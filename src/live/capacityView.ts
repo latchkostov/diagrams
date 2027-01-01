@@ -54,13 +54,9 @@ function hotKeyWords({ hotRead, mayLag }: NodeCapacity, nodes: Record<string, No
     takes: formatRate(hotRead.takes),
   };
   return [
-    facts && t("capacityView.hotRead", facts),
+    facts && t("planning.hotRead", facts),
     mayLag && t("capacityView.sharedThreads"),
-    hotRead?.keyFull
-      ? t("capacityView.keyFull")
-      : mayLag
-        ? t("capacityView.hotKeyHelpShared")
-        : t("capacityView.hotKeyHelp"),
+    hotRead?.keyFull ? t("planning.keyFull") : mayLag ? t("capacityView.hotKeyHelpShared") : t("planning.hotKeyHelp"),
   ]
     .filter(Boolean)
     .join(" ");

@@ -15,6 +15,10 @@ export function metricPhrase(kind: string | undefined, value: number | undefined
 
 /** The planner's suggestion in the person's language; the same words in Checks and live playback. */
 export function planSentence(p: Plan): string {
+  const said = sentence(p);
+  return p.hotTopic ? `${said} ${t("autoscaling.planHotKey", { topic: p.hotTopic })}` : said;
+}
+function sentence(p: Plan): string {
   if (p.kind === "unavailable") return t("autoscaling.planUnavailable", { simulation: p.simulation });
   if (p.kind === "busyThreads") return t("autoscaling.planBusy", { simulation: p.simulation });
   const where = { scaled: String(p.traffic !== 1), traffic: n(p.traffic), simulation: p.simulation };

@@ -4082,6 +4082,8 @@ const en = {
     "{scaled, select, true {At {traffic}× traffic in “{simulation}”} other {In “{simulation}”}}, {platform} hits its maximum of {from, number}{metric}.{startup} {verified, select, true {Raise the maximum to {to, number}. A rerun with this change confirmed it.} other {Raising it to {to, number} didn't help in a rerun, so no fix is offered.}}",
   "autoscaling.planPartitions":
     "{scaled, select, true {At {traffic}× traffic in “{simulation}”} other {In “{simulation}”}}, {platform} wants {wanted, number} {unit, select, tasks {tasks} instances {instances} other {replicas}}, but only {from, number} partitions of {broker} can be read. {verified, select, true {Raise the partitions to {to, number}. A rerun with this change confirmed it.} other {Raising them to {to, number} didn't help in a rerun, so no fix is offered.}}",
+  // Messages with the same key all go to one partition of a topic, which one reader reads.
+  "autoscaling.planHotKey": "One key's messages all go to one partition of {topic}.",
   "autoscaling.planQuota":
     "{scaled, select, true {At {traffic}× traffic in “{simulation}”} other {In “{simulation}”}}, {platform} hits its maximum of {from, number}, but an admission quota still refuses {rejected, number} requests with a higher maximum. More capacity can't add allocation.",
   "autoscaling.planMin":
@@ -7727,6 +7729,15 @@ const en = {
   "findings.capacityEstimate": "A feedback loop didn't settle, so these are estimates.",
   "findings.capacityWhy":
     "A service that gets more than it can handle never catches up: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
+  // A hot key: one key that a large part of a topic's messages have. They all go to one partition, which one reader reads.
+  "findings.hotKeyName": "Hot key",
+  "findings.hotKeyAbout":
+    "A topic that gets more than it can handle at the diagram's own rates, and wouldn't if its messages were spread evenly over its partitions: all messages of one key go to one partition. Uses Show capacity's analysis, with autoscaled readers at their maximum.",
+  "findings.hotKeyTitle": "{name} can't keep up with its hot key",
+  "findings.hotKeyEven": "With its messages spread evenly over its partitions, it would handle {even}.",
+  "findings.hotKeyScales": "These numbers are with the most replicas that autoscaling allows.",
+  "findings.hotKeyWhy":
+    "All messages of one key go to the same partition, and one reader of a consumer group reads a partition. Other readers can't take over its messages.",
   "findings.outageTitle": "{name} is {status, select, down {down} other {paused}}",
   "findings.outage":
     "It's saved as {status, select, down {down} other {paused}}, so it handles nothing: {where, select, broker {messages wait in {brokers}} wait {messages wait} other {messages sent to it fail}} until it's back.",
@@ -8735,10 +8746,10 @@ const en = {
   // A service reads for several consumer groups. Lag: messages that wait to be read.
   "capacityView.sharedThreads": "Consumer groups share the service's threads, so one may fall behind before it's full.",
   // Messages with the same key all go to one partition, which one reader reads. Rates like "18/s".
-  "capacityView.hotRead":
-    "From the busiest partition of {topic} its reader gets {gets}. A free reader can take {takes}.",
-  "capacityView.keyFull": "More partitions or replicas won't be enough: spread the key, or make the reader faster.",
-  "capacityView.hotKeyHelp":
+  // The Hot key check says these three too.
+  "planning.hotRead": "From the busiest partition of {topic} its reader gets {gets}. A free reader can take {takes}.",
+  "planning.keyFull": "More partitions or replicas won't be enough: spread the key, or make the reader faster.",
+  "planning.hotKeyHelp":
     "Spreading the key, a faster reader, or more partitions with readers for them can help. Often it takes more than one: try it in the simulation.",
   "capacityView.hotKeyHelpShared":
     "Spreading the key, a faster reader, more partitions with readers for them, more replicas, or a service for each group can help. Often it takes more than one: try it in the simulation.",

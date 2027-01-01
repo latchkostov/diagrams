@@ -5,6 +5,8 @@ import { threadCapacity } from "../threadCapacity";
 import { byUse } from "../../sim/capacityRank";
 import { brokerFeeds } from "../../sim/topology";
 import { formatRate, isBroker } from "../context";
+import { hotTopics } from "../hotTopics";
+import { ownLoad } from "./ownLoad";
 import { bindingValidator } from "../../model/kedaBindings";
 import { scalingFindings } from "../scalingFindings";
 import { PLATFORM } from "../../planning/scalingPlan";
@@ -17,7 +19,6 @@ import type { Finding, CheckRule } from "../types";
 // Gateways and stores are left out: their capacity is a single-lane planning estimate. Planning and the fix
 // are live view's own (src/sim/capacityPlanning.ts).
 
-const DEFAULT_RATE = 2;
 /** The checks that replace this one's warning for a caller whose threads wait (src/checks/requestFindings.ts). */
 export const WAIT_RULES = ["blocked-threads", "scaling-blind"] as const;
 
@@ -40,6 +41,11 @@ export const capacity: CheckRule = {
             f.rule === "cache-stampede" && f.cacheFinding ? [f.cacheFinding.origin] : [],
           )
         : [],
+    );
+    // A topic that only its hot key keeps from keeping up gets that check's finding instead, and so do its readers
+    // that are over their limit for the same reason.
+    const hotTargets = new Set(
+      !ctx.ran || ctx.ran.has("hot-partition") ? hotTopics(ctx).flatMap(({ nodes }) => nodes) : [],
     );
     const analysis = threadCapacity(ctx);
     const bindings = bindingValidator(ctx.diagram.nodes, ctx.diagram.edges);
@@ -125,6 +131,7 @@ export const capacity: CheckRule = {
         (n) =>
           !resourceTargets.has(n.id) &&
           !cacheTargets.has(n.id) &&
+          !hotTargets.has(n.id) &&
           // Before choosing the busiest: a diagnosed caller never hides another service's warning. Nor does a
           // healthy broker it reads from stand in for it: that broker's capacity is what its consumers drain, so its
           // backlog is the caller's, already reported with its fix. A broker saved down or paused is an outage of its
@@ -138,11 +145,6 @@ export const capacity: CheckRule = {
       .sort((a, b) => byUse(a, b) || order.get(a.id)! - order.get(b.id)!);
     const top = candidates[0];
     if (!top) return resourceFindings;
-    const sources = ctx.diagram.nodes.filter((n) => ctx.role(n.id) === "source");
-    const unset = sources.filter((n) => typeof n.props?.ratePerSec !== "number");
-    const rates = unset.length
-      ? `the diagram's own rates (${unset.length === sources.length ? "" : "sources without a rate send "}${formatRate(DEFAULT_RATE)}${unset.length === sources.length ? " per source" : ""})`
-      : "the diagram's own rates";
     const name = ctx.name(top.id);
     // Saved down or paused: that's an outage, not a sizing problem, and more replicas won't help.
     const status = ctx.diagram.nodes.find((n) => n.id === top.id)?.props?.status;
@@ -169,10 +171,7 @@ export const capacity: CheckRule = {
         },
       ];
     }
-    const finite = Number.isFinite(top.utilization);
-    const load = finite
-      ? `it gets ${formatRate(top.offered)} and handles ${formatRate(top.capacity)} (${Math.round(top.utilization * 100)}%)`
-      : `it gets ${formatRate(top.offered)} and can't handle any`;
+    const load = ownLoad(ctx, top);
     const brokerAssignment =
       top.idleReplicas > 0 && top.assignment
         ? {
@@ -205,13 +204,11 @@ export const capacity: CheckRule = {
         target: top.id,
         elements: [top.id],
         title: `${name} can't keep up`,
-        message: `At ${rates}, ${load}: ${admissionRejection ? admissionRejection.text : "its backlog only grows."}${idle}${analysis.converged ? "" : " A feedback loop didn't settle, so these are estimates."}`,
+        message: `${load.text}: ${admissionRejection ? admissionRejection.text : "its backlog only grows."}${idle}${analysis.converged ? "" : " A feedback loop didn't settle, so these are estimates."}`,
         words: {
           kind: "capacity",
           name,
-          ...(unset.length ? { unset: { rate: DEFAULT_RATE, all: unset.length === sources.length } } : {}),
-          offered: top.offered,
-          ...(finite ? { capacity: top.capacity, percent: Math.round(top.utilization * 100) } : {}),
+          ...load.words,
           ...(top.idleReplicas > 0 && !top.assignment
             ? { idle: { replicas: top.idleReplicas, of: top.replicas } }
             : {}),

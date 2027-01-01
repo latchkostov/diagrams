@@ -50,6 +50,7 @@ export function planMessage(plan: ScalingPlan, s: PlanSuggestion, names: (id: st
     s.kind === "max" && s.startupBacklog > 0
       ? ` Up to ${count(s.startupBacklog)} messages waited while ${unit} started.`
       : "";
+  const hotKey = s.hotTopic ? ` One key's messages all go to one partition of ${names(s.hotTopic)}.` : "";
   const confirmed = " A rerun with this change confirmed it.";
   switch (s.kind) {
     case "busyThreads":
@@ -59,13 +60,13 @@ export function planMessage(plan: ScalingPlan, s: PlanSuggestion, names: (id: st
         s.fix
           ? `Raise the maximum to ${s.to}.${confirmed}`
           : `Raising it to ${s.to} didn't help in a rerun, so no fix is offered.`
-      }`;
+      }${hotKey}`;
     case "partitions":
       return `${where}, ${platform} wants ${s.wanted} ${unit}, but only ${s.from} partitions of ${names(s.broker!)} can be read. ${
         s.fix
           ? `Raise the partitions to ${s.to}.${confirmed}`
           : `Raising them to ${s.to} didn't help in a rerun, so no fix is offered.`
-      }`;
+      }${hotKey}`;
     case "quota":
       return `${where}, ${platform} hits its maximum of ${s.from}${at}, but an admission quota still refuses ${count(s.verified?.rejected ?? 0)} requests with a higher maximum. More capacity can't add allocation.`;
     case "target":

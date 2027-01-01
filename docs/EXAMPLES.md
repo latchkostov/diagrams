@@ -78,8 +78,8 @@ them. A reader packs 10 a second.
 | 12, of which 6 can read | 12/s                      | 2 a second        |
 | 3, orders spread evenly | 8/s, with partition 4     | Nothing waits     |
 
-The first three are one run, the last is the second. The Checks finding that the topic can't keep up is the lesson, and the
-expectation fails in the first run on purpose. `src/examples/one-big-shop.test.ts` holds every note to what the run does.
+The first three are one run, the last is the second. The Checks finding that the topic can't keep up with its hot key is the
+lesson, and the expectation fails in the first run on purpose. `src/examples/one-big-shop.test.ts` holds every note to what the run does.
 
 ## A bad version
 
