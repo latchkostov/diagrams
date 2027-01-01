@@ -32,6 +32,8 @@ export const catalogBuckets = {
   inspector: ["inspector", "messageTypes", "workspaceInspector", "routing"],
   // Findings and their fixes: the Checks card and the canvas's markers.
   checks: ["resilienceChecks", "waitChecks", "messageLoop", "findings", "checksCard", "whatBreaks"],
+  // What would help?, under an outage in What breaks first?.
+  whatHelps: ["whatHelps"],
   // Live's own chrome: the control bar, badges, menus, cards and announcements.
   liveView: ["liveView", "capacityView"],
   // Live's panels and dialogs, each its own download: simulations, capacity, a traced message, recording.

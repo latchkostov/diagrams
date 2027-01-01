@@ -48,6 +48,7 @@ import {
 } from "../outageWords";
 import { readingRank } from "../readingRank";
 import type { RowHost, RowState } from "./FindingRow";
+import { WhatHelps } from "./WhatHelps";
 
 // What breaks first, in the Checks card, under Run simulations: one quiet link until it's asked for. It takes each
 // component down in turn, then whole boundaries, then cuts connections (src/checks/outageSweep.ts, in workers), and
@@ -110,6 +111,8 @@ export interface WhatBreaksViewProps {
   onStop(): void;
   onSelect(id: string, kind: OutageKind): void;
   onPlay(outcome: OutageOutcome): void;
+  /** Under an open row: what would help (./WhatHelps.tsx). */
+  help?(outcome: OutageOutcome): ReactNode;
 }
 
 /** Arrow keys, Home and End move between the rows' heads, as in the findings below. */
@@ -330,6 +333,7 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
                   >
                     {t("whatBreaks.play")}
                   </button>
+                  {p.help?.(o)}
                 </div>
               )}
             </li>
@@ -469,11 +473,15 @@ export function WhatBreaks({
   const diagram = useMemo(() => editor.getDiagram(), [editor, state]);
   const rank = useMemo(() => readingRank(diagram), [diagram]);
   const name = useMemo(() => outageNames(diagram), [diagram]);
+  const stopHelp = useRef<(() => boolean) | null>(null);
   const within = useMemo(() => outageBoundary(diagram, (id) => editor.summary?.cardOf(id)), [diagram, editor]);
   useEffect(() => {
     // It may have changed while the card was closed.
     runs.lookNow(editor.getDiagram);
-    sweepRef.current = { stop: () => runs.stop(), changed: () => runs.changed(editor.getDiagram) };
+    sweepRef.current = {
+      stop: () => !!stopHelp.current?.() || runs.stop(),
+      changed: () => runs.changed(editor.getDiagram),
+    };
     return () => {
       sweepRef.current = null;
       runs.stopLooking();
@@ -564,6 +572,14 @@ export function WhatBreaks({
         });
         if (!paletteHost.runSimulation(sim.id, undefined, sim)) notify(t("whatBreaks.playUnavailable"));
       }}
+      help={(outcome) => (
+        <WhatHelps
+          {...{ editor, outcome, stale, name }}
+          traffic={runs.usedTraffic()}
+          isStale={() => runs.isStale(editor.getDiagram())}
+          stopRef={stopHelp}
+        />
+      )}
     />
   );
 }

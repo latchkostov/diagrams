@@ -15,7 +15,7 @@ export interface OutageEvents {
 }
 
 /** How long past its own budget a worker may run before it's terminated. */
-const GRACE_MS = 5_000;
+export const GRACE_MS = 5_000;
 /** Below this many nodes, starting a second worker costs more than it saves. */
 const SMALL_DIAGRAM = 16;
 
@@ -23,7 +23,7 @@ export function workerCount(nodes: number, cores = globalThis.navigator?.hardwar
   return nodes < SMALL_DIAGRAM ? 1 : Math.max(1, Math.min(3, Math.floor(cores / 3)));
 }
 
-const createWorker = () =>
+export const createWorker = () =>
   new Worker(new URL("./outageWorker.ts", import.meta.url), { type: "module", name: "what-breaks-first" });
 
 export interface SweepClientOptions extends Pick<

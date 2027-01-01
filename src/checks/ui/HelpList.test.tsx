@@ -1,0 +1,220 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { EditorApi } from "../../editor/types";
+import { commentsPanel } from "../../canvas/comments/panel";
+import { whatHelpsCallers, whatHelpsViews } from "../../lab/whatHelpsFixture";
+import type { DiagramFile } from "../../model/types";
+import { edge, node } from "../../test/outages";
+import type { HelpEvents } from "../helpClient";
+import type { OutageOutcome } from "../outagePlan";
+import { HelpList, HelpListView, type HelpListProps, type HelpListViewProps } from "./HelpList";
+import { tryHelp } from "./tryHelp";
+import { WhatHelps } from "./WhatHelps";
+
+const asked = vi.hoisted(() => ({ on: [] as unknown[], stop: vi.fn(), edited: vi.fn() }));
+vi.mock("../helpClient", () => ({
+  askHelp: (_diagram: unknown, on: unknown) => {
+    asked.on.push(on);
+    return asked.stop;
+  },
+}));
+
+let container: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+const find = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+const at = (id: string) => find(`checks-help-${id}`)!;
+const text = (id: string) => at(id).textContent!.replace(/[\u2066-\u2069]/g, "");
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  asked.on.length = 0;
+  asked.stop.mockClear();
+});
+afterEach(async () => {
+  await act(() => root.unmount());
+  container.remove();
+  commentsPanel.sync(false);
+  vi.unstubAllGlobals();
+});
+
+const show = async (state: string, over: Partial<HelpListViewProps> = {}) => {
+  const { view, stale = false } = whatHelpsViews[state];
+  const p: HelpListViewProps = {
+    view,
+    stale,
+    caller: (id) => whatHelpsCallers[id],
+    onTry: vi.fn(),
+    onRun: vi.fn(),
+    onStop: vi.fn(),
+    ...over,
+  };
+  await act(() => root.render(<HelpListView {...p} />));
+  return p;
+};
+
+it("shows every result in the fixed order, the ones that made it worse too, with what each gives up", async () => {
+  await show("complete");
+  const order = [...at("rows").children].map((li) => li.getAttribute("data-testid")!.split("-").at(-1));
+  expect(order).toEqual(["timeout", "retry", "breaker", "fallback", "replicas"]);
+  expect(text("result-timeout")).toBe("no clear difference");
+  expect(text("result-retry")).toBe("33% → 20%");
+  expect(text("result-breaker")).toBe("33% → 36%");
+  expect(text("result-replicas")).toBe("too big to play");
+  expect(text("back-breaker")).toBe("Back to normal: at once → after 5 s");
+  expect(text("runs-retry")).toBe("The two runs: 33% → 20%, and 31% → 15%");
+  for (const kind of order) expect(text(`gives-${kind}`)).not.toBe("");
+  expect(text("gives-retry")).toContain("the same one can arrive twice");
+  expect(text("on-retry")).toBe("Only on the calls from Checkout");
+  // On all of them, which the row above names.
+  expect(find("checks-help-on-breaker")).toBeNull();
+  expect(text("untried")).toContain("Queue limit: set already");
+});
+
+it("always says apart how many answers were stand-ins", async () => {
+  await show("complete");
+  expect(text("result-fallback")).toBe("33% → 0%");
+  expect(text("stand-ins-fallback")).toBe("240 answers were stand-ins");
+  expect(text("met-0-fallback")).toBe("Expectation met again: Every order is confirmed");
+  expect(find("checks-help-stand-ins-retry")).toBeNull();
+});
+
+it("says a result as a sentence to a screen reader, and names the change on its button", async () => {
+  await show("complete");
+  const row = at("row-breaker");
+  expect(at("result-breaker").getAttribute("aria-hidden")).toBe("true");
+  expect(row.querySelector(".sr-only")!.textContent!.replace(/[\u2066-\u2069]/g, "")).toBe(
+    ": 36% of the traffic didn't arrive, up from 33%",
+  );
+  expect(at("try-breaker").getAttribute("aria-label")).toBe("Try it: Circuit breaker");
+});
+
+it("stays readable without Try it for somebody who may only look", async () => {
+  await show("complete", { onTry: undefined });
+  expect(text("result-retry")).toBe("33% → 20%");
+  expect(container.querySelector('[data-testid^="checks-help-try-"]')).toBeNull();
+});
+
+it("out of date, Try it does nothing and keeps the focus", async () => {
+  const p = await show("stale");
+  const button = at("try-retry") as HTMLButtonElement;
+  button.focus();
+  await act(async () => button.click());
+  expect(p.onTry).not.toHaveBeenCalled();
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(document.activeElement).toBe(button);
+  expect(text("status")).toContain("From before your last edit");
+});
+
+it("says how far it got, with Stop and Try the rest, and names what wasn't tried", async () => {
+  const p = await show("running");
+  expect(text("status")).toBe("Trying one change at a time: 2 of 5…");
+  await act(async () => at("stop").click());
+  expect(p.onStop).toHaveBeenCalled();
+  const q = await show("time");
+  expect(text("status")).toBe("Out of time after 2 of 5 changes.");
+  expect(text("untried")).toContain("Circuit breaker");
+  await act(async () => at("rest").click());
+  expect(q.onRun).toHaveBeenCalled();
+  await show("tooBig");
+  expect(text("status")).toBe("This traffic is too big to play here.");
+  expect(find("checks-help-rest")).toBeNull();
+  await show("nothing");
+  expect(text("status")).toContain("There is nothing to try");
+});
+
+it("hands the focus on when Stop goes because everything was tried", async () => {
+  await show("running");
+  at("stop").focus();
+  await show("complete");
+  expect(document.activeElement).toBe(at("status"));
+});
+
+const row = (over: Partial<OutageOutcome> = {}) =>
+  ({ node: "db", missing: 33, fallback: [], failed: [], recoveredMs: 0, ...over }) as unknown as OutageOutcome;
+const diagram: DiagramFile = {
+  format: "diagrams/v2",
+  title: "T",
+  planning: { revision: "p4-w4" },
+  nodes: [node("api", "service.node"), node("db", "postgres")],
+  edges: [edge("api", "db")],
+} as never;
+const editor = {
+  getDiagram: () => diagram,
+  applyDiagram: (...args: unknown[]) => (asked.edited(...args), { hasChanges: true }),
+} as unknown as EditorApi;
+const host = (over: Partial<HelpListProps> = {}): HelpListProps => ({
+  editor,
+  outcome: row(),
+  traffic: null,
+  stale: false,
+  isStale: () => false,
+  name: (id) => id,
+  stopRef: { current: null },
+  ...over,
+});
+
+it("starts when it opens, stops when it closes, and goes on when it opens again", async () => {
+  const p = host();
+  const render = (open: boolean) => act(() => root.render(open ? <HelpList {...p} /> : null));
+  await render(true);
+  expect(asked.on).toHaveLength(1);
+  await render(false);
+  expect(asked.stop).toHaveBeenCalledTimes(1);
+  await render(true);
+  expect(asked.on).toHaveLength(2);
+  // Stopped on purpose, it waits to be asked.
+  await act(async () => void p.stopRef.current!());
+  await render(false);
+  await render(true);
+  expect(asked.on).toHaveLength(2);
+  expect(text("status")).toBe("Stopped before anything was tried.");
+});
+
+it("an edit stops it, and only somebody who may edit gets Try it", async () => {
+  const p = host();
+  await act(() => root.render(<HelpList {...p} />));
+  const change = { kind: "breaker" as const, edits: [{ id: "api-db", props: { caller: { breaker: {} } } }] };
+  const on = asked.on[0] as HelpEvents;
+  await act(() => {
+    on.step({ kind: "choice", choice: { changes: [change], skipped: [] } });
+    for (const run of [0, 1]) on.step({ kind: "before", run, outcome: row() });
+    for (const run of [0, 1]) on.step({ kind: "after", change: "breaker", run, outcome: row() });
+  });
+  expect(find("checks-help-try-breaker")).toBeNull();
+  await act(() => commentsPanel.sync(true, "d", true));
+  await act(async () => at("try-breaker").click());
+  expect(asked.edited.mock.calls[0][0].edges[0].props).toEqual({ caller: { breaker: {} } });
+  await act(() => root.render(<HelpList {...p} stale />));
+  expect(asked.stop).toHaveBeenCalled();
+});
+
+it("makes one undo step of its own for each change", () => {
+  asked.edited.mockClear();
+  const change = { kind: "fallback" as const, edits: [{ id: "api-db", props: { caller: { fallback: {} } } }] };
+  tryHelp(editor, change);
+  tryHelp(editor, change);
+  const tags = asked.edited.mock.calls.map(([, opts]) => opts.merge);
+  expect(new Set(tags).size).toBe(2);
+});
+
+it("is offered for a component with a share of the traffic to win back, and for nothing else", async () => {
+  const offered = async (o: OutageOutcome, stale = false) => {
+    await act(() => root.render(<WhatHelps {...host({ outcome: o, stale })} />));
+    return find("checks-breaks-help-db") as HTMLButtonElement | null;
+  };
+  expect((await offered(row()))!.disabled).toBe(false);
+  expect((await offered(row(), true))!.disabled).toBe(true);
+  for (const o of [
+    row({ missing: 0 }),
+    row({ missing: 0.4 }),
+    row({ missing: null }),
+    row({ boundary: { down: ["db"], keeps: [] } }),
+    row({ connection: { from: "api", to: "db" } }),
+  ])
+    expect(await offered(o)).toBeNull();
+});
