@@ -1355,6 +1355,8 @@ describe("Watch together: traffic across rewinds", () => {
       host.setInputs({ ...emptyInputs(), capacity: 2 });
       if (traffic) host.setTraffic(true);
       framesUntil(host, [w], () => host.tick >= 950);
+      // As when its checkpoints were too big to keep.
+      host["checkpoints"] = [];
       host.seek(7_000);
       expect(host.tick).toBe(700);
       expect(host.verificationContext().controls.some(({ op }) => op.kind === "configuration")).toBe(false);
@@ -1363,6 +1365,18 @@ describe("Watch together: traffic across rewinds", () => {
       driver.dispose();
     },
   );
+
+  it("keeps the shared run on the way back to just after an edit, before the next checkpoint", () => {
+    const { room, host, driver, w } = hostAndGuest(steady, 600);
+    host.setInputs({ ...emptyInputs(), capacity: 2 });
+    framesUntil(host, [w], () => host.tick >= 850);
+    const before = driver.runId;
+    host.seek(6_500);
+    expect(driver.runId).toBe(before);
+    checkTraffic(room, host, w);
+    w.follower.dispose();
+    driver.dispose();
+  });
 
   it("keeps the shared run when a later checkpoint already includes a retained edit", () => {
     const { room, host, driver, w } = hostAndGuest(steady, 200);
@@ -1627,9 +1641,11 @@ describe("Watch together: traffic across rewinds", () => {
     // Frame boundaries determine the checkpoint tick. Offset only the host's next one.
     if (restored === 5_010) host.advance(4);
     framesUntil(host, [w], () => host.tick >= 550);
-    // An in-place Inputs patch clears checkpoints. Keep it before the target so the seek cuts only traffic.
+    // An in-place Inputs patch before the target, so the seek cuts only traffic.
     if (restored === null) host.setInputs(emptyInputs());
     framesUntil(host, [w], () => host.tick >= 800);
+    // As when they were too big to keep.
+    if (restored === null) host["checkpoints"] = [];
     expect(host.trafficHint()).toBeUndefined();
     host.setTraffic(true);
     if (restored === 5_010) {

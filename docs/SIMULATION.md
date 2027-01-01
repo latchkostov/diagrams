@@ -994,7 +994,7 @@ at an addition or at the beginning (`src/live/controller.ts`):
 | The diagram's settings, Inputs and the saved simulation    | Today's, on purpose: see below                         |
 | Speed and the message that is followed                     | Today's: they don't change the numbers                 |
 
-A change of a setting, Inputs or the saved simulation drops the older checkpoints, and a new one is taken then (Inputs: with the next step). Going
+A change of a setting, Inputs or the saved simulation drops the older checkpoints, and a new one is taken with it, unless more waits than one can hold. Going
 back to after the change keeps what was before it. Going back to **before** it plays the run from its start with the new values.
 
 **Continuous traffic stays as the person has it** after going back. The way there is played with the switch as it was then.

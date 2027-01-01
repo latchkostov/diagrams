@@ -1584,8 +1584,6 @@ export class LiveController {
 
   #patchRun(prev: Simulation, next: Simulation): void {
     this.checkpoints = [];
-    // One again with the next step: a way back to after this change must not change what was before it.
-    this.#checkpointAt = -Infinity;
     this.#mutate({
       kind: "configuration",
       patches: this.#patchProps(prev.setup?.props ?? {}, next.setup?.props ?? {}),
@@ -1594,6 +1592,8 @@ export class LiveController {
         capacity: resolveMultiplier(next.multipliers?.capacity),
       },
     });
+    // The way back to after this change must not change what was before it.
+    if (!this.#full()) this.#captureCheckpoint(true);
   }
 
   #patchFree(): void {
@@ -1891,7 +1891,7 @@ export class LiveController {
     if (added.joins.nodes.some(({ id }) => id in this.#inputs.props || id in this.#inputs.rates)) return false;
     const op = { kind: "extend" as const, ...added.joins };
     // Free play as it is now, and the way back to it: with too much on its way, Undo starts a new run.
-    const full = this.engine.metrics().inSystem * MESSAGE_BYTES > CHECKPOINT_BYTES;
+    const full = this.#full();
     // A saved simulation has checkpoints already: one more, of this moment.
     if (run && !full) this.#captureCheckpoint(true);
     const { time } = this.engine.metrics();
@@ -2100,6 +2100,11 @@ export class LiveController {
     this.#dirty = true;
     if (this.engine.metrics().time >= this.#health.due) this.#observeHealth();
     this.#captureCheckpoint();
+  }
+
+  /** Too much on its way for a checkpoint. */
+  #full(): boolean {
+    return this.engine.metrics().inSystem * MESSAGE_BYTES > CHECKPOINT_BYTES;
   }
 
   #captureCheckpoint(force = false): void {
