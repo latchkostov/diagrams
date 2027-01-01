@@ -410,6 +410,6 @@ it("10,000 partitions cost about what one line does", () => {
   };
   const least = (topic: Props) => Math.min(...Array.from({ length: 5 }, () => time(topic)));
   time({});
-  // Measured: 1.4 times. Going through every partition for each message would be hundreds.
+  // Measured: up to 1.25 times. Going through every partition for each message would be hundreds.
   expect(least({ hotKeyShare: 0.3 })).toBeLessThan(least({}) * 4 + 10);
 });

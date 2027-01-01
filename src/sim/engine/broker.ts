@@ -19,7 +19,7 @@ import {
   stagedLines,
   type Lines,
   type Reader,
-} from "./keyed";
+} from "../keyedLines";
 import type { BrokerMetric, ScalerTrigger } from "../keda";
 import type { Lineage } from "../lineage";
 import type { MessageLuck, ParticleKind, SimEventKind, TraceStep, TraceStepKind } from "../types";
@@ -525,11 +525,10 @@ export function createBroker(
           room += ((other.activeByNode[target.id] ?? 0) - (other.offByNode.get(target.id) ?? 0)) * scale();
     if (!broker.props.broker?.partitioned) return room;
     if (reader) {
-      // Each of the component's readers has a dot on its way ahead of time, and one that has nothing always gets some:
-      // a busy one can't keep another waiting.
+      // Each of the component's readers has a dot on its way ahead of time.
       const own = readerRoom(reader, edge);
-      if (reader.active - reader.off <= 1e-9) return own;
-      return Math.min(own, room + (group.allocations.get(target.id) ?? 1) * scale() - 1);
+      const most = room + (group.allocations.get(target.id) ?? 1) * scale() - 1;
+      return most < own ? Math.min(own, most + surplus(group, edge)) : own;
     }
     const units = (group.allocations.get(target.id) ?? 0) * laneWidth(target.role, target.props);
     return Math.min(
@@ -545,6 +544,19 @@ export function createBroker(
     1 +
     outstanding(laneWidth(edge.to.role, edge.to.props), edge.to, edge.travelMs) -
     (reader.active - reader.off) * scale();
+
+  const surpluses = new Map<Edge, number>();
+  /** What the component's readers have beyond their own room, since an edit: a busy one can't keep another waiting. */
+  function surplus(group: Group, edge: Edge): number {
+    let sum = surpluses.get(edge);
+    if (sum === undefined) {
+      sum = 0;
+      for (const reader of group.keyed!.readers.get(edge.to.id)?.values() ?? [])
+        sum += Math.max(0, -readerRoom(reader, edge));
+      surpluses.set(edge, sum);
+    }
+    return sum;
+  }
 
   /**
    * Where the dot at the front of `group` goes now: parts by connection, in real requests. Routes take turns from the
@@ -648,6 +660,7 @@ export function createBroker(
     const keyed = group.keyed!,
       lines = group.pending as Lines<Message>;
     if (!lines.length) return;
+    surpluses.clear();
     // A deny rule always has room: with a full reader (or none at all) it gets what that one can't take.
     const denies = group.edges.some((edge) => edge.deny && !cut(edge));
     if (!dealPartitions(group, nodes, cut)) {

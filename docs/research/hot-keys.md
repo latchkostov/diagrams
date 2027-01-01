@@ -17,7 +17,9 @@ The engine and its sums are built ([how it works](../SIMULATION.md#a-hot-key)). 
   instance. Compared with a topic of one partition and one instance, the lag is within 2%.
 - **The hot reader's other partitions** don't fall behind as much as it does: its partitions take turns, so a light one gets
   through. They share the reader's time.
-- **10,000 partitions** cost about 1.4 times what an even spread does, not 13 times.
+- **10,000 partitions** cost 10 to 25% more than an even spread, not 13 times as much (10,000 messages: 22 to 25 ms against 20 ms).
+- **The skill's download** had 2.2 kB free and the engine takes 3.4 kB. Exported files no longer carry the symbols and logos
+  of file menus they don't have (`src/interop/ui/smallGlyphs.tsx`), which leaves about 500 B. Step 2 needs room first.
 
 ## What a person gets
 

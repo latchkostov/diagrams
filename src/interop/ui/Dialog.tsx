@@ -1,7 +1,7 @@
 import { useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDialogInteraction } from "../../components/useDialogInteraction";
-import { Glyph } from "./glyphs";
+import { SmallGlyph } from "./smallGlyphs";
 import { t } from "../../i18n";
 
 /** Modal shell shared by the share / embed / paste / page-picker dialogs. */
@@ -70,7 +70,7 @@ export function Dialog({
               aria-label={t("common.close")}
               data-testid={`${testId}-close`}
             >
-              <Glyph name="close" size={14} />
+              <SmallGlyph name="close" size={14} />
             </button>
           )}
         </header>

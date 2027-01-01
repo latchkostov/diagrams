@@ -18,7 +18,7 @@ import type { RetryPolicy, BreakerPolicy, FallbackPolicy } from "../../model/adm
 import type { BreakerState } from "../breaker";
 import type { NodeStatus, ParticleKind } from "../types";
 import type { Cover } from "../covers";
-import type { Keyed, Lines, Reader } from "./keyed";
+import type { Keyed, Lines, Reader } from "../keyedLines";
 
 export interface Message {
   /**

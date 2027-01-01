@@ -12,5 +12,6 @@ the first step: the setting works in files and for agents, and has no control in
 - Show capacity, the one-click fix, the scaling planner and Monthly use count with it. They don't offer instances or
   partitions that wouldn't help. Inputs says under Partitions that the key's messages stay in one partition.
 - Diagrams that don't use it play exactly as before.
+- Exported HTML files are a little smaller: they no longer carry the logos of file menus they don't have.
 
 How it works: [A hot key](../SIMULATION.md#a-hot-key).

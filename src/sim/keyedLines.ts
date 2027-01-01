@@ -1,6 +1,6 @@
-import { Deque } from "../deque";
-import { drawStream, streamSeed } from "../routeMatching";
-import type { Group, Message, Node, Work } from "./model";
+import { Deque } from "./deque";
+import { drawStream, streamSeed } from "./routeMatching";
+import type { Group, Message, Node, Work } from "./engine/model";
 
 /**
  * A topic where one key gets more messages than the others (`hotKeyShare`, docs/SIMULATION.md): each partition is a line

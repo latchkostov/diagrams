@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type CSSPropert
 import type { DiagramFile } from "../model/types";
 import type { MessageTrace } from "../sim/types";
 import { Dialog } from "../interop/ui/Dialog";
-import { Glyph } from "../interop/ui/glyphs";
+import { SmallGlyph } from "../interop/ui/smallGlyphs";
 import { copyText } from "../interop/ui/copyText";
 import { dataUrlToBlob, slugify } from "../interop/files";
 import { svgToPng } from "../interop/image";
@@ -135,11 +135,11 @@ export function SequenceDialog({
         <>
           <button className="btn" onClick={() => void exportSequence("svg")} data-testid="sequence-download-svg">
             {/* eslint-disable-next-line local/no-literal-ui-text -- a file format's name */}
-            <Glyph name="download" size={14} /> SVG
+            <SmallGlyph name="download" size={14} /> SVG
           </button>
           <button className="btn" onClick={() => void exportSequence("png")} data-testid="sequence-download-png">
             {/* eslint-disable-next-line local/no-literal-ui-text -- a file format's name */}
-            <Glyph name="image" size={14} /> PNG
+            <SmallGlyph name="image" size={14} /> PNG
           </button>
           <span className="ix-grow" />
           <button
@@ -148,7 +148,7 @@ export function SequenceDialog({
             data-testid="sequence-copy-mermaid"
             data-autofocus
           >
-            <Glyph name="copy" size={14} /> {t("planning.sequence.copy")}
+            <SmallGlyph name="copy" size={14} /> {t("planning.sequence.copy")}
           </button>
         </>
       }

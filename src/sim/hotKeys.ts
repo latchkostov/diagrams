@@ -3,7 +3,7 @@ export const partitionShare = (number: number, share: number, partitions: number
   (1 - share) / partitions + (number ? 0 : share);
 
 /**
- * What part of the messages each reader gets, by member: playback's rule (src/sim/engine/keyed.ts), added up. Partition p
+ * What part of the messages each reader gets, by member: playback's rule (src/sim/keyedLines.ts), added up. Partition p
  * belongs to reader p mod all of them; a message its member doesn't take goes to the next member that does.
  */
 export function readerLoads(

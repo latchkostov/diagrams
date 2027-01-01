@@ -436,7 +436,7 @@ earlier revision, ignores it. Without it a group keeps the one line it always ha
 - **The key's messages all go to partition 1.** The others are spread over every partition, that one too: with 6
   partitions and a 40% key, partition 1 gets 40% + 60% ÷ 6 = 50%. The number is only a name; in a real topic the key's
   hash decides. Every group sees the same partition for a message.
-- **Each partition has a line of its own and one reader** (`src/sim/engine/keyed.ts`). Partition p belongs to reader
+- **Each partition has a line of its own and one reader** (`src/sim/keyedLines.ts`). Partition p belongs to reader
   p mod all the group's readers, counted over the members that can read now, in diagram order. A member that goes down,
   comes back or gets another number of readers changes that at once. Messages already with a reader finish there.
 - **A reader works on as many messages as it has slots** (`concurrency`; a function takes one from each partition),
