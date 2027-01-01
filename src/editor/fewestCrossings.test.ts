@@ -403,7 +403,7 @@ describe("choosing between layouts", () => {
         const chip = chips.get(c.id)!;
         return { id: c.id, x: c.x + chip.x, y: c.y + chip.y, width: chip.width, height: chip.height };
       });
-      const cut = cards.filter((c) => chips.get(c.id)!.lines.replace("\n", " ") !== c.label).length;
+      const cut = cards.filter((c) => chips.get(c.id)!.lines.replaceAll("\n", " ") !== c.label).length;
       return cut + touching(drawn as ReturnType<typeof at>).length;
     };
     expect(lost(READABLE)).toBe(0);
