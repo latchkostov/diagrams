@@ -38,7 +38,8 @@ export const test = base.extend<object, { relayBuild: string; relayShareLinks: s
         await rm(directory, { recursive: true, force: true, maxRetries: 10 });
       }
     },
-    { scope: "worker", timeout: 120_000 },
+    // A whole production build in each worker. Up to three at once take about two minutes on GitHub's machines.
+    { scope: "worker", timeout: 300_000 },
   ],
 });
 
