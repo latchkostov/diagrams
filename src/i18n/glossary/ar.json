@@ -225,7 +225,8 @@
         "tutorials.faults.liveGoal",
         "tutorials.healthChecks.withGoal",
         "tutorials.healthChecks.withoutGoal",
-        "tutorials.studyRag.samplingGoalV2"
+        "tutorials.studyRag.samplingGoalV2",
+        "challenge.outageThatStays.paid"
       ]
     },
     "annotation": {
@@ -234,7 +235,7 @@
     },
     "shard": {
       "use": "الأجزاء",
-      "match": ["الأجزاء", "أجزاء"],
+      "match": ["الأجزاء", "أجزاء", "جزء"],
       "note": "P2 broker vocabulary; singular and plural forms."
     },
     "binding": {
