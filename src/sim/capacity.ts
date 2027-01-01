@@ -94,13 +94,16 @@ export interface NodeCapacity {
   sharesThreads?: number;
   /** The service with such threads, here or behind this topic, that may fall behind already: from MAY_LAG of a limit. */
   mayLag?: string;
-  /** A topic with a hot key that one service reads for a group, or that service: the reader of its busiest partition. */
+  /**
+   * A topic with a hot key, or the service that reads it: the reader of its busiest partition. Only of the group that
+   * limits the topic, and only when one service is all of that group.
+   */
   hotRead?: {
     topic: string;
     /** What it gets from that partition a second, and what it can take with nothing else to do. */
     gets: number;
     takes: number;
-    /** The key alone is as much as it can take, so no number of partitions or replicas is enough. */
+    /** The key alone is more than it can take, so no number of partitions or replicas is enough. */
     keyFull: boolean;
   };
 }
@@ -1278,6 +1281,8 @@ export function analyzeCapacity(
   }
   /** The topics with a hot key: NodeCapacity.hotKey. */
   const hotKeys = new Map<string, NonNullable<NodeCapacity["hotKey"]>>();
+  /** By broker, the group that limits what it can take. */
+  const slowest = new Map<string, ConsumerGroup | undefined>();
   type Most = (to: string, log: boolean) => number;
   /** As `group`, with this many partitions and replicas. */
   const resized = (group: ConsumerGroup, partitions: number, replicas: (id: string) => number): ConsumerGroup => ({
@@ -1383,7 +1388,7 @@ export function analyzeCapacity(
       topic: group.broker.input.id,
       gets: all * partitionShare(0, hotKeyShare!, partitions),
       takes,
-      keyFull: all * hotKeyShare! >= takes * (1 - 1e-9),
+      keyFull: all * hotKeyShare! > takes * (1 + 1e-6),
     };
   };
   const noteHotKey = (group: ConsumerGroup, offered: number, even: number) => {
@@ -1428,7 +1433,9 @@ export function analyzeCapacity(
       noteHotKey(group, offered, even);
       return Math.min(even, hotLimit(group, offered, most));
     });
-    return limits.length ? Math.min(...limits) : 0;
+    const least = limits.length ? Math.min(...limits) : 0;
+    slowest.set(id, groups.get(id)?.[limits.indexOf(least)]);
+    return least;
   };
   const nodes: Record<string, NodeCapacity> = Object.create(null);
   for (const [id, entry] of entries) {
@@ -1637,7 +1644,8 @@ export function analyzeCapacity(
       for (const group of hot) {
         const topic = nodes[group.broker.input.id];
         const { offered } = topic;
-        const read = hotRead(group, offered);
+        // Of another group they'd be true, and not why the topic falls behind.
+        const read = slowest.get(topic.id) === group ? hotRead(group, offered) : undefined;
         const worst = (a: typeof read) => (a ? +a.keyFull || a.gets / a.takes / 1e6 : -1);
         for (const each of [node, topic]) if (worst(read) > worst(each.hotRead)) each.hotRead = read;
         if (!shares) continue;

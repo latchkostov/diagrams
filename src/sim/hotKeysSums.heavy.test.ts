@@ -147,8 +147,11 @@ describe("what the sums say about a hot key, played", () => {
     if (claims)
       for (const count of [partitions, 200]) {
         const many = size(d, count, 200);
-        const { gets, takes } = show(many).nodes.topic.hotRead!;
-        expect(growth(many), detail).toBeGreaterThan((gets - takes) * 0.9 - 0.1);
+        // The key's own messages, without the others in its partition.
+        const { gets, takes } = top!.hotRead!;
+        const share = Number(d.nodes[1].props!.hotKeyShare);
+        const key = (gets * share) / partitionShare(0, share, partitions);
+        expect(growth(many), detail).toBeGreaterThan((key - takes) * 0.9 - 0.1);
       }
     // What it says of the reader, where each partition has a reader that does nothing else.
     const alone = size(d, partitions, partitions);
@@ -234,6 +237,31 @@ describe("what the sums say about a hot key, played", () => {
       }
     },
   );
+
+  it.each(seeds(40))("system %i: several groups, and the numbers are of the one that falls behind", (seed) => {
+    const random = mulberry32(seed * 49_979_687);
+    const pick = <T>(values: readonly T[]) => values[Math.floor(random() * values.length)];
+    const groups = Array.from({ length: pick([2, 3]) }, (_, g) =>
+      Array.from({ length: pick([1, 1, 2]) }, (_, m): Reader => ({
+        id: `g${g}-${m}`,
+        props: { latencyMs: pick([20, 50, 100, 200]), concurrency: pick([1, 2]), replicas: pick([1, 3, 6]) },
+        edge: { group: `g${g}` },
+      })),
+    );
+    const topic: Props = { partitions: pick([3, 6, 12]), hotKeyShare: pick([0.2, 0.4, 0.7, 1]) };
+    const limits = groups.map((group) => analyzeCapacity(world(topic, group, 10)).nodes.topic.capacity);
+    const [least, next] = [...limits].sort((a, b) => a - b);
+    // Two that are about as slow fall behind together.
+    if (next < least * 1.3) return;
+    const rate = least * 1.15;
+    const behind = groups.filter((group) => growth(world(topic, group, rate)) > rate * 0.004);
+    expect(behind).toEqual([groups[limits.indexOf(least)]]);
+    const shown = show(world(topic, groups.flat(), rate)).nodes;
+    expect(shown.topic.hotRead).toEqual(show(world(topic, behind[0], rate)).nodes.topic.hotRead);
+    expect(!shown.topic.hotRead).toBe(behind[0].length > 1);
+    for (const { id } of groups.flat())
+      if (!behind[0].some((reader) => reader.id === id)) expect(shown[id!].hotRead).toBeUndefined();
+  });
 
   it.each(seeds(40))("system %i: one service's processors, with several topics, groups and callers", (seed) => {
     const random = mulberry32(seed * 15_485_863);

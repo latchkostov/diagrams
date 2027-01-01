@@ -202,8 +202,8 @@ describe("the sums, where playback says something else", () => {
 it("says that no count is enough only of a key that fills a reader alone", () => {
   const at = (rate: number, props = reader(6)) => world({ partitions: 6, hotKeyShare: 0.4 }, [{ props }], rate);
   const says = (d: DiagramFile) => analyzeCapacity(d).suggestion;
-  expect(says(at(25))).toContain("more partitions or replicas won't be enough");
-  expect(says(at(24.9))).toContain("can help");
+  expect(says(at(25.1))).toContain("more partitions or replicas won't be enough");
+  expect(says(at(25))).toContain("can help");
   expect(says(at(18, reader(3)))).toContain("can help");
   expect(says(at(15))).toBe("Orders: 75% utilized");
 });

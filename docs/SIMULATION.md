@@ -473,12 +473,13 @@ knows how many are ready: nobody can promise that it grows in time.
 
 What to do about it isn't decided, because the sums can't tell what is enough. Show capacity and the report say what
 they do know (`hotRead`): what the reader of the busiest partition gets from it, what a free reader can take, and
-whether groups share the threads. One thing is certain: a key that alone is as much as a free reader can take stays
-too much with any number of partitions and replicas, so it has to be spread, or the reader made faster. Otherwise they
-only name what can help, without an order or a number, and there's no one-click fix beside it. When several services
-read for the same group, it gives no such numbers, as the partition may go to any of them. The same limit keeps the
-one-click fix and the scaling planner from offering instances or partitions that wouldn't help, and lets Monthly use
-say that a reader gets more than it can handle while the service as a whole has room.
+whether groups share the threads. One thing is certain: a key that alone is more than a free reader can take stays too
+much with any number of partitions and replicas, so it has to be spread, or the reader made faster. Otherwise they
+only name what can help, without an order or a number, and there's no one-click fix beside it. The numbers are of the
+group that limits the topic. When several services read for that group, it gives none, as the partition may go to any
+of them. The same limit keeps the one-click fix and the scaling planner from offering instances or partitions that
+wouldn't help, and lets Monthly use say that a reader gets more than it can handle while the service as a whole has
+room.
 
 Not modelled: several hot keys, a pause while a group rebalances, KEDA's option to count only partitions with lag, and
 what one partition can take in.

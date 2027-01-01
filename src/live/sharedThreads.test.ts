@@ -58,7 +58,7 @@ describe("a service whose threads a hot key shares with another group", () => {
   const show = (d: ReturnType<typeof two>) => capacityView(d, freePlaySimulation(d, emptyInputs()));
   const CLAIM = "More partitions or replicas won't be enough: spread the key, or make the reader faster.";
   it("says that no count is enough when the key alone fills a reader, and it isn't", () => {
-    const d = two(6, 0.4, 25, { replicas: 6 });
+    const d = two(6, 0.4, 26, { replicas: 6 });
     const { detail, fix } = show(d);
     expect(detail).toContain("its reader gets 13/s. A free reader can take 10/s.");
     expect(detail).toContain(CLAIM);
@@ -77,10 +77,40 @@ describe("a service whose threads a hot key shares with another group", () => {
       d.edges.pop();
       return show(d).detail;
     };
-    expect(at(50)).toContain(CLAIM);
+    expect(at(51)).toContain(CLAIM);
+    expect(at(50)).toContain("can help. Often it takes more than one");
     expect(at(42)).toContain("its reader gets 17/s. A free reader can take 10/s.");
     expect(at(42)).toContain("can help. Often it takes more than one");
     expect(at(42)).not.toMatch(/each partition|won't be enough/i);
+  });
+  it("isn't sure of a key that is exactly what a reader can take", () => {
+    const d = two(6, 1, 10, { replicas: 1 });
+    expect(show(d).detail).toContain("can help. Often it takes more than one");
+    expect(show(d).detail).not.toContain(CLAIM);
+    expect(lag(d, 120)).toBeGreaterThan(200);
+    d.nodes[2].props!.replicas = 2;
+    expect(lag(d, 120)).toBeLessThan(5);
+  });
+  it("gives no numbers of a group that isn't the one behind", () => {
+    const slow: Props = { replicas: 3, latencyMs: 100, concurrency: 1 };
+    const d = world(
+      { partitions: 6, hotKeyShare: 0.4 },
+      [
+        { id: "a", props: slow },
+        { id: "b", props: slow },
+        { id: "fast", props: { replicas: 6, latencyMs: 20, concurrency: 1 }, edge: { group: "h" } },
+      ],
+      30,
+    );
+    const { detail, nodes } = show(d);
+    expect(detail).not.toMatch(/its reader gets|won't be enough/);
+    expect(Object.values(nodes).some((n) => n.hotRead)).toBe(false);
+    // With one service in it, that group's.
+    d.nodes = d.nodes.filter((node) => node.id !== "b");
+    d.edges = d.edges.filter((edge) => edge.to !== "b");
+    d.nodes[2].props!.replicas = 6;
+    expect(show(d).detail).toContain("its reader gets 15/s. A free reader can take 10/s.");
+    expect(show(d).nodes.fast.hotRead).toBeUndefined();
   });
   it("prefers nothing where a topic and a queue share threads", () => {
     const d = world(
