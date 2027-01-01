@@ -151,6 +151,14 @@ export interface CompiledTopology {
   restricted: Set<string>;
 }
 
+/**
+ * The topics and queues that get consumer groups only now, with those groups: in `was` nothing led out of them but
+ * dead letters. A deny rule makes a group too. Those of the others stay as they are in a run that goes on, so what can
+ * join one (additionOf) and what the engine makes of it (createGraph) are both decided here.
+ */
+export const firstGroups = ({ groups }: CompiledTopology, was?: CompiledTopology) =>
+  [...groups].filter(([id]) => !was?.groups.has(id));
+
 /** Normalize and classify routes once, identically for planning and playback. */
 export function compileTopology(diagram: DiagramFile, roleOf = stencilRole): CompiledTopology {
   const nodes = new Map(diagram.nodes.map((node) => [node.id, node]));

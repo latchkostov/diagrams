@@ -11,7 +11,7 @@ import { Deque } from "../deque";
 import { createRetryWindow } from "../retryPolicy";
 import { compileFilter, compileMix, compileTable, type CompiledRoute } from "../routeMatching";
 import { ShedQueue } from "../shedQueue";
-import { callEligible, deadLetterRoutes, type CompiledGroup, type CompiledTopology } from "../topology";
+import { callEligible, deadLetterRoutes, firstGroups, type CompiledGroup, type CompiledTopology } from "../topology";
 import type { EdgeSimProps, EngineOptions, QueuePriority, SimEventKind } from "../types";
 import type { Edge, Group, Message, Node, Work } from "./model";
 
@@ -263,9 +263,14 @@ export function createGraph(
 
   /**
    * Joins the built nodes with their edges and consumer groups, once the request routes are compiled. In a running
-   * graph, only those of the components in `added` are new: what reads from a broker already stays as it is.
+   * graph, compiled as `was` until now, only those of the components in `added` are new.
    */
-  function connectNodes(diagram: DiagramFile, compiled: CompiledTopology, added?: ReadonlySet<Node>): void {
+  function connectNodes(
+    diagram: DiagramFile,
+    compiled: CompiledTopology,
+    added?: ReadonlySet<Node>,
+    was?: CompiledTopology,
+  ): void {
     const planning = getPlanning(),
       routes = getRoutes();
     const edgeProps = routes || waits() ? new Map(diagram.edges.map((e) => [e.id, e.props])) : undefined;
@@ -324,11 +329,8 @@ export function createGraph(
         node.outgoing.filter((e) => callEligible(node.role, e, !!node.cache)).every((e) => !e.policy?.blocking);
       compileNodeRouting(node);
     }
-    for (const [id, groups] of compiled.groups) {
-      const node = nodes.get(id)!;
-      // Nobody joins a group that is there (src/sim/additions.ts).
-      if (!node.groups.length) node.groups = groups.map((group) => newGroup(group, edgeById));
-    }
+    for (const [id, groups] of firstGroups(compiled, was))
+      nodes.get(id)!.groups = groups.map((group) => newGroup(group, edgeById));
   }
 
   function resetNodes(only: Iterable<Node> = nodes.values()): void {

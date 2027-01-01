@@ -4347,6 +4347,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         throw new LifecycleBudgetError(t("autoscaling.budget", { limit: MAX_LIFECYCLE_REPLICAS }));
       source = diagram;
       faultIndex = faultTopology(diagram);
+      const was = compiled;
       compiled = compileTopology(diagram, roleOf);
       configuration = undefined;
       const unread = [...nodes.values()].filter((node) => !node.groups.length);
@@ -4362,7 +4363,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           }
         }
       const before = edges.length;
-      connectNodes(diagram, compiled, made);
+      connectNodes(diagram, compiled, made, was);
       indexGroups();
       const lines = edges.slice(before);
       // From here on as `reset` does for all of them.

@@ -3,7 +3,7 @@ import { cacheEnabled } from "../model/caching";
 import type { DiagramFile } from "../model/types";
 import { stencilRole } from "../stencils/roles";
 import { simulationProjection } from "./simulationContent";
-import { compileTopology } from "./topology";
+import { compileTopology, firstGroups } from "./topology";
 
 /** What joins a run while it goes on: first readers of a topic or queue, with their connections. */
 export type Addition = Pick<DiagramFile, "nodes" | "edges">;
@@ -40,15 +40,24 @@ export function additionOf(
     ) &&
     // The limits of caches are shared out between all of them.
     !nodes.some((n) => cacheEnabled(next.planning, n.stencil, roles.get(n.id)!, n.props?.cache));
-  /** Who reads each topic and queue. */
-  const readers = new Map<string, string[]>();
-  for (const { id, from, to, dlq, deny } of compileTopology(next, roleOf).edges)
-    if (brokerRole(roles.get(from)!) && !dlq && !deny) readers.set(from, [...(readers.get(from) ?? []), to]);
-    else if (!drawn.has(id) && there.has(from)) fits = false;
-  const read = [...readers.values()].filter((by) => by.some((id) => !there.has(id)));
-  const reads =
-    read.every((by) => by.length === 1) &&
-    nodes.every((n) => read.some(([by]) => by === n.id) && roles.get(n.id) !== "source");
+  const now = compileTopology(next, roleOf);
+  /** The only connection out of a topic or queue that had none. */
+  const only = new Set(
+    firstGroups(now, compileTopology(was, roleOf)).flatMap(([, groups]) => {
+      const edges = groups.flatMap((group) => group.edges);
+      return edges.length === 1 && !edges[0].deny ? edges : [];
+    }),
+  );
+  const readers = new Set<string>();
+  let reads = true;
+  for (const edge of now.edges) {
+    const { id, from, to, dlq } = edge;
+    if (drawn.has(id) || (!there.has(from) && there.has(to))) continue;
+    if (only.has(edge)) readers.add(to);
+    else if (brokerRole(roles.get(from)!) && !dlq) reads = false;
+    else if (there.has(from)) fits = false;
+  }
+  reads &&= nodes.every((n) => readers.has(n.id) && roles.get(n.id) !== "source");
   return { reads, ...(fits && reads && { joins: { nodes, edges } }) };
 }
 

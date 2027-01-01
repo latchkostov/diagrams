@@ -925,7 +925,8 @@ connections. It may call or send to what is there. `additionOf` (`src/sim/additi
 `SimEngine.extend` does it.
 
 - **It gets what the topic kept**, in order, as a group that starts at the earliest message does. Kafka's own default is
-  the latest. A further reader, in the same group or its own, restarts the run.
+  the latest. A further reader, in the same group or its own, restarts the run. So does
+  one where a deny rule leads out of the topic already: only a dead-letter connection may (`firstGroups`, which the engine asks too).
 - It starts like any component: an autoscaled one with its minimum, and its clocks start when it joins. A boundary that is
   down is down for it, too.
 - **Its name is only words** until the next restart: messages keep the type they had when it joined, and a rename doesn't

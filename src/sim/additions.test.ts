@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import autoscaling from "../examples/autoscaling-basics.json";
 import type { DiagramFile } from "../model/types";
 import { additionWorld, line, node, play, state, whole } from "../test/additionWorlds";
-import type { Addition } from "./additions";
+import { additionOf, type Addition } from "./additions";
 import { snapshotDigest } from "./digest";
 import { createEngine, randomDraws } from "./engine";
 import { assertResilienceInvariants } from "./resilienceInvariants";
@@ -43,9 +43,11 @@ const start = (d: DiagramFile, options: EngineOptions = {}) => {
 
 describe("a reader that is added to a run", () => {
   // Every component, connection, counter and random number, over brokers, planning settings, dot sizes, hot keys,
-  // calls, retries, dead-letter queues, bursts and changes by hand (src/test/additionWorlds.ts).
+  // calls, retries, dead-letter queues, deny rules, bursts and changes by hand (src/test/additionWorlds.ts).
   it.each(Array.from({ length: 60 }, (_, i) => i + 1))("is one that was down until then (design %i)", (seed) => {
     const world = additionWorld(seed);
+    expect(!!additionOf(world.diagram, whole(world))?.joins, world.said).toBe(world.joins);
+    if (!world.joins) return;
     const until = world.at + 8000;
     const seen: string[] = [];
     play(world, "down", until, (engine) => seen.push(state(engine)));
@@ -62,7 +64,8 @@ describe("a reader that is added to a run", () => {
     const said = Array.from({ length: 60 }, (_, i) => JSON.parse(additionWorld(i + 1).said) as Record<string, unknown>);
     const count = (test: (of: Record<string, unknown>) => unknown) => said.filter(test).length;
     for (const broker of ["kafka.topic", "aws.sqs", "aws.kinesis"])
-      expect(count((w) => w.broker === broker)).toBeGreaterThan(1);
+      for (const denies of ["", "busy", "bus"])
+        expect(count((w) => w.broker === broker && w.denies === denies)).toBeGreaterThan(0);
     for (const scale of [1, 5]) expect(count((w) => w.hot && w.scale === scale)).toBeGreaterThan(0);
     for (const key of ["dead", "calls"]) expect(count((w) => w[key])).toBeGreaterThan(9);
     expect(new Set(said.map((w) => w.revision)).size).toBe(6);
@@ -98,7 +101,8 @@ describe("a reader that is added to a run", () => {
 
   it("is what a load makes of it, field by field", () => {
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
-      const { diagram, added } = additionWorld(seed);
+      const { diagram, added, joins } = additionWorld(seed);
+      if (!joins) continue;
       const read = (d: DiagramFile, more?: Addition) => {
         let seen = "";
         // The engine's own objects point at each other: each is written out once, and then by its number.
@@ -191,7 +195,8 @@ describe("a reader that is added to a run", () => {
   it.each([1, 2, 3, 4, 5, 6])(
     "goes with a checkpoint from before it, and comes back with one from after (design %i)",
     (seed) => {
-      const { diagram, added, scale } = additionWorld(seed);
+      const { diagram, added, scale, joins } = additionWorld(seed);
+      if (!joins) return;
       const engine = start(diagram),
         without = start(diagram);
       for (const e of [engine, without]) e.setScale(scale);

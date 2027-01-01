@@ -20,6 +20,8 @@ export interface World {
   added: Addition;
   seed: number;
   scale: number;
+  /** Whether it can join: nothing but dead letters leads out of the broker yet, not even a deny rule. */
+  joins: boolean;
   /** When it is added. */
   at: number;
   /** Done by hand on the way, in both runs. */
@@ -105,6 +107,12 @@ export function additionWorld(seed: number): World {
       { at: at - 1000, act: (e) => e.setNodeStatus("bus", "down") },
       { at: at + 500, act: (e) => e.setNodeStatus("bus", "up") },
     );
+  // Drawn last, so that the designs are otherwise what they were.
+  const denies = pick(["", "", "", "bus", "busy"]);
+  if (denies) {
+    diagram.nodes.push(node("blocked", "service.dotnet"));
+    diagram.edges.push(line(denies, "blocked", denies === "busy" ? "sync" : "async", { deny: true }));
+  }
   return {
     said: JSON.stringify({
       seed,
@@ -114,12 +122,14 @@ export function additionWorld(seed: number): World {
       scale,
       calls,
       dead,
+      denies,
       group: !!group,
       at,
       acts: acts.length,
     }),
     diagram,
     added,
+    joins: denies !== "bus",
     seed,
     scale,
     at,

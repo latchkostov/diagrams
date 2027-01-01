@@ -68,7 +68,8 @@ describe("a consumer added in Free play", () => {
     const world = additionWorld(seed);
     const c = live(world.diagram);
     play(c, 4000);
-    expect(c.updateDiagram(whole(world))).toBe("joined");
+    expect(c.updateDiagram(whole(world))).toBe(world.joins ? "joined" : "reloaded");
+    if (!world.joins) return;
     play(c, 2000);
     c.setNodeProps("added", { replicas: 2 });
     c.inject("bus", 30);
@@ -81,6 +82,29 @@ describe("a consumer added in Free play", () => {
     advanceHeadless(headless, 9000);
     expect(snapshotDigest(headless.engine.snapshot(), randomDraws(headless.engine))).toBe(digest(c));
   });
+
+  it.each(["kafka.topic", "aws.sqs", "aws.kinesis"])(
+    "restarts the run where a deny rule leads out of the broker already (%s)",
+    (stencil) => {
+      const d = {
+        ...shop(20),
+        nodes: [
+          ...shop(20).nodes.map((n) => (n.id === "bus" ? { ...n, stencil } : n)),
+          node("blocked", "service.dotnet"),
+        ],
+        edges: [...shop(20).edges, line("bus", "blocked", "async", { deny: true })],
+      };
+      const c = live(d),
+        fresh = live(plus(d));
+      play(c, 2000);
+      expect(c.updateDiagram(plus(d))).toBe("reloaded");
+      expect(c.joinRefusal).toBe("reader");
+      play(c, 4000);
+      play(fresh, 4000);
+      expect(c.realSnapshot().nodes.worker.processed).toBeGreaterThan(0);
+      expect(c.realSnapshot().nodes.worker.processed).toBe(fresh.realSnapshot().nodes.worker.processed);
+    },
+  );
 
   it("can be undone: the run goes back, and then it never had one", () => {
     const c = live(),

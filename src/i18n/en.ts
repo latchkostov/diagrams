@@ -468,7 +468,7 @@ const en = {
   "liveSession.restartedReader":
     "The diagram changed, so the simulation restarted. Only the first reader of a topic or queue can be added without a restart.",
   "liveSession.restartedSaved":
-    "The diagram changed, so the simulation restarted. In a saved simulation, a new component means a restart.",
+    "The diagram changed, so the simulation restarted. In a simulation, a new component means a restart.",
   "liveSession.restartedShared":
     "The diagram changed, so the simulation restarted. In a shared run, a new component means a restart.",
   "liveSession.wentBack": "The run is back where it was just before the addition.",
