@@ -488,6 +488,19 @@ of them. The same limit keeps the one-click fix and the scaling planner from off
 wouldn't help, and lets Monthly use say that a reader gets more than it can handle while the service as a whole has
 room.
 
+**In Checks.** `hot-partition` (**Hot key**) finds a topic that can't keep up because of its key and only because of it.
+One place decides (`src/checks/hotTopics.ts`): the capacity analysis says the topic gets more than it can handle, and the
+same analysis without that topic's key says that neither the topic nor its readers do. Its numbers are Show capacity's,
+and so are its words about the reader and about what can help; it has no fix. Autoscaled readers count at their maximum
+there, and the finding says so. It replaces `capacity` for the topic, and for a reader that is over its limit for the same
+reason. It leaves the topic to `capacity` when an even spread wouldn't be enough either, when a reader is down or shares
+its threads with other groups, and when messages come back in a circle. An ignored finding stays hidden, and
+`capacity` doesn't return in its place: it's the same trouble. Turned off, or not asked for, it leaves the topic to `capacity`. When something before the topic can't keep up either, less may arrive, so the
+finding adds "That holds if everything before it keeps up."
+
+One analysis without any key answers for all topics, as a key doesn't change what other components get. Only
+where several services read for one group does it: such a topic gets an analysis of its own, for the first three of them.
+
 Not modelled: several hot keys, a pause while a group rebalances, KEDA's option to count only partitions with lag, and
 what one partition can take in.
 

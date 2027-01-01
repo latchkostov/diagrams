@@ -8,6 +8,7 @@
     "shared-database",
     "entry-gateway",
     "capacity",
+    "hot-partition",
     "blocked-threads",
     "scaling-blind",
     "call-timeout",
@@ -28,7 +29,7 @@
   ],
   "off": [],
   "findings": [
-    { "id": "capacity:orders", "rule": "capacity", "severity": "warning", "target": "orders", "elements": ["orders"] }
+    { "id": "hot-partition:orders", "rule": "hot-partition", "severity": "warning", "target": "orders", "elements": ["orders"] }
   ],
   "ignored": [],
   "fixes": {}

@@ -42,11 +42,18 @@
   "planned": [],
   "counted": 0,
   "findings": [
-    { "id": "capacity:orders", "rule": "capacity", "severity": "warning", "target": "orders", "elements": ["orders"] }
+    { "id": "hot-partition:orders", "rule": "hot-partition", "severity": "warning", "target": "orders", "elements": ["orders"] }
   ],
   "agentReport": {
     "findings": [
-      { "id": "capacity:orders", "rule": "capacity", "severity": "warning", "title": "Orders can't keep up", "message": "At the diagram's own rates, it gets 24/s and handles 17/s (144%): its backlog only grows.", "targets": ["orders"] }
+      {
+        "id": "hot-partition:orders",
+        "rule": "hot-partition",
+        "severity": "warning",
+        "title": "Orders can't keep up with its hot key",
+        "message": "At the diagram's own rates, it gets 24/s and handles 17/s (144%): its backlog only grows. With its messages spread evenly over its partitions, it would handle 30/s. From the busiest partition of Orders its reader gets 12/s. A free reader can take 10/s. Spreading the key, a faster reader, or more partitions with readers for them can help. Often it takes more than one: try it in the simulation.",
+        "targets": ["orders"]
+      }
     ],
     "summary": "1 warning, 0 suggestions.",
     "simulations": "Played 2 saved simulations (at most 60 s each)."

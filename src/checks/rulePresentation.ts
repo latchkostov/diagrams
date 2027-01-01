@@ -53,6 +53,8 @@ export function presentRuleWords(rule: CheckRule): CheckRule {
       return { ...rule, name: t("findings.gatewayName"), about: t("findings.gatewayAbout") };
     case "capacity":
       return { ...rule, name: t("findings.capacityName"), about: t("findings.capacityAbout") };
+    case "hot-partition":
+      return { ...rule, name: t("findings.hotKeyName"), about: t("findings.hotKeyAbout") };
     case "single-point":
       return {
         ...rule,
@@ -76,20 +78,42 @@ interface Words {
   rationale: string;
 }
 
+/** What a component gets and handles at the diagram's own rates. */
+const loadWords = (w: Extract<FindingWords, { kind: "capacity" | "hot-partition" }>, rejected?: number) =>
+  t("findings.capacity", {
+    rates: !w.unset ? "own" : w.unset.all ? "all" : "some",
+    rate: rate(w.unset?.rate ?? 0),
+    offered: rate(w.offered),
+    handles: String(w.capacity !== undefined),
+    capacity: rate(w.capacity ?? 0),
+    percent: plainPercent(w.percent ?? 0),
+    managed: String(rejected !== undefined),
+    rejected: explanationRate(rejected ?? 0, "req/s"),
+  });
+
+/** A hot key's finding. What can help is what Show capacity says, word for word. */
+function hotKeyWords(w: Extract<FindingWords, { kind: "hot-partition" }>): Words {
+  const { name, read } = w;
+  const message = [
+    loadWords(w),
+    w.heldBack && t("findings.hotKeyHeldBack"),
+    t("findings.hotKeyEven", { even: rate(w.even) }),
+    read && t("planning.hotRead", { topic: name, gets: rate(read.gets), takes: rate(read.takes) }),
+    w.scales && t("findings.hotKeyScales"),
+    read?.keyFull ? t("planning.keyFull") : t("planning.hotKeyHelp"),
+  ];
+  return {
+    title: t("findings.hotKeyTitle", { name }),
+    message: message.filter(Boolean).join(" "),
+    rationale: t("findings.hotKeyWhy"),
+  };
+}
+
 /** The capacity finding's sentences: the load, then what sits idle, then how sure the numbers are. */
 function capacityWords(w: Extract<FindingWords, { kind: "capacity" }>, f: Finding): Words {
   const assigned = f.brokerAssignment;
   const message = [
-    t("findings.capacity", {
-      rates: !w.unset ? "own" : w.unset.all ? "all" : "some",
-      rate: rate(w.unset?.rate ?? 0),
-      offered: rate(w.offered),
-      handles: String(w.capacity !== undefined),
-      capacity: rate(w.capacity ?? 0),
-      percent: plainPercent(w.percent ?? 0),
-      managed: String(!!f.admissionRejection),
-      rejected: explanationRate(f.admissionRejection?.rate ?? 0, "req/s"),
-    }),
+    loadWords(w, f.admissionRejection?.rate),
     assigned &&
       `${t("broker.assigned", { active: assigned.active, configured: assigned.configured })} · ${assignmentLabel(assigned.spec)}.`,
     w.idle && t("findings.capacityIdle", { idle: w.idle.replicas, replicas: w.idle.of }),
@@ -259,6 +283,8 @@ function findingWords(w: FindingWords, f: Finding): Words {
     }
     case "capacity":
       return capacityWords(w, f);
+    case "hot-partition":
+      return hotKeyWords(w);
     case "single-point": {
       const busy = plainPercent(w.busy ?? 0);
       const entries = names(w.entries);

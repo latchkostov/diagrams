@@ -413,6 +413,7 @@ describe("runChecks", () => {
       "shared-database",
       "entry-gateway",
       "capacity",
+      "hot-partition",
       "blocked-threads",
       "scaling-blind",
       "call-timeout",

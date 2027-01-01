@@ -59,6 +59,7 @@ const WORDED: readonly CheckRuleId[] = [
   "shared-database",
   "entry-gateway",
   "capacity",
+  "hot-partition",
   "single-point",
   "secret-identity",
   "schema-registry",

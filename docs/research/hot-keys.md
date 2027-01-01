@@ -260,6 +260,11 @@ Partitions tutorial's last text pointing to the example.
 - The finding appears only when an even spread would keep up, and its numbers equal the capacity panel's.
 - The same message has the same partition in both runs of a comparison, and one more replica shows no clear difference.
 
+**What PR 3 does differently.** The check names no ways out of its own and doesn't say how many readers would be enough: it
+has Show capacity's sentences, which only promise what is proven. Its numbers are what the topic gets and handles, what it
+would handle spread evenly, and what the busiest partition's reader gets and can take. The tutorial's pointer is in
+[the backlog](../backlog/2027-01-01-hot-keys-in-live-followups.md).
+
 ## Risks
 
 1. **Slots per reader** touch `hold`, `release`, `stage`, `splitDelivery`, `handOver` and the scaler's `waiting`. A slot
