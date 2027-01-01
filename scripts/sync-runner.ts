@@ -117,7 +117,8 @@ export function sync(root: string, run: Run, log: (text: string) => void, contin
       if (!checked(git("branch", "--show-current")).trim()) throw new Error("Check out a branch before pnpm sync.");
       checked(git("fetch", "origin"));
     }
-    let result = continuing ? { status: 1, stdout: "", stderr: "" } : git("rebase", "--gpg-sign", "origin/master");
+    // Git signs when it is configured to (commit.gpgsign), and nothing here asks for more.
+    let result = continuing ? { status: 1, stdout: "", stderr: "" } : git("rebase", "origin/master");
     while (result.status !== 0) {
       if (!active()) checked(result);
       const generated = loadPolicy(root);
@@ -182,9 +183,9 @@ export function sync(root: string, run: Run, log: (text: string) => void, contin
       const upstream = checked(git("rev-parse", "origin/master")).trim();
       checked(
         head === upstream
-          ? git("commit", "-S", "-m", "Regenerate derived artifacts after sync")
+          ? git("commit", "-m", "Regenerate derived artifacts after sync")
           : // A commit that only touched the published skill may have nothing left.
-            git("commit", "-S", "--amend", "--allow-empty", "--no-edit"),
+            git("commit", "--amend", "--allow-empty", "--no-edit"),
       );
     }
     log(

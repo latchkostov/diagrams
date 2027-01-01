@@ -63,10 +63,7 @@ function repository(
       return { status: 0, stdout: "", stderr: "" };
     }
     if (args[0] === "fetch") return { status: 0, stdout: "", stderr: "" };
-    const result = execute(
-      command,
-      args.filter((arg) => arg !== "--gpg-sign" && arg !== "-S"),
-    );
+    const result = execute(command, args);
     if (args[0] === "show" && result.status === 0) versions.set(args[1], result.stdout);
     if (args[0] === "add" && !args.includes("--all")) {
       const name = args.at(-1)!;
@@ -283,6 +280,23 @@ describe("sync git orchestration", () => {
     }
   });
 
+  it("signs when git is configured to, and only then", async () => {
+    const files = [{ "a.md": "base" }, { "b.md": "upstream" }, { "a.md": "branch" }] as const;
+    const unsigned = repository(files[0], files[1], files[2], () => {});
+    const signed = repository(files[0], files[1], files[2], () => {});
+    try {
+      await sync(unsigned.root, unsigned.run, () => {});
+      expect(unsigned.git("log", "-1", "--format=%G?").trim()).toBe("N");
+      // A signer that always fails: the rebase stops and asks for a signed commit.
+      signed.git("config", "commit.gpgsign", "true");
+      signed.git("config", "gpg.program", join(signed.root, "no-such-signer"));
+      await expect(sync(signed.root, signed.run, () => {})).rejects.toThrow("git commit --amend '-S'");
+    } finally {
+      for (const { root } of [unsigned, signed])
+        rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
   it("sync leaves competing authored edits unresolved", async () => {
     const reference = "src/ai/skill/files/reference/format.md";
     const english = "src/i18n/en.ts";
@@ -331,7 +345,7 @@ describe("sync git orchestration", () => {
         return { status: 0, stdout, stderr: "" };
       };
       await sync(root, run, () => {});
-      expect(calls).toContainEqual(["git", "commit", "-S", "-m", "Regenerate derived artifacts after sync"]);
+      expect(calls).toContainEqual(["git", "commit", "-m", "Regenerate derived artifacts after sync"]);
       expect(calls.some((call) => call.includes("--amend"))).toBe(false);
     } finally {
       rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -381,7 +395,7 @@ describe("sync git orchestration", () => {
         await sync(root, run, () => {}, true);
         expect(generations).toBe(2);
         expect(calls).toContainEqual(["git", "-c", "core.editor=true", "rebase", empty ? "--skip" : "--continue"]);
-        expect(calls).toContainEqual(["git", "commit", "-S", "--amend", "--allow-empty", "--no-edit"]);
+        expect(calls).toContainEqual(["git", "commit", "--amend", "--allow-empty", "--no-edit"]);
         expect(calls.some(([, action]) => action === "fetch")).toBe(false);
         expect(calls.filter(([, action]) => action === "add").every((call) => call.at(-1) === "vercel.json")).toBe(
           true,
