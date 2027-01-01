@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { trafficOf } from "../cost/traffic";
-import { kedaLesson, resourceLesson } from "../model/autoscalingLessons";
+import { hpaLesson, kedaLesson, resourceLesson } from "../model/autoscalingLessons";
+import { emptyInputs, freePlaySimulation } from "../live/capacityModel";
+import { capacityView } from "../live/capacityView";
 import type { DiagramFile } from "../model/types";
 import { fuzzSeeds } from "../test/fuzzSeeds";
 import { run, start, world, type Props, type Reader } from "../test/hotKeyWorld";
@@ -120,6 +122,24 @@ describe("what the sums say about a hot key, played", () => {
     trafficOf(d, { id: "", title: "", traffic: [] }).unsure.sharedThreads.size > 0,
   ];
 
+  const SPLIT = "Give each group its own service.";
+  const SPREAD = "Spread the key, or make the reader faster.";
+  const WIDEN = "Add partitions, with a reader for each, or make the reader faster.";
+  const show = (d: DiagramFile) => capacityView(d, freePlaySimulation(d, emptyInputs()));
+  /** What Show capacity and the report tell people to do. */
+  const remedy = (d: DiagramFile) => {
+    const { detail, fix } = show(d);
+    const found = [SPLIT, SPREAD, WIDEN].filter((words) => detail.includes(words));
+    expect(found.length).toBeLessThan(2);
+    // Never a count beside it.
+    if (found.length) expect(fix).toBeNull();
+    return found[0];
+  };
+  /** A service for each group. From there on the numbers are exact again. */
+  const split = (d: DiagramFile) => {
+    d.nodes.push({ ...structuredClone(d.nodes.find((node) => node.id === "r0")!), id: "own", label: "own" });
+    d.edges.find((edge) => edge.id === "second")!.to = "own";
+  };
   /** Does what the advice says: false when it has none that is a change of counts. */
   function follow(d: DiagramFile, advice: string): boolean {
     let changed = false;
@@ -148,7 +168,7 @@ describe("what the sums say about a hot key, played", () => {
     const d = at(limit * pick([1.05, 1.2, 1.6, 3]));
     const counts = () => d.nodes.flatMap(({ props }) => [props?.partitions ?? 0, props?.replicas ?? 0]).map(Number);
     // Each time for the service that is the slowest now.
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 16; i++) {
       const { suggestion } = analyzeCapacity(d);
       if (busiest(d) < 1 + 1e-9) {
         // Playback may fall behind here, and they say so.
@@ -163,12 +183,36 @@ describe("what the sums say about a hot key, played", () => {
       }
       expect(growth(d), suggestion).toBeGreaterThan(0);
       const most = 10 * Math.max(10, ...counts());
-      if (suggestion.includes("share its threads")) {
+      const says = remedy(d);
+      if (analyzeCapacity(d).bottleneck!.mayLag) {
         expect(shares).toBe(true);
         expect(suggestion.replace("r0", "")).not.toMatch(/\d/);
-        // As it says: a service for each group. From there on the numbers are exact again.
-        d.nodes.push({ ...structuredClone(d.nodes.find((node) => node.id === "r0")!), id: "own", label: "own" });
-        d.edges.find((edge) => edge.id === "second")!.to = "own";
+        // The words that are on the screen, whatever this says by itself.
+        expect(suggestion).toContain(says);
+        if (says === SPLIT) {
+          split(d);
+          // And then replicas are enough, as no partition is too much for its reader. With others in
+          // its group, the hot partition may go to a slower one next, and the advice goes on with that.
+          const plenty = structuredClone(d);
+          for (const node of plenty.nodes) if (node.props?.replicas) node.props.replicas = d.nodes[1].props!.partitions;
+          if (!d.nodes.some((node) => node.id === "r1")) expect(growth(plenty), suggestion).toBeLessThan(limit * 0.03);
+          continue;
+        }
+      }
+      if ((says === SPREAD || says === WIDEN) && !suggestion.includes("raise ")) {
+        // Nothing else is enough for the key's own partition: a service for each group, and a reader for each partition.
+        const plenty = structuredClone(d);
+        if (shares && !d.nodes.some((node) => node.id === "own")) split(plenty);
+        for (const node of plenty.nodes) if (node.props?.replicas) node.props.replicas = d.nodes[1].props!.partitions;
+        expect(growth(plenty), suggestion).toBeGreaterThan(0);
+        // As it says, though some other limit may be next.
+        const topic = d.nodes[1].props!;
+        if (says === SPREAD) topic.hotKeyShare = Number(topic.hotKeyShare) / 2;
+        else {
+          topic.partitions = Number(topic.partitions) * 2;
+          for (const { props } of d.nodes)
+            if (props?.replicas) props.replicas = Math.max(Number(props.replicas), Number(topic.partitions));
+        }
         continue;
       }
       if (follow(d, suggestion)) {
@@ -202,6 +246,39 @@ describe("what the sums say about a hot key, played", () => {
     }
     expect.unreachable("the advice never ends");
   });
+
+  it.each(seeds(24))(
+    "system %i: two groups on an autoscaled service, where playback falls behind they say so",
+    (seed) => {
+      const random = mulberry32(seed * 32_452_843);
+      const pick = <T>(values: readonly T[]) => values[Math.floor(random() * values.length)];
+      const autoscaling = hpaLesson();
+      const initialReplicas = pick([2, 3, 5, 8]);
+      Object.assign(autoscaling.controller, {
+        minReplicas: pick([1, initialReplicas]),
+        initialReplicas,
+        maxReplicas: pick([8, 12, 30]),
+      });
+      autoscaling.controller.settings.syncMs = 1000;
+      autoscaling.controller.settings.down.stabilizationMs = 0;
+      const resources = {
+        ...resourceLesson(),
+        cpuMsPerMessage: pick([0, 10, 60]),
+        startup: { delayMs: 0, jitterFraction: 0 },
+      };
+      const d = world(
+        { partitions: pick([3, 6, 12]), hotKeyShare: pick([0.2, 0.35, 0.7]) },
+        [{ props: { latencyMs: 100, concurrency: pick([1, 1, 2]), resources, autoscaling } as never }],
+        10,
+      );
+      d.edges.push({ ...structuredClone(d.edges[1]), id: "second", props: { group: "h" } });
+      const limit = 10 / busiest(d);
+      for (const part of [0.6, 0.8, 0.95]) {
+        d.nodes[0].props!.ratePerSec = limit * part;
+        if (growth(d, 60_000) > limit * 0.03) expect(mayLag(d), `${part} of ${limit}`).toEqual([true, true]);
+      }
+    },
+  );
 
   it.each(seeds(12))(
     "system %i: with KEDA from zero, Monthly use says so from the rate at which its largest fleet falls behind",

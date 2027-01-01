@@ -88,10 +88,19 @@ export interface NodeCapacity {
    * messages spread evenly, and, by consumer, the most the topic can take before one of its readers is full.
    */
   hotKey?: { share: number; even: number; readers: Record<string, number> };
-  /** A service that reads for several groups, a hot key's among them: each finds the others' messages on the threads. */
-  sharesThreads?: true;
+  /**
+   * A service that reads for several groups, a hot key's among them: each finds the others' messages on the threads.
+   * How full it is, or its busiest reader, with the smallest fleet it may run on: nobody knows that one scales out.
+   */
+  sharesThreads?: number;
   /** The service with such threads, here or behind this topic, that may fall behind already: from MAY_LAG of a limit. */
   mayLag?: string;
+  /**
+   * What helps where no count of replicas is sure to. Every surface words this, and decides nothing itself. "spread"
+   * the key, or add "partitions": one partition alone is more than a reader can take, whatever else there is. "split": a
+   * service for each group.
+   */
+  remedy?: "spread" | "partitions" | "split";
 }
 /** How full a service that `sharesThreads` is when playback can begin to fall behind. These sums don't know how far. */
 export const MAY_LAG = 0.8;
@@ -1369,6 +1378,35 @@ export function analyzeCapacity(
     }
     return { limit, slowest };
   };
+  /** The fewest replicas that a service may run on: an autoscaler's minimum, unless it's known how many are ready. */
+  const smallest = (id: string) => {
+    const { props, active, replicas } = entries.get(id)!;
+    const known = (options.readyReplicas?.[id] ?? options.sized?.[id]?.replicas) !== undefined;
+    const min = known ? undefined : resourcePlan(props, 0, active, capacityMultiplier)?.min;
+    return Math.max(1, min ?? replicas);
+  };
+  /** What helps when one partition is more than a reader can take that has nothing else to do; undefined when none is. */
+  const tooMuch = (group: ConsumerGroup, offered: number, id: string): "spread" | "partitions" | undefined => {
+    const { partitions, hotKeyShare } = group.broker.props;
+    // So many that each has one partition at most.
+    const each = resized(group, partitions, (to) => (to === id ? partitions : entries.get(to)!.replicas));
+    const busiest = (share: number) => {
+      const broker = { ...each.broker, props: { ...each.broker.props, hotKeyShare: share } };
+      return Math.max(0, ...(hotParts({ ...each, broker }, offered).get(id) ?? [])) * offered;
+    };
+    const rate =
+      Math.min(
+        resourceCapacity(entries.get(id)!.props.resources, 1, 0),
+        ...group.edges.filter((edge) => edge.to === id && !edge.deny).map(readerRate),
+      ) *
+      (1 + 1e-9);
+    const now = busiest(hotKeyShare!);
+    if (!(now > rate)) return undefined;
+    // As good as no key. Where that's too much as well, spreading it isn't enough, unless the key alone is too much.
+    const even = busiest(1e-12);
+    const reads = now >= even * (1 - 1e-9);
+    return reads && (even <= rate || even * partitions * hotKeyShare! > rate) ? "spread" : "partitions";
+  };
   const noteHotKey = (group: ConsumerGroup, offered: number, even: number) => {
     const { id } = group.broker.input;
     const { hotKeyShare, partitions } = group.broker.props;
@@ -1607,17 +1645,30 @@ export function analyzeCapacity(
   }
   for (const [id, hotKey] of hotKeys) nodes[id].hotKey = hotKey;
   if (hotKeys.size)
-    for (const [id, { role, props }] of entries) {
-      if (role !== "processor" || props.admission) continue;
+    for (const [id, { role, props, active }] of entries) {
       const read = [...groups.values()]
         .flat()
         .filter(({ edges }) => edges.some((edge) => edge.to === id && !edge.deny && connections[edge.id] > 0));
-      if (read.length < 2 || !read.some(({ broker }) => broker.props.hotKeyShare)) continue;
+      const hot = read.filter(({ broker }) => broker.props.hotKeyShare);
+      if (!hot.length) continue;
       const node = nodes[id];
-      node.sharesThreads = true;
-      if (node.utilization >= MAY_LAG) node.mayLag = id;
-      for (const [topic, { readers }] of hotKeys)
-        if (nodes[topic].offered >= readers[id] * MAY_LAG) node.mayLag = nodes[topic].mayLag = id;
+      const shares = role === "processor" && !props.admission && read.length > 1;
+      if (shares) node.sharesThreads = node.utilization * Math.max(1, active / smallest(id));
+      if (shares && node.sharesThreads! >= MAY_LAG) node.mayLag = id;
+      for (const group of hot) {
+        const topic = nodes[group.broker.input.id];
+        const { offered } = topic;
+        const first = tooMuch(group, offered, id);
+        // The key comes first: more partitions don't help with it.
+        if (first) for (const each of [node, topic]) if (each.remedy !== "spread") each.remedy = first;
+        if (!shares) continue;
+        const least = resized(group, group.broker.props.partitions, smallest);
+        const use = offered / (hotReaders(least, offered).find((reader) => reader.id === id)?.most ?? Infinity);
+        node.sharesThreads = Math.max(node.sharesThreads!, use);
+        if (use >= MAY_LAG) node.mayLag = topic.mayLag = id;
+      }
+      if (node.mayLag) node.remedy ??= "split";
+      for (const { broker } of hot) if (nodes[broker.input.id].mayLag) nodes[broker.input.id].remedy ??= "split";
     }
   // Prefer the service over its broker when their limits tie; it is the actionable diagnosis.
   const ranked = Object.values(nodes)

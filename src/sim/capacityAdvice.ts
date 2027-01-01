@@ -110,10 +110,18 @@ export function capacityAdvice(facts: Facts): string {
   let suggestion = bottleneck
     ? `${bottleneck.label}: ${Math.round(bottleneck.utilization * 100)}% utilized`
     : "Add entry traffic to analyze capacity.";
-  const hot = bottleneck && facts.hot && !(bottleneck.utilization < 1) ? hotAdvice(bottleneck, facts) : undefined;
+  // Where the analysis has a remedy, that's the one. Otherwise counts can help, and this looks for them.
+  const shared = bottleneck?.mayLag && nodes[bottleneck.mayLag].label;
+  const hot =
+    bottleneck && facts.hot && !shared && !(bottleneck.utilization < 1) ? hotAdvice(bottleneck, facts) : undefined;
   if (hot) suggestion = hot;
-  else if (bottleneck?.mayLag)
-    suggestion = `${nodes[bottleneck.mayLag].label}: consumer groups share its threads, so one may fall behind before it's full. Add replicas until the lag stops growing, or give each group its own service.`;
+  else if (shared)
+    suggestion =
+      bottleneck.remedy === "spread"
+        ? `${shared}: one partition gets more than one reader can take. Spread the key, or make the reader faster.`
+        : bottleneck.remedy === "partitions"
+          ? `${shared}: each partition gets more than one reader can take. Add partitions, with a reader for each, or make the reader faster.`
+          : `${shared}: consumer groups share its threads, so one may fall behind before it's full. Give each group its own service.`;
   else if (bottleneck && bottleneck.idleReplicas) {
     const constraint = [...groups.values()]
       .flat()

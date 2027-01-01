@@ -81,7 +81,7 @@ export function sizingFix(
   const devices = new Set<string>();
   for (const n of nodes) {
     // No count is sure to be enough for threads that a hot key's reader shares with other groups.
-    if (n.mayLag && n.utilization >= FIX_ABOVE) return null;
+    if (n.mayLag && (n.utilization >= FIX_ABOVE || n.id === opts.idle)) return null;
     if (n.managed || planProps(byId.get(n.id)!, sim, d).autoscaling?.mode === "on") continue;
     if (n.device && Number.isFinite(n.utilization) && n.utilization >= FIX_ABOVE && n.capacity) {
       const sized = deviceSizing(byId.get(n.id)!, sim, n, d, target);

@@ -8716,7 +8716,12 @@ const en = {
   "capacityView.mayLag": "{name} may not keep up",
   // A service reads for several consumer groups. Lag: messages that wait to be read.
   "capacityView.sharedThreads":
-    "Consumer groups share its threads, so one may fall behind before it's full. Add replicas until the lag stops growing, or give each group its own service.",
+    "Consumer groups share its threads, so one may fall behind before it's full. Give each group its own service.",
+  // Messages with the same key all go to one partition, which one reader reads.
+  "capacityView.spreadKey":
+    "One partition gets more than one reader can take. Spread the key, or make the reader faster.",
+  "capacityView.addPartitions":
+    "Each partition gets more than one reader can take. Add partitions, with a reader for each, or make the reader faster.",
   "capacityView.healthy": "Healthy: every service has headroom",
   "capacityView.busiest": "Busiest: {name} at {text}",
   // Messages go round in a circle, so the numbers never settled.

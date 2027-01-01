@@ -26,7 +26,7 @@ The engine and its sums are built ([how it works](../SIMULATION.md#a-hot-key)). 
 - **10,000 partitions** cost 10 to 25% more than an even spread, not 13 times as much (10,000 messages: 22 to 25 ms against 20 ms).
 - **The skill's download** had 2.2 kB free and the engine takes 3.4 kB. Exported files no longer carry the symbols and logos
   of file menus they don't have (`src/interop/ui/smallGlyphs.tsx`), nor the advice
-  sentence of Show capacity (`src/sim/capacityAdvice.ts`), which no screen shows. That leaves 26 B. Step 2 needs more: the
+  sentence of Show capacity (`src/sim/capacityAdvice.ts`), which no screen shows. That left 26 B, before the icons got smaller (#597). Step 2 needs more: the
   Flink logo alone is about 26 kB of the download, and rounding its coordinates would save about 9 kB.
 
 ## What a person gets

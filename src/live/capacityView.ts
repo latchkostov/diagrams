@@ -46,6 +46,14 @@ function nodeText(n: NodeCapacity, status?: NodeHeat["status"], noReader = false
   });
 }
 
+/** The analysis decides what helps (NodeCapacity.remedy). This only says it. */
+const remedyWords = (remedy: NonNullable<NodeCapacity["remedy"]>) =>
+  remedy === "spread"
+    ? t("capacityView.spreadKey")
+    : remedy === "partitions"
+      ? t("capacityView.addPartitions")
+      : t("capacityView.sharedThreads");
+
 // Planning (gateways and stores unlimited) and the fix's sizing are shared with the capacity check.
 
 /** Nodes ranked busiest first (modeled roles with traffic only). */
@@ -216,7 +224,7 @@ export function capacityView(
     detail = refuses ? t("admission.zeroDetail") : t("capacityView.stuckDetail");
   } else if (lags) {
     headline = t("capacityView.mayLag", { name: nodes[near.mayLag!].label });
-    detail = `${nodes[near.mayLag!].text}. ${t("capacityView.sharedThreads")}`;
+    detail = nodes[near.mayLag!].text;
   } else if (top.idleReplicas > 0 && top.level !== "ok") {
     headline = t("capacityView.idle", { name: top.label, idle: top.idleReplicas, total: top.replicas });
     detail = top.assignment
@@ -232,7 +240,10 @@ export function capacityView(
         : top.level === "over"
           ? t("capacityView.over", { name: top.label })
           : t("capacityView.near", { name: top.label });
-    detail = top.managed ? `${top.text}. ${refuses ? t("admission.reduce") : t("admission.increase")}` : top.text;
+    detail =
+      top.managed && !top.remedy
+        ? `${top.text}. ${refuses ? t("admission.reduce") : t("admission.increase")}`
+        : top.text;
   } else if (top.level === "warn") {
     headline = t("capacityView.busy", { name: top.label });
     detail = t("capacityView.busyDetail", { text: top.text });
@@ -240,9 +251,11 @@ export function capacityView(
     headline = t("capacityView.healthy");
     detail = t("capacityView.busiest", { name: top.label, text: top.text });
   }
-  if (!out.length && top?.mayLag && !lags) detail += ` ${t("capacityView.sharedThreads")}`;
+  const remedy =
+    !out.length && (lags ? near.remedy : !fix && top && Number.isFinite(top.utilization) ? top.remedy : undefined);
+  if (remedy) detail = `${detail.replace(/\.$/, "")}. ${remedyWords(remedy)}`;
   if (!analysis.converged) detail += ` ${t("capacityView.unsettled")}`;
-  const tone: HeatLevel = out.length ? "over" : (top?.level ?? "idle");
+  const tone: HeatLevel = out.length ? "over" : lags && top.level === "ok" ? "warn" : (top?.level ?? "idle");
   const lead = out.length ? out[0] : top;
   return {
     nodes,

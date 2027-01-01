@@ -471,8 +471,15 @@ replica n, so hot partitions of several meet on one: their work there is added u
 the service does. When a service reads for
 several groups and one of them has a hot key, they share its threads, and the key's reader can find them taken before the
 service is full. The sums don't know how far: from 80% (`MAY_LAG`) Show capacity, Monthly use and the report say that it
-may not keep up, and nothing gives a number of replicas. The same limit keeps the one-click fix and the scaling planner from offering instances
-or partitions that wouldn't help, and lets Monthly use say that a reader gets more than it can handle while the service
+may not keep up, and nothing gives a number of replicas. An autoscaled service is measured here at the smallest fleet it may
+run on, its minimum, unless playback knows how many are ready: nobody can promise that it grows in time. One place decides
+what helps then (`remedy` on a node's capacity), and Show capacity, the report and the fix only word or obey it.
+`spread` (the key) and `partitions` (add some, with a reader for each) are when one partition alone is more than a
+reader with nothing else to do can take; then neither replicas nor a service for each group is enough, and it's said
+of one group too. It's the key when the partition would fit without it, or when the key alone is too much. `split` is
+a service for each group, from where on the sums are exact again. The same limit keeps the one-click fix and the
+scaling planner from offering instances or partitions that wouldn't help, and lets Monthly use say that a reader gets
+more than it can handle while the service
 as a whole has room.
 
 Not modelled: several hot keys, a pause while a group rebalances, KEDA's option to count only partitions with lag, and

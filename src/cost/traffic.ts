@@ -289,7 +289,8 @@ function analyze(diagram: DiagramFile, chosen: Simulation): Traffic {
       );
       const most = hotKey * (real.offered ? work / real.offered : 1);
       if ((over(n, work) && over(real, work)) || work > lanes * 1.0005 || most > 1.0005) return [id];
-      if (real.sharesThreads && Math.max(most, work / room(real)) >= MAY_LAG) sharedThreads.add(id);
+      // Nobody knows that an autoscaled fleet grows in time, so this one is measured at its smallest.
+      if (real.offered && (real.sharesThreads ?? 0) * (work / real.offered) >= MAY_LAG) sharedThreads.add(id);
       const going = (rate: number) => (rate * Math.max(1, threadHoldMs)) / 1000;
       if (over(real, work)) stuck.add(id);
       // One that refuses what it has no room for does so now and then before it's full on average.

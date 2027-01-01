@@ -9,12 +9,13 @@ the first step: the setting works in files and for agents, and has no control in
   Kinesis and event stores, in diagrams on planning `p4-w3` or later.
 - The one reader falls behind while the others have room. More readers help only until that partition has a reader of its
   own.
-- Show capacity works out whether more instances, or more partitions too, would be enough, and says how many. If not, it says
-  to spread the key.
+- When one partition alone is more than a reader can take, Show capacity and the report say what helps: spread the key, add
+  partitions if the key isn't the problem, or make the reader faster.
 - Show capacity, the one-click fix, the scaling planner and Monthly use count with it. They don't offer instances or
   partitions that wouldn't help. Inputs says under Partitions that the key's messages stay in one partition.
 - When several consumer groups share a service's threads, Show capacity and Monthly use say from 80% on that it may not keep
-  up, and give no number of replicas: add some until the lag stops growing, or give each group its own service.
+  up, and give no number of replicas: give each group its own service. An autoscaled service counts with the fewest
+  instances it may run on.
 - Diagrams that don't use it play exactly as before.
 - Exported HTML files are a little smaller: they no longer carry the logos of file menus they don't have.
 
