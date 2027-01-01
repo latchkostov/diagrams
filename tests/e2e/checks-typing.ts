@@ -156,7 +156,7 @@ export async function checksTyping(page: Page, info: TestInfo, measureCpu = fals
     // request, then await the scheduler's actual start signal below.
     if (controlled) await page.clock.runFor(64);
   };
-  // Completion messages follow the scheduler's cleanup without accumulating polling delays over 42 samples.
+  // Completion messages follow the scheduler's cleanup without accumulating polling delays over every sample.
   // The CPU benchmark retains its existing wait outside the sample.
   const finished = controlled
     ? () =>
@@ -268,11 +268,16 @@ export async function checksTyping(page: Page, info: TestInfo, measureCpu = fals
   const heldOperations: Renders[] = [];
   const runningOperations: Renders[] = [];
   let runs = 0;
-  // Twenty-one adjacent pairs, each typing the same key into the same prefix.
+  // Adjacent pairs, each typing the same key into the same prefix.
   // The running member leaves fresh findings for the next pair's held member.
-  for (let round = 0; round < 3; round++) {
+  // Times vary from round to round, so the CPU benchmark types the word three times. Operation counts don't: every
+  // recorded pair read the same on Linux, macOS, Windows and the dev server, where three rounds outlasted the test.
+  const word = " xyz123";
+  const rounds = measureCpu ? 3 : 1;
+  const pairs = rounds * word.length;
+  for (let round = 0; round < rounds; round++) {
     await prepare(LONG);
-    for (const ch of " xyz123") {
+    for (const ch of word) {
       const prefix = await label.inputValue();
       const baseline = await sample(true, ch);
       expect(baseline.started, "checks held: none ran").toBe(0);
@@ -296,7 +301,7 @@ export async function checksTyping(page: Page, info: TestInfo, measureCpu = fals
     }
   }
   await holdChecks(page, false);
-  await expect(label).toHaveValue(`${LONG} xyz123`);
+  await expect(label).toHaveValue(LONG + word);
   expect(
     await page.evaluate(() => ({
       ...(window as unknown as { __planning: { reads: number; analyses: number; explanations: number } }).__planning,
@@ -311,13 +316,13 @@ export async function checksTyping(page: Page, info: TestInfo, measureCpu = fals
     }),
   });
   // Checks ran while the second set was typed: one after every key.
-  expect(runs).toBe(21);
+  expect(runs).toBe(pairs);
   // They ran in the checks worker, not on this thread.
   expect(page.workers().length, "the checks worker").toBeGreaterThan(0);
   await work.close();
   if (!measureCpu) {
-    expect(heldOperations).toHaveLength(21);
-    expect(runningOperations).toHaveLength(21);
+    expect(heldOperations).toHaveLength(pairs);
+    expect(runningOperations).toHaveLength(pairs);
     // The same-run median excludes isolated background commits observed in both modes, while
     // one extra render/commit on every checking key changes it. Before isolation this read 100/3.
     // The finding's stale/fix path and both adjacent edges add five renders to the 15-render name path.

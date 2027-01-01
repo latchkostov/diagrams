@@ -244,7 +244,8 @@ test("one new instance among twenty has its own mark on the card", async ({ page
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test("the dialog's controls are as large as a finger", async ({ page }) => {
-    await page.goto(`${URL}&paused=1`);
+    // The Fault menu comes with the Live session, which can load after the canvas is ready.
+    await gotoLive(page, `${URL}&paused=1`);
     await waitForCameraIdle(page);
     await page.getByTestId("node-checkout").dispatchEvent("contextmenu", { button: 2 });
     await item(page, "sim.fault").click();

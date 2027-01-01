@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { shopBefore } from "../../src/lab/compareFixture";
 import { callTool, installFakeModelContext, MOD, must } from "./ai-helpers";
+import { chunk } from "./chunk";
 import {
   currentDiagram,
   expect,
@@ -188,7 +189,7 @@ test("says when a private diagram's versions couldn't be deleted yet, and does i
   // A new visit that is offline before it has loaded the history's code.
   await page.reload();
   await expect(page.getByTestId("node-orders")).toBeVisible();
-  await page.route(/\/assets\/recorder-[^/]*\.js/, (route) => route.abort());
+  await page.route(chunk("recorder", "src/versions/recorder.ts"), (route) => route.abort());
   await page.getByTestId("file-button").click();
   await page.getByTestId("file-privacy").click();
   await page.getByTestId("privacy-diagram").click();

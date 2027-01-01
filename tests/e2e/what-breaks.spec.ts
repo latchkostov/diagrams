@@ -170,7 +170,7 @@ test("an edit marks the result out of date until Undo, and Run again renews it",
   await expect(part(page, "rows")).not.toContainText(outageLabel);
 });
 
-test("by keyboard alone: run, stop with Esc, run again, move through the rows and play", async ({ page }) => {
+test("by keyboard alone: run, stop with Esc, and it can go on", async ({ page }) => {
   // The largest public example: long enough to stop on the way.
   await gotoCanvas(page, "black-friday-commerce");
   await openChecks(page);
@@ -186,7 +186,9 @@ test("by keyboard alone: run, stop with Esc, run again, move through the rows an
   await expect(part(page, "untried")).toBeVisible();
   await expect(part(page, "run")).toBeFocused();
   await expect(part(page, "run")).toHaveText("Try the rest");
+});
 
+test("by keyboard alone: run, move through the rows and play", async ({ page }) => {
   await gotoCanvas(page, SLUG);
   await openChecks(page);
   await part(page, "run").focus();
