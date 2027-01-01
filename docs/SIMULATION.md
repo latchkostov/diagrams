@@ -465,7 +465,8 @@ earlier revision, ignores it. Without it a group keeps the one line it always ha
 reader can follow, which is one reader's rate divided by its part of the messages. With 6 readers of 40/s and a 40% key
 that is 40 ÷ 50% = 80/s, not 240/s. Each service is sent what its partitions get. When that reader is full, the advice
 comes from the same sums with other counts: more instances if that is enough, more partitions as well if it takes both,
-and otherwise to spread the key. With CPU settings, reader n of every topic and group that a service reads works on its
+and otherwise, or if it takes more than ten times as many, to spread the key. It's the smallest count that keeps up in
+every group that the service reads the topic for, and the sums are run again with it before it's given. With CPU settings, reader n of every topic and group that a service reads works on its
 replica n, so hot partitions of several meet on one: their work there is added up, with an even part of everything else
 the service does. The same limit keeps the one-click fix and the scaling planner from offering instances
 or partitions that wouldn't help, and lets Monthly use say that a reader gets more than it can handle while the service

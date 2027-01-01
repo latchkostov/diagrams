@@ -16,7 +16,12 @@ function growth(d: DiagramFile, warm = 20_000) {
 const seeds = (count: number) =>
   fuzzSeeds(Number(process.env.HOT_KEYS_COUNT ?? count), process.env.HOT_KEYS_SEED, process.env.HOT_KEYS_SHARD);
 
-/** A random topic with one group; `at` gives it that many messages a second, always the same mix of two types. */
+/** How full the fullest is: a service may be, with all its groups, before one of the topic's readers is. */
+const busiest = (d: DiagramFile) =>
+  // A queue that nobody reads is no service.
+  Math.max(...Object.values(analyzeCapacity(d).nodes).map((n) => (n.offered && n.capacity ? n.utilization : 0)));
+
+/** A random topic with one group, or two that a service reads it for; `at` gives it that many messages a second, always the same mix of two types. */
 function system(seed: number) {
   const random = mulberry32(seed * 104_729);
   const pick = <T>(values: readonly T[]) => values[Math.floor(random() * values.length)];
@@ -49,6 +54,20 @@ function system(seed: number) {
     if (random() < 0.2) again.push(m);
   }
   const others = pick([0, 0, 0.3]);
+  // The first service also reads the topic for another group, and processor time may be what it's short of.
+  const second =
+    readers[0].stencil === "service.dotnet" && !readers.some((r) => r.stencil === "aws.sqs") && random() < 0.5;
+  const filter = pick([undefined, undefined, ["A"], ["B"]]);
+  if (second && random() < 0.5) readers[0].edge!.filter = filter?.[0] === "A" ? ["B"] : readers[0].edge!.filter;
+  if (second && random() < 0.6)
+    Object.assign(readers[0].props!, {
+      resources: {
+        ...resourceLesson(),
+        cpuMsPerMessage: pick([20, 40]),
+        cpuLimitMilli: 1000,
+        startup: { delayMs: 0, jitterFraction: 0 },
+      },
+    });
   const at = (rate: number) => {
     const d = world(topic, readers, rate * (1 - others));
     d.nodes[0].props!.messageType = "A";
@@ -56,28 +75,46 @@ function system(seed: number) {
     d.nodes.at(-1)!.props = { ratePerSec: rate * others, messageType: "B" };
     d.edges.push({ id: "in-2", from: "other", to: "topic" });
     for (const m of again) d.edges.push({ ...structuredClone(d.edges[1 + m]), id: `again-${m}` });
+    if (second)
+      d.edges.push({
+        ...structuredClone(d.edges[1]),
+        id: "second",
+        props: { ...d.edges[1].props, group: "h", filter },
+      });
     return d;
   };
-  return { at, pick };
+  // Close to full, a reader that nearly always needs a thread finds the other group's messages on them now and then.
+  return { at, pick, below: second ? 0.8 : 0.9 };
 }
 
 describe("what the sums say about a hot key, played", () => {
   it.each(seeds(40))("system %i: messages pile up from the rate Show capacity gives, and not before", (seed) => {
-    const { at } = system(seed);
-    const limit = analyzeCapacity(at(10)).nodes.topic.capacity;
+    const { at, below } = system(seed);
+    const limit = 10 / busiest(at(10));
     if (limit === Infinity) {
       expect(growth(at(300))).toBeLessThan(1);
       return;
     }
     expect(limit).toBeGreaterThan(0);
-    expect(growth(at(limit * 0.9)), `below ${limit}`).toBeLessThan(limit * 0.01);
+    expect([...full(at(limit * below))]).toEqual([]);
+    expect(full(at(limit * 1.15)).size).toBeGreaterThan(0);
+    expect(growth(at(limit * below)), `below ${limit}`).toBeLessThan(limit * 0.01);
     // One small service may be the only one that falls behind, with a small part of the messages.
     expect(growth(at(limit * 1.15)), `above ${limit}`).toBeGreaterThan(limit * 0.003);
   });
 
+  const full = (d: DiagramFile) => trafficOf(d, { id: "", title: "", traffic: [] }).full;
+
   /** Does what the advice says: false when it has none that is a change of counts. */
   function follow(d: DiagramFile, advice: string): boolean {
     let changed = false;
+    // For replicas that have no partition to read.
+    const idle = /^Orders: Partitions → (\d+)$/.exec(advice);
+    if (idle) {
+      expect(Number(idle[1])).toBeGreaterThan(Number(d.nodes[1].props!.partitions));
+      d.nodes[1].props!.partitions = Number(idle[1]);
+      return true;
+    }
     for (const [, name, key, from, to] of advice.matchAll(
       /(\w+)(?:: raise)? (replicas|partitions) from (\d+) to (\d+)/g,
     )) {
@@ -90,23 +127,43 @@ describe("what the sums say about a hot key, played", () => {
     return changed;
   }
   it.each(seeds(40))("system %i: the advice clears what piles up, or nothing of the kind would", (seed) => {
-    const { at, pick } = system(seed);
-    const limit = analyzeCapacity(at(10)).nodes.topic.capacity;
+    const { at, pick, below } = system(seed);
+    const limit = 10 / busiest(at(10));
     if (limit === Infinity) return;
     const d = at(limit * pick([1.05, 1.2, 1.6, 3]));
+    const counts = () => d.nodes.flatMap(({ props }) => [props?.partitions ?? 0, props?.replicas ?? 0]).map(Number);
     // Each time for the service that is the slowest now.
     for (let i = 0; i < 6; i++) {
-      const { suggestion, nodes } = analyzeCapacity(d);
-      if (nodes.topic.utilization < 1) {
+      const { suggestion } = analyzeCapacity(d);
+      if (busiest(d) < 1 + 1e-9) {
+        if (below < 0.9)
+          for (const { props } of d.nodes) if (props?.ratePerSec) props.ratePerSec = Number(props.ratePerSec) * below;
         // As little as 2% is to spare, where a line of uneven arrivals takes minutes to reach its length.
         expect(growth(d), "after the advice").toBeLessThan(limit * 0.03);
         return;
       }
       expect(growth(d), suggestion).toBeGreaterThan(0);
-      if (follow(d, suggestion)) continue;
-      // As many as the key's partition can have any use for.
-      d.nodes[1].props!.partitions = 200;
-      for (const node of d.nodes) if (node.props?.replicas) node.props.replicas = 200;
+      const most = 10 * Math.max(10, ...counts());
+      if (follow(d, suggestion)) {
+        expect(Math.max(...counts()), suggestion).toBeLessThanOrEqual(most);
+        if (suggestion.includes("raise partitions")) {
+          // The sums agree with the number, and not with one less.
+          const spare = () => {
+            const { hotKey, offered } = analyzeCapacity(d).nodes.topic;
+            return Math.min(...Object.values(hotKey!.readers)) / offered;
+          };
+          const now = spare();
+          const topic = d.nodes[1].props!;
+          topic.partitions = Number(topic.partitions) - 1;
+          // Below 1 another service is the slowest now, which the next advice is about.
+          if (now >= 1) expect(spare(), suggestion).toBeLessThan(Math.min(1.02, now));
+          topic.partitions = Number(topic.partitions) + 1;
+        }
+        continue;
+      }
+      // Ten times as many of everything is the most it looks at.
+      d.nodes[1].props!.partitions = most;
+      for (const node of d.nodes) if (node.props?.replicas) node.props.replicas = most;
       // Several services have to grow at once: the general advice, and then it does help.
       if (suggestion.endsWith("increase downstream consumer capacity."))
         expect(growth(d), suggestion).toBeLessThan(limit * 0.03);
@@ -203,7 +260,7 @@ describe("what the sums say about a hot key, played", () => {
       for (const { props } of next.nodes) if (props?.ratePerSec) props.ratePerSec = Number(props.ratePerSec) * times;
       return next;
     };
-    const most = 1 / Math.max(...Object.values(analyzeCapacity(d).nodes).map((n) => (n.offered ? n.utilization : 0)));
+    const most = 1 / busiest(d);
     const more = (d: DiagramFile) => {
       const engine = start(d);
       const waits = (ms: number) => Object.values(run(engine, ms).nodes).reduce((sum, { backlog }) => sum + backlog, 0);

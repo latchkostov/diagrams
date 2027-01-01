@@ -252,6 +252,50 @@ describe("processor time that several hot partitions share", () => {
     expect(growth(less)).toBeLessThan(0.3);
   });
 
+  it("counts in the advice for every group of the topic", () => {
+    const d = twice(27.75, false);
+    const [, partitions, replicas] = /partitions from 6 to (\d+) .*replicas from 6 to (\d+)/.exec(
+      analyzeCapacity(d).suggestion,
+    )!;
+    expect([+partitions, +replicas]).toEqual([15, 15]);
+    Object.assign(d.nodes[1].props!, { partitions: 15 });
+    Object.assign(d.nodes[2].props!, { replicas: 15 });
+    expect(analyzeCapacity(d).nodes.topic.utilization).toBeLessThan(1);
+    expect(growth(d)).toBeLessThan(0.3);
+  });
+
+  it("gives idle replicas a partition when it's the groups together that are too much", () => {
+    const d = world({ partitions: 1, hotKeyShare: 1 }, [{ props: reader(8) }], 8);
+    d.edges.push({ ...structuredClone(d.edges[1]), id: "again", props: { ...d.edges[1].props, group: "h" } });
+    expect(growth(d)).toBeGreaterThan(5);
+    expect(analyzeCapacity(d).suggestion).toBe("Orders: Partitions → 8");
+    d.nodes[1].props!.partitions = 8;
+    expect(growth(d)).toBeLessThan(0.1);
+  });
+
+  it("never asks for hundreds where there are six", () => {
+    // Spread over any number of partitions, the key's 24.9/s take nearly all of one processor.
+    const d = world({ partitions: 6, hotKeyShare: 0.4 }, [{ props }], 62);
+    expect(analyzeCapacity(d).suggestion).toContain("Spread the key");
+  });
+
+  it("compares each group's own part with what its reader can take", () => {
+    const d = world({ partitions: 6, hotKeyShare: 0.4 }, [{ props: reader(6, 100, 4), edge: { filter: ["A"] } }], 38, {
+      stencil: "aws.kinesis",
+    });
+    d.nodes[0].props!.messageType = "A";
+    d.nodes.push({ ...structuredClone(d.nodes[0]), id: "other", props: { ratePerSec: 9.5, messageType: "B" } });
+    d.edges.push(
+      { id: "in-2", from: "other", to: "topic" },
+      { ...structuredClone(d.edges[1]), id: "b", props: { group: "h", filter: ["B"] } },
+    );
+    expect(full(d)).toEqual([]);
+    expect(growth(d)).toBeLessThan(0.3);
+    d.nodes[0].props!.ratePerSec = 120;
+    expect(full(d)).toEqual(["reader"]);
+    expect(growth(d)).toBeGreaterThan(1);
+  });
+
   it("is also what work from elsewhere takes there", () => {
     const at = (rate: number) => {
       const d = world({ partitions: 6, hotKeyShare: 0.4 }, [{ props }], rate);

@@ -116,7 +116,7 @@ export class Lines<T> {
 
 const partitionOf = (message: Message) => message.partition!;
 /** Messages from before the topic had a key have no number. They are older than all that do, and keep their sender's order. */
-export const orderOf = (message: Message) => message.order ?? message.family.root - 2 ** 52;
+export const orderOf = (message: Message) => message.order ?? message.family.root - Number.MAX_SAFE_INTEGER;
 const readerOf = (work: Work) => work.delivery!.reader!.index;
 export const stagedLines = () => new Lines<Work>(readerOf, false);
 

@@ -18,18 +18,24 @@ interface Facts {
     replicas: (id: string) => number,
     others?: number,
   ) => ConsumerGroup;
+  /** These sums, run again with such counts, say that the reader keeps up with the topic. */
+  confirm: (
+    sized: Record<string, { partitions?: number; replicas?: number }>,
+    topic: string,
+    reader: string,
+  ) => boolean;
   /** Each broker says its own word for partitions (p2). */
   named: boolean;
   converged: boolean;
 }
-/** The most partitions or replicas that advice may ask for. */
+/** The most partitions or replicas that a file can have. */
 const MAX_COUNT = 10_000;
 
 /**
  * What to do about a hot key's reader that can't keep up: undefined when it isn't what holds messages up. More
  * instances or partitions only take the other messages away from it, so each answer is one that these sums bear out.
  */
-function hotAdvice(node: NodeCapacity, { groups, nodes, entries, limit, resized }: Facts): string | undefined {
+function hotAdvice(node: NodeCapacity, { groups, nodes, entries, limit, resized, confirm }: Facts): string | undefined {
   const found = [...groups.values()].flat().flatMap((group) => {
     const { id } = group.broker.input;
     if (!group.broker.props.hotKeyShare || !(node.id === id || group.allocations.has(node.id))) return [];
@@ -41,11 +47,23 @@ function hotAdvice(node: NodeCapacity, { groups, nodes, entries, limit, resized 
   const { group, offered, slowest } = worst;
   const { input, props } = group.broker;
   const reader = entries.get(slowest)!;
+  // It may read the topic for more groups than one, and has to keep up with them all.
+  const same = groups.get(input.id)!.filter((other) => other.allocations.has(slowest));
   const limitAt = (partitions: number, replicas: number, others?: number) =>
-    limit(
-      resized(group, partitions, (id) => (id === slowest ? replicas : (others ?? entries.get(id)!.replicas)), others),
-      offered,
-    ).limit;
+    Math.min(
+      ...same.map(
+        (each) =>
+          limit(
+            resized(
+              each,
+              partitions,
+              (id) => (id === slowest ? replicas : (others ?? entries.get(id)!.replicas)),
+              others,
+            ),
+            offered,
+          ).limit,
+      ),
+    );
   /** The smallest that passes, when `high` does. */
   const least = (low: number, high: number, test: (n: number) => boolean) => {
     while (low < high) {
@@ -58,25 +76,31 @@ function hotAdvice(node: NodeCapacity, { groups, nodes, entries, limit, resized 
   const topic = input.sublabel ?? input.label;
   const now = reader.replicas;
   const from = props.partitions;
+  // Needing far more than there are means that the key is the problem.
+  const most = Math.min(MAX_COUNT, 10 * Math.max(10, from, now));
   const raise = (to: number) => `replicas from ${now} to ${to}`;
   // Something that isn't a service has a reader for every partition by itself.
   const counts = reader.role === "processor" && !reader.props.admission?.lanes;
   // With a little to spare if that's possible: what piled up has to go too.
   for (const spare of [1.02, 1.0001]) {
     const enough = (partitions: number, replicas: number) => limitAt(partitions, replicas) >= offered * spare;
-    if (counts && now < from && enough(from, from))
-      return `${reader.input.label}: raise ${raise(least(now + 1, from, (n) => enough(from, n)))}.`;
+    if (counts && now < from && enough(from, from)) {
+      const replicas = least(now + 1, from, (n) => enough(from, n));
+      if (confirm({ [slowest]: { replicas } }, input.id, slowest))
+        return `${reader.input.label}: raise ${raise(replicas)}.`;
+    }
     const wide = (n: number) => enough(n, Math.max(n, now));
     let partitions = from;
-    while (partitions < MAX_COUNT && !wide(partitions)) partitions = Math.min(MAX_COUNT, partitions * 2);
+    while (partitions < most && !wide(partitions)) partitions = Math.min(most, partitions * 2);
     if (!wide(partitions)) continue;
     partitions = least(from, partitions, wide);
     const to = counts ? least(now, Math.max(partitions, now), (n) => enough(partitions, n)) : now;
+    if (!confirm({ [input.id]: { partitions }, [slowest]: { replicas: to } }, input.id, slowest)) continue;
     return `${topic}: raise partitions from ${from} to ${partitions}${to > now ? ` and ${reader.input.label} ${raise(to)}` : ""}.`;
   }
   // Another of its services may need more as well, or another topic that it shares a service with.
-  if (limitAt(MAX_COUNT, MAX_COUNT, MAX_COUNT) > offered) return undefined;
-  return `${topic}: one partition gets ${Math.round(partitionShare(0, props.hotKeyShare!, from) * 100)}% of the messages, and one reader has to keep up with it. Spread the key, or make that reader faster: more partitions and instances aren't enough.`;
+  if (limitAt(most, most, most) > offered) return undefined;
+  return `${topic}: one partition gets ${Math.round(partitionShare(0, props.hotKeyShare!, from) * 100)}% of the messages, and one reader has to keep up with it. Spread the key, or make that reader faster: more partitions and instances hardly help.`;
 }
 
 /** One sentence about the busiest component (CapacityAnalysis.suggestion). Exported files don't have it: nothing there shows it. */
@@ -98,9 +122,11 @@ export function capacityAdvice(facts: Facts): string {
       );
     const desired = [...(constraint?.allocations.keys() ?? [])].reduce((sum, id) => sum + entries.get(id)!.replicas, 0);
     const limit = (group: ConsumerGroup) => facts.limit(group, nodes[group.broker.input.id].offered).limit;
-    // Partitions that only the hot key's reader has to wait for wouldn't put the idle ones to work that counts.
+    // Partitions that only the hot key's reader has to wait for wouldn't put the idle ones to work that counts. They do
+    // when that reader keeps up, and it's all of the service's groups together that are too much.
     const helps = (group: ConsumerGroup) =>
       !group.broker.props.hotKeyShare ||
+      limit(group) > nodes[group.broker.input.id].offered ||
       limit(resized(group, desired, (id) => entries.get(id)!.replicas)) > limit(group) * (1 + 1e-9);
     if (constraint && helps(constraint)) {
       const broker = constraint.broker;

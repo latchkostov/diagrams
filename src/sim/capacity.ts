@@ -85,7 +85,7 @@ export interface NodeCapacity {
   device?: boolean;
   /**
    * A topic with a hot key: the part of its messages its busiest partition gets, what its readers could take with the
-   * messages spread evenly, and the most each consumer can be sent before its busiest reader is full.
+   * messages spread evenly, and, by consumer, the most the topic can take before one of its readers is full.
    */
   hotKey?: { share: number; even: number; readers: Record<string, number> };
 }
@@ -256,6 +256,8 @@ export interface CapacityOptions {
   unlimitedService?: boolean;
   /** Already compiled for this effective diagram (Checks share their one static graph). */
   topology?: import("./topology").CompiledTopology;
+  /** Counts to try instead of the file's (capacityAdvice.ts). There is no advice then. */
+  sized?: Readonly<Record<string, { partitions?: number; replicas?: number }>>;
   /** Current eligible fleet, only for resource-enabled live nodes. Omitted means configured initial capacity. */
   readyReplicas?: Readonly<Record<string, number>>;
   /**
@@ -328,12 +330,14 @@ export function analyzeCapacity(
     const role = stencilRole(input.stencil);
     const raw = { ...input.props, ...simulation?.setup?.props?.[input.id] };
     const props = resolveProps(role, input.label, raw, input.stencil, diagram.planning);
-    const replicas =
+    const counted =
       props.resources && options.readyReplicas?.[input.id] !== undefined
         ? options.readyReplicas[input.id]
         : props.autoscaling?.mode === "on"
           ? replicaRange(props.autoscaling.controller, capacityMultiplier).initial
           : Math.max(1, Math.min(props.resources ? 10_000 : Infinity, Math.round(props.replicas * capacityMultiplier)));
+    const { partitions, replicas = counted } = options.sized?.[input.id] ?? {};
+    if (partitions) props.partitions = partitions;
     const status = options.status?.[input.id] ?? simulation?.setup?.status?.[input.id] ?? raw.status;
     entries.set(input.id, {
       input,
@@ -1319,7 +1323,12 @@ export function analyzeCapacity(
       if (other.edges === group.edges || !other.allocations.has(id) || !other.broker.props.broker?.partitioned)
         continue;
       const { hotKeyShare, partitions } = other.broker.props;
-      const now = sizes ? resized(other, (hotKeyShare && sizes.others) || partitions, sizes.replicas) : other;
+      // All groups of a topic read the same partitions.
+      const parted =
+        other.broker.input === group.broker.input
+          ? group.broker.props.partitions
+          : (hotKeyShare && sizes?.others) || partitions;
+      const now = sizes ? resized(other, parted, sizes.replicas) : other;
       const readers = now.allocations.get(id)!;
       const sent = other.edges.reduce((all, edge) => all + (edge.to === id ? (connections[edge.id] ?? 0) : 0), 0);
       const gets = hotKeyShare ? hotParts(now, offeredTo(other)).get(id) : undefined;
@@ -1364,8 +1373,8 @@ export function analyzeCapacity(
       const { props, active, replicas } = entries.get(to)!;
       return resourcePlan(props, 0, active, capacityMultiplier)?.max ?? replicas;
     });
-    for (const { id: to, most, all } of hotReaders(widest, offered))
-      hot.readers[to] = Math.min(hot.readers[to] ?? Infinity, most * all);
+    for (const { id: to, most } of hotReaders(widest, offered))
+      hot.readers[to] = Math.min(hot.readers[to] ?? Infinity, most);
     hotKeys.set(id, hot);
   };
   /** What a broker's consumers drain, each at `most` what its own limits leave it. */
@@ -1596,17 +1605,24 @@ export function analyzeCapacity(
     .filter((node) => node.offered > 0)
     .sort(byUse);
   const bottleneck = ranked[0];
-  const suggestion = capacityAdvice({
-    bottleneck,
-    nodes,
-    groups,
-    entries,
-    hot: !!hotKeys.size,
-    limit: (group, offered) => hotLimit(group, offered, most),
-    resized,
-    named: revisionAtLeast(diagram.planning?.revision, "p2"),
-    converged,
-  });
+  const suggestion = options.sized
+    ? ""
+    : capacityAdvice({
+        bottleneck,
+        nodes,
+        groups,
+        entries,
+        hot: !!hotKeys.size,
+        limit: (group, offered) => hotLimit(group, offered, most),
+        resized,
+        // A caller that counts deliveries itself has no use for advice.
+        confirm: (sized, topic, reader) =>
+          !options.onDelivery &&
+          analyzeCapacity(diagram, simulation, { ...options, onArrival: undefined, sized }).nodes[topic].hotKey!
+            .readers[reader] >= nodes[topic].offered,
+        named: revisionAtLeast(diagram.planning?.revision, "p2"),
+        converged,
+      });
   const offeredTypes: Record<string, string[]> = Object.create(null);
   for (const [id, types] of rates)
     offeredTypes[id] = [...new Set([...types].filter(([, rate]) => rate > 0).map(([key]) => classOf(key).type))];
