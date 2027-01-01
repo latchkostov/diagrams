@@ -68,16 +68,16 @@ async function shown(d: DiagramFile, over: Partial<Parameters<typeof useTrafficH
 
 it("says that nothing sends, with the offer, and asks for the edit when it's pressed", async () => {
   const { says, askEdit } = await shown(diagram);
-  expect(says).toBe("Nothing is sending traffic yet.Send traffic into Web app");
+  expect(says).toBe("Nothing is sending traffic yet.Send traffic into Web appAt an example rate.");
   await act(() => container.querySelector<HTMLElement>('[data-testid="send-traffic-web"]')!.click());
   expect(askEdit).toHaveBeenCalledWith({ id: "traffic:web", components: ["web"] }, expect.any(Function));
 });
 
 it("offers to start the source that is there, beside the simulations that have traffic", async () => {
-  expect((await shown(quiet)).says).toBe("Nothing is sending traffic yet.Send traffic from User");
+  expect((await shown(quiet)).says).toBe("Nothing is sending traffic yet.Send traffic from UserAt an example rate.");
   const simulations = [{ id: "s", title: "S", traffic: [{ node: "user", atMs: 0 }] }] as never;
   expect((await shown({ ...quiet, simulations })).says).toBe(
-    "Nothing is sending traffic yet.Pick a simulation, or send example traffic:Send traffic from User",
+    "Nothing is sending traffic yet.Pick a simulation, or send example traffic:Send traffic from UserAt an example rate.",
   );
 });
 
@@ -91,7 +91,9 @@ it("keeps the message without the offer where the diagram can't be edited", asyn
   expect((await shown(diagram, { editor: undefined })).says).toBe("Nothing is sending traffic yet.");
   const presented = (await shown(diagram, { presenting: true })).says;
   expect(presented).toContain("Nothing is sending traffic yet.");
-  expect(presented).toContain("Inject");
+  expect(presented).toContain("choose Inject to send a request.");
+  // Nothing can be added there.
+  expect(presented).not.toMatch(/\badd\b/i);
   expect(container.querySelector("button")).toBeNull();
   vi.spyOn(watch, "useFollowing").mockReturnValue(true);
   expect((await shown(diagram)).says).toBe("Nothing is sending traffic yet.");

@@ -16,7 +16,7 @@ export function TrafficHint({ diagram, onSend }: { diagram: DiagramFile; onSend(
     return () => interaction?.dispatch({ type: "callout.closed", hadFocus: focused.current });
   }, [interaction]);
   // With none, either nothing could take a message, or the Inputs hold the traffic back for now.
-  if (!offers.length) return sendsAnything(diagram) ? null : t("trafficOffer.addFirst");
+  if (!offers.length) return sendsAnything(diagram) ? null : <span role="status">{t("trafficOffer.addFirst")}</span>;
   return (
     <span
       className="traffic-hint"

@@ -20,6 +20,11 @@
   overflow-wrap: anywhere;
 }
 
+.traffic-offer-hint {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
 .lv-notice:has(.traffic-offers) {
   display: flex;
   flex-wrap: wrap;

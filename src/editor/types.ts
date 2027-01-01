@@ -186,9 +186,9 @@ export interface EditorApi {
   /**
    * Where a node added on `toward` side of `fromId` lands (a box, top-left): one gap that way, stepping
    * across past what's there, and always clear of nodes and edges. Default side: downstream. `clone`: the
-   * size of a copy of `fromId` rather than a new node. Null when `fromId` takes no edges.
+   * size of a copy of `fromId` rather than a new node. `"outside"`: clear of every boundary too. Null when `fromId` takes no edges.
    */
-  nextSpot(fromId: string, toward?: Toward, destination?: boolean | "shape" | "stencil"): XYBox | null;
+  nextSpot(fromId: string, toward?: Toward, destination?: boolean | "shape" | "stencil" | "outside"): XYBox | null;
   /**
    * The one way a connected node is made: a dropped connection (`at`, the drop point), the "+" and Alt+arrow
    * (`toward`, default downstream), Alt+Shift+arrow (`clone`), the rail and Ctrl+K after a selected node, and a

@@ -1,3 +1,4 @@
+import { useId } from "react";
 import "../styles/traffic-offer.css";
 import { t, useLocale } from "../i18n";
 import { isolate } from "./bidi";
@@ -19,6 +20,7 @@ export function TrafficOffers({
   onSend(offer: TrafficOffer): void;
 }) {
   useLocale();
+  const hint = useId();
   return (
     <span className="traffic-offers" data-testid="traffic-offers">
       {offers.map((offer) => (
@@ -27,12 +29,15 @@ export function TrafficOffers({
           type="button"
           className="btn traffic-offer"
           data-testid={`send-traffic-${offer.id}`}
-          title={t("trafficOffer.hint")}
+          aria-describedby={hint}
           onClick={() => onSend(offer)}
         >
           {label(offer)}
         </button>
       ))}
+      <span id={hint} className="traffic-offer-hint">
+        {t("trafficOffer.hint")}
+      </span>
     </span>
   );
 }

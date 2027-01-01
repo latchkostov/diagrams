@@ -13,7 +13,7 @@ export function useLiveDiagramChanges({
   prices,
   planning,
 }: Pick<SessionProps, "editor" | "privateDiagram" | "prices" | "planning"> & { session: LiveSessionState }) {
-  const { sync, getDiagram, flash, draftRef, setDraft, simulations, state, draft } = session;
+  const { controller, sync, getDiagram, flash, draftRef, setDraft, simulations, state, draft } = session;
   // ---------------------------------------------------------------- diagram edits while live
 
   const nodes = useStore((s) => s.nodes);
@@ -24,9 +24,15 @@ export function useLiveDiagramChanges({
   useEffect(() => sync.setFollowing(following), [sync, following]);
   useEffect(() => {
     if (!editor) return;
-    return sync.diagram(getDiagram, () => flash(t("liveSession.restarted")), 200);
+    // Nothing had happened: for whoever just gave it traffic, it starts.
+    let ran = false;
+    const read = () => {
+      ran = controller.getState().snapshot.events.length > 0;
+      return getDiagram();
+    };
+    return sync.diagram(read, () => ran && flash(t("liveSession.restarted")), 200);
     // All of the document that Live reads: the panels take it from the run's diagram.
-  }, [nodes, edges, prices, planning, simulations, editor, sync, getDiagram, flash]);
+  }, [nodes, edges, prices, planning, simulations, editor, controller, sync, getDiagram, flash]);
 
   // A saved simulation edited elsewhere (undo, the panel's Save) replays with the new definition; removed, free play.
   useEffect(() => {

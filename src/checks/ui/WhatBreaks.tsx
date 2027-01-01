@@ -100,7 +100,8 @@ export interface WhatBreaksViewProps {
   rank(id: string): number;
   /** When nothing sends traffic: where it could come from (src/live/trafficOffers.ts). */
   offers?: readonly TrafficOffer[];
-  onSend?(offer: TrafficOffer): void;
+  /** Whether it was done: a collapsed boundary, for one, refuses it. */
+  onSend?(offer: TrafficOffer): boolean;
   /** Which ranking shows, and which of its rows is open. Without it, the view keeps that itself. */
   focus?: OutageFocus;
   onFocus?(focus: OutageFocus): void;
@@ -203,8 +204,7 @@ export function WhatBreaksView(p: WhatBreaksViewProps) {
           offers={offers}
           onSend={(offer) => {
             // The offer goes once it's taken; this button stays, and becomes Stop.
-            button.current?.focus();
-            p.onSend?.(offer);
+            if (p.onSend?.(offer)) button.current?.focus();
           }}
         />
       )}
@@ -537,10 +537,11 @@ export function WhatBreaks({
       offers={offers}
       onSend={(offer) => {
         const source = sendTraffic(editor, offer);
-        if (!source) return;
+        if (!source) return false;
         reveal([source]);
         // What was asked for, now that there is traffic to lose.
         run();
+        return true;
       }}
       onTraffic={(id) => runs.pick(id)}
       focus={focus}

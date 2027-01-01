@@ -689,7 +689,8 @@ export function createEditor(
         return existing.id;
       }
       const stencilOf = (nodeId: string) => {
-        const n = rf.getNode(nodeId);
+        // As staged: an end added in the same step isn't in React Flow's store yet.
+        const n = currentNodes().find((x) => x.id === nodeId);
         return n && isDiagram(n) ? n.data.stencil : undefined;
       };
       const edge = newEdge({ id: from, stencil: stencilOf(from) }, { id: to, stencil: stencilOf(to) }, es, sides);
@@ -720,7 +721,22 @@ export function createEditor(
     nextSpot: (fromId, toward, destination = "stencil") => {
       const n = rf.getNode(fromId);
       if (!n || !takesEdges(n)) return null;
-      return connectedPlan(n, toward, destination);
+      if (destination !== "outside") return connectedPlan(n, toward, destination);
+      // Beside the outermost boundary around it, and no boundary takes it in.
+      const boundaries = rf.getNodes().filter(isGroup);
+      const from = box(n);
+      const seen = new Set<FlowNode>();
+      for (let g: FlowNode | undefined = n; g && !seen.has(g);) {
+        seen.add(g);
+        const id: string | undefined = g.data.group;
+        g = boundaries.find((b) => b.data.groupId === id);
+        if (!g) break;
+        const { x, y, width, height } = box(g);
+        Object.assign(from, toward === "up" || toward === "down" ? { y, height } : { x, width });
+      }
+      const others = [...obstacles(), ...boundaries.map(box)];
+      const way = toward ?? towardOf(latest().meta.direction);
+      return connectedSpot(from, "stencil", latest().nodeSize, others, way);
     },
     createConnected: (req) =>
       command(() => {

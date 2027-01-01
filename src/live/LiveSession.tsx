@@ -339,7 +339,7 @@ export function RunningLiveSession({
     camera.dispatch({ type: "narration.subject", id: noteSubject && drawn ? drawn.at([noteSubject])[0] : noteSubject });
   }, [camera, noteSubject, drawn]);
   const { addEntry } = useCapacityEntry({ session, editor, camera, interaction, askEdit });
-  const trafficHint = useTrafficHint({ session, editor, presenting, camera, askEdit });
+  const trafficHint = useTrafficHint({ session, editor, presenting, camera, askEdit, drawn });
   const notice = shownNotice ?? trafficHint;
 
   useLiveContextMenu({

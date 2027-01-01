@@ -2,6 +2,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import * as toasts from "../interop/ui/toast";
 import type { DiagramEdge, DiagramFile, DiagramNode } from "../model/types";
 import { routingFixture } from "../lab/routingFixture";
+import { lockEditor } from "../canvas/summary/lock";
+import { createProjection } from "../canvas/summary/project";
+import { stencils } from "../stencils/registry";
 import { editorHarness } from "../test/editorHarness";
 import { sendsAnything } from "./sending";
 import { sendTraffic, trafficOffers } from "./trafficOffers";
@@ -56,6 +59,53 @@ it("has none where nothing takes a message: an empty diagram, or only notes", ()
   expect(
     offers(diagram([], [], { annotations: [{ id: "n", kind: "text", text: "Hello", x: 0, y: 0 }] } as never)),
   ).toEqual([]);
+});
+
+it("whatever the component is, a press has messages move, or there was nothing to press", () => {
+  vi.spyOn(toasts, "notify").mockImplementation(() => 0);
+  const still: string[] = [];
+  let offered = 0;
+  for (const { id } of stencils) {
+    const h = editorHarness(diagram([node("only", id)]));
+    const [offer] = trafficOffers(h.api.getDiagram());
+    if (!offer) continue;
+    offered++;
+    sendTraffic(h.api, offer);
+    const after = h.api.getDiagram();
+    if (!sendsAnything(after) || trafficOffers(after).length) still.push(id);
+  }
+  expect(still).toEqual([]);
+  expect(offered).toBeGreaterThan(100);
+  for (const id of ["prometheus", "grafana", "generic.dns", "kafka.cluster"])
+    expect(trafficOffers(diagram([node("only", id)])), id).toEqual([]);
+});
+
+it("finds the entrance behind something that takes no messages itself", () => {
+  const d = diagram(
+    [node("vault", "azure.key-vault"), node("web"), node("jobs"), node("db", "db.postgres")],
+    [...["vault>web", "web>db", "jobs>db"]],
+  );
+  expect(offers(d)).toEqual(["into web", "into jobs"]);
+});
+
+it("says once why it can't while a boundary is collapsed, and changes nothing", () => {
+  const said = vi.spyOn(toasts, "notify").mockImplementation(() => 0);
+  const groups = [{ id: "g", label: "G", x: 400, y: 0, width: 300, height: 200, collapsed: true as const }];
+  const h = editorHarness(
+    diagram([node("web"), node("in", "service.node", { x: 450, y: 50, group: "g" })], [], { groups }),
+  );
+  const before = h.api.getDiagram();
+  const [offer] = trafficOffers(before);
+  const project = createProjection();
+  lockEditor(h.api, {
+    summary: () => project(h.nodes(), h.edges(), new Set(["g"]))!,
+    nodes: h.nodes,
+    open: vi.fn(),
+    expandAll: vi.fn(),
+  });
+  expect(sendTraffic(h.api, offer)).toBeNull();
+  expect(said).toHaveBeenCalledOnce();
+  expect(h.api.getDiagram()).toEqual(before);
 });
 
 it("starts a source whose rate is zero, before it adds another", () => {

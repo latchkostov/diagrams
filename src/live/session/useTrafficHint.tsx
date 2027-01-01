@@ -1,5 +1,6 @@
 import { useCallback, useMemo, type ReactNode } from "react";
 import type { CameraController } from "../../canvas/camera";
+import type { LiveSummary } from "../../canvas/summary/live";
 import { t, useLocale } from "../../i18n";
 import { defineLazySurface } from "../../lib/lazySurface";
 import { usePhone } from "../../lib/usePhone";
@@ -30,10 +31,13 @@ export function useTrafficHint({
   presenting,
   camera,
   askEdit,
+  drawn,
 }: Pick<SessionProps, "editor" | "presenting"> & {
   session: Pick<LiveSessionState, "state" | "controller">;
   camera: CameraController;
   askEdit: AskEdit;
+  /** What's drawn, while a boundary is collapsed. */
+  drawn?: Pick<LiveSummary, "at">;
 }): ReactNode {
   const locale = useLocale();
   const { state, controller } = session;
@@ -49,19 +53,25 @@ export function useTrafficHint({
       askEdit({ id: `traffic:${offer.id}`, components: [offer.id] }, (m) => {
         const source = editor && m.sendTraffic(editor, offer);
         if (!source) return;
+        // A rate the Inputs hold for it (zero) would win over the diagram's.
+        const { inputs } = controller.getState();
+        const { [source]: rate, ...rates } = inputs.rates;
+        if (rate !== undefined) controller.setInputs({ ...inputs, rates });
+        if (!controller.isPlaying) controller.setPlaying(true);
         // All of the diagram on a phone is too small to see a message move: the sender, and the way to its component.
-        camera.dispatch({ type: "live.added", panel: false, focus: phone ? [source, offer.id] : undefined });
+        const focus = phone ? [source, offer.id] : undefined;
+        camera.dispatch({ type: "live.added", panel: false, focus: focus && (drawn?.at(focus) ?? focus) });
       }),
-    [askEdit, camera, editor, phone],
+    [askEdit, camera, controller, drawn, editor, phone],
   );
   return useMemo(() => {
     if (!shown) return null;
     if (!editor || following) return t("trafficOffer.none");
     // A presentation has the component's menu, but nothing in it changes the diagram.
-    if (presenting) return t("liveSession.noTrafficSources");
+    if (presenting) return t("trafficOffer.presenting");
     return (
       <>
-        <span>{t("trafficOffer.none")}</span>
+        <span role="status">{t("trafficOffer.none")}</span>
         <TrafficHint diagram={diagram} onSend={send} />
       </>
     );

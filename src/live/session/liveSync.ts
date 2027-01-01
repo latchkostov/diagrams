@@ -59,7 +59,7 @@ export class LiveSync {
   constructor(controller: LiveController) {
     this.#controller = controller;
     controller.documentWaits = () => {
-      if (this.#following || !(this.#diagram ?? this.#simulations)) return false;
+      if (this.#ended || this.#following || !(this.#diagram ?? this.#simulations)) return false;
       const id = controller.getState().simulation?.id;
       // A simulation the document hasn't got (an unsaved draft) stays as it is.
       return id === undefined || (this.#known.has(id) && id !== this.#draftId());
@@ -87,6 +87,7 @@ export class LiveSync {
 
   /** `save` folds the run's inputs into the document: once the run has the document as it is. */
   save(save: () => void): void {
+    if (this.#ended) return;
     if (this.#following) return save();
     this.#save = save;
     this.#settle();
@@ -97,6 +98,7 @@ export class LiveSync {
    * newer choice replaces one that still waits. (While following, the run turns it away itself, as it does a save.)
    */
   choose(sim: Chosen, run: (sim: Simulation | null) => void): void {
+    if (this.#ended) return;
     if (this.#following) {
       const chosen = sim();
       if (chosen !== undefined) run(chosen);

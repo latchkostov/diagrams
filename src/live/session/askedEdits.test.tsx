@@ -154,7 +154,11 @@ function live(action?: string) {
     const hint = useTrafficHint({
       // As in Free play: the diagram's own rates.
       session: {
-        controller: { currentDiagram: diagram } as LiveController,
+        controller: {
+          currentDiagram: diagram,
+          isPlaying: true,
+          getState: () => controller.getState(),
+        } as LiveController,
         state: { ...session.state, simulation: null, traffic: true },
       },
       editor: h.api,

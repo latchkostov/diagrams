@@ -1,10 +1,10 @@
 import { flushSync } from "react-dom";
-import { placeToward } from "../canvas/placement";
-import type { EditorApi, XY } from "../editor/types";
+import type { EditorApi } from "../editor/types";
 import { t } from "../i18n";
 import { notify } from "../interop/ui/toast";
-import type { DiagramFile, DiagramGroup, DiagramNode } from "../model/types";
+import type { DiagramFile, DiagramNode } from "../model/types";
 import { resolveNodeProps } from "../sim/defaults";
+import { inferRelation } from "../stencils/relations";
 import { stencilRole } from "../stencils/roles";
 import { isolate } from "./bidi";
 import { entryCandidates } from "./capacityModel";
@@ -40,12 +40,19 @@ export function trafficOffers(d: DiagramFile): TrafficOffer[] {
   });
 }
 
-/** The entrances among what takes messages: not a source, nor what has no part in Live (a Kafka cluster's box). */
-function entrances(d: DiagramFile): DiagramNode[] {
-  const nodes = d.nodes.filter((n) => stencilRole(n.stencil) !== "source");
-  const takes = (n: DiagramNode) => stencilRole(n.stencil) !== "none";
-  const first = entryCandidates({ ...d, nodes }).filter(takes);
-  return first.length ? first : entryCandidates({ ...d, nodes: nodes.filter(takes) });
+/** The entrances among what a message from a new source can reach. */
+const entrances = (d: DiagramFile) => entryCandidates({ ...d, nodes: d.nodes.filter((n) => reachable(d, n)) });
+
+/**
+ * Whether a new source in front of `n` would send: not one that has no part in Live (a Kafka cluster's box), nor one
+ * that others only depend on (Prometheus, DNS), whose line would carry nothing.
+ */
+export function reachable(d: DiagramFile, n: DiagramNode): boolean {
+  const role = stencilRole(n.stencil);
+  if (role === "source" || role === "none") return false;
+  const source = { id: "\0", label: "", stencil: entryStencil(), x: 0, y: 0 };
+  const line = { id: "\0", from: source.id, to: n.id, relation: inferRelation(source.stencil, n.stencil) };
+  return sendsAnything({ ...d, nodes: [source, n], edges: [line] });
 }
 
 /** The first of these that starts traffic in the simulation (a source). */
@@ -56,38 +63,17 @@ const entryStencil = () => ENTRY_STENCILS.find((x) => stencilRole(x) === "source
 const defaultRate = (d: DiagramFile, source: Pick<DiagramNode, "stencil" | "props">) =>
   resolveNodeProps(d, { id: "", label: "", x: 0, y: 0, ...source }, { ratePerSec: undefined }).ratePerSec;
 
-/**
- * Where a source in front of `target` goes: one gap upstream, clear of what's there. Traffic comes from outside, so in
- * front of the outermost boundary around the target, not in it.
- */
-function inFront(editor: EditorApi, target: DiagramNode): XY | undefined {
-  const d = editor.getDiagram();
-  const toward = d.direction === "TB" ? "up" : "left";
-  const spot = editor.nextSpot(target.id, toward);
-  if (!spot) return undefined;
-  const groups = new Map(d.groups?.map((g) => [g.id, g]));
-  let outer: DiagramGroup | undefined;
-  const seen = new Set<string>();
-  for (let id = target.group; id !== undefined && !seen.has(id); id = groups.get(id)?.group) {
-    seen.add(id);
-    outer = groups.get(id) ?? outer;
-  }
-  const { width, height } = spot;
-  if (!outer) return { x: spot.x + width / 2, y: spot.y + height / 2 };
-  const edge =
-    toward === "up"
-      ? { x: target.x, y: outer.y, width, height: outer.height }
-      : { x: outer.x, y: target.y, width: outer.width, height };
-  const others = [...d.nodes.map((n) => ({ x: n.x, y: n.y, width, height })), ...groups.values()];
-  return placeToward(edge, { width, height }, others, toward);
-}
-
 /** A source in front of a component, connected to it. Its id, or null when the editor refused it (and said why). */
 export function addSource(editor: EditorApi, targetId: string, sublabel?: string): string | null {
   const target = editor.getNode(targetId);
   if (!target) return null;
+  // One gap upstream. Traffic comes from outside, so outside every boundary.
+  const spot = editor.nextSpot(targetId, editor.getDiagram().direction === "TB" ? "up" : "left", "outside");
+  // Refused (a boundary is collapsed), and said.
+  if (!spot) return null;
+  const at = { x: spot.x + spot.width / 2, y: spot.y + spot.height / 2 };
   // Same tick and the creation's own merge key: the node, its label and its edge are one undo step.
-  const id = editor.addNode(entryStencil(), inFront(editor, target));
+  const id = editor.addNode(entryStencil(), at);
   // Refused: nothing to name or connect.
   if (!id) return null;
   editor.updateNode(id, { label: t("liveSession.incomingTraffic"), sublabel }, { merge: `new:${id}` });
@@ -110,7 +96,14 @@ export function sendTraffic(editor: EditorApi, offer: TrafficOffer): string | nu
       if (!id) return null;
       const rate = defaultRate(d, (!added && editor.getNode(id)) || { stencil: entryStencil() });
       // Written down, not left to the default: the number is there to see and to change.
-      editor.setNodeProps(id, { ratePerSec: rate }, added ? { merge: `new:${id}` } : undefined);
+      editor.setNodeProps(
+        id,
+        { ratePerSec: rate },
+        {
+          // Its own step: without a name it would join an edit from just before.
+          merge: added ? `new:${id}` : `traffic:${id}:${Date.now()}`,
+        },
+      );
       // A new card is selected, and its properties would open over the messages that were asked for.
       editor.select({});
       return { id, rate };

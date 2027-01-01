@@ -462,8 +462,6 @@ const en = {
   "liveSession.lookAhead": "30 s",
   "liveSession.workBudget": "Too much traffic for this sampling; restart with more messages per dot.",
   "liveSession.noFinishedMessage": "No message has finished its journey yet. Try again in a moment.",
-  "liveSession.noTrafficSources":
-    "Nothing is sending traffic yet. Right-click a node (or press Shift+F10) and choose Inject to send a request, or add a traffic source.",
   "liveSession.recordedFor": "Recorded for {duration} of simulated time: {summary}.",
   "liveSession.longReplay": "This slow motion runs {duration}: → skips to the next hop.",
   "liveSession.restarted": "The diagram changed, so the simulation restarted.",
@@ -4352,8 +4350,11 @@ const en = {
   // The component is a sender (people, an app) whose rate is zero.
   "trafficOffer.from": "Send traffic from {name}",
   "trafficOffer.fromWithin": "Send traffic from {name}, in {boundary}",
-  // A button's tooltip.
-  "trafficOffer.hint": "At an example rate. Undo takes it back.",
+  // After the buttons, in small type.
+  "trafficOffer.hint": "At an example rate.",
+  // In a presentation, where nothing can be added. "Inject" is the item in the component's menu (simMenu).
+  "trafficOffer.presenting":
+    "Nothing is sending traffic yet. Right-click a component (or press Shift+F10) and choose Inject to send a request.",
   // After "Nothing is sending traffic yet.", before the buttons.
   "trafficOffer.orSimulation": "Pick a simulation, or send example traffic:",
   // After "Nothing is sending traffic yet.", on a diagram with only notes, or with nothing a message could go to.

@@ -48,7 +48,8 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
   Saved simulations stay in the picker; an explicit **Run it** or simulation link starts the named run.
   When nothing sends traffic, the existing hint slot says so and offers at most three places to send some into; What
   breaks first? makes the same offer. One press, one Undo. The rate is made up, so the source says it's an example.
-  Traffic is never added without asking. Where the diagram can't be edited, the message stays without the offer.
+  Traffic is never added without asking. Only what a message can reach is offered: a press
+  makes messages move, or changes nothing. Where the diagram can't be edited, the message stays without the offer.
   Explicit traffic-off links, click-to-play embeds and a Watch together host's state keep their intent.
 - A **Fault** is an action that takes down, slows, fails or cuts part of a system. A **Drill** is a saved
   simulation with fault steps. Use "drill" in gallery tags and example copy; the Live UI keeps "Simulations".

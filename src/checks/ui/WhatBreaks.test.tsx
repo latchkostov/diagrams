@@ -207,15 +207,22 @@ it("offers to send traffic when nothing does, and keeps the focus on the button 
     { kind: "into", id: "web", name: "Web app" },
     { kind: "into", id: "jobs", name: "Jobs", within: "Night" },
   ] as const;
-  const onSend = vi.fn(() => expect(document.activeElement).toBe(at("run")));
+  const onSend = vi.fn(() => false);
   const press = (id: string) =>
     act(() => container.querySelector<HTMLElement>(`[data-testid="send-traffic-${id}"]`)!.click());
   await show({ status: "none", why: "traffic" }, { offers, onSend });
   expect(text("status")).toBe("No messages to lose yet: nothing is sending traffic.");
   expect(text("")).toContain("Send traffic into Web app");
   expect(text("")).toContain("Send traffic into Jobs, in Night");
+  // Refused (a boundary is collapsed): the focus stays on the button. Once it worked, the button goes, and it moves on.
+  const button = container.querySelector<HTMLElement>('[data-testid="send-traffic-jobs"]')!;
+  button.focus();
   await press("jobs");
   expect(onSend).toHaveBeenCalledExactlyOnceWith(offers[1]);
+  expect(document.activeElement).toBe(button);
+  onSend.mockReturnValue(true);
+  await press("jobs");
+  expect(document.activeElement).toBe(at("run"));
   // No offer: what to do in words. Nor for a simulation's traffic, which the offer wouldn't change.
   await show({ status: "none", why: "traffic" });
   expect(text("status")).toContain("Add a source");

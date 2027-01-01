@@ -1,4 +1,4 @@
-import { savedDiagram } from "./fixtures";
+import { savedCurrentDiagram, savedDiagram } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { test, expect, gotoCanvas, expectNoErrors, gotoLive, fitDiagram, pauseClock } from "./fixtures";
 import { interactionJournalMark, interactionLog } from "./fixtures";
@@ -544,6 +544,8 @@ test.describe("entry points (sixth review)", () => {
     expect(added.nodes).toEqual([...before.nodes, `node-${id}`].sort());
     const newEdges = added.edges.filter((e) => !before.edges.includes(e));
     expect(newEdges).toHaveLength(1);
+    // A person's request into a service, as one drawn by hand.
+    expect((await savedCurrentDiagram(page)).edges.find((e) => e.from === id)?.kind).toBe("sync");
 
     // One undo takes the node and its edge away together, leaving the original topology.
     await page.getByTestId("undo-button").click();
