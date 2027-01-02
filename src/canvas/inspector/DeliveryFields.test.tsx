@@ -1,11 +1,16 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { DeliveryFields } from "./DeliveryFields";
 import { NodeSimulation } from "./SimulationFields";
 import type { EditorApi } from "../../editor/types";
 import { t } from "../../i18n";
+
+vi.mock("../../planning/lazy", () => ({
+  AdmissionFields: () => null,
+  AutoscalingFields: ({ children }: { children: ReactNode }) => children,
+}));
 
 it("shows the vendor's failure policy as the default, and sets or clears an authored one", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

@@ -102,6 +102,22 @@ test("a cut connection's sheet: saved as a page that fits one sheet of paper, an
     expect(lines.length).toBeGreaterThan(10);
     expect(Math.min(...lines)).toBeGreaterThan(60);
   }
+  // Wider and taller fallback fonts (such as DejaVu Sans on plain Ubuntu) must still fit one page.
+  await reader.page.addStyleTag({
+    content: `@font-face {
+      font-family: "WideTallFallback";
+      src: local("DejaVu Sans"), local("Liberation Sans"), local("Arial"), local("Helvetica"), local("Segoe UI");
+      size-adjust: 118%;
+      ascent-override: 95%;
+      descent-override: 25%;
+    }
+    body { font-family: "WideTallFallback", sans-serif !important; }`,
+  });
+  await reader.page.evaluate(() => document.fonts.ready);
+  for (const format of ["A4", "Letter"]) {
+    const pdf = (await reader.page.pdf({ format, preferCSSPageSize: false })).toString("latin1");
+    expect(pdf.match(/\/Type\s*\/Page\b/g), `${format} (wide/tall fallback)`).toHaveLength(1);
+  }
   expectNoErrors(consoleErrors.filter((e) => !e.includes("Blocked script execution in 'about:srcdoc'")));
 });
 

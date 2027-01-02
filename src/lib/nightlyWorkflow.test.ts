@@ -175,22 +175,26 @@ it("partitions native coverage and all heavy assertions independently, preservin
   expect(job.strategy.matrix).toEqual({
     os: ["windows-latest", "macos-latest"],
     project: ["unit", "heavy"],
-    shard: [1, 2, 3, 4, 5],
-    // Unit tests in five shards, heavy ones in three.
-    exclude: [4, 5].map((shard) => ({ project: "heavy", shard })),
+    shard: [1, 2, 3, 4, 5, 6, 7],
+    // Unit tests in six balanced shards plus a cache-agreement shard (7); heavy ones in five balanced shards.
+    exclude: [6, 7].map((shard) => ({ project: "heavy", shard })),
   });
   const run = job.steps.find((s: { run?: string }) => s.run?.includes("vitest run"));
   expect(run.env).toMatchObject({
     PROJECT: "${{ matrix.project }}",
     SHARD: "${{ matrix.shard }}",
-    TOTAL: "${{ matrix.project == 'unit' && 5 || 3 }}",
+    TOTAL: "${{ matrix.project == 'unit' && 6 || 5 }}",
+    BALANCED_SHARDS: "1",
+    UNIT_SHARD_WITHOUT_AGREEMENT: "${{ matrix.project == 'unit' && matrix.shard != 7 && '1' || '' }}",
     // Only here do the story's made-up systems change (src/live/storyAgrees.heavy.test.ts).
     STORY_ROUND: "${{ github.run_number }}",
   });
-  expect(run.run).toContain('--project="$PROJECT" --shard="$SHARD/$TOTAL"');
+  expect(run.run).toContain('args=(--project="$PROJECT" --allowOnly=false)');
+  expect(run.run).toContain('if [ "$PROJECT" = unit ] && [ "$SHARD" = 7 ]; then');
+  expect(run.run).toContain("args+=(src/sim/cacheAgreement.test.ts)");
+  expect(run.run).toContain('args+=(--shard="$SHARD/$TOTAL")');
   expect(run.run).toContain('--coverage --maxWorkers="$workers"');
   expect(run.run).toContain("--maxWorkers=1");
-  expect(run.run).toContain("--allowOnly=false");
   expect(run["timeout-minutes"]).toBe(15);
   expect(job["timeout-minutes"]).toBe(25);
   const uploads = job.steps.filter((s: { uses?: string }) => s.uses?.startsWith("actions/upload-artifact"));

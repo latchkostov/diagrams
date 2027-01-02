@@ -147,7 +147,7 @@ jobs:
           retention-days: 14
 
   native-unit:
-    name: Native ${{ matrix.project }} (${{ matrix.os }}) ${{ matrix.shard }}/${{ matrix.project == 'unit' && 5 || 3 }}
+    name: Native ${{ matrix.project }} (${{ matrix.os }}) ${{ matrix.shard }}/${{ matrix.project == 'unit' && 7 || 5 }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -155,30 +155,39 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest]
         project: [unit, heavy]
-        shard: [1, 2, 3, 4, 5]
-        # Unit tests run in five shards, the serial heavy ones in three.
+        shard: [1, 2, 3, 4, 5, 6, 7]
+        # Unit tests run in six balanced shards plus a dedicated cache-agreement shard (7);
+        # serial heavy tests run in five balanced shards.
         exclude:
-          - { project: heavy, shard: 4 }
-          - { project: heavy, shard: 5 }
+          - { project: heavy, shard: 6 }
+          - { project: heavy, shard: 7 }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/toolchain
       - uses: ./.github/actions/chromium-cache
         if: matrix.project == 'heavy'
       # Coverage and serial heavy work no longer consume the same 15-minute step.
-      # Each project is partitioned by Vitest: every file and assertion still runs once per OS.
+      # Each project is balanced by measured time (scripts/ci/balanced-sequencer.mjs),
+      # and cacheAgreement.test.ts runs on its own shard so every file and assertion runs once per OS.
       - name: Native unit tests
         timeout-minutes: 15
         shell: bash
         env:
           PROJECT: ${{ matrix.project }}
           SHARD: ${{ matrix.shard }}
-          TOTAL: ${{ matrix.project == 'unit' && 5 || 3 }}
+          TOTAL: ${{ matrix.project == 'unit' && 6 || 5 }}
+          BALANCED_SHARDS: "1"
+          UNIT_SHARD_WITHOUT_AGREEMENT: ${{ matrix.project == 'unit' && matrix.shard != 7 && '1' || '' }}
           # Other made-up systems and examples every night (src/live/storyAgrees.heavy.test.ts).
           STORY_ROUND: ${{ github.run_number }}
         run: |
           mkdir -p "tests/.output/g/native/$PROJECT"
-          args=(--project="$PROJECT" --shard="$SHARD/$TOTAL" --allowOnly=false)
+          args=(--project="$PROJECT" --allowOnly=false)
+          if [ "$PROJECT" = unit ] && [ "$SHARD" = 7 ]; then
+            args+=(src/sim/cacheAgreement.test.ts)
+          else
+            args+=(--shard="$SHARD/$TOTAL")
+          fi
           if [ "$PROJECT" = unit ]; then
             workers="$(node --input-type=module -e 'import os from "node:os"; import { workerCount } from "./scripts/gate/logic.mjs"; console.log(workerCount(os.availableParallelism(), os.totalmem()))')"
             args+=(--coverage --maxWorkers="$workers")
@@ -578,7 +587,7 @@ jobs:
             fi
             echo
             echo "Each test ran once on the dev server and three times on the production build, with no retries."
-            echo "Native Windows/macOS run unit tests in five shards, heavy tests in three and every production E2E project once across 15/16 duration-balanced shards, with two Windows workers, auto macOS workers and no retries. Interrupted counts are partial."
+            echo "Native Windows/macOS run unit tests in six balanced shards plus a cache-agreement shard, heavy tests in five balanced shards and every production E2E project once across 15/16 duration-balanced shards, with two Windows workers, auto macOS workers and no retries. Interrupted counts are partial."
             echo "Random property tests explore new seeds with FC_RUN_MULTIPLIER=20; replay the failing test with its reported FC_SEED and FC_PATH."
             echo "Fix the cause; this issue stays open until someone closes it."
           } > body.md
