@@ -740,7 +740,7 @@ async function linked(opts: { deliver?: () => boolean } = {}) {
       () => guestLive.delete(fn)
     ),
   } as unknown as CollabSession;
-  const setHost = (extra: Partial<PeerPresence> = {}) => {
+  const setHost = (extra: Partial<PeerPresence> = {}, others: string[] = []) => {
     peers = [
       {
         sender: HS,
@@ -753,6 +753,9 @@ async function linked(opts: { deliver?: () => boolean } = {}) {
         live: { run: driver.runId ?? "x", title: "Steady checkouts", playing: true },
         ...extra,
       } as PeerPresence,
+      ...others.map(
+        (sender) => ({ sender, member: memberOf(sender), alias: "Lynx", status: "active" }) as PeerPresence,
+      ),
     ];
     (session as unknown as { presenceRevision: number }).presenceRevision++;
     for (const fn of changes) fn();
@@ -781,7 +784,7 @@ async function linked(opts: { deliver?: () => boolean } = {}) {
     for (let i = 0; i < max && !done(); i++) await frame(guestToo);
     expect(done()).toBe(true);
   };
-  return { HS, GS, hostC, driver, guest, g, setHost, frame, until, told, guestLiveSession };
+  return { HS, GS, hostC, hostChannel, driver, guest, g, setHost, frame, until, told, guestLiveSession };
 }
 
 describe("Hosts and requests: the handoff coordinator", () => {
@@ -877,6 +880,25 @@ describe("Hosts and requests: the handoff coordinator", () => {
     expect(g.tick).toBe(at);
     expect(guest.probe()?.run).toBe(run);
     expect(guest.getState().following).toBeUndefined();
+  });
+
+  it("somebody else is named before the run has reached this person: it goes on to them", async () => {
+    const { GS, hostC, hostChannel, driver, guest, g, setHost, frame, until, told } = await linked();
+    await until(() => guest.getState().following?.phase === "following" && hostC.tick >= 200);
+    const CS = "33dd33dd";
+    const handed: LiveMessage[] = [];
+    hostChannel.onMessage((_sender, _from, m) => void (m.t === "handoff" && handed.push(m)));
+    const { runId } = driver;
+    const at = hostC.tick;
+    setHost({ driver: memberOf(GS) }, [CS]);
+    driver.handoff(GS);
+    setHost({ driver: memberOf(CS) }, [CS]);
+    await until(() => g.tick === at);
+    for (let i = 0; i < 5; i++) await frame();
+    expect(guest.getState().driving).toBe(false);
+    expect(handed).toEqual([{ t: "handoff", run: runId, to: CS, tick: at, seq: expect.any(Number) as number }]);
+    expect(told).not.toHaveBeenCalledWith("driving", "");
+    expect((guest as unknown as { follower?: LiveFollower }).follower?.driver).toBe(CS);
   });
 
   it("handed the run while still joining (it doesn't hold that run): it starts a run of its own", async () => {

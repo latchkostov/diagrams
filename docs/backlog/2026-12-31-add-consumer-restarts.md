@@ -4,7 +4,8 @@ In Free play and in a saved simulation, the first reader of a topic or queue joi
 ([how](../SIMULATION.md#a-component-joins-a-run)). The [plan](../research/live-additions.md) has the details of what still
 restarts, and Live says so each time:
 
-- **Shared runs** (step 3). Followers and people who join late need the addition at its moment.
+- **Shared runs**, on purpose. An addition that somebody misses, or gets in another order, leaves them with another run
+  ([why](../research/live-additions.md#shared-runs)). A tried version is on the branch `live-add-shared` (#607).
 - **A second reader**, in the same group or its own. Whose turn it is with a message already on its way isn't settled.
 - **A connection drawn later**, for example from the new consumer to its database, and a consumer added together with one.
   It may have to stay a restart: no exact comparison is known.

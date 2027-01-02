@@ -293,12 +293,14 @@ export function parseMessage(v: unknown): LiveMessage | undefined {
       const entries = v.entries.map(entry);
       if (entries.some((e) => !e)) return undefined;
       if (v.done && !(isRecord(v.clock) && clock(v.clock))) return undefined;
+      if (v.count !== undefined && !int(v.count, 0, 1e9)) return undefined;
       return {
         t: "log",
         run,
         entries: entries as WireEntry[],
         done: v.done,
         ...(v.done ? { clock: clockOf(v.clock as Record<string, unknown>) } : {}),
+        ...(v.count !== undefined ? { count: v.count as number } : {}),
       };
     }
     case "op": {
@@ -306,7 +308,9 @@ export function parseMessage(v: unknown): LiveMessage | undefined {
       return e ? { t: "op", run, entry: e } : undefined;
     }
     case "beacon":
-      return clock(v) ? { t: "beacon", run, ...clockOf(v) } : undefined;
+      return clock(v) && (v.seq === undefined || int(v.seq, 0, 1e9))
+        ? { t: "beacon", run, ...(v.seq !== undefined ? { seq: v.seq as number } : {}), ...clockOf(v) }
+        : undefined;
     case "digest":
       return int(v.tick, 0, LIMITS.seekMs / 10) && int(v.seq, 0, 1e9) && int(v.hash, 0, 2 ** 32 - 1)
         ? { t: "digest", run, tick: v.tick as number, seq: v.seq as number, hash: v.hash as number }

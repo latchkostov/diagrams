@@ -144,7 +144,19 @@ Free play has no seeking. In a saved simulation:
 
 ## Shared runs
 
-- In steps 1 and 2 an addition in a shared run **restarts, as now** (`reload`), for everybody, and Live says so.
+**Decided: an addition in a shared run restarts it** (`reload`), for everybody, on purpose, and Live says so. Step 3 was built and
+tried (branch `live-add-shared`, #607, closed). Over a thousand random runs came out the same for everybody, and each
+review still found a case where somebody saw another run while Live said that they were following:
+
+- **Order:** the document and the run's messages come separately, in any order. With an addition, each place that builds the
+  run has to know what joined when: late joiners, seeks back, changed Inputs, handovers, names.
+- **Loss:** whoever misses the addition has a whole component less than the others, for the rest of the run. Every lost message
+  has to be noticed, and one gap in that is a silent difference. After a restart the run starts with the component, and
+  who misses that start has no run to show.
+
+A restart costs the run's numbers so far. A difference that nobody notices costs the trust in all of them. What the attempt found
+in shared runs without additions is repaired (`src/collab/room/liveRuns.test.ts`). The plan was:
+
 - Step 3 sends `extend`, checked in `parseOp` (`src/collab/room/liveWire.ts`) like a diagram: ids, known stencils, sizes.
 - **The trap:** a follower builds the run from the room's document (`rebuild` in `src/collab/room/liveShare.ts`), which has the
   new component already. So it must leave out what the log adds later. Otherwise the two runs differ from the first second,
@@ -233,7 +245,7 @@ story, reports, slow calls and size limits.
 - `storyAgrees.test.ts` with additions: its second judge lists components by itself.
 - For every row of the table above, a test that it works or falls back as written.
 
-**PR 3: together.** `extend` in shared runs, for followers and people who join late, and a new driver. Then **a connection drawn
+**PR 3: together** ([not done, on purpose](#shared-runs)). `extend` in shared runs, for followers and people who join late, and a new driver. Then **a connection drawn
 later** from a component that was added, for example to its database, if it can be shown to be right.
 
 - Two controllers over the test channel: the same digest every 5 s, also when the document arrives before the op, after it,
