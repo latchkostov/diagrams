@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DiagramFile, DiagramNode, PlanningModel } from "../model/types";
-import { createEngine } from "../sim/engine";
+import { createSimulationRun } from "../sim/simulation";
 import { randomTraffic } from "../test/randomTraffic";
 import { offersQueryLimit, withQueryLimit, wokenQueryLimits } from "./queryLimit";
 
@@ -52,22 +52,24 @@ describe("where a database's queries at once can be set", () => {
 });
 
 it("moving a diagram there changes nothing else in a run", () => {
-  let moved = 0;
-  for (let seed = 1; seed <= 400 && moved < 60; seed++) {
-    const { diagram: made, simulation } = randomTraffic(seed);
+  const moved = { "p4-w4": 0, "p3-w3": 0 };
+  let served = 0;
+  for (let seed = 1; seed <= 2000; seed++) {
     const from = seed % 2 ? "p4-w4" : "p3-w3";
+    if (moved[from] === 20) continue;
+    const { diagram: made, simulation } = randomTraffic(seed);
     const before: DiagramFile = { ...made, format: "diagrams/v2", planning: { ...made.planning, revision: from } };
     if (!offersQueryLimit(before, "postgres")) continue;
-    moved++;
+    moved[from]++;
     const end = (d: DiagramFile) => {
-      const engine = createEngine({ seed, scale: 1 });
-      engine.load(d, simulation);
-      for (let i = 0; i < 300; i++) engine.step(20);
-      return engine.snapshot();
+      const run = createSimulationRun(d, { ...simulation, seed, scale: 1 });
+      for (let i = 0; i < 400; i++) run.step(20);
+      return run.engine.snapshot();
     };
-    expect(end({ ...before, planning: { ...before.planning, revision: "p4-w5" } }), `seed ${seed}`).toEqual(
-      end(before),
-    );
+    const was = end(before);
+    for (const n of Object.values(was.nodes)) served += n.processed;
+    expect(end({ ...before, planning: { ...before.planning, revision: "p4-w5" } }), `seed ${seed}`).toEqual(was);
   }
-  expect(moved).toBe(60);
+  expect(moved).toEqual({ "p4-w4": 20, "p3-w3": 20 });
+  expect(served).toBeGreaterThan(10_000);
 }, 60_000);

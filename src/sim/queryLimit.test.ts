@@ -181,7 +181,7 @@ describe("no place is lost", () => {
     wait: "blocking",
     poolConnections: 12,
     deadlineMs: 120,
-    retry: { maxAttempts: 2, backoffMs: 50, strategy: "fixed", retryOn: ["timeout", "failure"] },
+    retry: { maxAttempts: 2, backoffMs: 50, strategy: "fixed", retryOn: ["timeout", "transient"] },
   };
   /** After everything is done, the database still works on `limit` at once. */
   function expectWhole(engine: SimEngine, limit: number) {
@@ -330,7 +330,7 @@ describe("Expected", () => {
     id: "s",
     title: "s",
     durationMs: 1000,
-    traffic: [{ id: "t", node: "source", shape: { kind: "constant", ratePerSec } }],
+    traffic: [{ id: "t", node: "source", shape: { kind: "constant", ratePerSec, durationMs: 1000 } }],
   });
 
   it("is limit ÷ query time, and offers no replicas for it", () => {
