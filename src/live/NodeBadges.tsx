@@ -1,5 +1,6 @@
 import { BROKERS, sameBadge, sameParts } from "./badgeMemo";
 import { badgeAttributes } from "./badgeAttributes";
+import { doneAgain } from "./doneAgain";
 import { cacheReadout } from "./cacheReadout";
 import { cacheHerd } from "./cacheHerd";
 import { defineLazySurface } from "../lib/lazySurface";
@@ -541,6 +542,11 @@ const NodeBadge = memo(function NodeBadge(
                 limit: formatCount(s.queryLimit),
                 waiting: formatCount(s.backlog),
               })}
+            </span>
+          )}
+          {!!(s.repeated || s.skipped) && (
+            <span className="lv-metric" data-testid={`node-again-${node.id}`}>
+              ⧉ {doneAgain(s)}
             </span>
           )}
           {rejected > 0 && (

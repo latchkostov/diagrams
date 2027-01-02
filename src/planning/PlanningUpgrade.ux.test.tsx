@@ -186,7 +186,7 @@ it("previews each broker's delivery change before adopting vendor defaults, with
       }),
     );
     await act(() => find("delivery-upgrade")!.click());
-    expect(diagram.planning?.revision).toBe("p4-w5");
+    expect(diagram.planning?.revision).toBe("p4-w6");
     expect(find("delivery-upgrade-preview")).toBeNull();
     expect(document.activeElement).toBe(find("planning-model-summary"));
     expect(find("planning-model-summary")!.textContent).toBe(t("broker.deliveryModel"));

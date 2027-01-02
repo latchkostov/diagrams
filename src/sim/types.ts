@@ -112,6 +112,11 @@ export interface NodeSimState {
   blocked?: number;
   /** Requests completed with a fallback's answer, from this node's own calls or further down. Not lost, not healthy. */
   degraded?: number;
+  /** From p4-w6, messages it finished again although it had finished them before (docs/SIMULATION.md). Absent: none, or
+   * nobody can tell how many. */
+  repeated?: number;
+  /** Likewise, copies it only answered, because it is idempotent and had done them. They are in `processed`. */
+  skipped?: number;
   /** Admission refusals (including throttling), separate from processing failures and losses. */
   /** Cumulative queue refusals; current attention belongs to the shared Live health window. */
   shed?: number;
@@ -280,6 +285,8 @@ export interface NodeSimProps {
   presetRevision?: string;
   /** Connections a store accepts. Saved and not used: docs/research/database-limits.md says why. */
   connections?: number;
+  /** Services and stores, from p4-w6: a message it did before is answered, and not done again. */
+  idempotent?: boolean;
   /** Databases: queries worked on at once, all callers together; the next ones wait. Used from p4-w5; unset: no limit. */
   querySlots?: number;
   /** Broker provisioning metadata, in its profile's ingest unit; no hard ingest ceiling in P2. */
@@ -654,6 +661,8 @@ export interface HandledMessage {
   lane?: number;
   /** The share of it a fallback answered, here or further down. */
   degraded: number;
+  /** An idempotent component had done it before, and only answered. */
+  skipped?: true;
 }
 
 /**

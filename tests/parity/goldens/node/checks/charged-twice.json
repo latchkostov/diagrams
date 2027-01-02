@@ -1,0 +1,112 @@
+{
+  "ran": [
+    "dead-letter",
+    "no-reader",
+    "sync-cycle",
+    "message-loop",
+    "sync-chain",
+    "shared-database",
+    "entry-gateway",
+    "capacity",
+    "hot-partition",
+    "blocked-threads",
+    "scaling-blind",
+    "call-timeout",
+    "retry-backoff",
+    "retry-budget",
+    "retry-idempotency",
+    "retry-layers",
+    "call-breaker",
+    "queue-limit",
+    "retry-storm",
+    "cache-stampede",
+    "cache-cold-start",
+    "cache-ttl-short",
+    "cache-method",
+    "single-point",
+    "secret-identity",
+    "schema-registry"
+  ],
+  "off": [],
+  "findings": [
+    {
+      "id": "retry-idempotency:top-pay",
+      "rule": "retry-idempotency",
+      "severity": "warning",
+      "target": "top-pay",
+      "elements": ["top-pay", "top-orders", "top-payments"],
+      "fix": {
+        "ops": [
+          {
+            "op": "update",
+            "target": "top-pay",
+            "props": {
+              "caller": {
+                "deadlineMs": 1000,
+                "retry": {
+                  "maxAttempts": 2,
+                  "backoffMs": 100,
+                  "strategy": "exponential",
+                  "maxBackoffMs": 1000,
+                  "jitter": 1,
+                  "retryOn": ["throttled"],
+                  "budget": { "percent": 100, "minPerSec": 10 }
+                }
+              }
+            }
+          }
+        ],
+        "needsChoice": false,
+        "options": [
+          {
+            "kind": null,
+            "ops": [
+              {
+                "op": "update",
+                "target": "top-pay",
+                "props": {
+                  "caller": {
+                    "deadlineMs": 1000,
+                    "retry": {
+                      "maxAttempts": 2,
+                      "backoffMs": 100,
+                      "strategy": "exponential",
+                      "maxBackoffMs": 1000,
+                      "jitter": 1,
+                      "retryOn": ["timeout"],
+                      "budget": { "percent": 100, "minPerSec": 10 },
+                      "idempotent": true
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "ignored": [],
+  "fixes": {
+    "retry-idempotency:top-pay (default)": {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "summary": "1 changed",
+      "results": [{ "i": 0, "op": "update", "id": "top-pay" }],
+      "nodes": 8,
+      "edges": 6,
+      "findingsAfter": []
+    },
+    "retry-idempotency:top-pay (option 1)": {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "summary": "1 changed",
+      "results": [{ "i": 0, "op": "update", "id": "top-pay" }],
+      "nodes": 8,
+      "edges": 6,
+      "findingsAfter": []
+    }
+  }
+}

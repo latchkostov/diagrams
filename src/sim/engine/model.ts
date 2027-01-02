@@ -19,6 +19,7 @@ import type { BreakerState } from "../breaker";
 import type { NodeStatus, ParticleKind } from "../types";
 import type { Cover } from "../covers";
 import type { Keyed, Keys, Lines, Reader } from "../keyedLines";
+import type { Once } from "./once";
 
 export interface Message {
   /**
@@ -63,6 +64,8 @@ export interface Message {
   request?: CompiledRoute;
   /** Which of its message's copies this is, whatever the others do (EngineOptions.luck). */
   lane?: number;
+  /** From p4-w6, but not on a cache's own fetch: whether it was done before (once.ts). */
+  once?: Once;
   /** Only in a topic that has or had a hot key (keyedLines.ts): its number there, where its own luck puts it, and its
    *  partition. */
   order?: number;
@@ -159,6 +162,8 @@ export interface Work extends ExecutionWork<Group> {
   slotted?: boolean;
   /** A router's table chose this connection on arrival; the work forwards there. */
   route?: RouteDecision;
+  /** Its idempotent component did this before: it only gets its answer. */
+  skipped?: true;
 }
 export interface RouteDecision {
   edge: Edge;
@@ -259,6 +264,13 @@ export interface Node {
   blocked: number;
   /** Dots completed with a fallback's answer. Absent until the first. */
   degraded?: number;
+  /** Dots it did again, and those it only answered because it's idempotent. Absent until the first. */
+  repeated?: number;
+  skipped?: number;
+  /** Something came again and nobody can tell what: neither number is right any more. */
+  unsure?: true;
+  /** At an idempotent component: copies that wait for the first one's answer, without a thread. */
+  copies?: Work[];
   /** Dots this node's callers' fallbacks answered, a shared fetch's readers included. Absent until the first. */
   fallbacks?: number;
   /** Dots dropped here while a caller above them can still answer: in `dropped` only once none did. */
@@ -481,6 +493,7 @@ class WorkRecord implements Work {
   lane: Work["lane"] = undefined;
   slotted: Work["slotted"] = undefined;
   route: Work["route"] = undefined;
+  skipped: Work["skipped"] = undefined;
   thread: Work["thread"] = undefined;
   requestLease: Work["requestLease"] = undefined;
   localThread: Work["localThread"] = undefined;

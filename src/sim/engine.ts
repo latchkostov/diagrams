@@ -5,6 +5,7 @@ import type { AsideFetch } from "./cache/cacheAside";
 import { joinCover, shareCovers } from "./covers";
 import { createResources } from "./engine/resources";
 import { createBroker } from "./engine/broker";
+import { cutOnce, doneBefore, onceMore } from "./engine/once";
 import { createExecutionReservations } from "./executionReservations";
 import { revisionAtLeast } from "../model/revisions";
 import { keepsRefusedDeliveries } from "../model/deliveryPolicy";
@@ -238,6 +239,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   const waits = () => waitsEnabled;
   const retries = () => revisionAtLeast(planning?.revision, "p3-w2");
   let keepsRefused = false;
+  /** p4-w6: messages carry a note of who did them (once.ts). */
+  let notes = false;
   /** A message's represented size and the dots its counters add (units.ts). */
   const sizeOf = (m?: { represented?: number }) => representedOf(m, scale);
   const dotsOf = (m?: { represented?: number }) => unitsOf(m, scale);
@@ -514,6 +517,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     // Copies of one message get luck of their own. Which of its equal targets a gateway picks changes nothing.
     if (LUCK && opts.luck && edge.from.role !== "gateway") message.lane = opts.luck.lane(message.lane, edge.id);
     if (LUCK && !edge.deny && !cut(edge)) opts.luck?.left(message, edge.id, time);
+    // Nor does it make the work another. What is read from a dead-letter queue starts anew.
+    if (kind === "dlq") message.once &&= { size: sizeOf(message) };
+    else if (edge.from.role !== "gateway") message.once = onceMore(edge.from, message.once, edge.id);
     if (edge.deny) {
       block(message, edge, extra);
       if (waits() && message.returnCall !== undefined)
@@ -2501,6 +2507,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       settleWork(node, work, "error");
       return;
     }
+    if (node.props.idempotent && didBefore(node, work)) return;
     if (work.cache?.revalidate) {
       const lookup = work.cache;
       const cache = work.cacheOwner!;
@@ -2595,6 +2602,74 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   }
 
   /**
+   * An idempotent component has had its own time with a message: it goes on only with one that it neither did nor is
+   * doing. A copy of what it's doing gives its thread up, and waits for the same answer.
+   */
+  function didBefore(node: Node, work: Work): boolean {
+    const { once } = work.message;
+    if (!once) return false;
+    const before = doneBefore(node, once, sizeOf(work.message));
+    if (before) {
+      skip(node, work);
+      return true;
+    }
+    if (before === undefined || (once.by ??= node.id) !== node.id) return false;
+    if (once.first && once.first !== work && once.first.residentWeight !== undefined) {
+      retireThread(node, work);
+      endResources(node, work);
+      endThreadAdmission(work);
+      release(work);
+      suspendDelivery(work);
+      work.slotted = false;
+      (node.copies ??= []).push(work);
+      return true;
+    }
+    once.first = work;
+    return false;
+  }
+
+  function skip(node: Node, work: Work): void {
+    work.skipped = true;
+    const { degraded } = work.message.once!;
+    if (degraded) attempt(node, work).degraded = degraded;
+    settleWork(node, work, "success");
+  }
+
+  /** The first one is over: its copies get its answer, also when it failed. */
+  function answerCopies(node: Node): void {
+    const waiting = node.copies!;
+    node.copies = undefined;
+    for (const work of waiting) {
+      const { first, done } = work.message.once!;
+      if (done === undefined && first!.residentWeight !== undefined) {
+        (node.copies ??= []).push(work);
+        continue;
+      }
+      wakeDelivery(work);
+      if (done === undefined) settleWork(node, work, first!.attempt?.outcome?.cause ?? "error", false);
+      else skip(node, work);
+    }
+  }
+
+  /** A component finished a message: for the first time, or again. Only what does work counts, not what passes it on. */
+  function noteDone(node: Node, work: Work): void {
+    const { once } = work.message;
+    if (!once || node.cache || (node.role !== "processor" && node.role !== "store")) return;
+    const size = sizeOf(work.message);
+    const before = doneBefore(node, once, size);
+    if (before) {
+      const count = work.skipped ? "skipped" : "repeated";
+      node[count] = (node[count] ?? 0) + dotsOf(work.message);
+    } else if (before === undefined) node.unsure = true;
+    else {
+      once.by = node.id;
+      once.done = size;
+      once.degraded = work.attempt?.degraded;
+      once.first = undefined;
+    }
+  }
+
+  /**
    * A cache's shared fetch has luck of its own, that no other fetch changes: by the item and the second, whoever
    * asked first, or by who started it where items aren't told apart.
    */
@@ -2635,6 +2710,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   }
 
   function complete(node: Node, work: Work): void {
+    noteDone(node, work);
     endWork(work, true);
     if (work.version) requireScalingRuntime().rollout.handled(node.rollout!, work, dotsOf(work.message));
     if (!node.cache && work.responseAt !== undefined)
@@ -2693,6 +2769,11 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       if (LUCK) handled(node, work);
       return;
     }
+    if (work.skipped) {
+      gone(node, work.message, "end", "done before");
+      if (LUCK) handled(node, work);
+      return;
+    }
     if (work.injected && (node.role === "sink" || node.role === "store")) {
       forward(node, work.message);
       if (LUCK) handled(node, work, took);
@@ -2732,7 +2813,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
   }
 
-  function handled(node: Node, { message, attempt }: Work, to: readonly Edge[] = []): void {
+  function handled(node: Node, { message, attempt, skipped }: Work, to: readonly Edge[] = []): void {
     if (!opts.onHandled) return;
     const answers = message.returnCall !== undefined;
     let job: Message | undefined = message;
@@ -2748,6 +2829,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       origin: message.family.origin,
       lane: message.lane,
       degraded: attempt?.degraded ?? 0,
+      ...(skipped && { skipped }),
     });
   }
 
@@ -2987,6 +3069,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     const units = settled((delivery.units * rest) / (kept + rest));
     const message: Message = { ...copy(node, work.message), attempts: work.message.attempts, represented: rest };
     work.message = { ...work.message, represented: kept };
+    cutOnce(work.message, message, kept, rest);
     if (work.cohort !== undefined) work.cohort = kept;
     if (work.attempt) work.attempt.message = work.message;
     const sibling = Object.assign(createWork(message, work.remaining), work, {
@@ -3403,6 +3486,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       message.request = route;
       countRoute(route).sent += dotsOf(message);
     }
+    if (notes) message.once = { size: sizeOf(message) };
     inSystem++;
     if (LUCK && opts.luck) message.family.origin = opts.luck.born(message.family, node.id, type, time, route?.id);
     lineage.born(message.family, type, node.id, route?.id);
@@ -3893,6 +3977,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     }
     if (fleetChanges.size) assignReplicas(fleetChanges);
     drainLogical();
+    for (const node of nodes.values()) if (node.copies && node.status !== "paused") answerCopies(node);
     const poolWakes = earlyPoolWakes;
     earlyPoolWakes = undefined;
     for (const edge of poolWakes) dispatchCalls(edge);
@@ -4326,6 +4411,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       }
       waitsEnabled = revisionAtLeast(planning?.revision, "p3-w1");
       keepsRefused = keepsRefusedDeliveries(planning);
+      notes = revisionAtLeast(planning?.revision, "p4-w6");
       classifies = false;
       configuration = undefined;
       topology++;
@@ -4475,6 +4561,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           ...(node.outageDropped ? { outageDropped: roundDots(node.outageDropped) } : {}),
           ...(node.blocked ? { blocked: roundDots(node.blocked) } : {}),
           ...(node.degraded ? { degraded: roundDots(node.degraded) } : {}),
+          ...(node.repeated && !node.unsure ? { repeated: roundDots(node.repeated) } : {}),
+          ...(node.skipped && !node.unsure ? { skipped: roundDots(node.skipped) } : {}),
           ...(node.props.queue || node.shed
             ? {
                 shed: roundDots(node.shed),

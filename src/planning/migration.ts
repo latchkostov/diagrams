@@ -149,10 +149,10 @@ export function upgradeCaching(d: DiagramFile): DiagramFile {
   return next;
 }
 
-/** P4 adopts each broker's vendor delivery defaults (model/deliveryPolicy), p4-w3's kept refusals (keepsRefusedDeliveries) and p4-w4's logs (Kinesis, Event Hubs, Lambda) and p4-w5's queries at once on a database; authored values are kept. */
+/** P4 adopts each broker's vendor delivery defaults (model/deliveryPolicy), p4-w3's kept refusals (keepsRefusedDeliveries) and p4-w4's logs (Kinesis, Event Hubs, Lambda), p4-w5's queries at once on a database, and p4-w6's count of work done again; authored values are kept. */
 export function upgradeDelivery(d: DiagramFile): DiagramFile {
   const next = revisionAtLeast(d.planning?.revision, "p3-w3") ? structuredClone(d) : upgradeCaching(d);
-  next.planning = { ...next.planning!, revision: "p4-w5" };
+  next.planning = { ...next.planning!, revision: "p4-w6" };
   // Earlier upgrades pin the lesson's 3 deliveries; a vendor broker that never authored a limit takes its own.
   const authored = new Map(d.nodes.map((n) => [n.id, n.props?.maxDeliveryCount !== undefined]));
   for (const node of next.nodes)
@@ -316,6 +316,7 @@ export function legacyExport(d: DiagramFile): { diagram: DiagramFile; losses: st
       "presetRevision",
       "connections",
       "querySlots",
+      "idempotent",
       "api",
       "endpoints",
       "scaling",

@@ -68,6 +68,8 @@ const NODE_PROP_NOTES: Record<string, string> = {
     "broker provisioned ingest units, in the profile's native unit; metadata only, no vendor hard ingest ceiling in P2",
   querySlots:
     "p4-w5 SQL and NoSQL databases: the most queries worked on at once (1..10000), all callers together, whatever their replicas; the next ones wait there first come, first served, also after their caller timed out. Unset: no limit. Other stores and earlier revisions ignore it.",
+  idempotent:
+    "p4-w6 services, functions, APIs and stores (without cache rules): true means that a message it finished is only answered when it comes again the same way (a caller's retry after a timeout, work redelivered by a broker): it calls and sends nothing. The copy still takes a thread and latencyMs. Keys never run out. Set it on the component whose work must not happen twice, such as payments, not on the worker that calls it.",
   ratePerSec: "messages per second a source sends in free play (default 2)",
   messageType: 'what a source sends, e.g. "OrderPlaced"',
   latencyMs: "time to handle one message (processor 250, gateway 60, store 40 by default)",

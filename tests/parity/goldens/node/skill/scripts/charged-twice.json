@@ -1,0 +1,264 @@
+{
+  "layout": {
+    "status": 0,
+    "stdout": "<tmp>/laid.json: placed 8 nodes.\n",
+    "nodes": { "top-shop": [40, 40], "top-orders": [400, 40], "top-payments": [762, 40], "top-bank": [1122, 40], "bottom-shop": [40, 160], "bottom-orders": [400, 160], "bottom-payments": [762, 160], "bottom-bank": [1122, 160] },
+    "groups": {}
+  },
+  "shareLink": {
+    "status": 0,
+    "prefix": "https://www.livediagrams.dev/#d=",
+    "decoded": { "sha256": "cba5cf5ac0d6533e844bede1cf13935b856861b0365417926f678b5740c10bec", "bytes": 5215 },
+    "sameAsFile": true,
+    "warned": false
+  },
+  "exportHtml": {
+    "status": 0,
+    "stdout": "<tmp>/export.html (<size>, plays \"A slow bank for 12 seconds\" when opened)\nPrivate: it works offline and makes no network requests, and only people who have the file can open it. Share it where your team already controls access.\n",
+    "stderr": "",
+    "payload": {
+      "version": 1,
+      "diagram": {
+        "format": "diagrams/v2",
+        "planning": {
+          "revision": "p4-w6",
+          "requestRoutes": [
+            { "id": "charge", "label": "Charge", "address": { "method": "POST", "path": "/payments" } }
+          ]
+        },
+        "title": "Charged twice, or once",
+        "description": "Two shops with the same slow bank. When a charge takes too long, Orders tries again, although the first try goes on. At the top the card is charged twice. At the bottom Payments is idempotent: it recognises the second try, and answers it with the result of the first.",
+        "nodes": [
+          {
+            "id": "top-shop",
+            "stencil": "client.browser",
+            "label": "Web shop",
+            "sublabel": "2 orders a second",
+            "x": 0,
+            "y": 0,
+            "props": { "ratePerSec": 2 }
+          },
+          {
+            "id": "top-orders",
+            "stencil": "service.node",
+            "label": "Orders",
+            "sublabel": "waits 1 s, tries twice",
+            "x": 360,
+            "y": 0,
+            "props": { "replicas": 2, "concurrency": 25, "latencyMs": 20, "jitter": 0 }
+          },
+          {
+            "id": "top-payments",
+            "stencil": "service.node",
+            "label": "Payments",
+            "sublabel": "keeps no keys",
+            "x": 720,
+            "y": 0,
+            "props": { "replicas": 2, "concurrency": 25, "latencyMs": 50, "jitter": 0 }
+          },
+          {
+            "id": "top-bank",
+            "stencil": "generic.service",
+            "label": "Bank",
+            "sublabel": "charges the card",
+            "x": 1080,
+            "y": 0,
+            "props": { "replicas": 2, "concurrency": 50, "latencyMs": 250, "jitter": 0 }
+          },
+          {
+            "id": "bottom-shop",
+            "stencil": "client.browser",
+            "label": "Web shop",
+            "sublabel": "2 orders a second",
+            "x": 0,
+            "y": 240,
+            "props": { "ratePerSec": 2 }
+          },
+          {
+            "id": "bottom-orders",
+            "stencil": "service.node",
+            "label": "Orders",
+            "sublabel": "waits 1 s, tries twice",
+            "x": 360,
+            "y": 240,
+            "props": { "replicas": 2, "concurrency": 25, "latencyMs": 20, "jitter": 0 }
+          },
+          {
+            "id": "bottom-payments",
+            "stencil": "service.node",
+            "label": "Payments",
+            "sublabel": "idempotent",
+            "x": 720,
+            "y": 240,
+            "props": { "replicas": 2, "concurrency": 25, "latencyMs": 50, "jitter": 0, "idempotent": true }
+          },
+          {
+            "id": "bottom-bank",
+            "stencil": "generic.service",
+            "label": "Bank",
+            "sublabel": "charges the card",
+            "x": 1080,
+            "y": 240,
+            "props": { "replicas": 2, "concurrency": 50, "latencyMs": 250, "jitter": 0 }
+          }
+        ],
+        "edges": [
+          { "id": "top-in", "from": "top-shop", "to": "top-orders", "kind": "sync", "props": { "travelMs": 150 } },
+          {
+            "id": "top-pay",
+            "from": "top-orders",
+            "to": "top-payments",
+            "kind": "sync",
+            "props": {
+              "travelMs": 150,
+              "caller": {
+                "deadlineMs": 1000,
+                "retry": {
+                  "maxAttempts": 2,
+                  "backoffMs": 100,
+                  "strategy": "exponential",
+                  "maxBackoffMs": 1000,
+                  "jitter": 1,
+                  "retryOn": ["timeout"],
+                  "budget": { "percent": 100, "minPerSec": 10 }
+                }
+              },
+              "requestRouteId": "charge"
+            }
+          },
+          {
+            "id": "top-charge",
+            "from": "top-payments",
+            "to": "top-bank",
+            "kind": "sync",
+            "props": { "travelMs": 150, "caller": { "deadlineMs": 5000 } }
+          },
+          {
+            "id": "bottom-in",
+            "from": "bottom-shop",
+            "to": "bottom-orders",
+            "kind": "sync",
+            "props": { "travelMs": 150 }
+          },
+          {
+            "id": "bottom-pay",
+            "from": "bottom-orders",
+            "to": "bottom-payments",
+            "kind": "sync",
+            "props": {
+              "travelMs": 150,
+              "caller": {
+                "deadlineMs": 1000,
+                "retry": {
+                  "maxAttempts": 2,
+                  "backoffMs": 100,
+                  "strategy": "exponential",
+                  "maxBackoffMs": 1000,
+                  "jitter": 1,
+                  "retryOn": ["timeout"],
+                  "budget": { "percent": 100, "minPerSec": 10 }
+                }
+              },
+              "requestRouteId": "charge"
+            }
+          },
+          {
+            "id": "bottom-charge",
+            "from": "bottom-payments",
+            "to": "bottom-bank",
+            "kind": "sync",
+            "props": { "travelMs": 150, "caller": { "deadlineMs": 5000 } }
+          }
+        ],
+        "simulations": [
+          {
+            "id": "slow-bank",
+            "title": "A slow bank for 12 seconds",
+            "description": "Watch how many charges each bank makes for the same 60 orders.",
+            "seed": 7,
+            "scale": 1,
+            "durationMs": 35000,
+            "traffic": [
+              {
+                "id": "top-orders",
+                "node": "top-shop",
+                "shape": { "kind": "constant", "ratePerSec": 2, "durationMs": 30000 }
+              },
+              {
+                "id": "bottom-orders",
+                "node": "bottom-shop",
+                "shape": { "kind": "constant", "ratePerSec": 2, "durationMs": 30000 }
+              }
+            ],
+            "timeline": [
+              {
+                "atMs": 1000,
+                "action": { "do": "note", "text": "Two shops, each with 2 orders a second. Orders waits a second for Payments, and tries once more.", "focus": ["top-orders", "bottom-orders"] }
+              },
+              {
+                "atMs": 6500,
+                "action": { "do": "note", "text": "Both banks get slow: a charge takes 1.25 seconds instead of 0.25.", "focus": ["top-bank", "bottom-bank"] }
+              },
+              {
+                "atMs": 7000,
+                "action": { "do": "fault", "fault": { "kind": "slow", "node": "top-bank", "factor": 5 } }
+              },
+              {
+                "atMs": 7000,
+                "action": { "do": "fault", "fault": { "kind": "slow", "node": "bottom-bank", "factor": 5 } }
+              },
+              {
+                "atMs": 10500,
+                "action": { "do": "note", "text": "Orders gives up after a second and tries again. But the first try goes on, and the card is charged.", "focus": ["top-orders", "top-bank"] }
+              },
+              {
+                "atMs": 13000,
+                "action": { "do": "note", "text": "At the top the second try charges the card again. Both tries take too long, so the order fails all the same.", "focus": ["top-payments", "top-bank"] }
+              },
+              {
+                "atMs": 16000,
+                "action": { "do": "note", "text": "At the bottom Payments knows the order. The second try waits for the first one's answer: one charge, and the order goes through.", "focus": ["bottom-payments", "bottom-bank"] }
+              },
+              {
+                "atMs": 19000,
+                "action": { "do": "fault", "fault": { "kind": "slow", "node": "top-bank", "factor": 1 } }
+              },
+              {
+                "atMs": 19000,
+                "action": { "do": "fault", "fault": { "kind": "slow", "node": "bottom-bank", "factor": 1 } }
+              },
+              {
+                "atMs": 25000,
+                "action": { "do": "note", "text": "The banks are fast again. At the top 24 orders were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice.", "focus": ["top-payments", "bottom-payments"] }
+              }
+            ],
+            "expectations": [
+              {
+                "id": "top-charges",
+                "label": "Top: at most 60 charges for 60 orders",
+                "metric": { "node": "top-bank", "field": "processed" },
+                "op": "<=",
+                "value": 60,
+                "when": "always"
+              },
+              {
+                "id": "bottom-charges",
+                "label": "Bottom: at most 60 charges for 60 orders",
+                "metric": { "node": "bottom-bank", "field": "processed" },
+                "op": "<=",
+                "value": 60,
+                "when": "always"
+              }
+            ]
+          }
+        ]
+      },
+      "icons": {
+        "client-browser": { "sha256": "c66b629864dc684d451c1c280107fe74cdd69ffb9d17be64673c90c7c92434f7", "bytes": 476 },
+        "generic-service": { "sha256": "3fe5e72fd8c35eb0ef93e590677e2e7ffb6b3d31449533176a4e82fe9b6d0add", "bytes": 579 },
+        "nodejs": { "sha256": "5d31625856d847dbfd22e16f061e65622e638f5621e5b49b8fec1fdde933de7e", "bytes": 1848 }
+      },
+      "options": { "theme": "dark", "startSimulation": "slow-bank", "exportedOn": "2026-01-01" }
+    }
+  }
+}

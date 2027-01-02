@@ -148,6 +148,11 @@ const publicExamples: PublicExample[] = (
       summary: "One rush on two databases, one behind a pooler",
     },
     {
+      slug: "charged-twice",
+      theme: "reliability",
+      summary: "A retry charges the card again, or gets the first answer",
+    },
+    {
       slug: "scale-on-busy-threads",
       omitShows: ["partitions"],
       theme: "reliability",

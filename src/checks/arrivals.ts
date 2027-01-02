@@ -120,6 +120,8 @@ export function arrivalsOf(ctx: CheckContext, traffic: Pick<Simulation, "traffic
           else stored.set(h.job, new Set([h.node]));
           return 0;
         }
+        // It had arrived when this was done the first time.
+        if (h.skipped) return 0;
         const stores = stored.get(h.id)?.size ?? 0;
         stored.delete(h.id);
         if (isBroker(ctx, h.node) || ends(h.node)) return ends(h.node) ? 1 : 0;

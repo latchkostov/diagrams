@@ -190,7 +190,7 @@ describe("what the app says about it", () => {
         after: { deadLetter: "skip", deliveries: Infinity, redeliveryMs: 0 },
       }),
     ]);
-    expect(upgradeDelivery(d).planning?.revision).toBe("p4-w5");
+    expect(upgradeDelivery(d).planning?.revision).toBe("p4-w6");
     // Kafka and a plain consumer: no change.
     expect(deliveryUpgradeBrokers(design("kafka.topic", "service.java", { revision: "p4-w3" }))).toEqual([]);
   });

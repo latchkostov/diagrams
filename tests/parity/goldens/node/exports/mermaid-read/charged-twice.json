@@ -1,0 +1,26 @@
+{
+  "warnings": [],
+  "diagram": {
+    "format": "diagrams/v1",
+    "title": "Charged twice, or once",
+    "direction": "LR",
+    "nodes": [
+      { "id": "top_shop", "stencil": "generic.service", "label": "Web shop", "sublabel": "2 orders a second", "x": 40, "y": 40 },
+      { "id": "top_orders", "stencil": "generic.service", "label": "Orders", "sublabel": "waits 1 s, tries twice", "x": 400, "y": 40 },
+      { "id": "top_payments", "stencil": "generic.service", "label": "Payments", "sublabel": "keeps no keys", "x": 762, "y": 40 },
+      { "id": "top_bank", "stencil": "generic.service", "label": "Bank", "sublabel": "charges the card", "x": 1122, "y": 40 },
+      { "id": "bottom_shop", "stencil": "generic.service", "label": "Web shop", "sublabel": "2 orders a second", "x": 40, "y": 160 },
+      { "id": "bottom_orders", "stencil": "generic.service", "label": "Orders", "sublabel": "waits 1 s, tries twice", "x": 400, "y": 160 },
+      { "id": "bottom_payments", "stencil": "generic.service", "label": "Payments", "sublabel": "idempotent", "x": 762, "y": 160 },
+      { "id": "bottom_bank", "stencil": "generic.service", "label": "Bank", "sublabel": "charges the card", "x": 1122, "y": 160 }
+    ],
+    "edges": [
+      { "id": "e1-top_shop-top_orders", "from": "top_shop", "to": "top_orders", "kind": "sync" },
+      { "id": "e2-top_orders-top_payments", "from": "top_orders", "to": "top_payments", "kind": "sync" },
+      { "id": "e3-top_payments-top_bank", "from": "top_payments", "to": "top_bank", "kind": "sync" },
+      { "id": "e4-bottom_shop-bottom_orders", "from": "bottom_shop", "to": "bottom_orders", "kind": "sync" },
+      { "id": "e5-bottom_orders-bottom_payments", "from": "bottom_orders", "to": "bottom_payments", "kind": "sync" },
+      { "id": "e6-bottom_payments-bottom_bank", "from": "bottom_payments", "to": "bottom_bank", "kind": "sync" }
+    ]
+  }
+}

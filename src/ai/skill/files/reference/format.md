@@ -1,6 +1,6 @@
 # The diagrams/v1 file format
 
-Planning uses `diagrams/v2` and `planning.revision` (`p1`, `p2`, `p3`, `p3-a1`, `p3-w1`, `p3-w2`, `p3-w3`, `p4`, `p4-w2`, `p4-w3`, `p4-w4`, `p4-w5`).
+Planning uses `diagrams/v2` and `planning.revision` (`p1`, `p2`, `p3`, `p3-a1`, `p3-w1`, `p3-w2`, `p3-w3`, `p4`, `p4-w2`, `p4-w3`, `p4-w4`, `p4-w5`, `p4-w6`).
 Preserve existing revisions: the app's upgrade pins effective values and previews compatibility.
 Unknown revisions are refused. Files are `<name>.diagram.json`; schemas are at
 `https://www.livediagrams.dev/schema/diagram.v1.json`, `diagram.v2.json` and `stencils.json`.

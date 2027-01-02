@@ -10,6 +10,7 @@ import { activeCall } from "../sim/topology";
 import { callPolicy } from "../sim/callPolicy";
 import { STEP } from "../sim/timing";
 import { requestResponseMs } from "../sim/responseTime";
+import { resolveNodeProps } from "../sim/defaults";
 import { profileOf } from "../stencils/profiles";
 import { RECOMMENDED_RETRY, recommendedQueue, retryIdempotency } from "../sim/resiliencePresets";
 import { confirmedResilienceFix, type RecoveryEvidence } from "../live/resilienceFixPlan";
@@ -167,6 +168,7 @@ export function computeResilienceFindings(ctx: CheckContext): Finding[] {
       const method = methods.get(String(e.props?.requestRouteId ?? ""));
       if (
         retryIdempotency(retry, method) === false &&
+        !resolveNodeProps(ctx.diagram, ctx.nodes.get(e.to)!).idempotent &&
         retry.retryOn.some((c) => c === "timeout" || c === "transient")
       ) {
         const action = fix("Retry only throttled responses", "throttled", [

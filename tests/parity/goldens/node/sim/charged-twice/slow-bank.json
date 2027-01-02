@@ -1,0 +1,182 @@
+{
+  "run": {
+    "time": 35000,
+    "totalMs": 35000,
+    "done": true,
+    "scale": 1,
+    "multipliers": { "traffic": 1, "capacity": 1 },
+    "expectations": [
+      { "id": "top-charges", "label": "Top: at most 60 charges for 60 orders", "status": "fail", "value": 84 },
+      { "id": "bottom-charges", "label": "Bottom: at most 60 charges for 60 orders", "status": "pass", "value": 60 }
+    ],
+    "markers": [
+      { "atMs": 0, "kind": "traffic", "label": "top-orders" },
+      { "atMs": 0, "kind": "traffic", "label": "bottom-orders" },
+      { "atMs": 1000, "kind": "note", "label": "Two shops, each with 2 orders a second. Orders waits a second for Payments, and tries once more." },
+      { "atMs": 6500, "kind": "note", "label": "Both banks get slow: a charge takes 1.25 seconds instead of 0.25." },
+      { "atMs": 7000, "kind": "fault", "label": "Slow down: Bank" },
+      { "atMs": 7000, "kind": "fault", "label": "Slow down: Bank" },
+      { "atMs": 10500, "kind": "note", "label": "Orders gives up after a second and tries again. But the first try goes on, and the card is charged." },
+      { "atMs": 13000, "kind": "note", "label": "At the top the second try charges the card again. Both tries take too long, so the order fails all the same." },
+      { "atMs": 16000, "kind": "note", "label": "At the bottom Payments knows the order. The second try waits for the first one's answer: one charge, and the order goes through." },
+      { "atMs": 19000, "kind": "fault", "label": "Slow down: Bank" },
+      { "atMs": 19000, "kind": "fault", "label": "Slow down: Bank" },
+      { "atMs": 25000, "kind": "note", "label": "The banks are fast again. At the top 24 orders were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice." },
+      { "atMs": 30000, "kind": "traffic", "label": "top-orders ends" },
+      { "atMs": 30000, "kind": "traffic", "label": "bottom-orders ends" }
+    ]
+  },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "top-shop": { "replicas": [1, 1, 0] },
+        "top-orders": { "replicas": [2, 2, 0] },
+        "top-payments": { "replicas": [2, 2, 0] },
+        "top-bank": { "replicas": [2, 2, 0] },
+        "bottom-shop": { "replicas": [1, 1, 0] },
+        "bottom-orders": { "replicas": [2, 2, 0] },
+        "bottom-payments": { "replicas": [2, 2, 0] },
+        "bottom-bank": { "replicas": [2, 2, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 28,
+      "nodes": {
+        "top-shop": { "processed": 13, "failed": 2, "dropped": 2, "throughput": 0.10820277410053447, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 13, "failed": 2, "dropped": 2, "inFlight": 4, "throughput": 0.10820277410053447, "replicas": [2, 2, 0] },
+        "top-payments": { "processed": 19, "inFlight": 4, "throughput": 3.411525002806938, "replicas": [2, 2, 0] },
+        "top-bank": { "processed": 19, "inFlight": 4, "throughput": 3.411525002806938, "replicas": [2, 2, 0] },
+        "bottom-shop": { "processed": 17, "throughput": 2.009132010417429, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 17, "inFlight": 2, "throughput": 2.009132010417429, "replicas": [2, 2, 0] },
+        "bottom-payments": { "processed": 21, "inFlight": 2, "throughput": 3.8722321228694825, "replicas": [2, 2, 0] },
+        "bottom-bank": { "processed": 17, "inFlight": 2, "throughput": 1.9902174484850086, "replicas": [2, 2, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 4,
+      "nodes": {
+        "top-shop": { "processed": 17, "failed": 22, "dropped": 22, "throughput": 2.7778126918059627, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 17, "failed": 22, "dropped": 22, "throughput": 2.7778126918059627, "replicas": [2, 2, 0] },
+        "top-payments": { "processed": 63, "throughput": 7.177831499393342, "replicas": [2, 2, 0] },
+        "top-bank": { "processed": 63, "throughput": 7.177831499393342, "replicas": [2, 2, 0] },
+        "bottom-shop": { "processed": 39, "throughput": 3.5743125768397803, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 39, "throughput": 3.5743125768397803, "replicas": [2, 2, 0] },
+        "bottom-payments": { "processed": 63, "throughput": 5.729007488115035, "replicas": [2, 2, 0] },
+        "bottom-bank": { "processed": 39, "throughput": 3.5524376866648506, "replicas": [2, 2, 0] }
+      }
+    },
+    {
+      "atMs": 30000,
+      "inSystem": 4,
+      "nodes": {
+        "top-shop": { "processed": 37, "failed": 22, "dropped": 22, "throughput": 2.1766104706172564, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 37, "failed": 22, "dropped": 22, "throughput": 2.1766104706172564, "replicas": [2, 2, 0] },
+        "top-payments": { "processed": 83, "throughput": 2.176810231162075, "replicas": [2, 2, 0] },
+        "top-bank": { "processed": 83, "throughput": 2.176810231162075, "replicas": [2, 2, 0] },
+        "bottom-shop": { "processed": 59, "throughput": 2.1766466316560935, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 59, "throughput": 2.1766466316560935, "replicas": [2, 2, 0] },
+        "bottom-payments": { "processed": 83, "throughput": 2.1767444546537247, "replicas": [2, 2, 0] },
+        "bottom-bank": { "processed": 59, "throughput": 2.176645638537616, "replicas": [2, 2, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 35000,
+    "inSystem": 0,
+    "real": {
+      "top-shop": { "processed": 38, "failed": 22, "dropped": 22, "throughput": 0.024179838871992515, "replicas": [1, 1, 0] },
+      "top-orders": { "processed": 38, "failed": 22, "dropped": 22, "throughput": 0.024179838871992515, "replicas": [2, 2, 0] },
+      "top-payments": { "processed": 84, "throughput": 0.02418118484795597, "replicas": [2, 2, 0] },
+      "top-bank": { "processed": 84, "throughput": 0.02418118484795597, "replicas": [2, 2, 0] },
+      "bottom-shop": { "processed": 60, "throughput": 0.02418008252315558, "replicas": [1, 1, 0] },
+      "bottom-orders": { "processed": 60, "throughput": 0.02418008252315558, "replicas": [2, 2, 0] },
+      "bottom-payments": { "processed": 84, "throughput": 0.02418074164932895, "replicas": [2, 2, 0] },
+      "bottom-bank": { "processed": 60, "throughput": 0.024180075831575932, "replicas": [2, 2, 0] }
+    },
+    "edges": { "top-in": 60, "top-pay": 84, "top-charge": 84, "bottom-in": 60, "bottom-pay": 84, "bottom-charge": 60 }
+  },
+  "events": {
+    "total": 1196,
+    "byKind": { "inject": 120, "deliver": 432, "process": 508, "retry": 48, "fail": 44, "drop": 44 },
+    "byNode": {
+      "top-shop": { "inject": 60, "process": 38, "fail": 22, "drop": 22 },
+      "bottom-shop": { "inject": 60, "process": 60 },
+      "top-orders": { "deliver": 60, "process": 38, "retry": 24, "fail": 22, "drop": 22 },
+      "bottom-orders": { "deliver": 60, "process": 60, "retry": 24 },
+      "top-payments": { "deliver": 84, "process": 84 },
+      "bottom-payments": { "deliver": 84, "process": 84 },
+      "top-bank": { "deliver": 84, "process": 84 },
+      "bottom-bank": { "deliver": 60, "process": 60 }
+    },
+    "perSecond": [
+      "63e515e32c3a",
+      "d22adb86b308",
+      "8fbe5c3337fe",
+      "7b1184362b36",
+      "ba2db8391175",
+      "ec0d280662d0",
+      "4fdfa10f9cb8",
+      "b8cdcbc9d15a",
+      "ea9fa8d63d2c",
+      "9c098a18edf4",
+      "c2ec6b442ef3",
+      "21308e555c77",
+      "15c11dd9aa51",
+      "a59a79d6b79d",
+      "533e2c3b9eeb",
+      "8b8a2d19c4cd",
+      "7ab18cf8b7b5",
+      "4dec754a58e3",
+      "85c90318cf1b",
+      "8acc329bf348",
+      "2a9f990262c9",
+      "133c9a6854c1",
+      "370d0a70ed26",
+      "be1d3f9df6f3",
+      "f6458bb7bd8c",
+      "ba0f37205b39",
+      "15aa3ff7b236",
+      "eb41536f7105",
+      "d08ab82277f1",
+      "b841b099bb61",
+      "cf2bc489fb9a",
+      "-",
+      "-",
+      "-",
+      "-",
+      "-"
+    ]
+  },
+  "notes": [
+    { "atMs": 1000, "text": "Two shops, each with 2 orders a second. Orders waits a second for Payments, and tries once more.", "focus": ["top-orders", "bottom-orders"] },
+    { "atMs": 6500, "text": "Both banks get slow: a charge takes 1.25 seconds instead of 0.25.", "focus": ["top-bank", "bottom-bank"] },
+    { "atMs": 10500, "text": "Orders gives up after a second and tries again. But the first try goes on, and the card is charged.", "focus": ["top-orders", "top-bank"] },
+    { "atMs": 13000, "text": "At the top the second try charges the card again. Both tries take too long, so the order fails all the same.", "focus": ["top-payments", "top-bank"] },
+    { "atMs": 16000, "text": "At the bottom Payments knows the order. The second try waits for the first one's answer: one charge, and the order goes through.", "focus": ["bottom-payments", "bottom-bank"] },
+    { "atMs": 25000, "text": "The banks are fast again. At the top 24 orders were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice.", "focus": ["top-payments", "bottom-payments"] }
+  ],
+  "latency": {
+    "journeys": { "done": 120, "retried": 48, "deadLettered": 0, "dropped": 22, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 120, "min": 350, "mean": 941.1666666666666, "p50": 350, "p90": 2380, "max": 2430 },
+    "waitMs": {
+      "top-orders": { "count": 60, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "top-payments": { "count": 84, "min": 0, "mean": 7.142857142857143, "p50": 10, "p90": 10, "max": 10 },
+      "top-bank": { "count": 84, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 },
+      "bottom-orders": { "count": 60, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "bottom-payments": { "count": 84, "min": 0, "mean": 7.142857142857143, "p50": 10, "p90": 10, "max": 10 },
+      "bottom-bank": { "count": 60, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 }
+    },
+    "processMs": {
+      "top-orders": { "count": 38, "min": 340, "mean": 393.42105263157896, "p50": 340, "p90": 340, "max": 1370 },
+      "top-payments": { "count": 84, "min": 310, "mean": 857.6190476190476, "p50": 1310, "p90": 1310, "max": 1310 },
+      "top-bank": { "count": 84, "min": 250, "mean": 797.6190476190476, "p50": 1250, "p90": 1250, "max": 1250 },
+      "bottom-orders": { "count": 60, "min": 340, "mean": 744, "p50": 340, "p90": 1350, "max": 1350 },
+      "bottom-payments": { "count": 84, "min": 220, "mean": 581.9047619047619, "p50": 310, "p90": 1310, "max": 1310 },
+      "bottom-bank": { "count": 60, "min": 250, "mean": 650, "p50": 250, "p90": 1250, "max": 1250 }
+    }
+  }
+}

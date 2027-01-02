@@ -13,6 +13,7 @@ export const PLANNING_REVISIONS = [
   "p4-w3",
   "p4-w4",
   "p4-w5",
+  "p4-w6",
 ] as const;
 type Revision = PlanningModel["revision"];
 

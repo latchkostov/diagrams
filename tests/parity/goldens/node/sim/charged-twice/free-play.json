@@ -1,0 +1,216 @@
+{
+  "run": { "time": 60000, "scale": 1, "traffic": true },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "top-shop": { "replicas": [1, 1, 0] },
+        "top-orders": { "replicas": [2, 2, 0] },
+        "top-payments": { "replicas": [2, 2, 0] },
+        "top-bank": { "replicas": [2, 2, 0] },
+        "bottom-shop": { "replicas": [1, 1, 0] },
+        "bottom-orders": { "replicas": [2, 2, 0] },
+        "bottom-payments": { "replicas": [2, 2, 0] },
+        "bottom-bank": { "replicas": [2, 2, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 4,
+      "nodes": {
+        "top-shop": { "processed": 19, "throughput": 2.154764510250819, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 19, "inFlight": 1, "throughput": 2.154764510250819, "replicas": [2, 2, 0] },
+        "top-payments": { "processed": 19, "throughput": 2.154764510250819, "replicas": [2, 2, 0] },
+        "top-bank": { "processed": 19, "throughput": 2.154764510250819, "replicas": [2, 2, 0] },
+        "bottom-shop": { "processed": 19, "throughput": 2.154764510250819, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 19, "inFlight": 1, "throughput": 2.154764510250819, "replicas": [2, 2, 0] },
+        "bottom-payments": { "processed": 19, "throughput": 2.154764510250819, "replicas": [2, 2, 0] },
+        "bottom-bank": { "processed": 19, "throughput": 2.154764510250819, "replicas": [2, 2, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 4,
+      "nodes": {
+        "top-shop": { "processed": 39, "throughput": 2.154925803067984, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 39, "inFlight": 1, "throughput": 2.154925803067984, "replicas": [2, 2, 0] },
+        "top-payments": { "processed": 39, "throughput": 2.154925803067984, "replicas": [2, 2, 0] },
+        "top-bank": { "processed": 39, "throughput": 2.154925803067984, "replicas": [2, 2, 0] },
+        "bottom-shop": { "processed": 39, "throughput": 2.154925803067984, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 39, "inFlight": 1, "throughput": 2.154925803067984, "replicas": [2, 2, 0] },
+        "bottom-payments": { "processed": 39, "throughput": 2.154925803067984, "replicas": [2, 2, 0] },
+        "bottom-bank": { "processed": 39, "throughput": 2.154925803067984, "replicas": [2, 2, 0] }
+      }
+    },
+    {
+      "atMs": 30000,
+      "inSystem": 4,
+      "nodes": {
+        "top-shop": { "processed": 59, "throughput": 2.154925810390667, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 59, "inFlight": 1, "throughput": 2.154925810390667, "replicas": [2, 2, 0] },
+        "top-payments": { "processed": 59, "throughput": 2.154925810390667, "replicas": [2, 2, 0] },
+        "top-bank": { "processed": 59, "throughput": 2.154925810390667, "replicas": [2, 2, 0] },
+        "bottom-shop": { "processed": 59, "throughput": 2.154925810390667, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 59, "inFlight": 1, "throughput": 2.154925810390667, "replicas": [2, 2, 0] },
+        "bottom-payments": { "processed": 59, "throughput": 2.154925810390667, "replicas": [2, 2, 0] },
+        "bottom-bank": { "processed": 59, "throughput": 2.154925810390667, "replicas": [2, 2, 0] }
+      }
+    },
+    {
+      "atMs": 40000,
+      "inSystem": 4,
+      "nodes": {
+        "top-shop": { "processed": 79, "throughput": 2.154925810391, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 79, "inFlight": 1, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "top-payments": { "processed": 79, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "top-bank": { "processed": 79, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "bottom-shop": { "processed": 79, "throughput": 2.154925810391, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 79, "inFlight": 1, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "bottom-payments": { "processed": 79, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "bottom-bank": { "processed": 79, "throughput": 2.154925810391, "replicas": [2, 2, 0] }
+      }
+    },
+    {
+      "atMs": 50000,
+      "inSystem": 4,
+      "nodes": {
+        "top-shop": { "processed": 99, "throughput": 2.154925810391, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 99, "inFlight": 1, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "top-payments": { "processed": 99, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "top-bank": { "processed": 99, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "bottom-shop": { "processed": 99, "throughput": 2.154925810391, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 99, "inFlight": 1, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "bottom-payments": { "processed": 99, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "bottom-bank": { "processed": 99, "throughput": 2.154925810391, "replicas": [2, 2, 0] }
+      }
+    },
+    {
+      "atMs": 60000,
+      "inSystem": 4,
+      "nodes": {
+        "top-shop": { "processed": 119, "throughput": 2.154925810391, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 119, "inFlight": 1, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "top-payments": { "processed": 119, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "top-bank": { "processed": 119, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "bottom-shop": { "processed": 119, "throughput": 2.154925810391, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 119, "inFlight": 1, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "bottom-payments": { "processed": 119, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+        "bottom-bank": { "processed": 119, "throughput": 2.154925810391, "replicas": [2, 2, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 60000,
+    "inSystem": 4,
+    "real": {
+      "top-shop": { "processed": 119, "throughput": 2.154925810391, "replicas": [1, 1, 0] },
+      "top-orders": { "processed": 119, "inFlight": 1, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+      "top-payments": { "processed": 119, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+      "top-bank": { "processed": 119, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+      "bottom-shop": { "processed": 119, "throughput": 2.154925810391, "replicas": [1, 1, 0] },
+      "bottom-orders": { "processed": 119, "inFlight": 1, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+      "bottom-payments": { "processed": 119, "throughput": 2.154925810391, "replicas": [2, 2, 0] },
+      "bottom-bank": { "processed": 119, "throughput": 2.154925810391, "replicas": [2, 2, 0] }
+    },
+    "edges": { "top-in": 120, "top-pay": 119, "top-charge": 119, "bottom-in": 120, "bottom-pay": 119, "bottom-charge": 119 }
+  },
+  "events": {
+    "total": 1668,
+    "byKind": { "deliver": 716, "process": 952 },
+    "byNode": {
+      "top-orders": { "deliver": 120, "process": 119 },
+      "bottom-orders": { "deliver": 120, "process": 119 },
+      "top-payments": { "deliver": 119, "process": 119 },
+      "bottom-payments": { "deliver": 119, "process": 119 },
+      "top-bank": { "deliver": 119, "process": 119 },
+      "bottom-bank": { "deliver": 119, "process": 119 },
+      "top-shop": { "process": 119 },
+      "bottom-shop": { "process": 119 }
+    },
+    "perSecond": [
+      "ccb91b0893db",
+      "8803f5c3f65d",
+      "f7cd745d3129",
+      "e48d9e5f3abd",
+      "1f9edfecf9a2",
+      "6d7f4fdb9841",
+      "dd0add26c528",
+      "a98749179203",
+      "61b957f4b548",
+      "52b4ffd0bc22",
+      "9a70f3388022",
+      "c4f537a29785",
+      "79ba5aece0ce",
+      "69e79bbbc4e2",
+      "3735d785f7e8",
+      "711f0f1496c4",
+      "9a30a013e4d7",
+      "91ffdc1232c5",
+      "ab51fdbee3cc",
+      "f5894bbc8f14",
+      "f58f662a797e",
+      "2a8596da760b",
+      "163204514a57",
+      "af089f94f75d",
+      "d65b6df8a239",
+      "82adc0158195",
+      "bbfb1b461e9a",
+      "90ada2e1fce0",
+      "46aa90977084",
+      "c2b2e2f6c945",
+      "ba784d6e2445",
+      "f73c6e5a4c62",
+      "e9bf89d75003",
+      "15a379b0713c",
+      "4c2b9db38542",
+      "c753bf558f14",
+      "630bde3b0126",
+      "5b81da51d671",
+      "a0d91e03950e",
+      "f148633af6dd",
+      "29bd0268feee",
+      "9b866ceb1287",
+      "26e52446e092",
+      "a9671caa5229",
+      "f48b1fa85ed2",
+      "1083c3033207",
+      "9d47ae456c88",
+      "af5db0fcf79c",
+      "34c359ea1b2d",
+      "8c1b26693a5d",
+      "defc8f1995d0",
+      "6f93aa50a568",
+      "02b8986e3adc",
+      "64327423ea7a",
+      "e058e3e68a86",
+      "05500e1d6cbb",
+      "576febbc384f",
+      "1dad4f2cd0b9",
+      "2614c5c16623",
+      "32d7044f217a",
+      "efebd6d4c23d"
+    ]
+  },
+  "notes": [],
+  "latency": {
+    "journeys": { "done": 238, "retried": 0, "deadLettered": 0, "dropped": 0, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 238, "min": 340, "mean": 340, "p50": 340, "p90": 340, "max": 340 },
+    "waitMs": {
+      "top-orders": { "count": 119, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "top-payments": { "count": 119, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 },
+      "top-bank": { "count": 119, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 },
+      "bottom-orders": { "count": 119, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "bottom-payments": { "count": 119, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 },
+      "bottom-bank": { "count": 119, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 }
+    },
+    "processMs": {
+      "top-orders": { "count": 119, "min": 340, "mean": 340, "p50": 340, "p90": 340, "max": 340 },
+      "top-payments": { "count": 119, "min": 310, "mean": 310, "p50": 310, "p90": 310, "max": 310 },
+      "top-bank": { "count": 119, "min": 250, "mean": 250, "p50": 250, "p90": 250, "max": 250 },
+      "bottom-orders": { "count": 119, "min": 340, "mean": 340, "p50": 340, "p90": 340, "max": 340 },
+      "bottom-payments": { "count": 119, "min": 310, "mean": 310, "p50": 310, "p90": 310, "max": 310 },
+      "bottom-bank": { "count": 119, "min": 250, "mean": 250, "p50": 250, "p90": 250, "max": 250 }
+    }
+  }
+}

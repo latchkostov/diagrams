@@ -1,0 +1,142 @@
+{
+  "summary": "1 warning, 0 suggestions.",
+  "findings": {
+    "retry-idempotency:top-pay": {
+      "title": "Retries to Payments may repeat a POST.",
+      "message": "A timed-out request may have succeeded; repeating it can charge twice.",
+      "rationale": "Retries add load when a dependency is struggling. Bound repeated work and keep it safe to repeat.",
+      "fix": {
+        "label": "Retry only throttled responses",
+        "options": [{ "label": "It's idempotent (it has an idempotency key)", "short": "It's idempotent" }]
+      }
+    }
+  },
+  "agentReport": {
+    "findings": [
+      {
+        "id": "retry-idempotency:top-pay",
+        "resilienceFinding": { "kind": "retry-idempotency", "caller": "Orders", "callee": "Payments", "attempts": 2, "amplification": 2, "method": "POST" },
+        "rule": "retry-idempotency",
+        "severity": "warning",
+        "title": "Retries to Payments may repeat a POST.",
+        "message": "A timed-out request may have succeeded; repeating it can charge twice.",
+        "targets": ["top-pay", "top-orders", "top-payments"],
+        "fix": {
+          "label": "Retry only throttled responses",
+          "ops": [
+            {
+              "op": "update",
+              "target": "top-pay",
+              "props": {
+                "caller": {
+                  "deadlineMs": 1000,
+                  "retry": {
+                    "maxAttempts": 2,
+                    "backoffMs": 100,
+                    "strategy": "exponential",
+                    "maxBackoffMs": 1000,
+                    "jitter": 1,
+                    "retryOn": ["throttled"],
+                    "budget": { "percent": 100, "minPerSec": 10 }
+                  }
+                }
+              }
+            }
+          ],
+          "others": [
+            {
+              "label": "It's idempotent (it has an idempotency key)",
+              "ops": [
+                {
+                  "op": "update",
+                  "target": "top-pay",
+                  "props": {
+                    "caller": {
+                      "deadlineMs": 1000,
+                      "retry": {
+                        "maxAttempts": 2,
+                        "backoffMs": 100,
+                        "strategy": "exponential",
+                        "maxBackoffMs": 1000,
+                        "jitter": 1,
+                        "retryOn": ["timeout"],
+                        "budget": { "percent": 100, "minPerSec": 10 },
+                        "idempotent": true
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "summary": "1 warning, 0 suggestions.",
+    "hint": "To fix one, send its fix.ops to edit_diagram as they are (one undo step). Only the person can ignore a finding. fix.others are other ways to make the same change: if the person prefers one, send its ops instead."
+  },
+  "agentReportWarnings": {
+    "findings": [
+      {
+        "id": "retry-idempotency:top-pay",
+        "resilienceFinding": { "kind": "retry-idempotency", "caller": "Orders", "callee": "Payments", "attempts": 2, "amplification": 2, "method": "POST" },
+        "rule": "retry-idempotency",
+        "severity": "warning",
+        "title": "Retries to Payments may repeat a POST.",
+        "message": "A timed-out request may have succeeded; repeating it can charge twice.",
+        "targets": ["top-pay", "top-orders", "top-payments"],
+        "fix": {
+          "label": "Retry only throttled responses",
+          "ops": [
+            {
+              "op": "update",
+              "target": "top-pay",
+              "props": {
+                "caller": {
+                  "deadlineMs": 1000,
+                  "retry": {
+                    "maxAttempts": 2,
+                    "backoffMs": 100,
+                    "strategy": "exponential",
+                    "maxBackoffMs": 1000,
+                    "jitter": 1,
+                    "retryOn": ["throttled"],
+                    "budget": { "percent": 100, "minPerSec": 10 }
+                  }
+                }
+              }
+            }
+          ],
+          "others": [
+            {
+              "label": "It's idempotent (it has an idempotency key)",
+              "ops": [
+                {
+                  "op": "update",
+                  "target": "top-pay",
+                  "props": {
+                    "caller": {
+                      "deadlineMs": 1000,
+                      "retry": {
+                        "maxAttempts": 2,
+                        "backoffMs": 100,
+                        "strategy": "exponential",
+                        "maxBackoffMs": 1000,
+                        "jitter": 1,
+                        "retryOn": ["timeout"],
+                        "budget": { "percent": 100, "minPerSec": 10 },
+                        "idempotent": true
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "summary": "1 warning, 0 suggestions.",
+    "hint": "To fix one, send its fix.ops to edit_diagram as they are (one undo step). Only the person can ignore a finding. fix.others are other ways to make the same change: if the person prefers one, send its ops instead."
+  }
+}

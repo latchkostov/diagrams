@@ -80,6 +80,7 @@ export type CostNote =
   | "timeout"
   | "time"
   | "siblings"
+  | "skips"
   | "cache";
 /** The numbers count traffic that wouldn't be there, so a row says these without being opened. */
 export const WARNINGS: ReadonlySet<CostNote> = new Set([
@@ -278,7 +279,7 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
     // Everything else playback does that isn't counted (./counted.ts). A machine's hours don't depend on any of it.
     if (rule.kind !== "service" && rule.kind !== "balancer" && offered) {
       if (unsure.full.has(node.id) && !notes.has("overloaded") && !notes.has("readersBehind")) notes.add("behind");
-      for (const doubt of ["breaker", "busy", "sharedThreads", "timeout", "siblings", "cache"] as const)
+      for (const doubt of ["breaker", "busy", "sharedThreads", "timeout", "siblings", "skips", "cache"] as const)
         if (
           unsure[doubt].has(node.id) &&
           !((doubt === "busy" || doubt === "sharedThreads") && unsure.full.has(node.id))

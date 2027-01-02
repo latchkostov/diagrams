@@ -44,6 +44,8 @@ const EXPECTED: Record<string, string[]> = {
   "slow-payment-provider": ["suggestion call-timeout:pay"],
   // One pooler in front of the database, and nothing else, is what the example compares.
   "connection-pooler": ["suggestion single-point:pooler"],
+  // The same retried payment twice: Payments at the bottom recognises a copy.
+  "charged-twice": ["warning retry-idempotency:top-pay"],
   "blocking-call": ["warning blocked-threads:caller", "warning scaling-blind:caller", "suggestion call-timeout:call"],
   "where-the-time-goes": [],
   "zone-outage-drill": [],
@@ -282,6 +284,15 @@ describe("simulation evidence on the public examples", () => {
         ["dropped:bottom-orders", lost(617)],
       ]);
       expect(shown.counted).toBe(4);
+    } else if (slug === "charged-twice") {
+      // Only the shop that charges twice loses orders.
+      const lost = [{ simulation: "A slow bank for 12 seconds", what: "dropped", count: 22 }];
+      expect(shown.result.findings.map((f) => [f.id, f.evidence])).toEqual([
+        ["retry-idempotency:top-pay", undefined],
+        ["dropped:top-shop", lost],
+        ["dropped:top-orders", lost],
+      ]);
+      expect(shown.counted).toBe(2);
     } else if (slug === "bad-release") {
       // What Checkout loses is the deployment's doing (PLANNED); its shoppers are still told.
       expect(shown.result.findings.map((f) => [f.id, f.evidence])).toEqual([

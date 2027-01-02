@@ -172,6 +172,8 @@ export function nodeSummary(s: NodeSimState, own?: NonNullable<EdgeSimState["cal
       label: s.role === "source" ? t("hover.sent") : t("hover.processed"),
       value: formatCount(s.processed),
     },
+    ...(s.repeated ? [{ key: "repeated", label: t("hover.repeated"), value: formatCount(s.repeated) }] : []),
+    ...(s.skipped ? [{ key: "skipped", label: t("hover.skipped"), value: formatCount(s.skipped) }] : []),
     { key: "inFlight", label: t("hover.inFlight"), value: formatCount(s.inFlight) },
   ];
   const sections = broker

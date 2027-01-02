@@ -103,6 +103,7 @@ export const nodeProperties = {
   ha: { type: "string", enum: ["standalone", "active-standby", "active-active"] },
   failoverMs: time,
   healthChecks: { type: "boolean" },
+  idempotent: { type: "boolean" },
   trafficMix: trafficMixSchema,
   routeTable: routeTableSchema,
 } satisfies Record<keyof NodeSimProps, JsonSchema>;

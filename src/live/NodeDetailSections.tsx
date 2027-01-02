@@ -217,6 +217,12 @@ export function NodeDetailSections({
               )}
               <Row label={doneLabel[s.role]()} value={formatCount(s.processed)} />
               <Row label={t("hover.throughput")} value={formatRate(s.throughput)} />
+              {!!s.repeated && (
+                <Row testId="node-repeated-total" label={t("hover.repeated")} value={formatCount(s.repeated)} />
+              )}
+              {!!s.skipped && (
+                <Row testId="node-skipped-total" label={t("hover.skipped")} value={formatCount(s.skipped)} />
+              )}
               {broker ? (
                 <Row
                   label={s.noConsumer ? t("hover.kept") : s.role === "queue" ? t("hover.queue") : t("hover.lag")}

@@ -57,6 +57,8 @@ const props: Record<string, Answer> = {
   connections: "no effect",
   // A database's, from p4-w5.
   querySlots: LIMIT,
+  // What it skips, and nothing behind it gets.
+  idempotent: "skips",
   ingestUnits: "no effect",
   ratePerSec: "counted",
   latencyMs: "counted",
