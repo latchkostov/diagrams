@@ -6,12 +6,12 @@
     "direction": "LR",
     "nodes": [
       { "id": "top_shop", "stencil": "generic.service", "label": "Web shop", "sublabel": "60 orders a second", "x": 40, "y": 40 },
-      { "id": "top_orders", "stencil": "generic.service", "label": "Orders", "sublabel": "10 copies, 100 threads each", "x": 400, "y": 40 },
-      { "id": "top_db", "stencil": "generic.database", "label": "Orders database", "sublabel": "20 queries at once", "x": 793, "y": 40 },
+      { "id": "top_orders", "stencil": "generic.service", "label": "Orders", "sublabel": "10 copies", "x": 400, "y": 40 },
+      { "id": "top_db", "stencil": "generic.database", "label": "Orders database", "sublabel": "20 queries at once", "x": 760, "y": 40 },
       { "id": "bottom_shop", "stencil": "generic.service", "label": "Web shop", "sublabel": "60 orders a second", "x": 40, "y": 160 },
-      { "id": "bottom_orders", "stencil": "generic.service", "label": "Orders", "sublabel": "10 copies, 100 threads each", "x": 400, "y": 160 },
-      { "id": "pooler", "stencil": "generic.service", "label": "Connection pooler", "sublabel": "25 connections, 1 s in line", "x": 793, "y": 160 },
-      { "id": "bottom_db", "stencil": "generic.database", "label": "Orders database", "sublabel": "20 queries at once", "x": 1186, "y": 100 }
+      { "id": "bottom_orders", "stencil": "generic.service", "label": "Orders", "sublabel": "10 copies", "x": 400, "y": 160 },
+      { "id": "pooler", "stencil": "generic.service", "label": "Connection pooler", "sublabel": "25 connections", "x": 760, "y": 160 },
+      { "id": "bottom_db", "stencil": "generic.database", "label": "Orders database", "sublabel": "20 queries at once", "x": 1120, "y": 100 }
     ],
     "edges": [
       { "id": "e1-top_shop-top_orders", "from": "top_shop", "to": "top_orders", "kind": "sync" },

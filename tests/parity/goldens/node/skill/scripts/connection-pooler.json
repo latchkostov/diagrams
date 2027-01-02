@@ -2,13 +2,13 @@
   "layout": {
     "status": 0,
     "stdout": "<tmp>/laid.json: placed 7 nodes.\n",
-    "nodes": { "top-shop": [40, 40], "top-orders": [400, 40], "top-db": [793, 40], "bottom-shop": [40, 160], "bottom-orders": [400, 160], "pooler": [793, 160], "bottom-db": [1186, 100] },
+    "nodes": { "top-shop": [40, 40], "top-orders": [400, 40], "top-db": [760, 40], "bottom-shop": [40, 160], "bottom-orders": [400, 160], "pooler": [760, 160], "bottom-db": [1120, 100] },
     "groups": {}
   },
   "shareLink": {
     "status": 0,
     "prefix": "https://www.livediagrams.dev/#d=",
-    "decoded": { "sha256": "fb7c911ec720742eaf9af0756c77cea024e5de2f8c2dbbc48e07030e2eadda4c", "bytes": 4369 },
+    "decoded": { "sha256": "0a7d07b45a217250d0aedb5fd005ab5d9ee49a6d22397ac1cab92a0a3a32f197", "bytes": 4320 },
     "sameAsFile": true,
     "warned": false
   },
@@ -37,7 +37,7 @@
             "id": "top-orders",
             "stencil": "service.node",
             "label": "Orders",
-            "sublabel": "10 copies, 100 threads each",
+            "sublabel": "10 copies",
             "x": 360,
             "y": 0,
             "props": { "replicas": 10, "concurrency": 100, "latencyMs": 10, "jitter": 0 }
@@ -64,7 +64,7 @@
             "id": "bottom-orders",
             "stencil": "service.node",
             "label": "Orders",
-            "sublabel": "10 copies, 100 threads each",
+            "sublabel": "10 copies",
             "x": 360,
             "y": 240,
             "props": { "replicas": 10, "concurrency": 100, "latencyMs": 10, "jitter": 0 }
@@ -73,7 +73,7 @@
             "id": "pooler",
             "stencil": "generic.service",
             "label": "Connection pooler",
-            "sublabel": "25 connections, 1 s in line",
+            "sublabel": "25 connections",
             "x": 720,
             "y": 240,
             "props": { "replicas": 1, "concurrency": 25, "latencyMs": 0, "jitter": 0, "queue": { "maxWaitMs": 1000 } }

@@ -1,7 +1,7 @@
 {
   "withIcons": {
-    "sha256": "5701cb41292e51609070577182d11b00024c5565e2d6a397f967fc11c2fe8c9f",
-    "bytes": 28698,
+    "sha256": "dfd4c80be909caa16ee2840c029bbf321b4dd0248675a02a43122d9782e73ac3",
+    "bytes": 28649,
     "inlined": { "client.browser": "client-browser 0022934839e05a07", "generic.service": "generic-service 6ec0da29f56c9e80", "postgres": "postgresql 9b3915a7d62ce5fd", "service.node": "nodejs ad81b1a87b698cc5" }
   },
   "readBack": [
@@ -26,7 +26,7 @@
             "id": "top-orders",
             "stencil": "service.node",
             "label": "Orders",
-            "sublabel": "10 copies, 100 threads each",
+            "sublabel": "10 copies",
             "x": 360,
             "y": 0,
             "props": { "replicas": 10, "concurrency": 100, "latencyMs": 10, "jitter": 0 }
@@ -53,7 +53,7 @@
             "id": "bottom-orders",
             "stencil": "service.node",
             "label": "Orders",
-            "sublabel": "10 copies, 100 threads each",
+            "sublabel": "10 copies",
             "x": 360,
             "y": 240,
             "props": { "replicas": 10, "concurrency": 100, "latencyMs": 10, "jitter": 0 }
@@ -62,7 +62,7 @@
             "id": "pooler",
             "stencil": "generic.service",
             "label": "Connection pooler",
-            "sublabel": "25 connections, 1 s in line",
+            "sublabel": "25 connections",
             "x": 720,
             "y": 240,
             "props": { "replicas": 1, "concurrency": 25, "latencyMs": 0, "jitter": 0, "queue": { "maxWaitMs": 1000 } }

@@ -226,7 +226,7 @@
         "id": "top-orders",
         "stencil": "service.node",
         "label": "Renamed by parity",
-        "sublabel": "10 copies, 100 threads each",
+        "sublabel": "10 copies",
         "x": 360,
         "y": 0,
         "props": { "replicas": 10, "concurrency": 100, "latencyMs": 120, "jitter": 0 },
@@ -254,7 +254,7 @@
         "id": "bottom-orders",
         "stencil": "service.node",
         "label": "Orders",
-        "sublabel": "10 copies, 100 threads each",
+        "sublabel": "10 copies",
         "x": 360,
         "y": 240,
         "props": { "replicas": 10, "concurrency": 100, "latencyMs": 10, "jitter": 0 }
@@ -263,7 +263,7 @@
         "id": "pooler",
         "stencil": "generic.service",
         "label": "Connection pooler",
-        "sublabel": "25 connections, 1 s in line",
+        "sublabel": "25 connections",
         "x": 720,
         "y": 240,
         "props": { "replicas": 1, "concurrency": 25, "latencyMs": 0, "jitter": 0, "queue": { "maxWaitMs": 1000 } }
@@ -421,7 +421,7 @@
       }
     ],
     "groups": [
-      { "id": "boundary-1", "label": "Parity zone", "tone": "neutral", "x": -40, "y": -64, "width": 693, "height": 176 }
+      { "id": "boundary-1", "label": "Parity zone", "tone": "neutral", "x": -40, "y": -64, "width": 660, "height": 176 }
     ],
     "annotations": [
       { "id": "note-1", "kind": "note", "text": "Pinned by the parity harness", "x": 1380, "y": 120, "width": 240, "height": 160 }

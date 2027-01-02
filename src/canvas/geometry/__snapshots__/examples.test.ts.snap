@@ -4898,6 +4898,76 @@ exports[`public examples route cleanly (estimated card sizes) > cloud-run-timeta
 ]
 `;
 
+exports[`public examples route cleanly (estimated card sizes) > connection-pooler.json 1`] = `
+[
+  {
+    "id": "top-in",
+    "points": [
+      {
+        "x": 220,
+        "y": 36,
+      },
+      {
+        "x": 360,
+        "y": 36,
+      },
+    ],
+  },
+  {
+    "id": "top-query",
+    "points": [
+      {
+        "x": 580,
+        "y": 36,
+      },
+      {
+        "x": 1080,
+        "y": 36,
+      },
+    ],
+  },
+  {
+    "id": "bottom-in",
+    "points": [
+      {
+        "x": 220,
+        "y": 276,
+      },
+      {
+        "x": 360,
+        "y": 276,
+      },
+    ],
+  },
+  {
+    "id": "bottom-query",
+    "points": [
+      {
+        "x": 580,
+        "y": 276,
+      },
+      {
+        "x": 720,
+        "y": 276,
+      },
+    ],
+  },
+  {
+    "id": "pooled",
+    "points": [
+      {
+        "x": 940,
+        "y": 276,
+      },
+      {
+        "x": 1080,
+        "y": 276,
+      },
+    ],
+  },
+]
+`;
+
 exports[`public examples route cleanly (estimated card sizes) > contoso-dmz.json 1`] = `
 [
   {
