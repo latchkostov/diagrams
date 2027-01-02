@@ -2,14 +2,26 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { DiagramFile, Simulation } from "../../model/types";
 import { LiveController } from "../../live/controller";
 import type { LiveOp } from "../../live/controlLog";
+import type { LiveInputs } from "../../live/capacityModel";
 import { emptyInputs } from "../../live/playbackInputs";
+import { storyRequest } from "../../live/storyRequest";
+import { tellStory } from "../../live/storyFacts";
+import { storyWords } from "../../live/storyWords";
 import type { WatchedSession } from "../../live/watchBridge";
 import { snapshotDigest } from "../../sim/digest";
 import { mulberry32 } from "../../sim/rng";
 import { loadScaling } from "../../sim/scalingBridge";
 import { line, node, savedWorld, whole, type SavedWorld } from "../../test/additionWorlds";
 import { encodeMessage, LiveDecoder, parseMessage, parseOp } from "./liveWire";
-import { LiveDriver, LiveFollower, runOrigin, type LiveChannel, type LiveMessage, type LiveTimers } from "./liveShare";
+import {
+  HANDOFF_MS,
+  LiveDriver,
+  LiveFollower,
+  runOrigin,
+  type LiveChannel,
+  type LiveMessage,
+  type LiveTimers,
+} from "./liveShare";
 
 // A consumer that is added to a shared run joins it for everybody. Random designs, with guests whose messages and whose
 // document come late, twice, in another order or not at all: where a guest follows, it shows a state that the host's run
@@ -36,8 +48,8 @@ const timers: LiveTimers = {
 };
 
 interface Net {
-  /** How long a message takes, or undefined: it's lost. */
-  delay: (to: string) => number | undefined;
+  /** How long a message takes, or undefined: it's lost. They come in order, as the room sends them. */
+  delay: (to: string, message: LiveMessage) => number | undefined;
   /** It comes twice. */
   twice?: () => boolean;
 }
@@ -62,7 +74,7 @@ class Room {
         for (const other of this.members.keys()) {
           if (other === me || (to && to !== other)) continue;
           for (let n = this.net.twice?.() ? 2 : 1; n; n--) {
-            const ms = this.net.delay(other);
+            const ms = this.net.delay(other, message);
             if (ms === undefined) continue;
             setTimeout(() => {
               const { hear, decoder } = this.members.get(other)!;
@@ -104,6 +116,8 @@ class Share {
   readonly had = new Map<number, Set<number>>();
   /** The ticks where its run as it is now was seen. A seek or a new run passes others unseen. */
   readonly seen = new Set<number>();
+  /** What the host was told. */
+  readonly problems: string[] = [];
   private edits = 0;
   private was?: { c: LiveController; generation: number; tick: number };
   constructor(
@@ -126,7 +140,14 @@ class Share {
       peer.c.restart();
       if (peer.c.runNow) peer.c.seek(at);
     }
-    peer.driver = new LiveDriver(this.room.channel(peer.name), run, () => {}, undefined, timers, adopt);
+    peer.driver = new LiveDriver(
+      this.room.channel(peer.name),
+      run,
+      () => {},
+      (p) => this.problems.push(p),
+      timers,
+      adopt,
+    );
   }
   follow(peer: Peer, adopt?: ConstructorParameters<typeof LiveFollower>[6]) {
     const [channel, run] = [this.room.channel(peer.name), session(peer.c, () => peer.doc)];
@@ -138,18 +159,44 @@ class Share {
     const edits = ++this.edits;
     for (const peer of this.peers) {
       // Two edits in any order come to the same document.
-      const has = () => edits > peer.edits && Object.assign(peer, { doc, edits });
-      if (peer === this.host) has();
+      const has = () => {
+        if (edits <= peer.edits) return;
+        Object.assign(peer, { doc, edits });
+        // As the live view does (LiveSync): who drives takes it, and who follows its names.
+        if (peer.driver) return void this.sync(peer);
+        peer.c.updateBeside(doc);
+      };
+      if (peer === this.host) Object.assign(peer, { doc, edits });
       else setTimeout(has, this.net.doc());
     }
-    return this.host.c.as("sync", () => this.host.c.updateDiagram(doc));
+    return this.sync(this.host);
   }
-  take(peer: Peer) {
-    Object.assign(peer, { doc: this.doc, edits: this.edits });
+  sync({ c, doc }: Peer) {
+    return c.as("sync", () => c.updateDiagram(doc));
+  }
+  /** Somebody else drives on, as ./watch.ts does it: at once for the last driver, and once the next one is level. */
+  hand(next: Peer, see?: (peer: Peer) => void) {
+    const was = this.host;
+    if (!was.driver!.ready || next.follower!.phase !== "following" || !next.follower!.holds(was.driver!.runId ?? ""))
+      return false;
+    const snapshot = was.driver!.handoff(next.name)!;
+    const { tick } = was.c;
+    was.driver = undefined;
+    this.host = next;
+    this.follow(was, snapshot);
+    const level = () =>
+      next.follower!.driver === next.name ? next.follower!.levelWith(tick, snapshot.seq) : undefined;
+    for (let t = 0; t < HANDOFF_MS && !level(); t += 10) this.frame(see);
+    const adopt = level();
+    next.follower!.dispose();
+    next.follower = undefined;
+    this.drive(next, adopt);
+    this.sync(next);
+    return adopt ? "level" : "anew";
   }
   note() {
-    const { c } = this.host;
-    if (c.busy) return;
+    const { c, driver } = this.host;
+    if (c.busy || !driver) return;
     const { generation } = c.getState();
     const { was } = this;
     if (c !== was?.c || generation !== was.generation || c.tick < was.tick) this.seen.clear();
@@ -160,7 +207,7 @@ class Share {
   }
   frame(see?: (peer: Peer) => void) {
     vi.advanceTimersByTime(10);
-    this.host.c.advance(10);
+    if (this.host.driver) this.host.c.advance(10);
     this.note();
     for (const peer of this.peers) {
       if (!peer.follower) continue;
@@ -171,9 +218,21 @@ class Share {
   frames(ms: number, see?: (peer: Peer) => void) {
     for (let t = 0; t < ms; t += 10) this.frame(see);
   }
+  /** What a person reads about the run: what joined and when, by which names, and its story. */
+  told({ c }: Peer) {
+    const { nodes } = c.currentDiagram;
+    const story = c.runNow && c.runNow.time > 0 ? tellStory(storyRequest(c)) : undefined;
+    return {
+      joins: [c.hasJoins, ...nodes.map((n) => [n.id, n.label, c.joinOf(n.id)])].map((x) => JSON.stringify(x)).sort(),
+      story: story?.map((moment) => `${moment.atMs} ${storyWords(moment, c.currentDiagram)}`),
+    };
+  }
   /** The host pauses, and everybody comes to where it is. */
   settled(said: string) {
     this.host.c.setPlaying(false);
+    this.compare(said);
+  }
+  compare(said: string) {
     const there = (p: Peer) => p.follower!.phase === "following" && p.c.tick === this.host.c.tick && !p.c.isPlaying;
     const guests = this.peers.filter((p) => p.follower);
     for (let i = 0; i < 6000 && !guests.every(there); i++) this.frame();
@@ -186,8 +245,7 @@ class Share {
         this.host.c.tick,
         digest(this.host.c),
       ]);
-      expect(peer.c.hasJoins, said).toBe(this.host.c.hasJoins);
-      expect(peer.c.joinOf("added"), said).toEqual(this.host.c.joinOf("added"));
+      expect(this.told(peer), said).toEqual(this.told(this.host));
     }
   }
   end() {
@@ -222,12 +280,12 @@ describe("a consumer that is added to a shared run", () => {
       let calm = false;
       const last = new Map<string, number>();
       const share = new Share(w.diagram, {
-        delay: (to) => {
+        delay: (to, m) => {
           if (calm) return 20;
-          // In any order, and one in thirty never.
-          if (net === "lossy") return random() < 0.03 ? undefined : random() * 300;
-          // In their order, as the room sends them: soon enough to be there in time, or not.
-          const at = Math.max(last.get(to) ?? 0, Date.now() + random() * (net === "near" ? 400 : 1500));
+          // One in thirty never comes. Who misses a handoff is told that the host dropped out, as ever.
+          if (net === "lossy" && m.t !== "handoff" && random() < 0.03) return undefined;
+          // Soon enough to be there in time, or not.
+          const at = Math.max(last.get(to) ?? 0, Date.now() + random() * (net === "far" ? 1500 : 400));
           last.set(to, at);
           return at - Date.now();
         },
@@ -249,7 +307,10 @@ describe("a consumer that is added to a shared run", () => {
         if (net !== "near" || peer.follower!.phase !== "following" || peer.c.busy) return;
         const { seen, had } = share;
         // One that's still on the run before the host's has nothing to compare with.
-        if (!peer.follower!.holds(share.host.driver!.runId ?? "")) return;
+        if (!peer.follower!.holds(share.host.driver?.runId ?? "")) return;
+        // On the tick, but not done yet with what happened at it.
+        const { next, run: its } = peer.follower as unknown as { next: number; run: { entries: { tick: number }[] } };
+        if (its.entries[next]?.tick <= peer.c.tick) return;
         if (seen.has(peer.c.tick))
           expect(had.get(peer.c.tick)!.has(digest(peer.c)), `${text()}\n${peer.name} at ${peer.c.tick}`).toBe(true);
       };
@@ -292,12 +353,18 @@ describe("a consumer that is added to a shared run", () => {
             () => host.setTraffic(random() < 0.5),
           ])();
         } else if (what === "seek" && !free) {
-          const to = Math.round(random() * host.tick * 1.2) * 10;
+          const joins = share.doc.nodes.flatMap((n) => host.joinOf(n.id)?.atMs ?? []);
+          const to = pick([Math.round(random() * host.tick * 1.2) * 10, ...joins, ...joins.map((t) => t + 500)]);
           said.push(`to ${to}`);
           host.seek(to);
           if (random() < 0.8) host.setPlaying(true);
-        } else if (what === "inputs") host.setInputs({ ...emptyInputs(), capacity: pick([1, 2]) });
-        else if (what === "late" && share.peers.length < 3) share.follow(share.peer("cc00cc00"));
+        } else if (what === "inputs") {
+          const of = pick(there ? ["added", "added", "busy"] : ["busy", "db"]);
+          const set = pick([{ replicas: 2 }, { latencyMs: 60 }, { concurrency: 2 }]);
+          const inputs = pick([{ capacity: 2 }, { props: { [of]: set } }, { traffic: 2 }, {}]);
+          said.push(JSON.stringify(inputs));
+          host.setInputs({ ...emptyInputs(), ...inputs });
+        } else if (what === "late" && share.peers.length < 3) share.follow(share.peer("cc00cc00"));
         else if (what === "leave") {
           const gone = pick(share.peers.filter((p) => p.follower));
           gone.follower!.dispose();
@@ -305,27 +372,12 @@ describe("a consumer that is added to a shared run", () => {
           play(500);
           share.follow(gone);
         } else if (what === "hand") {
-          // To somebody who is level with the run: as ./watch.ts does it.
-          const was = share.host;
-          const next = share.peers.find((p) => p.follower)!;
-          host.setPlaying(false);
-          for (let t = 0; t < 300 && !next.follower!.levelWith(host.tick, 0); t++) share.frame(see);
-          const snapshot =
-            was.driver!.ready && next.follower!.levelWith(host.tick, 0) && was.driver!.handoff(next.name);
-          if (snapshot) {
-            // The next one drives once the handoff has reached them, with a run of their own if an op got lost.
-            share.frames(net === "near" ? 400 : 1500, see);
-            const level = next.follower!.levelWith(host.tick, snapshot.seq);
-            was.driver = undefined;
-            next.follower!.dispose();
-            next.follower = undefined;
-            share.drive(next, level);
-            share.follow(was, snapshot);
-            // What the document has by now.
-            share.take(next);
-            next.c.as("sync", () => next.c.updateDiagram(next.doc));
-            said.push(`to ${next.name}`);
-          }
+          const guests = share.peers.filter((p) => p.follower);
+          const next = pick(guests);
+          // With more than half a second of delay the next one may be past the handoff already, and who joins meanwhile
+          // gives up before they start over (docs/backlog/2027-01-01-shared-run-handoff.md).
+          if (net !== "far" || guests.every((p) => p.follower!.phase === "following"))
+            said.push(`to ${next.name}: ${share.hand(next, see)}`);
           share.host.c.setPlaying(true);
         }
         share.note();
@@ -333,14 +385,15 @@ describe("a consumer that is added to a shared run", () => {
       }
       calm = true;
       share.frames(4000);
-      // One who lost the run for good (a few drifts in a row) watches on their own, and says so.
-      if (net === "near") share.settled(text());
-      else {
-        for (const peer of share.peers.filter((p) => p.follower)) {
-          peer.follower!.dispose();
-          share.follow(peer);
+      share.settled(text());
+      if (share.host.c.runNow && !share.host.c.runNow.done) {
+        // And to the end of it.
+        share.host.c.setPlaying(true);
+        for (let i = 0; i < 4000 && !share.host.c.runNow.done; i++) {
+          if (share.host.c.runNow.waiting) share.host.c.resume();
+          share.frame();
         }
-        share.settled(text());
+        share.compare(`${text()}\nthe end`);
       }
       share.end();
     },
@@ -412,19 +465,205 @@ describe("what a room sends of an addition", () => {
     share.end();
   });
 
-  it("has it from the start once the host goes back to before it, for everybody", () => {
-    const { share, a, b } = shared();
+  const inputs = (props: LiveInputs["props"]): LiveInputs => ({ ...emptyInputs(), props });
+  /** Everybody is on the same run, and it is a new one or the one there was. */
+  const same = ({ share, a }: ReturnType<typeof shared>, run: string | undefined, said: string) => {
+    share.settled(said);
+    expect(a.driver!.runId, said).toBeDefined();
+    return a.driver!.runId === run ? "goes on" : "a new run";
+  };
+
+  it("is a new run once the host goes back to before it, and the host is told", () => {
+    const room = shared();
+    const { share, a, b } = room;
     share.edit(whole({ diagram: shop, added }));
     share.frames(3000);
+    const { runId } = a.driver!;
     a.c.seek(5000);
-    share.settled("after it");
+    expect(same(room, runId, "after it")).toBe("goes on");
     expect(a.c.joinOf("worker")).toEqual({ atMs: 3000, waits: false });
+    expect(share.problems).toEqual([]);
     a.c.seek(2000);
-    share.settled("before it");
+    expect(same(room, runId, "before it")).toBe("a new run");
+    expect(share.problems).toEqual(["rebased"]);
     expect([a, b].map(({ c }) => [c.hasJoins, c.inRun("worker")])).toEqual(Array(2).fill([false, true]));
     expect(b.c.snapshot().nodes.worker.processed).toBeGreaterThan(5);
     a.c.seek(9000);
     share.settled("and on");
+    share.end();
+  });
+
+  it("has done nothing yet when the host goes back to the very moment it joined", () => {
+    const room = shared();
+    const { share, a, b } = room;
+    share.edit(whole({ diagram: shop, added }));
+    share.frames(3000);
+    const { runId } = a.driver!;
+    a.c.seek(3000);
+    expect(same(room, runId, "")).toBe("goes on");
+    for (const { c } of [a, b]) {
+      expect(c.joinOf("worker")).toEqual({ atMs: 3000, waits: false });
+      expect(c.snapshot().nodes.worker.processed).toBe(0);
+    }
+    share.end();
+  });
+
+  it("is a new run between two additions, and goes on after both", () => {
+    const room = shared();
+    const { share, a, b } = room;
+    const two = { nodes: [node("jobs", "aws.sqs")], edges: [line("src", "jobs")] };
+    const both = { ...shop, nodes: [...shop.nodes, ...two.nodes], edges: [...shop.edges, ...two.edges] };
+    share.edit(both);
+    share.frames(3000);
+    share.edit(whole({ diagram: both, added }));
+    share.frames(3000);
+    const second = { nodes: [node("sender", "service.dotnet")], edges: [line("jobs", "sender")] };
+    expect(share.edit(whole({ diagram: whole({ diagram: both, added }), added: second }))).toBe("joined");
+    share.frames(3000);
+    const { runId } = a.driver!;
+    a.c.seek(7000);
+    expect(same(room, runId, "after both")).toBe("goes on");
+    expect([a, b].map(({ c }) => [c.joinOf("worker")?.atMs, c.joinOf("sender")?.atMs])).toEqual(Array(2).fill([3000, 6000])); // prettier-ignore
+    a.c.seek(4500);
+    expect(same(room, runId, "between")).toBe("a new run");
+    expect(share.problems).toEqual(["rebased"]);
+    share.end();
+  });
+
+  it("goes on for everybody after a change in Inputs and a seek back to between the two", () => {
+    const sets: LiveInputs["props"][] = [{ worker: { replicas: 3 } }, { db: { latencyMs: 40 } }];
+    for (const set of sets)
+      for (const to of [3000, 3800, 7600]) {
+        const room = shared();
+        const { share, a } = room;
+        share.edit(whole({ diagram: shop, added }));
+        share.frames(4500);
+        a.c.setInputs(inputs(set));
+        share.frames(1500);
+        const { runId } = a.driver!;
+        a.c.seek(to);
+        expect(same(room, runId, `to ${to}`)).toBe(to > 7500 ? "goes on" : "a new run");
+        a.c.setPlaying(true);
+        share.frames(2000);
+        share.settled("and on");
+        share.end();
+      }
+  });
+
+  it("notices any op that got lost, also while the run stands still, and after its end", () => {
+    const acts: [string, (share: Share, c: LiveController) => void][] = [
+      ["extend", (share) => share.edit(whole({ diagram: shop, added }))],
+      ["patch", (share) => share.edit(patched(shop, "db", { latencyMs: 90 }))],
+      ["status", (_, c) => c.setNodeStatus("db", "down")],
+      ["fault", (_, c) => c.setFault({ kind: "slow", node: "db", factor: 5 })],
+      ["inject", (_, c) => c.inject("bus", 20)],
+      ["injectSources", (_, c) => c.injectAtSources(10)],
+      ["inputs", (_, c) => c.setInputs(inputs({ db: { latencyMs: 40 } }))],
+      ["traffic", (_, c) => c.setTraffic(false)],
+      ["seek", (_, c) => c.seek(1000)],
+      ["speed", (_, c) => c.setSpeed(2)],
+      ["play", (_, c) => c.setPlaying(true)],
+    ];
+    for (const [kind, act] of acts)
+      for (const where of ["paused", "just before the end"]) {
+        if (where !== "paused" && kind === "play") continue;
+        const { share, a, b } = shared();
+        const end = where !== "paused";
+        if (end) a.c.seek(59_900);
+        a.c.setPlaying(false);
+        share.settled("before");
+        let lost = 0;
+        share.net.delay = (_, m) => (m.t === "op" && m.entry.op.kind === kind && !lost++ ? undefined : 50);
+        act(share, a.c);
+        if (kind === "play") a.c.setPlaying(false);
+        else if (end) a.c.setPlaying(true);
+        // Nothing else is done. The run ends by itself.
+        share.frames(8000);
+        expect(lost, `${kind}, ${where}`).toBeGreaterThan(0);
+        expect(b.follower!.phase, `${kind}, ${where}`).toBe("following");
+        share.compare(`${kind}, ${where}`);
+        share.end();
+      }
+  });
+
+  it("gets a message of each kind again, or does without", () => {
+    for (const kind of ["hello", "start", "log", "op", "beacon", "digest"]) {
+      const share = new Share(shop, { delay: () => 50, doc: () => 100 });
+      const [a, b] = [share.peer("aa00aa00"), share.peer("bb00bb00")];
+      let lost = 0;
+      share.net.delay = (_, m) => (m.t === kind && !lost++ ? undefined : 50);
+      a.c.selectSimulation(sim);
+      share.drive(a);
+      share.follow(b);
+      a.c.setPlaying(true);
+      share.frames(4000);
+      lost = 0;
+      share.edit(whole({ diagram: shop, added }));
+      share.frames(9000);
+      share.settled(kind);
+      expect(b.c.joinOf("worker"), kind).toEqual(a.c.joinOf("worker"));
+      share.end();
+    }
+  });
+
+  it("joins with notes of any length, and restarts when the room can't be sent the rest", () => {
+    const [worker] = added.nodes;
+    const long = "x".repeat(10_001);
+    for (const [of, how] of [
+      [{ description: long }, "joined"],
+      [{ sublabel: long }, "reloaded"],
+      [{ label: long }, "reloaded"],
+    ] as const) {
+      const { share, b } = shared();
+      const next = whole({ diagram: shop, added: { ...added, nodes: [{ ...worker, ...of }] } });
+      expect(share.edit(next), Object.keys(of)[0]).toBe(how);
+      share.frames(3000);
+      const late = share.peer("cc00cc00");
+      share.follow(late);
+      share.frames(2000);
+      share.settled(Object.keys(of)[0]);
+      for (const { c } of [b, late]) expect(c.currentDiagram.nodes.find((n) => n.id === "worker")).toMatchObject(of);
+      share.end();
+    }
+  });
+
+  it("is handed over once the next driver's document has it, and the run goes on", () => {
+    for (const doc of [0, 4000, 40_000]) {
+      const { share, a, b } = shared();
+      const { runId } = a.driver!;
+      share.net.doc = () => doc;
+      share.edit(whole({ diagram: shop, added }));
+      share.frames(1000);
+      const { tick } = a.c;
+      // Past the time for a handover, the next one starts over, as ever.
+      expect(share.hand(b)).toBe(doc < 30_000 ? "level" : "anew");
+      if (doc < 30_000) {
+        expect([b.driver!.runId, b.c.tick]).toEqual([runId, tick]);
+        expect(b.c.joinOf("worker")).toEqual({ atMs: 3000, waits: false });
+      }
+      b.c.setPlaying(true);
+      share.frames(15_000);
+      share.settled(`${doc}`);
+      expect(a.c.currentDiagram.nodes.map((n) => n.id)).toContain("worker");
+      share.end();
+    }
+  });
+
+  it("is called in everybody's story as in the document", () => {
+    const { share, a, b } = shared({ ...sim, durationMs: 6000 });
+    share.edit(whole({ diagram: shop, added }));
+    share.frames(1000);
+    const named = {
+      ...share.doc,
+      nodes: share.doc.nodes.map((n) => (n.id === "worker" ? { ...n, label: "Mailer" } : n)),
+    };
+    expect(share.edit(named)).not.toBe("reloaded");
+    const late = share.peer("cc00cc00");
+    share.follow(late);
+    share.frames(6000);
+    expect(a.c.runNow!.done).toBe(true);
+    share.compare("");
+    for (const peer of [a, b, late]) expect(share.told(peer).story!.join()).toContain("Mailer");
     share.end();
   });
 

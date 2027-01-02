@@ -10,6 +10,7 @@ import { snapshotDigest } from "../../sim/digest";
 import { ENGINE_VERSION } from "../../sim/version";
 import { withAddition, type Addition } from "../../sim/additions";
 import { validateDiagram } from "../../interop/native";
+import { parseOp } from "./liveWire";
 
 // Only types and small modules nothing in the live view's chunk imports come from src/live and src/sim here: the
 // room's chunk stays apart from the live view's (it reaches the running session through src/live/watchBridge.ts).
@@ -97,7 +98,8 @@ export type LiveMessage =
   | { t: "incompatible"; run: string }
   | { t: "log"; run: string; entries: WireEntry[]; done: boolean; clock?: HostClock }
   | { t: "op"; run: string; entry: WireEntry }
-  | ({ t: "beacon"; run: string } & HostClock)
+  /** `seq`: the run's last op, so that who missed it notices, also while the run stands still. */
+  | ({ t: "beacon"; run: string; seq: number } & HostClock)
   | { t: "digest"; run: string; tick: number; seq: number; hash: number }
   | { t: "stop"; run: string }
   | { t: "hello" }
@@ -163,6 +165,8 @@ const ENTRIES_PER_SLICE = 400;
  * they travel as null (./liveWire.ts allows it there) and come back as undefined (`fromWire`).
  */
 function wire({ seq, tick, op }: WireEntry): WireEntry {
+  // What a component's notes say is in the document, at any length.
+  if (op.kind === "extend") return { seq, tick, op: { ...op, nodes: op.nodes.map(({ description: _, ...n }) => n) } };
   if (op.kind !== "patch") return { seq, tick, op };
   const patches = Object.fromEntries(
     Object.entries(op.patches).map(([id, patch]) => [
@@ -297,13 +301,15 @@ export class LiveDriver {
     private readonly channel: LiveChannel,
     private readonly watched: WatchedSession,
     private readonly onShow: (show: DriverShow | null) => void,
-    private readonly onError: (problem: "too-large") => void = () => {},
+    /** `rebased`: a seek made it a new run. */
+    private readonly onError: (problem: "too-large" | "rebased") => void = () => {},
     private readonly timers: LiveTimers = pageTimers,
     /** A run handed over by the last driver: this one goes on with it, from where this controller is. */
     adopt?: RunSnapshot,
   ) {
     const c = watched.controller;
     this.number = c.runId;
+    c.sendable = (op) => !!parseOp(JSON.parse(JSON.stringify(wire({ seq: 1, tick: 0, op }).op)));
     if (adopt) {
       const entries = adopt.entries.map((e) => ({ ...e }));
       this.run = {
@@ -326,6 +332,7 @@ export class LiveDriver {
       }
     }
     this.stops.push(
+      () => (c.sendable = () => true),
       c.onOp((entry, _origin, replayFrom) => this.logged(entry, replayFrom)),
       channel.onMessage((_sender, from, message) => {
         if (message.t === "hello") this.asked(from);
@@ -372,7 +379,7 @@ export class LiveDriver {
       const clock = clockOf(this.watched.controller);
       // Finishing turns Play off without a Pause op. After a rewind the next driver needs
       // that clock before the handoff switches followers away from this sender.
-      if (!clock.on) this.channel.send({ t: "beacon", run: run.id, ...clock });
+      if (!clock.on) this.channel.send({ t: "beacon", run: run.id, seq: run.seq, ...clock });
       this.channel.send({ t: "handoff", run: run.id, to, tick: clock.tick, seq: run.seq });
     }
     this.show();
@@ -478,8 +485,10 @@ export class LiveDriver {
     if (!run || run.broken) return;
     // A seek back cut the controller's log there: so does this copy.
     if (entry.op.kind === "seek") {
-      // So is a component that joined after the target: it's there from the start of the run now.
-      let persistent = !this.watched.controller.hasJoins && run.entries.some((e) => e.op.kind === "extend");
+      // What joined may be there from the start of the run now: a new one, for everybody.
+      const rebased = !this.watched.controller.hasJoins && run.entries.some((e) => e.op.kind === "extend");
+      if (rebased) this.onError("rebased");
+      let persistent = rebased;
       run.entries = run.entries.filter((e) => {
         // An edit clears checkpoints. Rebuilding from zero applies its values from the
         // start, even if the rewind landed after the edit and kept it in the log.
@@ -572,7 +581,7 @@ export class LiveDriver {
     const last = run.entries.at(-1);
     if (c.busy || (last && c.tick < last.tick)) return;
     const clock = clockOf(c);
-    this.channel.send({ t: "beacon", run: run.id, ...clock });
+    this.channel.send({ t: "beacon", run: run.id, seq: last?.seq ?? 0, ...clock });
     if (clock.tick >= this.nextDigest) {
       const seq = last?.seq ?? 0;
       this.channel.send({ t: "digest", run: run.id, tick: clock.tick, seq, hash: digestOf(c) });
@@ -759,10 +768,18 @@ export class LiveFollower {
       c.busy ||
       c.tick !== tick ||
       this.appliedSeq < seq ||
-      this.next < run.entries.length
+      this.next < run.entries.length ||
+      !this.documented()
     )
       return undefined;
     return { id: run.id, start: run.start, entries: run.entries, seq: this.seen };
+  }
+
+  /** The document here has all of the run's diagram: whoever drives takes the document's, and would lose the rest. */
+  private documented(): boolean {
+    const all = ({ nodes, edges }: DiagramFile) => [...nodes, ...edges].map(({ id }) => id);
+    const has = new Set(all(this.watched.getDiagram()));
+    return all(this.c.currentDiagram).every((id) => has.has(id));
   }
 
   /**
@@ -863,6 +880,11 @@ export class LiveFollower {
         if (m.run !== this.run?.id) return this.unfamiliar();
         if (!this.run.complete) return;
         this.handoffUntil = -Infinity;
+        // They come in order: an op that isn't here by now got lost, and no other may follow.
+        if (m.seq > this.seen) {
+          this.missing = true;
+          return this.resync();
+        }
         this.setClock(m);
         // Finishing a run turns Play off without logging a Pause. A rewind before the
         // next beacon can leave a guest showing Play even after it reaches the right tick.
@@ -1103,6 +1125,7 @@ export class LiveFollower {
       // A replay that stopped at a note of that moment let it join again by itself, as at the host.
       if (op.kind === "extend" && (joined() || !fits(this.c.currentDiagram, op))) return joined() || this.drifted();
       this.c.applyRemote({ tick: e.tick, op: fromWire(op) });
+      if (op.kind === "extend") this.c.updateBeside(this.watched.getDiagram());
       if (op.kind === "play") this.lastPlaySeq = e.seq;
       if (op.kind === "speed") this.lastSpeedSeq = e.seq;
       if (REWRITES.has(op.kind)) this.c.flush();

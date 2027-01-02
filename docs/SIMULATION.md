@@ -965,10 +965,18 @@ connections. It may call or send to what is there. `additionOf` (`src/sim/additi
 - **The driver's `extend` carries the whole component**, as the document's change can arrive before or after it. Who follows
   builds the run from the room's document without what the run didn't start with (`withBaseline`, by the node props in the
   run's start). Who comes late, comes back or lost a message gets the run's log, which has the addition at its moment.
-- **The timeline before that moment**: nothing waits there. What joined is in the run from its start then, for everybody, as
-  a setting that was changed is. The driver shares the run again that way.
-- **Undo restarts it**, and so does a component that the simulation sets something for. A run with an addition that wasn't
-  shared yet starts over at the same moment when its person begins to share or drive.
+- **Going back can make it a new run.** To the very moment it joined, or later, the run goes on. To before that, or to before
+  a setting that was changed since something joined, everybody gets a new run with all of it there from the start, at the
+  moment that was asked for. What was done by hand before that moment stays, and the driver is told ("Live started over at
+  the same moment…"). Nothing waits for its moment, as it does in a run of your own.
+- **Undo restarts it**, and so does a component that the simulation sets something for, or whose name or other text is too long
+  for the room (10,000 characters; its description isn't sent). A run with an addition that wasn't shared yet starts
+  over at the same moment when its person begins to share or drive.
+- **Names and descriptions come from the document** for everybody, also in the list of what happened (`updateBeside`).
+- **A handover waits** until the next driver's document has all of the run's components. After 30 seconds they start
+  a run of their own.
+- **A lost message is noticed also while the run stands still**, whatever it was: twice a second the driver says which
+  op was the last one. Who hasn't got it asks for the run again.
 - **A received component is checked**: ids, known stencils, sizes and at most 100 of each (`parseOp`), and then the
   diagram with it as a whole (`fits`). One that can't be had, or doesn't join at its tick, counts as a difference: the run is
   built again, and the second time that person watches on their own. It's never put right or left out silently.

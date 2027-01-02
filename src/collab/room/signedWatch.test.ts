@@ -24,7 +24,15 @@ const room: WatchRoom = {
   subscribe: () => () => {},
 };
 const notices: WatchNotices = { offer: vi.fn(), told: vi.fn() };
-const beacon = (tick: number): LiveMessage => ({ t: "beacon", run: "run-1", tick, playing: true, speed: 1, on: true });
+const beacon = (tick: number): LiveMessage => ({
+  t: "beacon",
+  seq: 0,
+  run: "run-1",
+  tick,
+  playing: true,
+  speed: 1,
+  on: true,
+});
 const handoff = (to: TestClient, tick: number): LiveMessage => ({
   t: "handoff",
   run: "run-1",

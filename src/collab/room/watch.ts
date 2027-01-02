@@ -916,7 +916,7 @@ export class WatchTogether {
       this.channel,
       watched,
       (show) => this.shown(show),
-      () => this.notices.told("too-large", ""),
+      (problem) => this.notices.told(problem, ""),
       undefined,
       adopt,
     );

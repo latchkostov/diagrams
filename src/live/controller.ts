@@ -171,8 +171,9 @@ const propsKey = ({ costInputs: _, ...props }: Record<string, unknown> = {}) => 
 /** All that a run of Free play is made from: the diagram's structure and settings, and the inputs. */
 const freeKey = (d: DiagramFile, inputs: LiveInputs) =>
   structuralKey(d) + JSON.stringify(d.nodes.map((n) => [n.id, propsKey(n.props)])) + valueKey(inputs);
-/** What the panels read from the diagram and the run doesn't take: what things cost, and what to compare with. */
-const besideKey = (d: DiagramFile) => valueKey([d.prices, d.simulations, d.nodes.map((n) => n.props?.costInputs)]);
+/** What the panels read from the diagram and the run doesn't take: names, what things cost, and what to compare with. */
+const besideKey = (d: DiagramFile) =>
+  valueKey([d.prices, d.simulations, d.nodes.map((n) => [n.label, n.sublabel, n.description, n.props?.costInputs])]);
 const withCost = ({ costInputs: _, ...props }: Record<string, unknown>, costInputs: unknown) =>
   costInputs === undefined ? props : { ...props, costInputs };
 
@@ -232,6 +233,8 @@ interface Join {
   back?: () => void;
 }
 const isExtend = ({ op }: { op: { kind: string } }) => op.kind === "extend";
+/** A change that a run played again has from its start. */
+const isSetting = ({ op }: LogEntry) => ["patch", "commit", "inputs", "base"].includes(op.kind);
 
 export class LiveController {
   #opts: ControllerOptions;
@@ -822,6 +825,9 @@ export class LiveController {
     return join && { atMs: join.time, waits: this.#waiting(false).includes(join) };
   }
 
+  /** Set by who shares this run: whether the others can be sent this addition. */
+  sendable: (op: LiveOp) => boolean = () => true;
+
   /** Others follow this run, or this is someone else's. */
   get #shared(): boolean {
     return this.#opListeners.size > 0;
@@ -1327,16 +1333,23 @@ export class LiveController {
     const restored = this.#replaySeek?.restored;
     this.#cancelReplay(fromTick === undefined ? "cancel" : "redirect");
     let replayFrom: ReplayStart | undefined;
-    // In a shared run nothing waits to join again, as not everybody would know of it. Before that moment what joined is
-    // there from the start, like every other edit of the diagram, and the others get that run (LiveDriver).
+    const back = target < this.snapshot().time - 1;
+    const found = rebuild ? undefined : [...this.checkpoints].reverse().find((p) => p.cp.time <= target);
+    // In a shared run nothing waits to join again, and a changed setting isn't mixed with what joins: not everybody would
+    // have the same. The run is a new one then, with all that joined there from its start, and the others get that
+    // (LiveDriver, which says so).
     const fold =
-      JOINS && this.#shared && this.#origin !== "remote" && this.#joins.some(({ time }) => time >= target - 5);
+      JOINS &&
+      this.#shared &&
+      this.#origin !== "remote" &&
+      ((back && this.#joins.some(({ time, passed }) => time > target || (passed && time >= target - 5))) ||
+        (this.#joins.length > 0 && (fromTick !== undefined || (back && !found)) && this.#log.some(isSetting)));
     if (fold) {
       this.#joins = [];
       this.#log = this.#log.filter((e) => !isExtend(e));
       this.checkpoints = [];
     }
-    if (rebuild || undo || fold || target < this.snapshot().time - 1) {
+    if (rebuild || undo || fold || back) {
       const rootId = this.engine.tracer.followed(),
         pending = this.engine.tracer.pending();
       const intent: TraceIntent =
@@ -1345,9 +1358,8 @@ export class LiveController {
           : pending
             ? { kind: "pending", request: pending }
             : { kind: "idle" };
-      const found = rebuild ? undefined : [...this.checkpoints].reverse().find((p) => p.cp.time <= target);
-      replayFrom = { tick: found ? timeTick(found.cp.time) : 0, rebuilt: !found };
-      if (found) {
+      replayFrom = { tick: found && !fold ? timeTick(found.cp.time) : 0, rebuilt: !found || fold };
+      if (found && !fold) {
         this.runner.restore(found.cp);
         this.#health.restore(found.health, this.#generation);
         this.checkpoints = this.checkpoints.filter((p) => p.cp.time <= found.cp.time);
@@ -1926,6 +1938,7 @@ export class LiveController {
     // Added again by Redo, with what the Inputs say of it: a new run starts with that.
     if (added.joins.nodes.some(({ id }) => id in this.#inputs.props || id in this.#inputs.rates)) return false;
     const op = { kind: "extend" as const, ...added.joins };
+    if (!this.sendable(op)) return false;
     // Free play as it is now, and the way back to it: with too much on its way, Undo starts a new run.
     const full = this.#full();
     // A saved simulation has checkpoints already: one more, of this moment.
@@ -2033,16 +2046,19 @@ export class LiveController {
   }
 
   /**
-   * What the run doesn't take from the document (prices, cost inputs, saved simulations): the panels show it, also
+   * What the run doesn't take from the document (prices, cost inputs, saved simulations, names): the panels show it, also
    * while following someone's run, whose driver sends only what's run.
    */
   updateBeside({ prices, simulations, nodes }: DiagramFile): void {
-    const costs = new Map(nodes.map((n) => [n.id, n.props?.costInputs]));
+    const now = new Map(nodes.map((n) => [n.id, n]));
     this.#takeBeside({
       ...this.#diagram,
       prices,
       simulations,
-      nodes: this.#diagram.nodes.map((n) => ({ ...n, props: withCost(n.props ?? {}, costs.get(n.id)) })),
+      nodes: this.#diagram.nodes.map((n) => {
+        const { label, sublabel, description, props } = now.get(n.id) ?? n;
+        return { ...n, label, sublabel, description, props: withCost(n.props ?? {}, props?.costInputs) };
+      }),
     });
   }
 

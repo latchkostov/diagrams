@@ -324,7 +324,7 @@ export function parseMessage(v: unknown): LiveMessage | undefined {
       return e ? { t: "op", run, entry: e } : undefined;
     }
     case "beacon":
-      return clock(v) ? { t: "beacon", run, ...clockOf(v) } : undefined;
+      return clock(v) && int(v.seq, 0, 1e9) ? { t: "beacon", run, seq: v.seq as number, ...clockOf(v) } : undefined;
     case "digest":
       return int(v.tick, 0, LIMITS.seekMs / 10) && int(v.seq, 0, 1e9) && int(v.hash, 0, 2 ** 32 - 1)
         ? { t: "digest", run, tick: v.tick as number, seq: v.seq as number, hash: v.hash as number }

@@ -161,12 +161,12 @@ Built: [what is different from the plan](#step-3-as-built).
 - **The trap needed no new field.** The run's start already has the props of every node it began with. What isn't named there is
   left out.
 - **Before the addition nothing waits.** In a run of your own it waits for its moment and joins again. Keeping that equal for
-  people who seek, change settings and come late at the same time wasn't shown to be right. So it's in the run from the start then,
-  by the way that settings have gone so far.
+  people who seek, change settings and come late at the same time wasn't shown to be right. So going back there, or to before a
+  setting that was changed since, makes it a new run with all of it there from the start, and the driver is told.
 - **The document can be late for a new run, too.** That was so before, and made people lose the run. They wait now.
-- **Shown by** about 1,800 random runs with two to three people: the same digest at every tick that both showed, the same end,
-  and nobody had to build the run again because of a difference.
-- **Size:** Live +0.1 kB. About 120 lines.
+- **Shown by** random runs with two to three people, where nobody joins again before the comparison: the same digest at every tick that both showed, the same end,
+  story, names and join times, and nobody had to build the run again because of a difference.
+- **Size:** Live +0.2 kB. About 170 lines.
 - **A connection drawn later** isn't part of it. It restarts.
 
 ## What still restarts
