@@ -24,7 +24,6 @@ describe("what the runs of two versions say", () => {
     const some = (from: number) => (run: number) => asked(from + run);
     expect(row(runs(some(200), some(20)), "requests")!.verdict).toBe("better");
     expect(row(runs(some(20), some(200)), "requests")!.verdict).toBe("worse");
-    expect(row(runs(some(20), some(200)), "pace")!.verdict).toBe("worse");
     expect(row(runs({}, {}), "requests")!.verdict).toBe("same");
   });
 
@@ -47,12 +46,18 @@ describe("what the runs of two versions say", () => {
     expect(row(runs(asked(20, 400), asked(20, 400)), "requests")!.verdict).toBe("same");
   });
 
-  it("has no verdict on requests when a part of a dot failed, as its source counts all of it as one", () => {
-    const all = runs(asked(300), (run) => ({ ...asked(0), split: run === 5 }));
-    for (const kind of ["requests", "pace", "time"] as const) {
-      expect(row(all, kind)!.held, kind).toBe(true);
-      expect(row(all, kind)!.verdict, kind).toBeUndefined();
-    }
+  it("says nothing of requests and their times when a dot stood for several messages in any run", () => {
+    const all = runs(
+      (run) => ({ ...asked(300), scale: run === 5 ? 2 : 1 }),
+      (run) => ({ scale: run === 5 ? 2 : 1 }),
+    );
+    expect(all.rows.map((r) => r.kind)).toEqual(["work", "backlog"]);
+    expect(all.missing).toEqual([{ kind: "dots" }]);
+  });
+
+  it("gives the share of what each run sent itself", () => {
+    const all = runs({}, (run) => ({ requests: [web(100, 200, { sent: run % 2 ? 300 : 100 })] }));
+    expect(row(all, "requests")!.share.newer).toEqual(Array(RUNS).fill(1));
   });
 
   it("has no verdict on times unless all that the source asked for succeeded by itself", () => {
@@ -63,15 +68,10 @@ describe("what the runs of two versions say", () => {
     }
   });
 
-  it("has a verdict on a backlog only if nothing went wrong and as much got there in both", () => {
-    const long = { backlog: { dots: 300, node: "queue" } };
-    expect(row(runs(long, {}), "backlog")!.verdict).toBe("better");
-    expect(row(runs({}, long), "backlog")!.verdict).toBe("worse");
-    for (const other of [{ harmed: true }, { given: { queue: 900 } }, { given: {} }] as Partial<Played>[])
-      for (const all of [runs(long, other), runs(other, long)]) {
-        expect(row(all, "backlog")).toMatchObject({ held: true });
-        expect(row(all, "backlog")!.verdict).toBeUndefined();
-      }
+  it("has no verdict on a backlog, which is also short when less gets there", () => {
+    const backlog = row(runs({ backlog: { dots: 300, node: "queue" } }, {}), "backlog")!;
+    expect(backlog).toMatchObject({ older: Array(RUNS).fill(300), at: { older: "queue", newer: "queue" } });
+    expect(backlog.verdict).toBeUndefined();
   });
 
   it("gives what was processed without a verdict, with what else was counted there", () => {
@@ -101,9 +101,12 @@ describe("what the runs of two versions say", () => {
   });
 
   it("gives real messages, not dots, and where they end in one version only", () => {
-    const all = runs({ scale: 10, ...asked(200) }, { scale: 10, work: { email: work(1), invoices: work(1) } });
+    const all = runs({ scale: 10 }, { scale: 10, work: { email: work(1, { failed: 2 }), invoices: work(1) } });
     expect(all.sent).toBe(12_000);
-    expect(row(all, "requests")).toMatchObject({ sent: 12_000, parts: { older: { failed: Array(RUNS).fill(2000) } } });
+    expect(row(all, "work")).toMatchObject({
+      older: Array(RUNS).fill(12_000),
+      parts: { newer: { failed: Array(RUNS).fill(20) } },
+    });
     expect(all.endsOnly).toEqual({ older: [], newer: ["invoices"] });
   });
 

@@ -11,7 +11,6 @@ export type Verdict = "better" | "worse" | "same" | "unclear";
 const FEW = 3;
 /** Shares that differ by less are about the same. */
 const SHARE = 0.01;
-const QUEUE = 0.1;
 /** Two of the recorder's steps of 12%, and two of the engine's steps of 10 ms. */
 const TIME = { ratio: 1.25, ms: 20 };
 /** With fewer, the slowest half, or the slowest 5 in 100, are too few to go by. */
@@ -27,17 +26,14 @@ interface Measured extends Record<Side, Values> {
   verdict?: Verdict;
 }
 export type RunRow =
-  /** Those that succeeded. `held`: a dot was split, so the source's counters aren't exact. */
+  /** Those that succeeded. */
   | (Measured & {
       kind: "requests";
       node: string;
-      /** Real requests, in each run. */
-      sent: number;
+      /** Of all that this source sent in the same run. */
+      share: Record<Side, Values>;
       parts: Parts<"failed" | "waiting" | "fallback">;
-      held?: true;
     })
-  /** The same for each second in which the source sent. */
-  | (Measured & { kind: "pace"; node: string; held?: true })
   | (Measured & {
       kind: "time";
       node: string;
@@ -47,8 +43,12 @@ export type RunRow =
     })
   /** Never a verdict: another delivery of the same message counts again. */
   | (Measured & { kind: "work"; node: string; parts: Parts<Exclude<keyof Work, "processed">>; verdict?: undefined })
-  | (Measured & { kind: "backlog"; at: Readonly<Record<Side, string | undefined>>; held?: true })
-  /** Never a verdict: it can be met because messages were lost on the way. `held`: as for a time, which it's about. */
+  /** Never a verdict: a queue is also short when less gets to it. */
+  | (Measured & { kind: "backlog"; at: Readonly<Record<Side, string | undefined>>; verdict?: undefined })
+  /**
+   * Never a verdict: it can be met because messages were lost on the way. `held`: it's about a time, and it isn't known that
+   * everything succeeded.
+   */
   | ({ kind: "expectation"; label: string; held?: true; verdict?: undefined } & Record<Side, boolean>);
 
 /** What else was counted beside a number, where there was any. */
@@ -61,6 +61,8 @@ export type Missing =
   | { kind: "requests" }
   /** These sources don't wait for an answer to everything they send. */
   | { kind: "waits"; nodes: string[]; in: Side | "both" }
+  /** A dot stood for several messages in some run. A part of one can fail, and its source counts all of it as one. */
+  | { kind: "dots" }
   /** So many sources and components have no row. */
   | { kind: "more"; count: number }
   | { kind: "expectation"; label: string; why: "unmeasured" | "disagree" | "pending"; in: Side };
@@ -142,12 +144,7 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
   });
   const real = (of: (p: Played) => number) => both((p) => of(p) * p.scale);
   const every = pairs.flatMap(({ older, newer }) => [older, newer]);
-  const scale = Math.max(...pairs.map(({ older }) => older.scale));
-  /** `few`: what three dots are, in what this counts. */
-  const amounts = (all: Record<Side, Values>, good: "less" | "more", part: number, few: number) => {
-    const blurred = (a: number, b: number) => Math.abs(a - b) <= Math.max(few, part * Math.max(a, b));
-    return compare(exactly(all.older), exactly(all.newer), good, (a, b) => !blurred(a, b), blurred);
-  };
+  const single = pairs.every(({ older }) => older.scale === 1);
   /** The numbers beside a number, those that are more than none in a run. */
   const partsOf = <K extends string>(kinds: readonly K[], of: (p: Played, kind: K) => number): Parts<K> => {
     const all = kinds.map((kind) => [kind, real((p) => of(p, kind))] as const);
@@ -161,16 +158,20 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
   const asks = (p: Played, node: string) => p.requests.find((r) => r.node === node);
   const sources = new Set(every.flatMap((p) => [...p.requests.map((r) => r.node), ...p.partly]));
   const groups: Group[] = [];
+  let dots = false;
   const unasked = new Map<Side | "both", string[]>();
   for (const node of sources) {
     const not = SIDES.filter((side) => pairs.some((pair) => !asks(pair[side], node)));
-    if (!not.length) groups.push(requestRows(node));
-    else {
+    if (!not.length) {
+      if (single) groups.push(requestRows(node));
+      else dots = true;
+    } else {
       const where = not.length > 1 ? "both" : not[0];
       unasked.set(where, [...(unasked.get(where) ?? []), node]);
     }
   }
   for (const [where, nodes] of unasked) missing.push({ kind: "waits", nodes, in: where });
+  if (dots) missing.push({ kind: "dots" });
   if (!sources.size) missing.push({ kind: "requests" });
 
   function requestRows(node: string): Group {
@@ -187,21 +188,16 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
       (a, b) => Math.abs(a - b) * sent > FEW,
       (a, b) => Math.abs(a - b) <= SHARE,
     );
-    const judged = every.some((p) => p.split) ? { held: true as const } : { verdict };
-    const succeeded = real((p) => of(p).succeeded);
     const rows: RunRow[] = [
       {
         kind: "requests",
         node,
-        sent: of(pairs[0].older).sent * pairs[0].older.scale,
-        ...succeeded,
+        ...both((p) => of(p).succeeded),
+        share: got,
         parts: partsOf(["fallback", "failed", "waiting"], (p, kind) => of(p)[kind]),
-        ...judged,
+        verdict,
       },
     ];
-    const { sendingMs } = of(pairs[0].older);
-    if (sendingMs !== undefined)
-      rows.push({ kind: "pace", node, ...real((p) => (of(p).succeeded * 1000) / sendingMs), ...judged });
     const all = every.map(of);
     if (all.some((r) => r.sinceMs !== all[0].sinceMs)) return { rows, missing: [{ kind: "time", why: "since", node }] };
     const gaps: Missing[] = [];
@@ -222,11 +218,10 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
     return { rows, missing: gaps };
   }
 
-  /** Whether all that the times at a component are about succeeded: for a source what it asked for, else everything. */
+  /** Whether all that this source asked for succeeded by itself. Not known of anything else. */
   function isWhole(p: Played, node: string): boolean {
     const own = asks(p, node);
-    if (!own) return !p.harmed && !p.left;
-    return !p.split && own.failed + own.waiting + own.fallback < 1e-6;
+    return single && !!own && own.failed + own.waiting + own.fallback < 1e-6;
   }
 
   const endsIn = (side: Side) => Object.keys(pairs[0][side].work);
@@ -262,25 +257,14 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
   }
   if (more) missing.push({ kind: "more", count: more });
 
-  const backlog = real((p) => p.backlog.dots);
-  const queued = amounts(backlog, "less", QUEUE, FEW * scale);
-  // A queue is also short when less gets to it. So it says something only if nothing went wrong in any run, and if as much
-  // got to the place with the longer one in both versions.
-  const asMuch = pairs.every((pair) => {
-    const longer = pair.older.backlog.dots > pair.newer.backlog.dots ? pair.older : pair.newer;
-    const [a, b] = SIDES.map((side) => pair[side].given[longer.backlog.node ?? ""]);
-    return a !== undefined && b !== undefined && Math.abs(a - b) <= FEW;
-  });
-  const held = (queued === "better" || queued === "worse") && (!asMuch || every.some((p) => p.harmed));
   const placeIn = (side: Side) => {
     const places = new Set(pairs.map((pair) => pair[side].backlog.node));
     return places.size === 1 ? pairs[0][side].backlog.node : undefined;
   };
   rows.push({
     kind: "backlog",
-    ...backlog,
+    ...real((p) => p.backlog.dots),
     at: { older: placeIn("older"), newer: placeIn("newer") },
-    ...(held ? { held } : { verdict: queued }),
   });
 
   expectations.forEach(({ label, metric }, i) => {

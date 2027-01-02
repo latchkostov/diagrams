@@ -15,7 +15,6 @@ export const web = (p50: number, p95: number, more: Partial<Requests> = {}): Req
     failed,
     waiting,
     fallback: 0,
-    sendingMs: 60_000,
     p50,
     p95,
     samples: 1200,
@@ -39,12 +38,8 @@ export const played = (change: Partial<Played> = {}): Played => ({
   stream: 1,
   requests: [web(120, 240)],
   partly: [],
-  split: false,
   work: { email: work(1200) },
   backlog: { dots: 4, node: "queue" },
-  given: { queue: 1200, email: 1200 },
-  harmed: false,
-  left: false,
   expectations: [],
   ...change,
 });
@@ -54,7 +49,6 @@ const older = (failed: number) =>
     requests: [web(120, 240, { failed })],
     work: { email: work(1200 - failed, { failed: 3 * failed }) },
     backlog: { dots: 310, node: "queue" },
-    harmed: true,
   });
 /** As many runs as there are of each version. */
 const runs = (pair: (run: number) => Pair) => Array.from({ length: RUNS }, (_, run) => pair(run));
@@ -70,8 +64,6 @@ const mixed = runs((run) => ({
   newer: played({
     requests: [web(20, 40, { failed: run % 2 ? 90 : 0, waiting: 40, fallback: 12, samples: run % 2 ? 60 : 1200 })],
     work: { email: work(1070 + run, { failed: 90, dropped: 90 }) },
-    harmed: true,
-    left: true,
   }),
 }));
 const use: MonthlyUse = {

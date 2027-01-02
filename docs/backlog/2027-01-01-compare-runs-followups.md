@@ -16,6 +16,8 @@ Left out of the [first version](../research/compare-runs.md).
   names decide the luck of both.
 - **How many messages arrived or were lost in all.** The engine counts requests at their source and deliveries at each component, but
   not what became of a message that fans out, is delivered again or is set aside. It would have to, before a table can say it.
+- **Requests when a dot stands for several messages**, or when a source sends a part of its messages elsewhere. The engine would have to
+  count the requests of a source that succeeded, apart from what it `processed`.
 - **All sources and components**, on demand. Today the table has those that differ most.
 - **Agents.** A tool could return the same table.
 - **Translate the new messages** (`compareRuns`, `compare.runs*`). They show in English until then.

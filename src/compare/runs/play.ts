@@ -8,6 +8,7 @@ import { SOURCE_VOLUME_CAP, WorkBudgetError } from "../../sim/engine";
 import { startWork } from "../../sim/headless";
 import { createSimulationRun, sentBy, trafficWindow } from "../../sim/simulation";
 import { STEP } from "../../sim/timing";
+import { takesAll } from "../../sim/topology";
 import type { ExpectationStatus, SimSnapshot, SimulationRun } from "../../sim/types";
 import { resolveMultiplier } from "../../sim/units";
 import { FREE_PLAY, RUN_LIMITS, RUNS, SIDES, type Side, type Versions } from "./plan";
@@ -31,10 +32,8 @@ const AIM = [SINGLE, SINGLE / 2];
 const LEAST_FREE_PLAY_MS = 10_000;
 /** The most messages one run may make, loops and retries included. */
 const MOST = 200_000;
-/** Succeeded per second needs at least so much time with traffic. */
+/** A time with traffic that is shorter isn't told. */
 const LEAST_WINDOW_MS = 1000;
-/** Anything less is how counters round. */
-const SOME = 1e-6;
 
 /** What a source that waits for answers got, by its own counters. All in dots. */
 export interface Requests {
@@ -47,8 +46,6 @@ export interface Requests {
   waiting: number;
   /** Of those that succeeded: as much as a fallback answered. */
   fallback: number;
-  /** For how long it sent, if that was without a break. */
-  sendingMs?: number;
   /** The engine's recorder has these of every request that ended. Counted from a fault on: `sinceMs`. */
   p50: number;
   p95: number;
@@ -71,22 +68,14 @@ export interface Played {
   stream: number;
   /** From the first message to the last, if they were sent without a break. */
   sendingMs?: number;
-  /** By source: what it asked for. None for one that doesn't wait for an answer to everything it sends, */
+  /** By source: what it asked for. None for one that doesn't wait for an answer to everything it is to send, */
   requests: Requests[];
   /** and those of them that wait for some. */
   partly: string[];
-  /** A dot stood for several messages, and a part of one failed while the rest went on: its source counts all of it as one. */
-  split: boolean;
   /** By component where messages end. */
   work: Readonly<Record<string, Work>>;
-  /** The most that waited in one place, */
+  /** The most that waited in one place. */
   backlog: { dots: number; node?: string };
-  /** and how much got to each component, by its connections. */
-  given: Readonly<Record<string, number>>;
-  /** Something failed, was turned away, blocked or dropped somewhere, or answered by a fallback. */
-  harmed: boolean;
-  /** Something was still somewhere at the end. */
-  left: boolean;
   /** In the simulation's order. */
   expectations: Met[];
 }
@@ -194,32 +183,37 @@ function hasData(ctx: CheckContext, run: SimulationRun, { metric, when = "end" }
 
 type Nodes = SimSnapshot["nodes"];
 type Edges = SimSnapshot["edges"];
-const total = (numbers: Iterable<number>) => [...numbers].reduce((sum, n) => sum + n, 0);
 
-/** What each source got that waits for an answer to everything it sends, and which wait for some. */
-function requestsOf(
-  ctx: CheckContext,
-  simulation: Simulation,
-  nodes: Nodes,
-  sentBySource: ReadonlyMap<string, number>,
-  lastMs: number,
-) {
+/**
+ * Whether each message of a source goes out as a request over each of its connections, and waits for the answer. Only then
+ * is what it `processed` what succeeded: it also counts a message there that no connection took.
+ */
+function waitsForAll(ctx: CheckContext, edges: Edges, id: string): boolean {
+  const routes = ctx.routes(id);
+  return (
+    routes.length > 0 &&
+    !ctx.incoming(id).length &&
+    routes.every((route) => {
+      const requestFilter = ctx.edges.get(route.id)?.props?.requestFilter;
+      // No calls: a revision of the simulation model in which nobody waits.
+      const waits = route.sync && !!edges[route.id]?.calls;
+      return waits && !route.deny && (route.share ?? 1) >= 1 && takesAll({ filter: route.filter, requestFilter });
+    })
+  );
+}
+
+/** What each source got that waits for an answer to everything it is to send, and which wait for some. */
+function requestsOf(ctx: CheckContext, nodes: Nodes, edges: Edges, sentBySource: ReadonlyMap<string, number>) {
   const requests: Requests[] = [];
   const partly: string[] = [];
   for (const { id } of ctx.diagram.nodes) {
     const sent = sentBySource.get(id);
     if (ctx.role(id) !== "source" || !sent || !ctx.requests(id).length) continue;
-    const { processed, failed, dropped, degraded = 0, latency } = nodes[id];
-    // Only a request that waits for an answer is timed. Times are counted afresh from a fault on.
-    const samples = latency?.samples ?? 0;
-    const always = ctx.requests(id).some((e) => (e.share ?? 1) >= 1 && !e.filter && !e.deny);
-    const ended = processed + failed;
-    if (ctx.incoming(id).length || samples < (always ? Math.min(ended, SOME) : ended - SOME)) {
+    if (!waitsForAll(ctx, edges, id)) {
       partly.push(id);
       continue;
     }
-    const own = simulation.traffic.filter((p) => p.node === id);
-    const timeline = simulation.timeline?.filter(({ action }) => action.do === "inject" && action.node === id);
+    const { processed, failed, dropped, degraded = 0, latency } = nodes[id];
     requests.push({
       node: id,
       sent,
@@ -227,10 +221,10 @@ function requestsOf(
       failed,
       waiting: Math.max(0, sent - processed - Math.max(failed, dropped)),
       fallback: degraded,
-      ...sendingMs({ ...simulation, traffic: own, timeline }, lastMs),
       p50: latency?.p50 ?? 0,
       p95: latency?.p95 ?? 0,
-      samples,
+      samples: latency?.samples ?? 0,
+      // Times are counted afresh from a fault on.
       ...(latency?.sinceFault && { sinceMs: latency.sinceFault.atMs }),
     });
   }
@@ -250,10 +244,6 @@ const isEnd = (ctx: CheckContext, id: string) =>
   (!["source", "none"].includes(ctx.role(id)) &&
     !isBroker(ctx, id) &&
     !ctx.topology.edges.some((e) => e.from === id && !e.deny));
-
-/** Calls that failed in the end over a component's connections, and that no fallback answered. */
-const unanswered = (ctx: CheckContext, edges: Edges, id: string) =>
-  total(ctx.requests(id).map((e) => edges[e.id]?.calls?.unanswered ?? 0));
 
 /** Plays one version to its end. Undefined: the clock ran out first. */
 function* playOne(
@@ -295,7 +285,7 @@ function* playOne(
     }
     yield { kind: "slice" };
   }
-  const { nodes, edges, inSystem } = run.engine.snapshot();
+  const { nodes, edges } = run.engine.snapshot();
   const state = run.state();
   const scale = state.scale ?? 1;
   const sentBySource = new Map<string, number>();
@@ -318,17 +308,9 @@ function* playOne(
     sent: luck.messages.length,
     stream: streamOf(luck.messages),
     ...sendingMs(simulation, lastMs),
-    ...requestsOf(ctx, simulation, nodes, sentBySource, lastMs),
-    split: scale > 1 && ids.some((id) => unanswered(ctx, edges, id) > nodes[id].failed + SOME),
+    ...requestsOf(ctx, nodes, edges, sentBySource),
     work: Object.fromEntries(ids.filter((id) => isEnd(ctx, id)).map((id) => [id, did(nodes[id])])),
     backlog,
-    given: Object.fromEntries(ids.map((id) => [id, total(ctx.incoming(id).map((e) => edges[e.id]?.delivered ?? 0))])),
-    harmed:
-      ids.some((id) => {
-        const { processed: _, ...harm } = did(nodes[id]);
-        return total(Object.values(harm)) + nodes[id].deadLettered + (nodes[id].degraded ?? 0) > SOME;
-      }) || Object.values(edges).some(({ calls }) => (calls?.failed ?? 0) > SOME),
-    left: inSystem > 0,
     expectations: expected.map((e, i) => {
       const { status } = state.expectations[i];
       // Not due, or the run was stopped before its end: the engine calls the first a failure.

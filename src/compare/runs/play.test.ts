@@ -54,10 +54,8 @@ describe("playing two versions", () => {
     const flaky = (d: DiagramFile, maxDeliveryCount: number) =>
       withProps(withProps(d, "email", { failureRate: 0.5 }), "queue", { maxDeliveryCount });
     const { pairs } = complete(play({ older: flaky(shopBefore, 1), newer: flaky(shopBefore, 8) }, web(5, 40_000)).end);
-    for (const { older, newer } of pairs) {
+    for (const { older, newer } of pairs)
       expect(newer.work.email.processed).toBeGreaterThan(1.5 * older.work.email.processed);
-      expect(older.harmed && newer.harmed).toBe(true);
-    }
   });
 
   it("tells how far it is, one run of one version at a time", () => {

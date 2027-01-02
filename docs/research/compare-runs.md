@@ -52,18 +52,32 @@ shows as a disagreement.
 
 **Every number is a counter of the engine that Live shows too.** An earlier version worked out itself what became of each message.
 Three reviews each found designs where that account was wrong (a request that succeeds on another try, a failed branch beside a
-working one, split dots), so it's gone. `accountOfRuns.test.ts` compares each number on random designs with what Live reads at the
-end of the same run.
+working one, split dots), so it's gone. A fourth found where even a counter says too much, so the table claims less still: **only
+requests and their times can have a verdict. The rest are numbers side by side.** `accountOfRuns.test.ts` compares each number on
+random designs with what Live reads at the end of the same run, and requests also with the counters of their connections and of what
+was called.
 
-| Row                            | What                                                                                                        | Verdict when the averages differ by                  |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Requests, by source that waits | Succeeded in the end, after other tries and with fallbacks. Beside it: by a fallback, failed, still waiting | Over 3 dots, whatever becomes of those still waiting |
-| The same per second            | That number, for each second in which the source sent without a break                                       | The same verdict                                     |
-| Response time                  | p50 and p95 of each of these sources                                                                        | Over 25% (two of the recorder's 12% steps) and 20 ms |
-| Processed, where messages end  | In stores, and in components that send nothing on. Beside it: failed, turned away, blocked, lost            | None: a second delivery counts again                 |
-| Largest backlog                | The most that waited in one component, named if it's the same one in all runs                               | Over 3 dots and 10%                                  |
-| Expectations                   | Met or not, in all runs                                                                                     | None: one can be met because messages were lost      |
-| Monthly use                    | [COST.md](../COST.md)'s quantities, by kind of component, where they differ                                 | None: calculated, not played                         |
+| Row                            | What                                                                                                                                             | Verdict when the averages differ by                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| Requests, by source that waits | Succeeded in the end, after other tries and with fallbacks, and the share of what each run sent. Beside it: by a fallback, failed, still waiting | Over 3 dots, whatever becomes of those still waiting |
+| Response time                  | p50 and p95 of each of these sources                                                                                                             | Over 25% (two of the recorder's 12% steps) and 20 ms |
+| Processed, where messages end  | In stores, and in components that send nothing on. Beside it: failed, turned away, blocked, lost                                                 | None: a second delivery counts again                 |
+| Largest backlog                | The most that waited in one component, named if it's the same one in all runs                                                                    | None: a queue is also short when less gets to it     |
+| Expectations                   | Met or not, in all runs                                                                                                                          | None: one can be met because messages were lost      |
+| Monthly use                    | [COST.md](../COST.md)'s quantities, by kind of component, where they differ                                                                      | None: calculated, not played                         |
+
+### When requests are counted
+
+A source has rows for requests and response times only where its counter is surely the number of requests that succeeded:
+
+- **A dot is one message in every run.** When a queue or a limit lets in a part of a larger dot, the source counts all of it as
+  succeeded: 52% read as 100%. Free play is shortened first, to 10 s at least.
+- **Each message goes out as a request over each of its connections and waits for the answer**: no asynchronous connection, type or
+  request filter, share or deny rule there. A source also counts a message as processed that no connection took.
+
+Otherwise the list of what wasn't compared says so. The counters of the connections themselves are no better source: they count tries
+where there are rules for calls and requests where there are none, and with two connections neither says how many requests got both
+answers. So they serve as the check in the tests.
 
 At most three sources and four components have rows, those that differ most; the table says how many more there are. A component has
 one only if messages end there in both versions. Where they end in one version only is said below the table.
@@ -75,12 +89,9 @@ those limits (one percentage point for requests). Anything else is **couldn't te
 
 - **Why**, what to do, or which version is better overall.
 - **How many messages arrived or were lost in all.** The engine doesn't count that, so neither does the table.
-- **That more requests succeeded**, if that could change once those still waiting are done, or if a part of a dot failed while the
-  rest went on: its source counts the whole dot as one. A source that doesn't wait for an answer to everything it sends has no row.
-- **That response times differ**, or what an expectation about one is worth, unless every request of the source succeeded in every
-  run, without a fallback.
-- **That a backlog is better or worse**, if anything failed or was turned away, blocked or lost in any run, or if less got to the
-  place with the longer one in one version. What doesn't get there doesn't wait.
+- **That more requests succeeded**, if that could change once those still waiting are done, or where they can't be counted (above).
+- **That response times differ**, unless every request of the source succeeded in every run, without a fallback.
+- **That a backlog is better or worse.** What doesn't get there doesn't wait: after a filter, a failure or a removed connection.
 - **p50 from under 20 answers, p95 from under 100**, or times counted from different moments after a fault.
 - **An expectation** without data when it's checked, not due before the end, or about what can't be told here (cache ratios, threads).
 - **Monthly use** unless all sources send at one steady rate over the same time and nothing else happens; nor where COST.md can't say it, or more arrives than

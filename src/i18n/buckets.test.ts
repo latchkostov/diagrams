@@ -91,7 +91,6 @@ const AWAITING = new Set<string>([
   "loadTest.failureRate",
   "compareRuns.about",
   "compareRuns.again",
-  "compareRuns.deadLettered",
   "compareRuns.more",
   "compareRuns.range",
   "compareRuns.same",

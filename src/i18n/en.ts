@@ -9699,7 +9699,6 @@ const en = {
   "compareRuns.uneven": "The versions didn't get the same messages, so there is nothing to compare.",
   // The rows. {name}: a component: one that sends requests and waits for answers, or one where messages end.
   "compareRuns.requests": "Requests from {name} that succeeded",
-  "compareRuns.pace": "Succeeded from {name}, per second of sending",
   "compareRuns.work": "Processed at {name}",
   // Beside how many succeeded, or were processed. {count}: a number, or "40 to 52".
   "compareRuns.byFallback": "{count} of them by a fallback",
@@ -9722,7 +9721,7 @@ const en = {
   // In place of Better or Worse. The next message, under the table, says why.
   "compareRuns.held": "No verdict",
   "compareRuns.heldWhy":
-    "Response times, and expectations about them, have no verdict unless every request succeeded in every run without a fallback: a call that fails at once counts as a quick one. Requests have none when a dot was only partly let in. The backlog has none when anything failed or was turned away, or when less got to the queue: then it's short because of that.",
+    "Response times have no verdict when a request failed, was answered by a fallback or still waited in any run: a call that fails at once counts as a quick one. An expectation about them can be met that way, too.",
   // Heading of the lower table.
   "compareRuns.use": "Used in a month of this traffic",
   // {what}: a kind of component, "AWS Lambda". {unit}: what it's billed by, "Requests".
@@ -9760,7 +9759,9 @@ const en = {
   "compareRuns.timeSince": "The response times at {name} were counted from different moments after a fault.",
   "compareRuns.noRequests": "No source waits for an answer, so there are no requests and no response times to compare.",
   "compareRuns.waits":
-    "Requests and response times need a source that waits for an answer to everything it sends. In {side, select, older {the older version} newer {the newer version} other {both versions}} that isn't so for {names}.",
+    "Requests and response times need a source that waits for an answer to everything it sends, without filters, shares or deny rules on its connections. In {side, select, older {the older version} newer {the newer version} other {both versions}} that isn't so for {names}.",
+  "compareRuns.noDots":
+    "Requests and response times aren't compared, because a dot stands for several messages here. When only some of them get through, they can't be counted apart.",
   "compareRuns.moreRows":
     "{count, plural, one {# more source or component where messages end differs} other {# more sources or components where messages end differ}} less, or not at all.",
   "compareRuns.useSame": "Monthly use is the same in both versions, as far as it can be told.",
@@ -9789,7 +9790,7 @@ const en = {
   "compareRuns.aboutSame":
     "Both versions get the same messages with the same luck, {runs, plural, one {# time} other {# times}}. Better and Worse need every run of one version to lie beyond every run of the other, by more than the measurement can blur. Where the runs gave different numbers, the lowest and the highest are shown.",
   "compareRuns.aboutCounts":
-    "These are the counters that Live shows. A request succeeded or failed in the end, after other tries. Processed counts every delivery, so a message that is delivered twice counts twice, and one can be both failed and lost. So it has no verdict.",
+    "These are the counters that Live shows. A request succeeded or failed in the end, after other tries. Processed counts every delivery, so a message that is delivered twice counts twice, and one can be both failed and lost. A backlog is also short when less gets there. So neither has a verdict.",
   "compareRuns.aboutTimes": "Response times include calls that failed. They are known to within 12%.",
   "compareRuns.aboutUse": "Monthly use is calculated, not played: this traffic at its rate for a whole month.",
   "compareRuns.aboutNotReal":

@@ -80,8 +80,6 @@ function rowLabel(row: RunRow, name: (id: string) => string): string {
   switch (row.kind) {
     case "requests":
       return t("compareRuns.requests", { name: name(row.node) });
-    case "pace":
-      return t("compareRuns.pace", { name: name(row.node) });
     case "work":
       return t("compareRuns.work", { name: name(row.node) });
     case "backlog":
@@ -109,16 +107,13 @@ function cell(row: RunRow, side: Side, name: (id: string) => string): string {
   if (row.kind === "expectation") return row[side] ? t("compareRuns.met") : t("compareRuns.notMet");
   const values = row[side];
   if (row.kind === "time") return range(values, duration);
-  if (row.kind === "pace") return range(values, (n) => number(n, n < 10 ? 1 : 0));
   const text = range(values, count);
   if (row.kind === "backlog") {
     const at = Math.max(...values) >= 0.5 ? row.at[side] : undefined;
     return at === undefined ? text : t("compareRuns.at", { count: text, name: name(at) });
   }
   const own =
-    row.kind === "requests"
-      ? t("compareRuns.ofAll", { count: text, share: range(values, (n) => share(n / row.sent)) })
-      : text;
+    row.kind === "requests" ? t("compareRuns.ofAll", { count: text, share: range(row.share[side], share) }) : text;
   const parts = Object.entries(row.parts[side]) as [Part, Values][];
   return formatList([own, ...parts.map(([kind, all]) => partText(kind, range(all, count)))]);
 }
@@ -264,6 +259,8 @@ function missingText(missing: Missing, name: (id: string) => string): string {
       return t("compareRuns.noRequests");
     case "waits":
       return t("compareRuns.waits", { names: listed(missing.nodes.map(name)), side: missing.in });
+    case "dots":
+      return t("compareRuns.noDots");
     case "more":
       return t("compareRuns.moreRows", { count: missing.count });
     case "expectation": {
@@ -341,7 +338,7 @@ export function reportOf(
     ]),
     about: [
       t("compareRuns.aboutSame", { runs }),
-      ...(judged.rows.some((r) => r.kind === "requests" || r.kind === "work") ? [t("compareRuns.aboutCounts")] : []),
+      t("compareRuns.aboutCounts"),
       ...(judged.rows.some((r) => r.kind === "time") ? [t("compareRuns.aboutTimes")] : []),
       ...(lines.length ? [t("compareRuns.aboutUse")] : []),
       t("compareRuns.aboutNotReal"),

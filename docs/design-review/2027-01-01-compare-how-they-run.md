@@ -6,8 +6,11 @@
 - **Cancel becomes Run again in the same place**, and the button to the results becomes the way back, so the keyboard stays put.
 - **The verdict stands under the name of the row**, with a sign and words, never colour alone. A third column of numbers didn't fit
   372 px, and differences in percent looked more exact than they are.
-- **Four verdicts**: Better, Worse, About the same, Couldn't tell. What was processed, expectations and Monthly use have none: their
-  numbers, or Met and Not met, speak for themselves.
+- **Four verdicts**: Better, Worse, About the same, Couldn't tell. Only requests and their response times have one. What was processed,
+  the largest backlog, expectations and Monthly use are numbers side by side: a queue is also short when less gets to it.
+- **Requests have no row where they can't be counted for sure**, and the reason stands under Not compared. A wrong 100% is worse than
+  a shorter table.
+- **Requests per second are gone**: that row always said the same as the one above it.
 - **The numbers are Live's own.** A table that says something else than Live about the same run can't be trusted, and nobody could
   check it. So the rows "arrived", "didn't get through" and "still under way" are gone.
 - **One row for a source or a component, with what else was counted in the same cell** ("1,052 (88%) and 148 failed"). Rows of their

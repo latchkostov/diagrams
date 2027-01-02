@@ -27,6 +27,7 @@ describe("the comparison in words", () => {
     expect(plain(line("requests-web").newer)).toBe("1,200 (100%)");
     expect(line("requests-web").verdict).toBe("Better");
     expect(plain(line("backlog").older)).toBe("310 at Paid orders");
+    expect(line("backlog").verdict).toBeUndefined();
     expect(line("work-email").verdict).toBeUndefined();
     expect(plain(lead)).toMatch(/^1,200 messages, up to 1 min/);
   });
