@@ -3,7 +3,9 @@ import type { DiagramFile } from "../../model/types";
 import { findOffers } from "./client";
 import { causes, hurts, type Picture, type Tried } from "./choose";
 import { changesIn, offersIn, type Offer } from "./offer";
-import { causeOf, type PracticeFault } from "./run";
+import { storyOf } from "./story";
+import { allFaults, causeOf, type PracticeFault } from "./run";
+import type { StoryMoment } from "../../live/storyFacts";
 import { createPractice, pickOffer } from "./session";
 
 const node = (id: string, stencil = "service") => ({ id, stencil, label: id });
@@ -79,8 +81,44 @@ const tried = (fault: PracticeFault, leaves = [fault], fits = true): Tried => ({
 });
 
 it("leaves out what another fault can be taken for, offered or not", () => {
-  const offers = offersIn([tried(down("db")), tried(slow("api")), tried(cut("api-db"), [slow("api")], false)]);
+  const offers = offersIn(diagram, [tried(down("db")), tried(slow("api")), tried(cut("api-db"), [slow("api")], false)]);
   expect(offers.map((o) => o.fault)).toEqual([down("db")]);
+});
+
+describe("a place that is called like another", () => {
+  const faults = [down("db"), down("api"), cut("api-db"), cut("web-api")];
+  const offered = (d: DiagramFile) =>
+    offersIn(
+      d,
+      faults.map((f) => tried(f)),
+    ).map((o) => o.fault);
+  it("is offered when its name is its own", () => expect(offered(diagram)).toEqual(faults));
+
+  it("isn't, for two connections between the same two components", () => {
+    const edges = [...diagram.edges, { ...diagram.edges[1], id: "api-db-2", label: "writes" }];
+    expect(offered({ ...diagram, edges })).toEqual([down("db"), down("api"), cut("web-api")]);
+  });
+
+  it("isn't, for two components with one name, nor are connections that then read the same", () => {
+    const nodes = [...diagram.nodes, { ...node("db2", "postgres"), label: " DB" }];
+    const edges = [...diagram.edges, { ...diagram.edges[1], id: "api-db2", to: "db2" }];
+    expect(offered({ ...diagram, nodes, edges })).toEqual([down("api"), cut("web-api")]);
+  });
+});
+
+describe("what happened, in order", () => {
+  const queue = (atMs: number, id: string): StoryMoment => ({ atMs, kind: "queue", node: id });
+  const own = { atMs: 10_000, kind: "slow", node: "db", factor: 5 };
+  it("begins with what was done, and leaves out what came before it", () =>
+    expect(storyOf(slow("db"), [queue(240, "mail"), own as StoryMoment, queue(14_000, "api")], [])).toEqual([
+      own,
+      queue(14_000, "api"),
+    ]));
+  it("leaves out what happens without the outage too, whenever that is", () =>
+    expect(storyOf(slow("db"), [queue(12_000, "mail"), queue(14_000, "api")], [queue(19_000, "mail")])).toEqual([
+      own,
+      queue(14_000, "api"),
+    ]));
 });
 
 it("lists the first clear change of each component, and nothing that only moved a little", () => {
@@ -167,6 +205,24 @@ describe("finding them in workers", () => {
     made[1].onmessage!({ data: [tried(slow("api"), [down("db")], false)] });
     expect(done).toHaveBeenCalledExactlyOnceWith([]);
     expect(made.every((w) => w.terminate.mock.calls.length)).toBe(true);
+  });
+  it("says how far it is, all shares together", () => {
+    const onProgress = vi.fn();
+    const made: FakeWorker[] = [];
+    const create = () => {
+      made.push(new FakeWorker());
+      return made.at(-1) as unknown as Worker;
+    };
+    const done = vi.fn();
+    findOffers(diagram, done, { create, workers: 2, wallMs: 1_000, onProgress });
+    made[0].onmessage!({ data: 2 });
+    made[1].onmessage!({ data: 1 });
+    expect(onProgress.mock.calls).toEqual([
+      [2, allFaults(diagram).length],
+      [3, allFaults(diagram).length],
+    ]);
+    expect(done).not.toHaveBeenCalled();
+    made[0].onerror!({ preventDefault: () => {} });
   });
   it("offers nothing when a share fails or takes too long", () => {
     vi.useFakeTimers();

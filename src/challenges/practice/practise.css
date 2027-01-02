@@ -44,6 +44,18 @@
   line-height: 1.5;
   text-align: center;
 }
+.practise-status:has(+ .practise-progress) {
+  flex: none;
+  margin-block-start: auto;
+  padding-block-end: 4px;
+}
+.practise-progress {
+  min-block-size: 1.5em;
+  margin: 0 auto auto;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
 .practise-status[data-empty="true"] {
   display: contents;
 }

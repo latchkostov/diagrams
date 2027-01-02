@@ -3,12 +3,19 @@ import { examples, loadExample } from "../../examples";
 import { eventWords } from "../../live/eventWords";
 import "../../sim/cache/cacheRuntime";
 import { loadScaling } from "../../sim/scalingBridge";
-import { OPENS_AT } from "../incident";
+import { LiveController } from "../../live/controller";
+import { nodeProblems } from "../../live/problems";
+import { tellStory } from "../../live/storyFacts";
+import { storyRequest } from "../../live/storyRequest";
+import { createHeadlessRun } from "../../sim/headless";
+import { observeEngineEvents } from "../../sim/engine";
+import { FAULT_AT, OPENS_AT } from "../incident";
+import { storyOf } from "./story";
 import { measures } from "../measures";
-import { playSealed } from "../sealed";
 import { causes, tryFaults, type Picture } from "./choose";
 import { offersIn } from "./offer";
-import { allFaults, practiceRun, sameCause } from "./run";
+import { playPractice } from "./play";
+import { allFaults, LASTS, practiceRun, sameCause, sparedBy, type PracticeFault } from "./run";
 
 // Nothing a person is given before they answer may hold the fault, in any diagram: the places on the page itself are in
 // tests/e2e/practise-outage.spec.ts. And what the worker promised is what the panel then shows.
@@ -45,8 +52,8 @@ it.each(examples.map((e) => e.slug))(
       .sort((a, b) => into.get(b.node)! - into.get(a.node)!)
       .slice(0, 2);
     for (const fault of [...most, ...faults.filter((f) => f.kind === "link").slice(0, 1)]) {
-      const { controller } = await playSealed(diagram, practiceRun(diagram, fault), { losses: false });
-      const healthy = await playSealed(diagram, practiceRun(diagram), { losses: false });
+      const { controller } = await playPractice(diagram, fault);
+      const healthy = await playPractice(diagram);
       for (let second = 0; second < 5; second++) {
         const state = controller.getState();
         expect(state).toMatchObject({ simulation: null, running: null, run: null });
@@ -77,10 +84,10 @@ describe("what's offered", () => {
     "%s: the panel's numbers leave the fault as the one cause",
     async (slug) => {
       const diagram = (await loadExample(slug))!;
-      const offers = offersIn([...tryFaults(diagram)]);
+      const offers = offersIn(diagram, [...tryFaults(diagram)]);
       expect(offers.length).toBeGreaterThan(3);
       for (const { fault, before, after } of offers) {
-        const { controller, crossings } = await playSealed(diagram, practiceRun(diagram, fault), { losses: false });
+        const { controller, crossings } = await playPractice(diagram, fault);
         expect(controller.snapshot().time).toBe(OPENS_AT);
         const seen: Picture = Object.fromEntries(
           Object.keys(after).map((id) => [
@@ -108,4 +115,81 @@ describe("what's offered", () => {
     },
     120_000,
   );
+});
+
+// The engine counts what a cut connection loses as failures of the component it leads to, which never got it.
+it.each(["optional-reviews", "slow-payment-provider", "retry-storm", "contoso-dmz"])(
+  "%s: no component is blamed for what a cut connection kept from it",
+  async (slug) => {
+    const diagram = (await loadExample(slug))!;
+    const cuts = offersIn(diagram, [...tryFaults(diagram)]).filter((o) => o.fault.kind === "link");
+    expect(cuts.length).toBeGreaterThan(0);
+    let blamed = 0;
+    for (const { fault, after } of cuts) {
+      const far = sparedBy(diagram, fault);
+      if (!far) continue;
+      expect(after[far].failed).toBe(0);
+      // That hides nothing: it failed nothing of what did reach it.
+      const run = createHeadlessRun(diagram, practiceRun(diagram, fault), { remaining: Infinity });
+      let own = 0;
+      const stop = observeEngineEvents(run.engine, (e) => {
+        if (e.kind !== "fail" || e.nodeId !== far) return;
+        if (e.text.endsWith("(link cut)")) blamed++;
+        else own++;
+      });
+      run.step(LASTS - 1_000);
+      stop();
+      expect(own).toBe(0);
+      for (const reveal of [false, true]) {
+        const { controller, crossings } = await playPractice(diagram, fault, { reveal });
+        for (let second = 0; second < 15; second++) {
+          controller.advance(1_000);
+          controller.publish();
+          // The canvas flashes a component when these rise, and marks it red for the last ten seconds of them.
+          expect(controller.snapshot().nodes[far]).toMatchObject({ failed: 0, dropped: 0 });
+          const state = controller.getState();
+          expect(measures(diagram, state, crossings, far).find((m) => m.key === "failed")?.value).toBe(0);
+          expect(nodeProblems(state.snapshot.nodes[far]).map((p) => p.key)).not.toContain("failed");
+        }
+        controller.dispose();
+      }
+    }
+    if (slug === "optional-reviews") expect(blamed).toBeGreaterThan(0);
+  },
+  120_000,
+);
+
+it("tells what followed in order, without what was going on before", async () => {
+  const diagram = (await loadExample("retry-storm"))!;
+  const read = (fault?: PracticeFault) => {
+    const controller = new LiveController(diagram);
+    controller.selectSimulation({ ...practiceRun(diagram, fault), durationMs: 60_000 });
+    controller.setPlaying(true);
+    for (let i = 0; i < 60; i++) controller.advance(1_000);
+    controller.publish();
+    const moments = tellStory(storyRequest(controller))!;
+    controller.dispose();
+    return moments;
+  };
+  const without = read();
+  // So this can fail.
+  expect(without.some((m) => m.atMs < FAULT_AT)).toBe(true);
+  const offers = offersIn(diagram, [...tryFaults(diagram)]);
+  expect(offers.length).toBeGreaterThan(0);
+  for (const { fault } of offers) {
+    const times = storyOf(fault, read(fault), without).map((m) => m.atMs);
+    expect(times[0]).toBe(FAULT_AT);
+    expect(times).toEqual(times.toSorted((a, b) => a - b));
+  }
+}, 120_000);
+
+it("stops on the way when nobody waits for it", async () => {
+  const diagram = (await loadExample("optional-reviews"))!;
+  let seconds = 0;
+  const { controller } = await playPractice(diagram, undefined, {
+    pause: async () => void seconds++,
+    stopped: () => seconds >= 3,
+  });
+  expect(controller.snapshot().time).toBe(3_000);
+  controller.dispose();
 });

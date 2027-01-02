@@ -2,7 +2,8 @@ import { workerCount } from "../../checks/outageClient";
 import type { DiagramFile } from "../../model/types";
 import type { Tried } from "./choose";
 import { offersIn, type Offer } from "./offer";
-import type { PracticeReply, PracticeRequest } from "./practiceWorker";
+import { allFaults } from "./run";
+import type { PracticeProgress, PracticeReply, PracticeRequest } from "./practiceWorker";
 
 /** How long the faults may take to play. One that wasn't played could look the same as one that was: then none is offered. */
 const WALL_MS = 90_000;
@@ -14,10 +15,17 @@ const createWorker = () =>
 export function findOffers(
   diagram: DiagramFile,
   done: (offers: Offer[] | undefined) => void,
-  { create = createWorker, workers: of = workerCount(diagram.nodes.length), wallMs = WALL_MS } = {},
+  {
+    create = createWorker,
+    workers: of = workerCount(diagram.nodes.length),
+    wallMs = WALL_MS,
+    onProgress = undefined as ((done: number, total: number) => void) | undefined,
+  } = {},
 ): () => void {
   const workers: Worker[] = [];
   const tried: Tried[] = [];
+  const counts: number[] = Array<number>(of).fill(0);
+  const total = allFaults(diagram).length;
   let over = false;
   let replies = 0;
   const stop = () => {
@@ -35,10 +43,19 @@ export function findOffers(
     for (let part = 0; part < of; part++) {
       const worker = create();
       workers.push(worker);
-      worker.onmessage = ({ data }: MessageEvent<PracticeReply>) => {
+      worker.onmessage = ({ data }: MessageEvent<PracticeReply | PracticeProgress>) => {
+        if (typeof data === "number") {
+          counts[part] = data;
+          if (!over)
+            onProgress?.(
+              counts.reduce((sum, n) => sum + n, 0),
+              total,
+            );
+          return;
+        }
         if (!data) return finish();
         tried.push(...data);
-        if (++replies === of) finish(offersIn(tried));
+        if (++replies === of) finish(offersIn(diagram, tried));
       };
       worker.onerror = (e) => {
         e.preventDefault();

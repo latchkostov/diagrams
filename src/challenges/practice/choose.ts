@@ -5,7 +5,7 @@ import type { DiagramFile } from "../../model/types";
 import { createHeadlessRun } from "../../sim/headless";
 import { stencilRole } from "../../stencils/roles";
 import { Crossings, measures, type Measure } from "../measures";
-import { allFaults, LOOKS, practiceRun, sameCause, type PracticeFault } from "./run";
+import { allFaults, LOOKS, practiceRun, sameCause, sparedBy, type PracticeFault } from "./run";
 
 // Which faults a practice may pick (docs/research/practise-your-own.md). It plays them, and keeps one only when a caller
 // clearly notices it, and the numbers on screen leave it as the one cause: for as long as the practice goes on, and
@@ -26,9 +26,12 @@ export function* pictures(
   const run = createHeadlessRun(diagram, practiceRun(diagram, fault), { remaining: Infinity });
   const health = new HealthWindow();
   const crossings = new Crossings();
+  const spared = sparedBy(diagram, fault);
   let snapshot = run.units.realSnapshot();
   const see = () => {
     snapshot = run.units.realSnapshot();
+    const own = spared === undefined ? undefined : snapshot.nodes[spared];
+    if (own) own.failed = 0;
     health.observe(snapshot, 0, diagram.edges);
     crossings.observe({ snapshot });
   };
@@ -145,7 +148,11 @@ export function* tryFaults(diagram: DiagramFile, part = 0, of = 1): Generator<Tr
     if (i % of !== part) continue;
     const leaves: PracticeFault[] = [];
     const seen: Picture[] = [];
-    let fits = !always.some((f) => sameCause(f, fault));
+    const spared = sparedBy(diagram, fault);
+    let fits =
+      !always.some((f) => sameCause(f, fault)) &&
+      // It fails some by itself: then nobody can say which of them the cut made.
+      (spared === undefined || normal.every((picture) => !num(picture, spared, "failed")));
     for (const picture of pictures(diagram, fault, LOOKS)) {
       const found = causes(diagram, picture, usual);
       if (found.length === 1 && !leaves.some((f) => sameCause(f, found[0]))) leaves.push(found[0]);

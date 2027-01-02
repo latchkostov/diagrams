@@ -4,6 +4,7 @@ import { canProbeEdge, canProbeNode } from "../../model/outageEligibility";
 import type { Fault } from "../../model/faults";
 import type { DiagramFile, Simulation } from "../../model/types";
 import { sourceTraffic } from "../../sim/capacityInputs";
+import { stencilRole } from "../../stencils/roles";
 import { FAULT_AT, OPENS_AT } from "../incident";
 import type { Trouble } from "../types";
 
@@ -48,6 +49,17 @@ export function allFaults({ nodes, edges }: DiagramFile): PracticeFault[] {
       .filter((e) => canProbeEdge(e, stencil.get(e.to)))
       .map(({ id }): PracticeFault => ({ kind: "link", edge: id, cut: true })),
   ];
+}
+
+/**
+ * The component at the far end of a cut connection, when the engine would count what never reached it as its failures
+ * (../sealed.ts). A practice doesn't.
+ */
+export function sparedBy({ nodes, edges }: DiagramFile, fault?: PracticeFault): string | undefined {
+  if (fault?.kind !== "link") return undefined;
+  const to = edges.find((e) => e.id === fault.edge)?.to;
+  const stencil = nodes.find((n) => n.id === to)?.stencil;
+  return stencil !== undefined && stencilRole(stencil) === "processor" ? to : undefined;
 }
 
 /** What a person answers: where it is, and what's wrong there. Nothing gets through what is down, or cut. */

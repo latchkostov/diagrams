@@ -8,13 +8,15 @@ import { loadScaling } from "../../sim/scalingBridge";
 import { sendsTraffic } from "../../checks/outageRuns";
 import { OnCallLive } from "../OnCallLive";
 import { OnCallReadings } from "../OnCallReadings";
-import { playSealed, type PlayOptions } from "../sealed";
+import { formatCount } from "../../live/format";
+import type { PlayOptions } from "../sealed";
 import { usePlayed } from "../usePlayed";
 import { findOffers } from "./client";
 import type { Offer } from "./offer";
 import { PractisePanel } from "./PractisePanel";
 import { PractiseStage } from "./PractiseStage";
-import { LASTS, practiceRun } from "./run";
+import { playPractice } from "./play";
+import { LASTS } from "./run";
 import { createPractice, pickOffer } from "./session";
 import "../challenges.css";
 import "../onCall.css";
@@ -44,13 +46,18 @@ export function PractiseDialog({
   const [diagram] = useState<DiagramFile>(() => structuredClone({ ...opened, simulations: undefined }));
   const silent = !sendsTraffic(diagram);
   const [found, setFound] = useState<{ offers?: Offer[] }>();
+  const [tried, setTried] = useState<{ count: number; max: number }>();
   const [had, setHad] = useState<readonly Offer[]>([]);
   useEffect(() => {
     if (silent) return;
-    return find(diagram, (offers) => {
-      setFound({ offers });
-      if (offers?.length) setHad([pickOffer(offers, [])]);
-    });
+    return find(
+      diagram,
+      (offers) => {
+        setFound({ offers });
+        if (offers?.length) setHad([pickOffer(offers, [])]);
+      },
+      { onProgress: (count, max) => setTried({ count, max }) },
+    );
   }, [diagram, silent, find]);
   const offers = found?.offers;
   const offer = had.at(-1);
@@ -92,6 +99,12 @@ export function PractiseDialog({
         <div className="practise-status" role="status" data-testid="practise-status" data-empty={!why}>
           {why}
         </div>
+        {/* Beside the announcement, which would be read again with every one of them. */}
+        {!silent && !found && (
+          <p className="practise-progress" data-testid="practise-progress">
+            {tried && t("challenge.onCall.of", { count: formatCount(tried.count), max: formatCount(tried.max) })}
+          </p>
+        )}
         {offer && offers && (
           <Practising
             key={had.length}
@@ -122,7 +135,7 @@ function Practising({ diagram, offer, onAnother }: { diagram: DiagramFile; offer
     (options: PlayOptions) => {
       // Asked for once more: from just before it went wrong again.
       void watched;
-      return playSealed(diagram, practiceRun(diagram, offer.fault), { ...options, reveal, losses: false });
+      return playPractice(diagram, offer.fault, { ...options, reveal });
     },
     [diagram, offer, reveal, watched],
   );

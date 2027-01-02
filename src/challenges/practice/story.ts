@@ -19,10 +19,24 @@ export const ownMoment = (fault: PracticeFault): StoryMoment =>
       ? { atMs: FAULT_AT, kind: "slow", node: fault.node, factor: fault.factor }
       : { atMs: FAULT_AT, kind: "link", edge: fault.edge, cut: true };
 
-const same = (a: StoryMoment, b: StoryMoment) =>
-  JSON.stringify({ ...a, atMs: 0 }) === JSON.stringify({ ...b, atMs: 0 });
+/** The same thing, whenever it was. */
+const what = (moment: StoryMoment) => JSON.stringify({ ...moment, atMs: 0 });
 
-/** Plays it once more, out of sight, and tells what there is to tell. Returns how to stop it. */
+/**
+ * What to tell of a run: what was done, and what came after it. What began before it isn't told, nor what happens without
+ * it just as well: under the outage it would read as if the outage did it.
+ */
+export function storyOf(
+  fault: PracticeFault,
+  moments: readonly StoryMoment[],
+  without: readonly StoryMoment[],
+): StoryMoment[] {
+  const own = ownMoment(fault);
+  const known = new Set([own, ...without].map(what));
+  return [own, ...moments.filter((m) => m.atMs >= FAULT_AT && !known.has(what(m))).sort((a, b) => a.atMs - b.atMs)];
+}
+
+/** Plays it once more, out of sight, with the outage and without, and tells what there is to tell. Returns how to stop it. */
 export function watchStory(
   diagram: DiagramFile,
   fault: PracticeFault,
@@ -30,22 +44,28 @@ export function watchStory(
 ): () => void {
   let stop: (() => void) | undefined;
   let over = false;
-  const controller = new LiveController(diagram);
-  void (async () => {
-    controller.selectSimulation({ ...practiceRun(diagram, fault), durationMs: TELLS });
-    controller.setPlaying(true);
-    for (let at = 0; at < TELLS && !over; at += 1_000) {
-      controller.advance(1_000);
-      await new Promise<void>((resolve) => setTimeout(resolve));
+  const read = async (fault?: PracticeFault): Promise<readonly StoryMoment[] | undefined> => {
+    const controller = new LiveController(diagram);
+    try {
+      controller.selectSimulation({ ...practiceRun(diagram, fault), durationMs: TELLS });
+      controller.setPlaying(true);
+      for (let at = 0; at < TELLS && !over; at += 1_000) {
+        controller.advance(1_000);
+        await new Promise<void>((resolve) => setTimeout(resolve));
+      }
+      controller.publish();
+      if (over || !controller.getState().run) return undefined;
+      const request = storyRequest(controller);
+      return await new Promise((resolve) => (stop = findStory(request, resolve)));
+    } finally {
+      controller.dispose();
     }
-    controller.publish();
-    if (over || !controller.getState().run) return;
-    stop = findStory(storyRequest(controller), (moments) => {
-      if (!moments) return;
-      const own = ownMoment(fault);
-      tell([own, ...moments.filter((m) => !same(m, own))]);
-    });
-  })().finally(() => controller.dispose());
+  };
+  void (async () => {
+    const moments = await read(fault);
+    const without = moments && (await read());
+    if (!over && moments && without) tell(storyOf(fault, moments, without));
+  })();
   return () => {
     over = true;
     stop?.();

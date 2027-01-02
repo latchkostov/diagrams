@@ -18,7 +18,7 @@ export function usePlayed(play: (options: PlayOptions) => Promise<Played>, lasts
     let current = true;
     let running: Played | undefined;
     let unfollow = noop;
-    void play({ pause: breathe }).then((next) => {
+    void play({ pause: breathe, stopped: () => !current }).then((next) => {
       if (!current) return next.controller.dispose();
       running = next;
       const ended = next.controller.subscribe(() => {

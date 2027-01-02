@@ -41,14 +41,41 @@ function seal(snap: SimSnapshot, losses: boolean): SimSnapshot {
   return snap;
 }
 
+/**
+ * The engine counts what a cut connection loses as failures of the component it leads to, which never got it. For one
+ * that fails nothing otherwise: then these are all there are.
+ */
+export function uncounted<T extends SimSnapshot>(snap: T, id: string | undefined): T {
+  const node = id === undefined ? undefined : snap.nodes[id];
+  if (node) {
+    node.failed = 0;
+    node.dropped = 0;
+  }
+  return snap;
+}
+
+/** A run with the fault on it, but for what `spared` didn't do itself. */
+class SparingController extends LiveController {
+  constructor(
+    diagram: DiagramFile,
+    private readonly spared: string,
+  ) {
+    super(diagram);
+  }
+  override snapshot(): SimSnapshot {
+    return uncounted(super.snapshot(), this.spared);
+  }
+}
+
 export class SealedController extends LiveController {
   /**
-   * `losses`: whether the canvas may show what was lost, and where. For a component that is down that's the answer, and
+   * `spared`: see `uncounted`. `losses`: whether the canvas may show what was lost, and where. For a component that is down that's the answer, and
    * for a cut connection it's the wrong one: the far end.
    */
   constructor(
     diagram: DiagramFile,
     private readonly losses = true,
+    private readonly spared?: string,
   ) {
     super(diagram);
     const tells = this.getState;
@@ -63,7 +90,7 @@ export class SealedController extends LiveController {
     };
   }
   override snapshot(): SimSnapshot {
-    return seal(super.snapshot(), this.losses ?? true);
+    return uncounted(seal(super.snapshot(), this.losses ?? true), this.spared);
   }
 }
 
@@ -80,17 +107,24 @@ export interface PlayOptions {
   reveal?: boolean;
   /** Runs after every simulated second, so the page stays responsive while this gets there. */
   pause?(): Promise<void>;
+  /** Nobody waits for it any more: it stops there. */
+  stopped?(): boolean;
   /** SealedController's. */
   losses?: boolean;
+  spared?: string;
 }
 
 /** A system with something wrong in it, a while after that began. */
 export async function playSealed(
   diagram: DiagramFile,
   simulation: Simulation,
-  { reveal = false, pause, losses }: PlayOptions = {},
+  { reveal = false, pause, stopped, losses, spared }: PlayOptions = {},
 ): Promise<Played> {
-  const controller = reveal ? new LiveController(diagram) : new SealedController(diagram, losses);
+  const controller = !reveal
+    ? new SealedController(diagram, losses, spared)
+    : spared === undefined
+      ? new LiveController(diagram)
+      : new SparingController(diagram, spared);
   // A click on a dot is a click on its connection here: there's no card to show a traced message.
   controller.traceMessage = () => false;
   controller.selectSimulation(simulation);
@@ -99,7 +133,7 @@ export async function playSealed(
   // Published every second, as Live does while it runs: the ten-second counts are made of that.
   const stop = crossings.follow(controller);
   const end = reveal ? REPLAY_AT : OPENS_AT;
-  for (let at = 0; at < end; at += 1_000) {
+  for (let at = 0; at < end && !stopped?.(); at += 1_000) {
     controller.advance(1_000);
     controller.publish();
     await pause?.();

@@ -1,7 +1,8 @@
 import type { DiagramFile } from "../../model/types";
 import { stencilRole } from "../../stencils/roles";
 import type { Picture, Tried } from "./choose";
-import { sameCause, type PracticeFault } from "./run";
+import { causeOf, sameCause, type PracticeFault } from "./run";
+import { practiceSuspects } from "./suspects";
 
 /** A fault a practice may pick, with what it did to the numbers. */
 export interface Offer {
@@ -10,10 +11,23 @@ export interface Offer {
   after: Picture;
 }
 
-/** Those that fit, and that no other fault can be taken for. */
-export const offersIn = (all: readonly Tried[]): Offer[] =>
+/** As somebody reads it in a list. */
+const read = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** The ids of everything that is called like something else to look at: an answer with that name could mean either. */
+export function sharedNames(diagram: DiagramFile): ReadonlySet<string> {
+  const { components, connections } = practiceSuspects(diagram);
+  const ids = new Map<string, string[]>();
+  for (const { id, name } of [...components, ...connections]) ids.set(read(name), [...(ids.get(read(name)) ?? []), id]);
+  return new Set([...ids.values()].filter((same) => same.length > 1).flat());
+}
+
+/** Those that fit, that no other fault can be taken for, and whose place has a name of its own. */
+export const offersIn = (diagram: DiagramFile, all: readonly Tried[], shared = sharedNames(diagram)): Offer[] =>
   all.flatMap(({ fault, fits }) =>
-    fits && !all.some((other) => other.fault !== fault && other.leaves.some((f) => sameCause(f, fault)))
+    fits &&
+    !shared.has(causeOf(fault).at) &&
+    !all.some((other) => other.fault !== fault && other.leaves.some((f) => sameCause(f, fault)))
       ? [{ fault, ...fits }]
       : [],
   );

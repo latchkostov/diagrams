@@ -24,10 +24,13 @@ const SLUG = "optional-reviews";
 const PHONE = { width: 390, height: 844 };
 
 async function practise(page: Page) {
+  await ask(page);
+  await started(page);
+}
+async function ask(page: Page) {
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByTestId("command-input").fill("practise an outage");
   await page.getByTestId("command-item-action:canvas.practise").click();
-  await started(page);
 }
 /** It played every outage there could be, picked one, and the run has got to where a person comes in. */
 async function started(page: Page) {
@@ -117,6 +120,23 @@ test("a wrong answer ends it with what it really was, and it can be watched", as
   await expect(page.getByTestId("practise-cause")).not.toBeEmpty();
   await page.getByTestId("practise-watch").click();
   await expect(page.getByTestId("practise-watching")).not.toBeEmpty();
+});
+
+test("what happened is in order, and says nothing of what was going on before", async ({ page }) => {
+  // Work piles up in this one from its first second.
+  await gotoCanvas(page, "retry-storm");
+  await ask(page);
+  await expect(page.getByTestId("practise-progress")).toHaveText(/^\d+ of \d+$/);
+  await started(page);
+  await expect(page.getByTestId("practise-progress")).toHaveCount(0);
+  await page.getByTestId("practise-show").click();
+  const moments = page.getByTestId(/^live-run-story-\d+$/);
+  await expect(moments.first()).toHaveAttribute("data-at", "10000");
+  // The rest of it, once it was played with the outage and without.
+  await expect(moments).not.toHaveCount(1, { timeout: pageLoadTimeout() });
+  const times = await moments.evaluateAll((lines) => lines.map((line) => Number((line as HTMLElement).dataset.at)));
+  expect(times).toEqual([...times].sort((a, b) => a - b));
+  expect(Math.min(...times)).toBe(10_000);
 });
 
 test("nothing on the page gives it away, nor to an agent", async ({ page }) => {

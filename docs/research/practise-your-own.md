@@ -28,6 +28,9 @@ seed. An outage is offered only when all of this holds every three seconds, from
 3. **A healthy run never looks like it.**
 4. **No other outage leaves the same one cause.** One that isn't offered is played for its first 44 seconds for that.
 
+5. **Its place has a name of its own** in the list. Two connections between the same two components, or two components with one name,
+   read the same there, and the right answer would look wrong.
+
 In doubt an outage is left out. When a diagram can't be played in 90 seconds none is offered, since one that wasn't played could look the
 same as one that was.
 
@@ -43,19 +46,29 @@ announcement; `practice.heavy.test.ts` checks the engine's side for every exampl
 
 Somebody who opens the browser's developer tools can find it. That is no concern of a practice.
 
+## What a cut connection kept from a component
+
+The engine counts what a cut connection loses as failures of the component it leads to, when that is a service. In a practice that would
+blame a component that never got the request: "Failed: 400" and a red flash beside "Got across: 0". So a practice, its readings, its
+marks and "Watch it go wrong" count none there. The engine doesn't say which failures are the cut's, so such a cut is only offered when
+that component fails nothing in the healthy run; then they all are. The built-in cases don't show it: the one cut connection there
+(Stuck bookings) has 0 at the far end from when a person comes in, which `evidence.heavy.test.ts` checks to the end of the run.
+
 ## Afterwards
 
-What was done, Live's story of the run (the same outage, played once more out of sight, without the seal), and the first number of each
+What was done, Live's story of the run, and the first number of each
 component that clearly changed, from the two runs at 32 seconds: half or less handled, a tenth more failed, twice as slow, or a line
-that grew. These are measurements. It gives no reasons, and doesn't explain a wrong answer.
+that grew. These are measurements.
+The story is of the same run, played again out of sight with the outage and without. What began before the outage isn't told, nor what
+happens without it too. It gives no reasons, and doesn't explain a wrong answer.
 
 ## What the examples offer
 
-On 2 January 2027, 30 of the 47 examples offer a practice, with 200 outages between them: 6.7 each on average, 95 with a component down,
-3 slow and 102 cut. Few slowdowns are left because five times slower rarely harms a caller while there is room to spare.
+On 2 January 2027, 30 of the 47 examples offer a practice, with 196 outages between them: 6.5 each on average, 95 with a component down,
+3 slow and 98 cut. Few slowdowns are left because five times slower rarely harms a caller while there is room to spare.
 
-- **The most:** branch-to-datacentre (19), outbox-saga-checkout (12), kafka-order-pipeline (12), contoso-dmz (12), aws-serverless-orders (12), webhook-ingestion (11).
+- **The most:** branch-to-datacentre (19), outbox-saga-checkout (12), kafka-order-pipeline (12), contoso-dmz (12), aws-serverless-orders (12), webhook-ingestion (10).
 - **None, because nothing sends traffic:** azure-service-bus-integration, cdc-analytics and cloud-run-timetable-api.
 - **None that can be told for certain:** autoscaling-basics, blocking-call, nightly-batch-elt, observability-pipeline, one-bad-order, one-big-shop, partitions-vs-subscriptions, payments-ledger, rag-assistant, scale-on-busy-threads, shared-worker-pool, video-on-demand-pipeline, where-the-time-goes.
-- **Too large to play in time:** black-friday-commerce (164 possible outages, over a second each). It would have 39. The app stops trying
+- **Too large to play in time:** black-friday-commerce (164 possible outages, over a second each). It would have 37. The app stops trying
   as soon as it sees that it won't be done in time.

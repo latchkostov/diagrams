@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Icon } from "../../components/Icon";
 import { t } from "../../i18n";
 import { formatNumber } from "../../i18n/number";
@@ -39,7 +39,6 @@ export function PractisePanel({
   /** Absent when this diagram has only this one. */
   onAnother?(): void;
 }) {
-  const id = useId();
   const { looking, trouble, missing, end } = useSyncExternalStore(practice.subscribe, practice.getSnapshot);
   const name = looking ? (suspectName(diagram, looking) ?? looking) : "";
   const ending = useRef<HTMLHeadingElement>(null);
@@ -51,9 +50,9 @@ export function PractisePanel({
     ending.current?.focus();
   }, [end]);
   return (
-    <section className="challenge-panel" aria-labelledby={`${id}-problem`} data-testid="practise-panel">
+    <section className="challenge-panel" data-testid="practise-panel">
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Overflowing text needs a keyboard scroll target. */}
-      <div ref={words} className="challenge-words" role="region" aria-labelledby={`${id}-problem`} tabIndex={0}>
+      <div ref={words} className="challenge-words" role="region" aria-label={t("menu.practise")} tabIndex={0}>
         {end && (
           <div className="challenge-solved" data-testid="practise-end">
             <h2 ref={ending} tabIndex={-1} data-testid="practise-end-title">
@@ -76,7 +75,7 @@ export function PractisePanel({
             </div>
           </div>
         )}
-        <p id={`${id}-problem`} hidden={!!end} data-testid="practise-problem">
+        <p hidden={!!end} data-testid="practise-problem">
           {t("challenge.own.problem")}
         </p>
         <LookAt {...practiceSuspects(diagram)} looking={looking} onLook={practice.look}>
