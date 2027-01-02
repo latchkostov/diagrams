@@ -8,7 +8,17 @@ import { getStencil } from "../../stencils/registry";
 import { literal } from "../exportText";
 import { fromTo } from "../fromTo";
 import type { Judged, Missing, RunRow, Values, Verdict } from "./judge";
-import { isRefused, RUNS, SIDES, type Refused, type Remark, type Side, type Traffic, type Versions } from "./plan";
+import {
+  isRefused,
+  RUN_LIMITS,
+  RUNS,
+  SIDES,
+  type Refused,
+  type Remark,
+  type Side,
+  type Traffic,
+  type Versions,
+} from "./plan";
 import type { RunsEnd } from "./play";
 import type { Amount, MonthlyUse, UseRow } from "./use";
 
@@ -23,6 +33,9 @@ export interface Line extends Record<Side, string> {
   /** Why there's no verdict. */
   note?: string;
 }
+
+/** What can be counted beside a number. */
+type Part = "fallback" | "failed" | "waiting" | "rejected" | "blocked" | "dropped";
 
 const number = (n: number, digits = 0) => isolate(formatNumber(n, { maximumFractionDigits: digits }));
 
@@ -65,18 +78,12 @@ const verdictText = (verdict: Verdict): string =>
 
 function rowLabel(row: RunRow, name: (id: string) => string): string {
   switch (row.kind) {
-    case "arrived":
-      return t("compareRuns.arrived");
-    case "short":
-      return t("compareRuns.short");
-    case "open":
-      return t("compareRuns.open");
-    case "finished":
-      return t("compareRuns.finished");
-    case "deadLettered":
-      return t("compareRuns.deadLettered");
-    case "standIns":
-      return t("compareRuns.standIns");
+    case "requests":
+      return t("compareRuns.requests", { name: name(row.node) });
+    case "pace":
+      return t("compareRuns.pace", { name: name(row.node) });
+    case "work":
+      return t("compareRuns.work", { name: name(row.node) });
     case "backlog":
       return t("compareRuns.backlog");
     case "time":
@@ -88,29 +95,47 @@ function rowLabel(row: RunRow, name: (id: string) => string): string {
 const timeLabel = (percentile: "p50" | "p95", name: string) =>
   percentile === "p50" ? t("compareRuns.p50", { name }) : t("compareRuns.p95", { name });
 
-function cell(row: RunRow, side: Side, sent: number, name: (id: string) => string): string {
+const partText = (kind: Part, count: string): string =>
+  ({
+    fallback: () => t("compareRuns.byFallback", { count }),
+    failed: () => t("compareRuns.failedToo", { count }),
+    waiting: () => t("compareRuns.waiting", { count }),
+    rejected: () => t("compareRuns.rejected", { count }),
+    blocked: () => t("compareRuns.blocked", { count }),
+    dropped: () => t("compareRuns.dropped", { count }),
+  })[kind]();
+
+function cell(row: RunRow, side: Side, name: (id: string) => string): string {
   if (row.kind === "expectation") return row[side] ? t("compareRuns.met") : t("compareRuns.notMet");
   const values = row[side];
   if (row.kind === "time") return range(values, duration);
-  if (row.kind === "finished") return range(values, (n) => number(n, n < 10 ? 1 : 0));
+  if (row.kind === "pace") return range(values, (n) => number(n, n < 10 ? 1 : 0));
   const text = range(values, count);
-  if (row.kind === "arrived" || row.kind === "short" || row.kind === "open")
-    return t("compareRuns.ofAll", { count: text, share: range(values, (n) => share(n / sent)) });
-  const at = row.kind === "backlog" && Math.max(...values) >= 0.5 ? row.at[side] : undefined;
-  return at === undefined ? text : t("compareRuns.at", { count: text, name: name(at) });
+  if (row.kind === "backlog") {
+    const at = Math.max(...values) >= 0.5 ? row.at[side] : undefined;
+    return at === undefined ? text : t("compareRuns.at", { count: text, name: name(at) });
+  }
+  const own =
+    row.kind === "requests"
+      ? t("compareRuns.ofAll", { count: text, share: range(values, (n) => share(n / row.sent)) })
+      : text;
+  const parts = Object.entries(row.parts[side]) as [Part, Values][];
+  return formatList([own, ...parts.map(([kind, all]) => partText(kind, range(all, count)))]);
 }
 
-export const linesOf = ({ rows, sent }: Judged, name: (id: string) => string): Line[] =>
+export const linesOf = ({ rows }: Judged, name: (id: string) => string): Line[] =>
   rows.map((row) => ({
     key:
       row.kind === "time"
         ? `${row.percentile}-${row.node}`
         : row.kind === "expectation"
           ? `expectation-${rows.filter((r) => r.kind === "expectation").indexOf(row)}`
-          : row.kind,
+          : row.kind === "backlog"
+            ? row.kind
+            : `${row.kind}-${row.node}`,
     label: rowLabel(row, name),
-    older: cell(row, "older", sent, name),
-    newer: cell(row, "newer", sent, name),
+    older: cell(row, "older", name),
+    newer: cell(row, "newer", name),
     ...(row.verdict && { verdict: verdictText(row.verdict), tone: row.verdict }),
     ...("held" in row && row.held && { note: t("compareRuns.held") }),
   }));
@@ -235,12 +260,12 @@ function missingText(missing: Missing, name: (id: string) => string): string {
       return missing.why === "few"
         ? t("compareRuns.timeFew", { name: name(missing.node) })
         : t("compareRuns.timeSince", { name: name(missing.node) });
-    case "times":
-      return missing.in ? t("compareRuns.timesIn", { side: missing.in }) : t("compareRuns.times");
-    case "finished":
-      return t("compareRuns.noPace");
-    case "outcomes":
-      return t("compareRuns.uncertain");
+    case "requests":
+      return t("compareRuns.noRequests");
+    case "waits":
+      return t("compareRuns.waits", { names: listed(missing.nodes.map(name)), side: missing.in });
+    case "more":
+      return t("compareRuns.moreRows", { count: missing.count });
     case "expectation": {
       const label = isolate(missing.label);
       if (missing.why === "disagree") return t("compareRuns.expectationDisagree", { label, side: missing.in });
@@ -283,8 +308,17 @@ export function reportOf(
   const month = use === "unsteady" ? undefined : use;
   const lines = month ? monthlyLines(month) : [];
   const runs = RUNS;
+  const time = (ms: number) => isolate(formatDuration(ms));
   return {
-    lead: t("compareRuns.lead", { count: judged.sent, time: isolate(formatDuration(judged.playedMs)), runs }),
+    lead:
+      !traffic.saved && judged.sendingMs !== undefined && judged.sendingMs < RUN_LIMITS.freePlayMs
+        ? t("compareRuns.leadFree", {
+            count: judged.sent,
+            sent: time(judged.sendingMs),
+            time: time(judged.playedMs),
+            runs,
+          })
+        : t("compareRuns.lead", { count: judged.sent, time: time(judged.playedMs), runs }),
     lines: linesOf(judged, name),
     use: lines,
     remarks: once([
@@ -307,7 +341,7 @@ export function reportOf(
     ]),
     about: [
       t("compareRuns.aboutSame", { runs }),
-      ...(judged.rows.some((r) => r.kind === "short") ? [t("compareRuns.aboutShort")] : []),
+      ...(judged.rows.some((r) => r.kind === "requests" || r.kind === "work") ? [t("compareRuns.aboutCounts")] : []),
       ...(judged.rows.some((r) => r.kind === "time") ? [t("compareRuns.aboutTimes")] : []),
       ...(lines.length ? [t("compareRuns.aboutUse")] : []),
       t("compareRuns.aboutNotReal"),

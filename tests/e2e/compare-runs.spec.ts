@@ -37,7 +37,7 @@ test("plays both versions, shows what was measured, and leaves the diagram alone
   const before = await savedCurrentDiagram(page);
   await page.getByTestId("compare-runs-open").click();
   await expect(panel(page)).toHaveAttribute("data-status", "done", { timeout: 60_000 });
-  for (const row of ["arrived", "short", "finished", "backlog", "p50-web", "p95-web"])
+  for (const row of ["requests-web", "pace-web", "p50-web", "p95-web", "work-email", "backlog"])
     await expect(page.getByTestId(`compare-runs-row-${row}`)).toBeVisible();
   await expect(page.getByTestId("compare-runs-missing")).toBeVisible();
 

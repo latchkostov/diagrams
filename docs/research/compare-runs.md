@@ -1,7 +1,7 @@
 # Compare how they run: plan
 
 [Compare versions](compare-versions.md) says what differs in the drawing and the settings. A design review also asks: does
-the new version lose less, and what does it cost? **Compare how they run** plays both versions with the same traffic and
+do more requests succeed, and what does it cost? **Compare how they run** plays both versions with the same traffic and
 puts what was measured side by side, without cause or advice.
 
 The worker of What breaks first? already plays runs in which each
@@ -12,7 +12,7 @@ message has the same luck. What can't be held equal isn't played.
 One button above the list of differences. It starts at once and shows a table in place of the list:
 
 > 1,200 messages, played 8 times with each version.
-> Didn't get through: 120 (10%) → 0 (0%). **Better**
+> Requests from the website that succeeded: 1,080 (90%) → 1,200 (100%). **Better**
 
 (Invented.) Then Monthly use, what wasn't compared and why, and **Copy as Markdown**.
 
@@ -50,33 +50,37 @@ shows as a disagreement.
 
 ## What is measured
 
-Every message is in exactly one of the first three rows. They and **Arrived per second** are shown only when it's certain what became of
-every message in all 16 runs. It isn't when a limit let in a part of a dot, a deny rule stopped something, or messages went where
-arriving isn't followed: to monitoring, or on from a dead-letter queue. Then one sentence under Not compared says so.
-`accountOfRuns.test.ts` checks this on random designs against the engine's own counters. With each version of the built-in examples
-against itself, the rows are left out in 9 of 44 in Free play and in 36 of 114 saved simulations.
+**Every number is a counter of the engine that Live shows too.** An earlier version worked out itself what became of each message.
+Three reviews each found designs where that account was wrong (a request that succeeds on another try, a failed branch beside a
+working one, split dots), so it's gone. `accountOfRuns.test.ts` compares each number on random designs with what Live reads at the
+end of the same run.
 
-| Row                     | What                                                                                 | Verdict when the averages differ by                  |
-| ----------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| Arrived                 | All of it, as What breaks first? sees it (`src/checks/arrivals.ts`)                  | None                                                 |
-| Didn't get through      | A part was lost, turned away or set aside as a dead letter                           | Over 3 dots                                          |
-| Still under way         | Anything else, also what waits where nobody reads. Nothing of it is lost so far      | None: it grows when less is lost                     |
-| Arrived per second      | While messages are sent, if that is without a break. Notes and idle time don't count | Over 3 dots and 5%                                   |
-| Largest backlog         | The most that waited in one component, named if it's the same one in all runs        | Over 3 dots and 10%                                  |
-| Response time           | p50 and p95 of each source that waits for an answer                                  | Over 25% (two of the recorder's 12% steps) and 20 ms |
-| Expectations            | Met or not, in all runs                                                              | None: one can be met because messages were lost      |
-| Dead letters, fallbacks | Shown if there are any                                                               | None                                                 |
-| Monthly use             | [COST.md](../COST.md)'s quantities, by kind of component, where they differ          | None: calculated, not played                         |
+| Row                            | What                                                                                                        | Verdict when the averages differ by                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Requests, by source that waits | Succeeded in the end, after other tries and with fallbacks. Beside it: by a fallback, failed, still waiting | Over 3 dots, whatever becomes of those still waiting |
+| The same per second            | That number, for each second in which the source sent without a break                                       | The same verdict                                     |
+| Response time                  | p50 and p95 of each of these sources                                                                        | Over 25% (two of the recorder's 12% steps) and 20 ms |
+| Processed, where messages end  | In stores, and in components that send nothing on. Beside it: failed, turned away, blocked, lost            | None: a second delivery counts again                 |
+| Largest backlog                | The most that waited in one component, named if it's the same one in all runs                               | Over 3 dots and 10%                                  |
+| Expectations                   | Met or not, in all runs                                                                                     | None: one can be met because messages were lost      |
+| Monthly use                    | [COST.md](../COST.md)'s quantities, by kind of component, where they differ                                 | None: calculated, not played                         |
+
+At most three sources and four components have rows, those that differ most; the table says how many more there are. A component has
+one only if messages end there in both versions. Where they end in one version only is said below the table.
 
 **Better** and **worse** also need every run of one version beyond every run of the other. **About the same** needs each pair within
-those limits (one percentage point for shares). Anything else is **couldn't tell**. The lowest and the highest run are shown.
+those limits (one percentage point for requests). Anything else is **couldn't tell**. The lowest and the highest run are shown.
 
 ## What it refuses to say
 
 - **Why**, what to do, or which version is better overall.
-- **That less was lost**, if that could change once what is still under way is done.
-- **That response times differ**, or what an expectation about one is worth, unless all that the source sent got through in every run, without a fallback.
-- **That a backlog is better or worse**, if anything was lost, turned away or failed in any run: what is gone no longer waits.
+- **How many messages arrived or were lost in all.** The engine doesn't count that, so neither does the table.
+- **That more requests succeeded**, if that could change once those still waiting are done, or if a part of a dot failed while the
+  rest went on: its source counts the whole dot as one. A source that doesn't wait for an answer to everything it sends has no row.
+- **That response times differ**, or what an expectation about one is worth, unless every request of the source succeeded in every
+  run, without a fallback.
+- **That a backlog is better or worse**, if anything failed or was turned away, blocked or lost in any run, or if less got to the
+  place with the longer one in one version. What doesn't get there doesn't wait.
 - **p50 from under 20 answers, p95 from under 100**, or times counted from different moments after a fault.
 - **An expectation** without data when it's checked, not due before the end, or about what can't be told here (cache ratios, threads).
 - **Monthly use** unless all sources send at one steady rate over the same time and nothing else happens; nor where COST.md can't say it, or more arrives than
@@ -87,7 +91,7 @@ those limits (one percentage point for shares). Anything else is **couldn't tell
 One worker, started by the button: nothing at startup, in Live or on the canvas. 60 s for everything, with a watchdog. A run
 lasts until the simulation is over, or up to 30 s after its traffic, and 120 s at most; a longer one is cut, and that is
 said. A run aims for 10,000 or 20,000 messages with copies and stops at 200,000 (a loop); then there is
-no table. All 16 runs of a built-in example take 9 s at most on a busy Mac mini, and mostly 1 to 4 s.
+no table. All 16 runs of a built-in example take 10 s at most on a busy Mac mini, and mostly 1 to 4 s.
 
 ## Stopping
 
@@ -101,7 +105,7 @@ In Compare versions, so also in Version history and See what changed. The result
 ## In the code
 
 `src/compare/runs/plan.ts` decides what can be played, without the engine. `play.ts` plays it in the existing outage worker, with
-`watch` of `src/checks/outageDamage.ts`: no second engine or runner. `judge.ts` holds every limit above, and `RunsPanel.tsx`
+the same luck for both (`src/checks/commonLuck.ts`), and reads the engine's counters: no second engine or runner, and no hook in it. `judge.ts` holds every limit above, and `RunsPanel.tsx`
 loads when asked for.
 
 ## Left out

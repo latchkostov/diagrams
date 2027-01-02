@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { surfaceCatalogs } from "../../i18n/surfaces";
 import { shopAfter, shopBefore } from "../../lab/compareFixture";
-import { compareRunsStates } from "../../lab/compareRunsFixture";
+import { compareRunsStates, played } from "../../lab/compareRunsFixture";
 import { literal } from "../exportText";
 import { judge } from "./judge";
 import { trafficsOf, type Traffic, type Versions } from "./plan";
@@ -20,19 +20,29 @@ function report(state: string, on: Versions = versions) {
 describe("the comparison in words", () => {
   beforeAll(() => surfaceCatalogs(["compareRuns", "simulation", "compare"]));
 
-  it("shows both runs where they differ, with the share of all messages and the place of the backlog", () => {
-    const lines = report("better").made.lines;
-    const short = lines.find((l) => l.key === "short")!;
-    expect(plain(short.older)).toBe("131 to 148 (11% to 12%)");
-    expect(plain(short.newer)).toBe("0 (0%)");
-    expect(short.verdict).toBe("Better");
-    expect(plain(lines.find((l) => l.key === "backlog")!.older)).toBe("310 at Paid orders");
-    expect(lines.find((l) => l.key === "deadLettered")!.verdict).toBeUndefined();
+  it("shows both runs where they differ, with the share of all requests and the place of the backlog", () => {
+    const { lines, lead } = report("better").made;
+    const line = (key: string) => lines.find((l) => l.key === key)!;
+    expect(plain(line("requests-web").older)).toBe("1,052 to 1,069 (88% to 89%) and 131 to 148 failed");
+    expect(plain(line("requests-web").newer)).toBe("1,200 (100%)");
+    expect(line("requests-web").verdict).toBe("Better");
+    expect(plain(line("backlog").older)).toBe("310 at Paid orders");
+    expect(line("work-email").verdict).toBeUndefined();
+    expect(plain(lead)).toMatch(/^1,200 messages, up to 1 min/);
+  });
+
+  it("says for how long Free play sent messages when that is shorter than usual", () => {
+    const all = trafficsOf(versions);
+    const pair = { older: played({ sendingMs: 33_000 }), newer: played({ sendingMs: 33_000 }) };
+    const made = reportOf(judge([pair])!, undefined, all[0] as Traffic, all, namesIn(versions), false);
+    expect(plain(made.lead)).toContain("sent within 33 sec");
   });
 
   it("says why there's no verdict, and what wasn't compared", () => {
     const { lines, missing, remarks } = report("unclear").made;
-    expect(lines.find((l) => l.key === "short")!.verdict).toBe("Couldn't tell");
+    const requests = lines.find((l) => l.key === "requests-web")!;
+    expect(requests.verdict).toBe("Couldn't tell");
+    expect(plain(requests.newer)).toContain("12 of them by a fallback, 0 to 90 failed, and 40 still waiting");
     expect(lines.find((l) => l.key === "p50-web")!.note).toBe("No verdict");
     expect(remarks.join()).toContain("a call that fails at once");
     expect(missing.map(plain)).toContain("There were too few answers to tell all response times at Shop website.");

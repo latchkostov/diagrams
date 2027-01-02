@@ -9687,6 +9687,9 @@ const en = {
   // {time}: "75 s". How long the longest run lasted, in simulated time.
   "compareRuns.lead":
     "{count, plural, one {# message} other {# messages}}, up to {time} of simulated time, played {runs, plural, one {# time} other {# times}} with each version.",
+  // The same for Free play that sent messages for less than its usual minute. {sent}: for how long, "33 s".
+  "compareRuns.leadFree":
+    "{count, plural, one {# message} other {# messages}}, sent within {sent}, up to {time} of simulated time in all, played {runs, plural, one {# time} other {# times}} with each version.",
   "compareRuns.nothing": "There is no traffic that can be the same in both versions.",
   "compareRuns.outOfTime": "Out of time before all runs were played, so there is nothing to compare.",
   "compareRuns.tooBig":
@@ -9694,13 +9697,17 @@ const en = {
   "compareRuns.failed": "Something went wrong while playing them.",
   "compareRuns.unsupported": "This browser can't play them in the background.",
   "compareRuns.uneven": "The versions didn't get the same messages, so there is nothing to compare.",
-  // The rows. The first three together are all messages. {name}: a component that sends requests and waits for answers.
-  "compareRuns.arrived": "Messages that arrived",
-  "compareRuns.short": "Messages that didn't get through",
-  "compareRuns.open": "Messages still under way or waiting, with nothing lost so far",
-  "compareRuns.finished": "Messages arrived per second",
-  "compareRuns.deadLettered": "Dead letters",
-  "compareRuns.standIns": "Calls answered by a fallback",
+  // The rows. {name}: a component: one that sends requests and waits for answers, or one where messages end.
+  "compareRuns.requests": "Requests from {name} that succeeded",
+  "compareRuns.pace": "Succeeded from {name}, per second of sending",
+  "compareRuns.work": "Processed at {name}",
+  // Beside how many succeeded, or were processed. {count}: a number, or "40 to 52".
+  "compareRuns.byFallback": "{count} of them by a fallback",
+  "compareRuns.failedToo": "{count} failed",
+  "compareRuns.waiting": "{count} still waiting",
+  "compareRuns.rejected": "{count} turned away",
+  "compareRuns.blocked": "{count} blocked",
+  "compareRuns.dropped": "{count} lost",
   "compareRuns.backlog": "Largest backlog",
   "compareRuns.p50": "Response time at {name}, half within",
   "compareRuns.p95": "Response time at {name}, 95% within",
@@ -9715,7 +9722,7 @@ const en = {
   // In place of Better or Worse. The next message, under the table, says why.
   "compareRuns.held": "No verdict",
   "compareRuns.heldWhy":
-    "A response time, or an expectation about one, has no verdict unless everything sent got through in every run, because a call that fails at once counts as a quick one. Nor has the backlog when something failed or was lost on the way, because what is gone no longer waits.",
+    "Response times, and expectations about them, have no verdict unless every request succeeded in every run without a fallback: a call that fails at once counts as a quick one. Requests have none when a dot was only partly let in. The backlog has none when anything failed or was turned away, or when less got to the queue: then it's short because of that.",
   // Heading of the lower table.
   "compareRuns.use": "Used in a month of this traffic",
   // {what}: a kind of component, "AWS Lambda". {unit}: what it's billed by, "Requests".
@@ -9730,9 +9737,9 @@ const en = {
   "compareRuns.scale":
     "To keep the runs short, a dot stands for up to {count, plural, one {# message} other {# messages}}. Small limits count less exactly then.",
   "compareRuns.guessed": "Some things were matched by name, as the list of differences marks them.",
-  // {names}: components. They are where messages end.
+  // {names}: components.
   "compareRuns.ends":
-    "Messages arrive at {names} only in {side, select, older {the older version} other {the newer version}}, so to arrive doesn't mean the same in both.",
+    "Messages end at {names} only in {side, select, older {the older version} other {the newer version}}.",
   "compareRuns.rate": "{name} sends {older}/s, as in the older version. In the newer version it is set to {newer}/s.",
   "compareRuns.settings":
     "The simulation has settings of its own for {names}. They replace those of both versions, so a difference there doesn't show.",
@@ -9751,12 +9758,11 @@ const en = {
     "Expectation “{label}” had nothing to go by in {side, select, older {the older version} other {the newer version}} when it was checked, or measures something that can't be compared here.",
   "compareRuns.timeFew": "There were too few answers to tell all response times at {name}.",
   "compareRuns.timeSince": "The response times at {name} were counted from different moments after a fault.",
-  "compareRuns.times": "No response times were measured at any source.",
-  "compareRuns.timesIn":
-    "Response times can't be compared, because none were measured at any source in {side, select, older {the older version} other {the newer version}}.",
-  "compareRuns.noPace": "Messages arrived per second are only counted when they are sent without a break.",
-  "compareRuns.uncertain":
-    "How many messages arrived isn't certain. Some were only partly let in, stopped by a deny rule, or went to monitoring or on from a dead-letter queue.",
+  "compareRuns.noRequests": "No source waits for an answer, so there are no requests and no response times to compare.",
+  "compareRuns.waits":
+    "Requests and response times need a source that waits for an answer to everything it sends. In {side, select, older {the older version} newer {the newer version} other {both versions}} that isn't so for {names}.",
+  "compareRuns.moreRows":
+    "{count, plural, one {# more source or component where messages end differs} other {# more sources or components where messages end differ}} less, or not at all.",
   "compareRuns.useSame": "Monthly use is the same in both versions, as far as it can be told.",
   "compareRuns.useSteady":
     "Monthly use needs traffic at one steady rate from start to end, without batches, outages or other changes on the timeline.",
@@ -9782,8 +9788,8 @@ const en = {
   "compareRuns.about": "How it was measured",
   "compareRuns.aboutSame":
     "Both versions get the same messages with the same luck, {runs, plural, one {# time} other {# times}}. Better and Worse need every run of one version to lie beyond every run of the other, by more than the measurement can blur. Where the runs gave different numbers, the lowest and the highest are shown.",
-  "compareRuns.aboutShort":
-    "Every message is counted once. It didn't get through if a part of it was lost, turned away or set aside as a dead letter. What waits where nobody reads hasn't arrived. Better and Worse hold even if everything still under way were lost.",
+  "compareRuns.aboutCounts":
+    "These are the counters that Live shows. A request succeeded or failed in the end, after other tries. Processed counts every delivery, so a message that is delivered twice counts twice, and one can be both failed and lost. So it has no verdict.",
   "compareRuns.aboutTimes": "Response times include calls that failed. They are known to within 12%.",
   "compareRuns.aboutUse": "Monthly use is calculated, not played: this traffic at its rate for a whole month.",
   "compareRuns.aboutNotReal":

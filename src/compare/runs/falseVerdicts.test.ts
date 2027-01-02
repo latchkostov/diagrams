@@ -67,6 +67,12 @@ function judged(older: DiagramFile, newer: DiagramFile, simulation: Simulation):
 }
 const row = (of: Judged, kind: RunRow["kind"]) => of.rows.find((r) => r.kind === kind);
 const verdict = (of: Judged, kind: RunRow["kind"]) => row(of, kind)?.verdict;
+const works = (of: Judged, node: string) =>
+  of.rows.find((r): r is RunRow & { kind: "work" } => r.kind === "work" && r.node === node);
+/** What is called better or worse. */
+const claims = (of: Judged) =>
+  of.rows.flatMap((r) => (r.verdict === "better" || r.verdict === "worse" ? [r.kind] : []));
+const eight = (value: number) => Array(8).fill(value);
 
 describe("what isn't done", () => {
   const web = node("web", "client.browser");
@@ -77,34 +83,9 @@ describe("what isn't done", () => {
     const older = diagram([web, queue, worker], [sends("web", "queue"), sends("queue", "worker")]);
     const newer = diagram([web, queue], [sends("web", "queue")]);
     const all = judged(older, newer, sim([steady("web", 20, 6000)]));
-    for (const kind of ["finished", "backlog"] as const) expect(verdict(all, kind), kind).toBe("worse");
-    expect(row(all, "arrived")!.newer).toEqual(Array(8).fill(0));
-    expect(verdict(all, "short")).not.toBe("better");
-  });
-
-  it("is counted once, with everything that was sent", () => {
-    const fails = service("fails", { failureRate: 1 });
-    const slow = service("slow", { concurrency: 1, latencyMs: 2000 });
-    const both = diagram([web, fails, slow], [sends("web", "fails"), sends("web", "slow")]);
-    const end = played(both, both, sim([steady("web", 20, 6000)], { durationMs: 6600 }));
-    for (const { older } of "pairs" in end ? end.pairs! : []) {
-      expect(older.short + older.open + older.arrived).toBe(older.sent);
-      expect(older.arrived).toBe(0);
-      expect(older.short).toBeGreaterThan(90);
-    }
-  });
-
-  it("a part set aside or turned away isn't arrived", () => {
-    const bad = service("bad", { failureRate: 1 });
-    const good = service("good", {});
-    const limited = service("limited", { admission: { concurrency: { limit: 1 } }, latencyMs: 5000 });
-    const dead = node("dlq", "generic.queue", {});
-    const d = diagram(
-      [web, good, bad, limited, node("q", "generic.queue", { maxDeliveryCount: 2 }), dead],
-      [sends("web", "good"), sends("web", "q"), sends("q", "bad"), sends("q", "dlq", { dlq: true })],
-    );
-    const end = played(d, d, sim([steady("web", 10, 3000)]));
-    for (const { older } of "pairs" in end ? end.pairs! : []) expect(older).toMatchObject({ arrived: 0, open: 0 });
+    expect(claims(all)).toEqual(["backlog"]);
+    expect(verdict(all, "backlog")).toBe("worse");
+    expect(all.endsOnly).toEqual({ older: ["worker"], newer: [] });
   });
 });
 
@@ -227,23 +208,24 @@ describe("the same traffic", () => {
   });
 });
 
-describe("messages finished per second", () => {
+describe("requests per second", () => {
   const api = (latencyMs: number) =>
     diagram(
       [node("web", "client.browser"), service("api", { latencyMs, concurrency: 100 })],
       [calls("web", "api", { deadlineMs: 30_000 })],
     );
-  const plain = judged(api(1000), api(50), sim([steady("web", 20, 6000)]));
-  it("doesn't change with a note, or with a wait before the traffic", () => {
+  it("don't change with a note, or with a wait before the traffic", () => {
     const note = { atMs: 30_000, action: { do: "note" as const, text: "Hi" } };
-    const noted = judged(api(1000), api(50), sim([steady("web", 20, 6000)], { timeline: [note] }));
-    const late = judged(api(1000), api(50), sim([steady("web", 20, 6000, 24_000)]));
-    expect(verdict(plain, "finished")).toBe("better");
-    for (const other of [noted, late]) {
-      expect(verdict(other, "finished")).toBe("better");
-      const [a, b] = [plain, other].map((of) => row(of, "finished")!.older as readonly number[]);
-      b.forEach((value, i) => expect(Math.abs(value - a[i])).toBeLessThan(0.4));
-    }
+    for (const simulation of [
+      sim([steady("web", 20, 6000)]),
+      sim([steady("web", 20, 6000)], { timeline: [note] }),
+      sim([steady("web", 20, 6000, 24_000)]),
+    ])
+      expect(row(judged(api(1000), api(50), simulation), "pace")).toMatchObject({
+        older: eight(20),
+        newer: eight(20),
+        verdict: "same",
+      });
   });
 });
 
@@ -275,13 +257,8 @@ describe("the largest backlog", () => {
 
 describe("the second review", () => {
   const web = node("web", "client.browser");
-  const counted = ["arrived", "short", "open", "finished"] as const;
-  const withheld = (all: Judged) => {
-    for (const kind of counted) expect(row(all, kind), kind).toBeUndefined();
-    expect(all.missing).toContainEqual({ kind: "outcomes" });
-  };
 
-  it("doesn't count messages of which a limit let in a part", () => {
+  it("counts what got through when a limit let in a part of a dot", () => {
     const limited = (limit: number) =>
       diagram(
         [
@@ -298,12 +275,14 @@ describe("the second review", () => {
         ],
         [sends("web", "fn"), calls("fn", "db")],
       );
-    const end = played(limited(1), limited(3), sim([steady("web", 400, 60_000)]));
-    expect("pairs" in end && end.pairs!.every(({ older }) => !older.certain)).toBe(true);
-    withheld("judged" in end ? end.judged! : (undefined as never));
+    const db = works(judged(limited(1), limited(3), sim([steady("web", 400, 60_000)])), "db")!;
+    db.older.forEach((older, i) => {
+      expect(older).toBeGreaterThan(1000);
+      expect(db.newer[i]).toBeGreaterThan(2 * older);
+    });
   });
 
-  it("doesn't count messages that go to monitoring", () => {
+  it("counts what monitoring got like anything else", () => {
     const api = node("api", "client.browser");
     const on = (stencil: string) =>
       diagram(
@@ -311,11 +290,11 @@ describe("the second review", () => {
         [sends("web", "a"), sends("api", "b")],
       );
     const all = judged(on("generic.service"), on("datadog"), sim([steady("web", 25, 4000), steady("api", 25, 4000)]));
-    withheld(all);
-    expect(verdict(all, "backlog")).toBe("same");
+    expect(claims(all)).toEqual([]);
+    for (const id of ["a", "b"]) expect(works(all, id)).toMatchObject({ older: eight(100), newer: eight(100) });
   });
 
-  it("doesn't count messages that go on from a dead-letter queue", () => {
+  it("says that messages end somewhere else when a dead-letter queue gets a reader", () => {
     const nodes = [
       web,
       node("q", "generic.queue", { maxDeliveryCount: 1 }),
@@ -325,9 +304,10 @@ describe("the second review", () => {
     const edges = [sends("web", "q"), sends("q", "bad"), sends("q", "dead", { dlq: true })];
     const older = diagram(nodes, edges);
     const newer = diagram([...nodes, node("db", "postgres")], [...edges, sends("dead", "db")]);
-    const traffic = sim([steady("web", 25, 4000)]);
-    withheld(judged(older, newer, traffic));
-    expect(row(judged(older, older, traffic), "short")).toMatchObject({ older: Array(8).fill(100), verdict: "same" });
+    const all = judged(older, newer, sim([steady("web", 25, 4000)]));
+    expect(claims(all)).toEqual([]);
+    expect(works(all, "bad")).toMatchObject({ older: eight(0), parts: { newer: { failed: eight(100) } } });
+    expect(all.endsOnly).toEqual({ older: [], newer: ["db"] });
   });
 
   it("gives no verdict on what is met because every call fails at once", () => {
@@ -342,9 +322,11 @@ describe("the second review", () => {
     );
     expect(row(all, "expectation")).toMatchObject({ older: false, newer: true, held: true });
     expect(verdict(all, "expectation")).toBeUndefined();
+    expect(row(all, "requests")).toMatchObject({ older: eight(120), newer: eight(0), verdict: "worse" });
+    expect(row(all, "time")!.verdict).toBeUndefined();
   });
 
-  it("calls it no worse that what is under way isn't lost any more", () => {
+  it("calls it no worse that a branch fails no more", () => {
     const on = (failureRate: number) =>
       diagram(
         [web, service("flaky", { failureRate }), service("slow", { concurrency: 1, latencyMs: 1000 })],
@@ -352,7 +334,7 @@ describe("the second review", () => {
       );
     const traffic = sim([steady("web", 30, 3000)], { durationMs: 4000 });
     for (const all of [judged(on(1), on(0), traffic), judged(on(0), on(1), traffic)]) {
-      expect(verdict(all, "open")).toBeUndefined();
+      expect(claims(all)).toEqual([]);
       expect(verdict(all, "backlog")).toBe("same");
     }
   });
@@ -368,13 +350,78 @@ describe("the second review", () => {
     expect(use(steady(phones, 40, 2500), then)).toBe("unsteady");
     expect(use(steady(phones, 40, 2500), { ...then, shape: steady(phones, 100, 2500).shape })).not.toBe("unsteady");
   });
+});
 
-  it("doesn't count what a deny rule stops", () => {
-    const on = (deny: boolean) =>
+describe("the third review", () => {
+  const web = node("web", "client.browser");
+
+  it("counts a request that succeeds on another try as one that succeeded", () => {
+    const on = (failureRate: number, retry?: object) =>
       diagram(
-        [web, service("a", {}), service("b", {})],
-        [sends("web", "a"), { ...sends("a", "b"), ...(deny && { props: { deny: true } }) } as DiagramEdge],
+        [node("s", "client.browser"), service("w", { failureRate, latencyMs: 20, concurrency: 40 })],
+        [calls("s", "w", { deadlineMs: 500, ...(retry && { retry }) })],
       );
-    withheld(judged(on(false), on(true), sim([steady("web", 25, 4000)])));
+    const retry = { maxAttempts: 3, backoffMs: 30, strategy: "fixed", retryOn: ["transient", "timeout"] };
+    const all = judged(on(0.2), on(0.4, retry), sim([steady("s", 80, 3000)], { seed: 3823319417, durationMs: 4500 }));
+    const requests = row(all, "requests") as RunRow & { kind: "requests" };
+    expect(requests.verdict).toBe("better");
+    expect(verdict(all, "pace")).toBe("better");
+    expect([Math.min(...requests.older), Math.max(...requests.older)]).toEqual([187, 202]);
+    expect([Math.min(...requests.newer), Math.max(...requests.newer)]).toEqual([221, 230]);
+  });
+
+  it("shows a branch that fails beside one that works", () => {
+    const on = (failureRate: number) =>
+      diagram(
+        [
+          web,
+          service("fine", { latencyMs: 10 }),
+          node("fn", "aws.lambda", {
+            jitter: 0,
+            latencyMs: 10,
+            replicas: 1,
+            concurrency: 40,
+            scaling: { mode: "fixed" },
+            admission: { concurrency: { limit: 40 } },
+            failureRate,
+          }),
+        ],
+        [sends("web", "fine"), sends("web", "fn")],
+      );
+    const all = judged(on(0), on(1), sim([steady("web", 30, 3000)], { durationMs: 5500 }));
+    expect(works(all, "fine")).toMatchObject({ older: eight(90), newer: eight(90) });
+    expect(works(all, "fn")).toMatchObject({
+      older: eight(90),
+      newer: eight(0),
+      parts: { older: {}, newer: { failed: eight(90) } },
+    });
+    expect(claims(all)).toEqual([]);
+  });
+
+  const before = (failureRate: number, toWorker: Partial<DiagramEdge> | "none" = {}) =>
+    diagram(
+      [
+        web,
+        node("queue", "generic.queue", { maxDeliveryCount: 5, redeliveryMs: 10_000 }),
+        service("api", { failureRate, latencyMs: 10, concurrency: 40 }),
+        service("worker", { concurrency: 1, latencyMs: 500 }),
+      ],
+      [
+        sends("web", "queue"),
+        sends("queue", "api"),
+        ...(toWorker === "none" ? [] : [{ ...sends("api", "worker"), ...toWorker }]),
+      ],
+    );
+  it.each([
+    ["fails every delivery", before(1)],
+    ["is stopped by a deny rule", before(0, { props: { deny: true } } as Partial<DiagramEdge>)],
+    ["isn't connected to the queue's component any more", before(0, "none")],
+    ["sends it only other messages", before(0, { props: { filter: ["Other"] } } as Partial<DiagramEdge>)],
+  ])("doesn't praise a queue that is empty because what is before it %s", (_, newer) => {
+    const all = judged(before(0), newer, sim([steady("web", 30, 3000)], { durationMs: 5500 }));
+    const backlog = row(all, "backlog")!;
+    expect(Math.min(...(backlog.older as number[]))).toBeGreaterThan(80);
+    expect(Math.max(...(backlog.newer as number[]))).toBeLessThan(10);
+    expect(claims(all)).toEqual([]);
   });
 });

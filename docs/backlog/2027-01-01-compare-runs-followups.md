@@ -14,6 +14,8 @@ Left out of the [first version](../research/compare-runs.md).
 - **More messages in a short simulation.** With 100 messages, a real difference often reads Couldn't tell.
 - **Swapping versions whose parts were matched by name** can turn a verdict into Couldn't tell or back, because the newer version's
   names decide the luck of both.
-- **How many messages arrived when dots were split, or went to monitoring or on from a dead-letter queue.** It isn't told today.
+- **How many messages arrived or were lost in all.** The engine counts requests at their source and deliveries at each component, but
+  not what became of a message that fans out, is delivered again or is set aside. It would have to, before a table can say it.
+- **All sources and components**, on demand. Today the table has those that differ most.
 - **Agents.** A tool could return the same table.
 - **Translate the new messages** (`compareRuns`, `compare.runs*`). They show in English until then.

@@ -50,12 +50,14 @@ describe("playing two versions", () => {
     expect(verdicts.every((v) => v === undefined || v === "same")).toBe(true);
   });
 
-  it("shows more messages getting through when the newer version tries again more often", () => {
+  it("shows more messages processed when the newer version delivers them again more often", () => {
     const flaky = (d: DiagramFile, maxDeliveryCount: number) =>
       withProps(withProps(d, "email", { failureRate: 0.5 }), "queue", { maxDeliveryCount });
     const { pairs } = complete(play({ older: flaky(shopBefore, 1), newer: flaky(shopBefore, 8) }, web(5, 40_000)).end);
-    const short = judge(pairs)!.rows.find((row) => row.kind === "short");
-    expect(short).toMatchObject({ verdict: "better" });
+    for (const { older, newer } of pairs) {
+      expect(newer.work.email.processed).toBeGreaterThan(1.5 * older.work.email.processed);
+      expect(older.harmed && newer.harmed).toBe(true);
+    }
   });
 
   it("tells how far it is, one run of one version at a time", () => {

@@ -100,15 +100,6 @@ export function createAccounting(
         countRoute(message.request).completed += dotsOf(credit);
       }
     }
-    if (LUCK && (kind === "reject" || kind === "deadletter"))
-      opts.luck?.ended?.(
-        message.family.origin,
-        node.id,
-        kind,
-        time(),
-        message.returnCall !== undefined,
-        dotsOf(message),
-      );
     const traced = message.family.trace;
     if (traced && kind !== "deadletter") step(message, kind, node.id, { reason, ...extra });
     // A refused request is no loss, but its trace still says when a fallback above answered for it.

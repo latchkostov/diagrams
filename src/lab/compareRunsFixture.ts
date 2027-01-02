@@ -1,62 +1,77 @@
-import type { Pair, Played } from "../compare/runs/play";
+import type { Pair, Played, Requests, Work } from "../compare/runs/play";
 import type { RunsState } from "../compare/runs/RunsPanel";
 import { RUNS, SIDES } from "../compare/runs/plan";
 import type { MonthlyUse } from "../compare/runs/use";
 
 // Runs of the two shops of compareFixture.ts, typed by hand: for the tests and the Lab.
 
-export const played = (change: Partial<Played> = {}): Played => {
-  const { sent = 1200, short = 0, open = 0 } = change;
+/** Requests of the website: those that succeeded are all that it sent, but for what failed or still waits. */
+export const web = (p50: number, p95: number, more: Partial<Requests> = {}): Requests => {
+  const { sent = 1200, failed = 0, waiting = 0 } = more;
   return {
-    scale: 1,
-    playedMs: 62_400,
-    cut: false,
+    node: "web",
     sent,
-    stream: 1,
-    certain: true,
-    harmed: short > 0,
-    left: open > 0,
-    short,
-    open,
-    arrived: sent - short - open,
-    ends: ["email"],
-    finished: { dots: sent - short - open - 10, windowMs: 60_000 },
-    backlog: { dots: 4, node: "queue" },
-    deadLettered: 0,
-    standIns: 0,
-    answers: [web(120, 240)],
-    expectations: [],
-    ...change,
+    succeeded: sent - failed - waiting,
+    failed,
+    waiting,
+    fallback: 0,
+    sendingMs: 60_000,
+    p50,
+    p95,
+    samples: 1200,
+    ...more,
   };
 };
-export const web = (p50: number, p95: number, more: Partial<Played["answers"][number]> = {}) => ({
-  node: "web",
-  p50,
-  p95,
-  samples: 1200,
-  whole: true,
+export const work = (processed: number, more: Partial<Work> = {}): Work => ({
+  processed,
+  failed: 0,
+  rejected: 0,
+  blocked: 0,
+  dropped: 0,
   ...more,
 });
+export const played = (change: Partial<Played> = {}): Played => ({
+  scale: 1,
+  playedMs: 62_400,
+  sendingMs: 60_000,
+  cut: false,
+  sent: 1200,
+  stream: 1,
+  requests: [web(120, 240)],
+  partly: [],
+  split: false,
+  work: { email: work(1200) },
+  backlog: { dots: 4, node: "queue" },
+  given: { queue: 1200, email: 1200 },
+  harmed: false,
+  left: false,
+  expectations: [],
+  ...change,
+});
 
-const older = (short: number) =>
+const older = (failed: number) =>
   played({
-    short,
-    deadLettered: short,
-    answers: [web(120, 240, { whole: false })],
+    requests: [web(120, 240, { failed })],
+    work: { email: work(1200 - failed, { failed: 3 * failed }) },
     backlog: { dots: 310, node: "queue" },
+    harmed: true,
   });
 /** As many runs as there are of each version. */
 const runs = (pair: (run: number) => Pair) => Array.from({ length: RUNS }, (_, run) => pair(run));
 const better = runs((run) => ({
   older: older(131 + ((run * 5) % 18)),
-  newer: played({ answers: [web(125, 410 + run * 3)], ends: ["email", "invoices"] }),
+  newer: played({
+    requests: [web(125, 410 + run * 3)],
+    work: { email: work(1200), invoices: work(1200) },
+  }),
 }));
 const mixed = runs((run) => ({
   older: played(),
   newer: played({
-    short: run % 2 ? 90 : 0,
-    open: 40,
-    answers: [web(20, 40, { samples: run % 2 ? 60 : 1200, whole: false })],
+    requests: [web(20, 40, { failed: run % 2 ? 90 : 0, waiting: 40, fallback: 12, samples: run % 2 ? 60 : 1200 })],
+    work: { email: work(1070 + run, { failed: 90, dropped: 90 }) },
+    harmed: true,
+    left: true,
   }),
 }));
 const use: MonthlyUse = {

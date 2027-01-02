@@ -53,7 +53,7 @@ it("plays Free play at once, and shows and copies what came of it", async () => 
   expect(find("-status")!.textContent).toContain("run 3 of 16");
   expect(find("-table")).toBeNull();
   await finish();
-  expect(find("-row-short")!.dataset.verdict).toBe("better");
+  expect(find("-row-requests-web")!.dataset.verdict).toBe("better");
   expect(find("-missing")).not.toBeNull();
   await click("-copy");
   expect(copied.mock.calls[0][0]).toContain("How Before and After run");

@@ -71,16 +71,6 @@ export interface Account {
   /** By component: how often something went wrong there and when, but for what was lost. */
   harm: ReadonlyMap<string, readonly Readonly<Moment>[]>;
   losses: readonly Loss[];
-  /** By message number: a copy was turned away for good, with nobody waiting for its answer. */
-  refused: ReadonlySet<number>;
-  /** By message number: where and when a copy was set aside as a dead letter, last. */
-  setAside: ReadonlyMap<number, { node: string; at: number }>;
-  /** By message number: only a part of a dot was handled, lost or turned away somewhere, so it has more than one fate. */
-  split: ReadonlySet<number>;
-  /** The connections that messages left along. */
-  taken: ReadonlySet<string>;
-  /** By message number: some of it is somewhere at the end, be it in a queue that nobody reads. */
-  left: readonly boolean[];
   /** By component: how many wait there, after each step of the simulation. The first is the start. */
   waiting: ReadonlyMap<string, Readonly<Float64Array>>;
   /** When none of its copies was on its way any more. Missing: some still were at the end. */
@@ -108,8 +98,6 @@ export function watch(
   startMs?: number,
   /** or would meet a cut in one of these. */
   connections: readonly CompiledEdge[] = [],
-  /** For a simulation that says itself when it's over: the latest it's read, and how many messages it may make. */
-  { lastMs = simulation.durationMs!, ...limits }: { lastMs?: number; messageBudget?: { remaining: number } } = {},
 ): { run: SimulationRun; read(at: number): void; account(): Account } {
   const arrivals = ends.counter();
   const arrived: Event[][] = [];
@@ -119,7 +107,9 @@ export function watch(
   /** Counted before there is a run: one that starts with more than a limit takes turns some away as it's made. */
   let steps = 0;
   const harm = new Map(ctx.diagram.nodes.map(({ id }): [string, Moment[]] => [id, []]));
-  const waiting = new Map(ctx.diagram.nodes.map(({ id }) => [id, new Float64Array(Math.ceil(lastMs / STEP) + 1)]));
+  const waiting = new Map(
+    ctx.diagram.nodes.map(({ id }) => [id, new Float64Array(Math.ceil(simulation.durationMs! / STEP) + 1)]),
+  );
   const handled = new Map(ctx.diagram.nodes.map(({ id }): [string, (number | undefined)[]] => [id, []]));
   const done: number[] = [];
   const visits = new Map<string, Visits>();
@@ -128,12 +118,6 @@ export function watch(
   const into = new Map<string, CompiledEdge[]>();
   for (const e of connections) into.set(e.to, [...(into.get(e.to) ?? []), e]);
   const answering = new Set<string>();
-  const refused = new Set<number>();
-  const split = new Set<number>();
-  const taken = new Set<string>();
-  const isPart = (dots: number) => Math.abs(dots - 1) > SOME;
-  const setAside = new Map<number, { node: string; at: number }>();
-  const deadLetterWays = new Set(ctx.topology.edges.filter((e) => e.dlq && isBroker(ctx, e.from)).map((e) => e.id));
   const refusedThenAnswered = new Map<string, number>();
   const isDown = (at: number) => startMs !== undefined && at >= startMs && at < startMs + OUTAGE_MS;
   /** Notes that a message is at a component, or on a connection. */
@@ -152,7 +136,6 @@ export function watch(
   const seed = seedOf(simulation);
   const luck = createLuck(seed, {
     arrived({ family: { origin } }, node, at, via) {
-      if (origin !== undefined && via !== undefined && deadLetterWays.has(via)) setAside.set(origin, { node, at });
       if (origin === undefined || startMs === undefined) return;
       const { met } = seenAt(visits, node, origin, at);
       if (!isDown(at)) return;
@@ -160,21 +143,13 @@ export function watch(
       if (via !== undefined && watched.has(via)) seenAt(ways, via, origin, at).met[origin] ||= 1;
     },
     left({ family: { origin } }, way, at) {
-      taken.add(way);
       if (origin === undefined || !watched.has(way)) return;
       const { met } = seenAt(ways, way, origin, at);
       if (isDown(at)) met[origin] ||= 1;
     },
-    ended(origin, node, how, at, call, dots) {
-      if (origin === undefined) return;
-      if (isPart(dots)) split.add(origin);
-      if (how === "deadletter") setAside.set(origin, { node, at });
-      else if (!call) refused.add(origin);
-    },
     answered: (node, dots) => refusedThenAnswered.set(node, (refusedThenAnswered.get(node) ?? 0) + dots),
   });
   const run = createSimulationRun(ctx.diagram, simulation, {
-    ...limits,
     seed,
     luck,
     onHandled(h) {
@@ -182,7 +157,6 @@ export function watch(
       const times = arrivals(h);
       const { origin, node, at } = h;
       if (origin === undefined) return;
-      if (isPart(h.dots)) split.add(origin);
       handled.get(node)![origin] ??= at;
       const { degraded } = h;
       if (times || (degraded && !h.answers))
@@ -198,10 +172,7 @@ export function watch(
     onLoss({ origin, at = 0, node, dots, connection, intentional }) {
       const out = intentional === "down";
       losses.push({ origin, at, told: (steps + 1) * STEP, node, dots, via: connection, out });
-      if (origin !== undefined) {
-        (lost[origin] ??= []).push({ at, dots, node });
-        if (isPart(dots)) split.add(origin);
-      }
+      if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node });
       lostAt.set(node, (lostAt.get(node) ?? 0) + dots);
     },
   });
@@ -269,11 +240,6 @@ export function watch(
         lost: lost.map((events) => events.sort((a, b) => a.at - b.at)),
         harm,
         losses,
-        refused,
-        setAside,
-        split,
-        taken,
-        left: luck.messages.map(({ family }) => family.alive > 0),
         waiting,
         done,
         still,

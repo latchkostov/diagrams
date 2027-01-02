@@ -1,6 +1,6 @@
 import type { Expectation } from "../../model/types";
 import { SIDES, type Side } from "./plan";
-import type { Answers, Met, Pair, Played } from "./play";
+import { WORK, type Met, type Pair, type Played, type Requests, type Work } from "./play";
 
 // What the runs of two versions say together (docs/research/compare-runs.md). The messages of one run depend on each other,
 // so a run counts once: better and worse need every run of one version beyond every run of the other, and by more on average
@@ -11,12 +11,13 @@ export type Verdict = "better" | "worse" | "same" | "unclear";
 const FEW = 3;
 /** Shares that differ by less are about the same. */
 const SHARE = 0.01;
-const PACE = 0.05;
 const QUEUE = 0.1;
 /** Two of the recorder's steps of 12%, and two of the engine's steps of 10 ms. */
 const TIME = { ratio: 1.25, ms: 20 };
 /** With fewer, the slowest half, or the slowest 5 in 100, are too few to go by. */
 const ENOUGH = { p50: 20, p95: 100 } as const;
+/** As many sources, and components where messages end, have rows: those that differ most. */
+const SHOWN = { requests: 3, work: 4 } as const;
 
 /** One number of one version, from each of its runs. Times in ms, the rest in real messages. */
 export type Values = readonly number[];
@@ -26,26 +27,42 @@ interface Measured extends Record<Side, Values> {
   verdict?: Verdict;
 }
 export type RunRow =
-  | (Measured & { kind: "arrived" | "short" | "open" | "finished" | "deadLettered" | "standIns" })
-  | (Measured & { kind: "backlog"; at: Readonly<Record<Side, string | undefined>>; held?: true })
+  /** Those that succeeded. `held`: a dot was split, so the source's counters aren't exact. */
+  | (Measured & {
+      kind: "requests";
+      node: string;
+      /** Real requests, in each run. */
+      sent: number;
+      parts: Parts<"failed" | "waiting" | "fallback">;
+      held?: true;
+    })
+  /** The same for each second in which the source sent. */
+  | (Measured & { kind: "pace"; node: string; held?: true })
   | (Measured & {
       kind: "time";
       node: string;
       percentile: Percentile;
-      /** No verdict: not all that this source sent got through in every run, and a failed call has a time too. */
+      /** No verdict: not all that this source asked for succeeded in every run, and a failed call has a time too. */
       held?: true;
     })
+  /** Never a verdict: another delivery of the same message counts again. */
+  | (Measured & { kind: "work"; node: string; parts: Parts<Exclude<keyof Work, "processed">>; verdict?: undefined })
+  | (Measured & { kind: "backlog"; at: Readonly<Record<Side, string | undefined>>; held?: true })
   /** Never a verdict: it can be met because messages were lost on the way. `held`: as for a time, which it's about. */
   | ({ kind: "expectation"; label: string; held?: true; verdict?: undefined } & Record<Side, boolean>);
+
+/** What else was counted beside a number, where there was any. */
+export type Parts<K extends string> = Readonly<Record<Side, Partial<Record<K, Values>>>>;
 
 /** Why something has no row. */
 export type Missing =
   | { kind: "time"; why: "few" | "since"; node: string; percentile?: Percentile }
-  /** No source waits for an answer, in this version or in both. */
-  | { kind: "times"; in?: Side }
-  | { kind: "finished" }
-  /** It isn't certain what became of every message. */
-  | { kind: "outcomes" }
+  /** No source waits for an answer. */
+  | { kind: "requests" }
+  /** These sources don't wait for an answer to everything they send. */
+  | { kind: "waits"; nodes: string[]; in: Side | "both" }
+  /** So many sources and components have no row. */
+  | { kind: "more"; count: number }
   | { kind: "expectation"; label: string; why: "unmeasured" | "disagree" | "pending"; in: Side };
 
 export interface Judged {
@@ -58,7 +75,9 @@ export interface Judged {
   cut: boolean;
   rows: RunRow[];
   missing: Missing[];
-  /** Where messages arrived in one version only. */
+  /** For how long messages were sent, if that was without a break. */
+  sendingMs?: number;
+  /** Where messages end in one version only. */
   endsOnly: Record<Side, string[]>;
 }
 
@@ -86,6 +105,26 @@ function compare(
     : "unclear";
 }
 
+/** What belongs together: one source, or one component. */
+interface Group {
+  rows: RunRow[];
+  missing: Missing[];
+}
+/** By how much the two versions differ in the number that differs most, of 1. */
+function differs({ rows }: Group): number {
+  const apart = (a: Values = [0], b: Values = [0]) => Math.abs(mean(a) - mean(b)) / Math.max(mean(a), mean(b), 1e-9);
+  return Math.max(
+    ...rows.flatMap((row) => {
+      if (row.kind === "expectation") return [];
+      const own = apart(row.older, row.newer);
+      if (row.kind !== "requests" && row.kind !== "work") return [own];
+      const parts: Parts<string> = row.parts;
+      const kinds = new Set(SIDES.flatMap((side) => Object.keys(parts[side])));
+      return [own, ...[...kinds].map((kind) => apart(parts.older[kind], parts.newer[kind]))];
+    }),
+  );
+}
+
 /** Undefined: the two versions weren't played alike, so nothing can be said. */
 export function judge(pairs: readonly Pair[], expectations: readonly Expectation[] = []): Judged | undefined {
   if (
@@ -102,51 +141,137 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
     newer: pairs.map(({ newer }) => of(newer)),
   });
   const real = (of: (p: Played) => number) => both((p) => of(p) * p.scale);
-  const any = (of: (p: Played) => number) => pairs.some(({ older, newer }) => of(older) > 1e-6 || of(newer) > 1e-6);
+  const every = pairs.flatMap(({ older, newer }) => [older, newer]);
   const scale = Math.max(...pairs.map(({ older }) => older.scale));
-  const sentDots = Math.min(...pairs.map(({ older }) => older.sent));
-
-  /** Messages as shares of all that were sent. */
-  const shares = (low: (p: Played) => number, high = low) => {
-    const [from, to] = [low, high].map((of) => both((p) => of(p) / p.sent));
-    return compare(
-      { low: from.older, high: to.older },
-      { low: from.newer, high: to.newer },
-      "less",
-      (a, b) => Math.abs(a - b) * sentDots > FEW,
-      (a, b) => Math.abs(a - b) <= SHARE,
-    );
-  };
   /** `few`: what three dots are, in what this counts. */
   const amounts = (all: Record<Side, Values>, good: "less" | "more", part: number, few: number) => {
     const blurred = (a: number, b: number) => Math.abs(a - b) <= Math.max(few, part * Math.max(a, b));
     return compare(exactly(all.older), exactly(all.newer), good, (a, b) => !blurred(a, b), blurred);
   };
+  /** The numbers beside a number, those that are more than none in a run. */
+  const partsOf = <K extends string>(kinds: readonly K[], of: (p: Played, kind: K) => number): Parts<K> => {
+    const all = kinds.map((kind) => [kind, real((p) => of(p, kind))] as const);
+    const some = (side: Side) =>
+      Object.fromEntries(
+        all.flatMap(([kind, n]) => (n[side].some((x) => x > 1e-6) ? [[kind, n[side]]] : [])),
+      ) as Partial<Record<K, Values>>;
+    return { older: some("older"), newer: some("newer") };
+  };
 
-  const every = pairs.flatMap(({ older, newer }) => [older, newer]);
-  const certain = every.every((p) => p.certain);
-  if (certain) {
-    rows.push({ kind: "arrived", ...real((p) => p.arrived) });
-    // What is still under way can be lost yet, all of it or none.
-    const verdict = shares(
-      (p) => p.short,
-      (p) => p.short + p.open,
+  const asks = (p: Played, node: string) => p.requests.find((r) => r.node === node);
+  const sources = new Set(every.flatMap((p) => [...p.requests.map((r) => r.node), ...p.partly]));
+  const groups: Group[] = [];
+  const unasked = new Map<Side | "both", string[]>();
+  for (const node of sources) {
+    const not = SIDES.filter((side) => pairs.some((pair) => !asks(pair[side], node)));
+    if (!not.length) groups.push(requestRows(node));
+    else {
+      const where = not.length > 1 ? "both" : not[0];
+      unasked.set(where, [...(unasked.get(where) ?? []), node]);
+    }
+  }
+  for (const [where, nodes] of unasked) missing.push({ kind: "waits", nodes, in: where });
+  if (!sources.size) missing.push({ kind: "requests" });
+
+  function requestRows(node: string): Group {
+    const of = (p: Played) => asks(p, node)!;
+    const share = (count: (r: Requests) => number) => both((p) => count(of(p)) / of(p).sent);
+    const sent = Math.min(...every.map((p) => of(p).sent));
+    const got = share((r) => r.succeeded);
+    // What still waits can succeed yet, all of it or none.
+    const might = share((r) => r.succeeded + r.waiting);
+    const verdict = compare(
+      { low: got.older, high: might.older },
+      { low: got.newer, high: might.newer },
+      "more",
+      (a, b) => Math.abs(a - b) * sent > FEW,
+      (a, b) => Math.abs(a - b) <= SHARE,
     );
-    rows.push({ kind: "short", ...real((p) => p.short), verdict });
-    // No verdict: what was lost isn't in it, so there can be more only because less was lost.
-    if (any((p) => p.open)) rows.push({ kind: "open", ...real((p) => p.open) });
-  } else missing.push({ kind: "outcomes" });
-  for (const kind of ["deadLettered", "standIns"] as const)
-    if (any((p) => p[kind])) rows.push({ kind, ...real((p) => p[kind]) });
-  if (certain && every.every((p) => p.finished)) {
-    const finished = real((p) => (p.finished!.dots * 1000) / p.finished!.windowMs);
-    const few = (FEW * scale * 1000) / pairs[0].older.finished!.windowMs;
-    rows.push({ kind: "finished", ...finished, verdict: amounts(finished, "more", PACE, few) });
-  } else if (certain) missing.push({ kind: "finished" });
+    const judged = every.some((p) => p.split) ? { held: true as const } : { verdict };
+    const succeeded = real((p) => of(p).succeeded);
+    const rows: RunRow[] = [
+      {
+        kind: "requests",
+        node,
+        sent: of(pairs[0].older).sent * pairs[0].older.scale,
+        ...succeeded,
+        parts: partsOf(["fallback", "failed", "waiting"], (p, kind) => of(p)[kind]),
+        ...judged,
+      },
+    ];
+    const { sendingMs } = of(pairs[0].older);
+    if (sendingMs !== undefined)
+      rows.push({ kind: "pace", node, ...real((p) => (of(p).succeeded * 1000) / sendingMs), ...judged });
+    const all = every.map(of);
+    if (all.some((r) => r.sinceMs !== all[0].sinceMs)) return { rows, missing: [{ kind: "time", why: "since", node }] };
+    const gaps: Missing[] = [];
+    for (const percentile of ["p50", "p95"] as const) {
+      if (all.some((r) => r.samples < ENOUGH[percentile])) {
+        gaps.push({ kind: "time", why: "few", node, percentile });
+        continue;
+      }
+      const times = both((p) => of(p)[percentile]);
+      const longer = (a: number, b: number) => {
+        const [low, high] = a < b ? [a, b] : [b, a];
+        return high - low > TIME.ms && high > low * TIME.ratio;
+      };
+      const quicker = compare(exactly(times.older), exactly(times.newer), "less", longer, (a, b) => !longer(a, b));
+      const held = !every.every((p) => isWhole(p, node));
+      rows.push({ kind: "time", node, percentile, ...times, ...(held ? { held } : { verdict: quicker }) });
+    }
+    return { rows, missing: gaps };
+  }
+
+  /** Whether all that the times at a component are about succeeded: for a source what it asked for, else everything. */
+  function isWhole(p: Played, node: string): boolean {
+    const own = asks(p, node);
+    if (!own) return !p.harmed && !p.left;
+    return !p.split && own.failed + own.waiting + own.fallback < 1e-6;
+  }
+
+  const endsIn = (side: Side) => Object.keys(pairs[0][side].work);
+  const [then, now] = SIDES.map(endsIn);
+  const work = then
+    .filter((id) => now.includes(id))
+    .map((node): Group => ({
+      rows: [
+        {
+          kind: "work",
+          node,
+          ...real((p) => p.work[node].processed),
+          parts: partsOf(
+            WORK.filter((kind) => kind !== "processed"),
+            (p, kind) => p.work[node][kind],
+          ),
+        },
+      ],
+      missing: [],
+    }));
+  let more = 0;
+  for (const [all, most] of [
+    [groups, SHOWN.requests],
+    [work, SHOWN.work],
+  ] as const) {
+    const shown = new Set([...all].sort((a, b) => differs(b) - differs(a)).slice(0, most));
+    more += all.length - shown.size;
+    for (const group of all)
+      if (shown.has(group)) {
+        rows.push(...group.rows);
+        missing.push(...group.missing);
+      }
+  }
+  if (more) missing.push({ kind: "more", count: more });
+
   const backlog = real((p) => p.backlog.dots);
   const queued = amounts(backlog, "less", QUEUE, FEW * scale);
-  // What is lost or turned away no longer waits, so a queue can be short because of it. That goes for both versions.
-  const held = (queued === "better" || queued === "worse") && every.some((p) => p.harmed);
+  // A queue is also short when less gets to it. So it says something only if nothing went wrong in any run, and if as much
+  // got to the place with the longer one in both versions.
+  const asMuch = pairs.every((pair) => {
+    const longer = pair.older.backlog.dots > pair.newer.backlog.dots ? pair.older : pair.newer;
+    const [a, b] = SIDES.map((side) => pair[side].given[longer.backlog.node ?? ""]);
+    return a !== undefined && b !== undefined && Math.abs(a - b) <= FEW;
+  });
+  const held = (queued === "better" || queued === "worse") && (!asMuch || every.some((p) => p.harmed));
   const placeIn = (side: Side) => {
     const places = new Set(pairs.map((pair) => pair[side].backlog.node));
     return places.size === 1 ? pairs[0][side].backlog.node : undefined;
@@ -158,39 +283,6 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
     ...(held ? { held } : { verdict: queued }),
   });
 
-  const answering = (side: Side) => pairs.some((pair) => pair[side].answers.length > 0);
-  const waits = SIDES.filter(answering);
-  if (waits.length < 2)
-    missing.push({ kind: "times", ...(waits.length && { in: waits[0] === "older" ? "newer" : "older" }) });
-  else {
-    const sources = new Set(pairs.flatMap((pair) => SIDES.flatMap((side) => pair[side].answers.map((a) => a.node))));
-    for (const node of sources) {
-      const found = pairs.map(({ older, newer }) => [older, newer].map((p) => p.answers.find((a) => a.node === node)));
-      const all = found.flat();
-      if (all.some((a) => a && a.sinceMs !== all.find(Boolean)!.sinceMs)) {
-        missing.push({ kind: "time", why: "since", node });
-        continue;
-      }
-      for (const percentile of ["p50", "p95"] as const) {
-        if (all.some((a) => !a || a.samples < ENOUGH[percentile])) {
-          missing.push({ kind: "time", why: "few", node, percentile });
-          continue;
-        }
-        const of = (i: number) => (found as Answers[][]).map((pair) => pair[i][percentile]);
-        const [older, newer] = [of(0), of(1)];
-        const longer = (a: number, b: number) => {
-          const [low, high] = a < b ? [a, b] : [b, a];
-          return high - low > TIME.ms && high > low * TIME.ratio;
-        };
-        const verdict = compare(exactly(older), exactly(newer), "less", longer, (a, b) => !longer(a, b));
-        const held = !all.every((a) => a!.whole);
-        rows.push({ kind: "time", node, percentile, older, newer, ...(held ? { held } : { verdict }) });
-      }
-    }
-  }
-
-  /** Whether all that the times at a component are about got through: for a source what it sent, else everything. */
-  const isWhole = (p: Played, node: string) => p.answers.find((a) => a.node === node)?.whole ?? (!p.harmed && !p.left);
   expectations.forEach(({ label, metric }, i) => {
     const met: Partial<Record<Side, boolean>> = {};
     for (const side of SIDES) {
@@ -208,8 +300,8 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
     rows.push({ kind: "expectation", label, ...(met as Record<Side, boolean>), ...(held && { held }) });
   });
 
-  const arrivesAt = (side: Side) => new Set(pairs.flatMap((pair) => pair[side].ends));
-  const [then, now] = SIDES.map(arrivesAt);
+  const only = (mine: string[], others: string[], side: Side) =>
+    mine.filter((id) => !others.includes(id) && pairs.some((pair) => pair[side].work[id].processed > 0));
   return {
     sent: Math.round(pairs[0].older.sent * pairs[0].older.scale),
     scales: pairs.map(({ older }) => older.scale),
@@ -217,9 +309,7 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
     cut: every.some((p) => p.cut),
     rows,
     missing,
-    endsOnly: {
-      older: !certain ? [] : [...then].filter((id) => !now.has(id)),
-      newer: !certain ? [] : [...now].filter((id) => !then.has(id)),
-    },
+    ...(pairs[0].older.sendingMs !== undefined && { sendingMs: pairs[0].older.sendingMs }),
+    endsOnly: { older: only(then, now, "older"), newer: only(now, then, "newer") },
   };
 }

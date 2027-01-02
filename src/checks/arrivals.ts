@@ -13,8 +13,6 @@ import { isBroker, type CheckContext } from "./context";
 export interface Arrivals {
   /** For one run: how many times a message arrived by a component handling it. */
   counter(): (handled: HandledMessage) => number;
-  /** Whether what gets to a component counts here: it's on a way to where traffic ends. */
-  counts(node: string): boolean;
   /** Whether any place where traffic ends is on the way on from `node`, or from a caller that waits for it. */
   onTheWay(node: string, answers: boolean): boolean;
   /** Whether what is at one component can still get to another, along whatever connections. */
@@ -129,7 +127,6 @@ export function arrivalsOf(ctx: CheckContext, traffic: Pick<Simulation, "traffic
         return h.to.some((id) => mainIds.has(id)) ? stores : 1;
       };
     },
-    counts: (node) => way.has(node),
     onTheWay: (node, answers) =>
       [...reach(answers ? reach([node], waitedOnBy) : [node], mainNext)].some((id) => way.has(id) && ends(id)),
     leads(id, to) {

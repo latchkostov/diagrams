@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { arrivalsOf } from "../../checks/arrivals";
-import { buildContext } from "../../checks/context";
-import { watch } from "../../checks/outageDamage";
-import type { DiagramEdge, DiagramFile, DiagramNode, Simulation } from "../../model/types";
+import { createLuck } from "../../checks/commonLuck";
+import type { DiagramEdge, DiagramFile, DiagramNode, Expectation, Simulation } from "../../model/types";
+import { createSimulationRun } from "../../sim/simulation";
 import { STEP } from "../../sim/timing";
-import { judge, type RunRow } from "./judge";
+import { realSnapshot } from "../../sim/units";
+import { judge } from "./judge";
 import { playVersions, simulationFor } from "./play";
 
-// What the table says arrived, against what the engine's own counters say was processed where each branch of a design
-// ends. The expected numbers come from how the design was put together here, never from the graph of arrivals.
+// Every number in the table against what Live reads at the end of the same run: the engine's frame in real messages
+// (src/sim/units.ts). On random designs, so that no number comes from an account of our own.
 
-const DURATION_MS = 12_000;
+const DURATION_MS = 9_000;
 
 /** A random number generator of its own (mulberry32), so that the designs are the same every time. */
 const random = (seed: number) => () => {
@@ -20,23 +20,9 @@ const random = (seed: number) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
 };
 
-/** Where a message that takes this branch can end: one of these. */
-type Branch = string[];
+const KINDS = ["service", "lambda", "queue", "cache", "store", "denied", "gateway", "monitoring"] as const;
 
-interface Design {
-  diagram: DiagramFile;
-  simulation: Simulation;
-  /** For each source, which all send as much: its branches, which each get a copy of every message. */
-  sources: Branch[][];
-  /** Messages can go round, so a place where they end can see one more than once. */
-  loops: boolean;
-}
-
-const KINDS = ["plain", "limited", "monitoring", "queue", "dead letters", "read dead letters", "loop"] as const;
-type Kind = (typeof KINDS)[number];
-
-/** `only`: with one branch, of this kind, and as many messages that a dot stands for several. */
-function design(seed: number, only?: Kind): Design {
+function design(seed: number): { diagram: DiagramFile; simulation: Simulation } {
   const next = random(seed);
   const pick = <T>(...of: T[]): T => of[Math.floor(next() * of.length)];
   const nodes: DiagramNode[] = [];
@@ -45,76 +31,72 @@ function design(seed: number, only?: Kind): Design {
     nodes.push({ id, stencil, label: id, x: 0, y: 0, props });
     return id;
   };
-  const send = (from: string, to: string, props?: object) =>
-    edges.push({ id: `${from}-${to}`, from, to, kind: "async", ...(props && { props }) } as DiagramEdge);
-  const service = (id: string, more: Record<string, unknown> = {}) =>
-    add(id, "generic.service", {
-      latencyMs: pick(5, 40, 200),
-      jitter: 0,
-      concurrency: pick(1, 5, 50),
-      failureRate: pick(0, 0, 0.3, 1),
-      ...more,
-    });
-  add("web", "client.browser");
-  service("api", { failureRate: 0, concurrency: 100 });
-  send("web", "api");
-  const branches: Branch[] = [];
-  let loops = false;
-  const count = only ? 1 : pick(1, 1, 2, 3);
-  for (let b = 0; b < count; b++) {
-    const id = `b${b}`;
-    const kind = only ?? pick(...KINDS);
-    if (kind === "monitoring") {
-      add(id, "datadog", { latencyMs: 10, concurrency: 50 });
-      send("api", id);
-      branches.push([id]);
-    } else if (kind === "limited") {
-      const limit = pick(1, 3, 10);
-      add(id, "aws.lambda", {
-        latencyMs: 10,
-        jitter: 0,
-        replicas: 1,
-        concurrency: limit,
-        scaling: { mode: "fixed" },
-        admission: { concurrency: { limit } },
-      });
-      send("api", id);
-      branches.push([id]);
-    } else if (kind === "plain" || kind === "loop") {
-      service(id);
-      send("api", id);
-      service(`${id}-end`);
-      send(id, `${id}-end`);
-      if (kind === "loop") {
-        loops = true;
-        send(id, "api", { share: 0.2 });
-      }
-      branches.push([`${id}-end`]);
-    } else {
-      add(id, "generic.queue", { maxDeliveryCount: pick(1, 3) });
-      send("api", id);
-      service(`${id}-worker`);
-      send(id, `${id}-worker`);
-      const ends = [`${id}-worker`];
-      if (kind !== "queue") {
-        add(`${id}-dead`, "generic.queue");
-        send(id, `${id}-dead`, { dlq: true });
-      }
-      if (kind === "read dead letters") {
-        ends.push(add(`${id}-store`, "postgres", { latencyMs: 5 }));
-        send(`${id}-dead`, `${id}-store`);
-      }
-      branches.push(ends);
+  const connect = (from: string, to: string, kind: "sync" | "async", props?: object) =>
+    edges.push({ id: `${from}-${to}`, from, to, kind, ...(props && { props }) } as DiagramEdge);
+  const does = (more: Record<string, unknown> = {}) => ({
+    latencyMs: pick(5, 40, 300),
+    jitter: pick(0, 0.4),
+    concurrency: pick(1, 5, 50),
+    failureRate: pick(0, 0, 0.3, 1),
+    ...more,
+  });
+  const caller = () => ({
+    ...(next() < 0.5 && { deadlineMs: pick(100, 500, 2500) }),
+    ...(next() < 0.5 && {
+      retry: { maxAttempts: 3, backoffMs: 30, strategy: "fixed", retryOn: ["transient", "timeout"] },
+    }),
+    ...(next() < 0.3 && { fallback: { latencyMs: 5 } }),
+    ...(next() < 0.3 && { breaker: { minimumCalls: 10, failurePercent: 50, windowMs: 2000, openMs: 1000 } }),
+  });
+  const call = (from: string, to: string) => {
+    const props = { caller: caller() };
+    connect(from, to, "sync", Object.keys(props.caller).length ? props : undefined);
+  };
+  const sources = pick(["web"], ["web"], ["web", "app"]);
+  for (const id of sources) {
+    add(id, "client.browser");
+    if (next() < 0.75) call(id, add(`${id}-api`, "generic.service", does()));
+    else connect(id, add(`${id}-api`, "generic.service", does()), "async");
+    const branches = pick(1, 2, 3);
+    for (let b = 0; b < branches; b++) {
+      const from = `${id}-api`;
+      const to = `${id}-${b}`;
+      const kind = pick(...KINDS);
+      if (kind === "service") call(from, add(to, "generic.service", does()));
+      else if (kind === "lambda") {
+        const limit = pick(1, 3, 20);
+        add(
+          to,
+          "aws.lambda",
+          does({ concurrency: limit, replicas: 1, scaling: { mode: "fixed" }, admission: { concurrency: { limit } } }),
+        );
+        if (next() < 0.5) call(from, to);
+        else connect(from, to, "async");
+      } else if (kind === "queue") {
+        add(to, "generic.queue", { maxDeliveryCount: pick(1, 3), redeliveryMs: pick(0, 500) });
+        connect(from, to, "async");
+        connect(to, add(`${to}-worker`, "generic.service", does()), "async");
+        call(`${to}-worker`, add(`${to}-db`, "postgres", { latencyMs: 5, concurrency: pick(2, 50) }));
+        if (next() < 0.5) connect(to, add(`${to}-dead`, "generic.queue"), "async", { dlq: true });
+      } else if (kind === "cache") {
+        add(to, "redis", { latencyMs: 2, hitRatio: 0.5 });
+        call(from, to);
+      } else if (kind === "gateway") {
+        call(from, add(to, "haproxy", { latencyMs: 5, jitter: 0 }));
+        for (const n of ["x", "y"]) connect(to, add(`${to}-${n}`, "generic.service", does()), "sync");
+      } else if (kind === "denied")
+        connect(from, add(to, "generic.service", does()), pick("sync", "async"), { deny: true });
+      else connect(from, add(to, kind === "store" ? "postgres" : "datadog", { latencyMs: 5 }), pick("sync", "async"));
     }
   }
-  // One more source, all of which goes to monitoring.
-  const watched = !only && next() < 0.25;
-  if (watched) {
-    add("probe", "client.browser");
-    add("probes", "datadog", { latencyMs: 10, concurrency: 50 });
-    send("probe", "probes");
-  }
-  const shape = { kind: "constant" as const, ratePerSec: only ? 6000 : pick(10, 40, 40, 1500), durationMs: 6000 };
+  const ratePerSec = pick(20, 20, 20, 60, 1500);
+  const expectations = ["processed", "failed"].map((field, i) => ({
+    id: `e${i}`,
+    label: field,
+    metric: { node: "web-api", field },
+    op: "<=",
+    value: 100,
+  })) as Expectation[];
   return {
     diagram: {
       format: "diagrams/v2",
@@ -129,65 +111,95 @@ function design(seed: number, only?: Kind): Design {
       title: "S",
       seed,
       durationMs: DURATION_MS,
-      traffic: ["web", ...(watched ? ["probe"] : [])].map((node) => ({ id: node, node, shape })),
+      expectations,
+      traffic: sources.map((node) => ({
+        id: node,
+        node,
+        shape: { kind: "constant" as const, ratePerSec, durationMs: 4000 },
+      })),
     },
-    sources: [branches, ...(watched ? [[["probes"]]] : [])],
-    loops,
   };
 }
 
-/** What each component processed in each run, by the engine's own counters, in messages. */
-function processedIn(diagram: DiagramFile, simulation: Simulation, runs: number): ((id: string) => number)[] {
-  return Array.from({ length: runs }, (_, i) => {
-    const same = simulationFor({ older: diagram, newer: diagram }, simulation, i);
-    const ctx = buildContext(diagram);
-    const { run } = watch(ctx, arrivalsOf(ctx, same), same);
-    while (!run.state().done) run.step(STEP);
-    return (id) => (run.engine.measure({ node: id, field: "processed" }) ?? 0) * same.scale!;
-  });
+/** One run as Live plays it, read after every step: the last frame, and the most that waited anywhere in any. */
+function live(diagram: DiagramFile, simulation: Simulation) {
+  const run = createSimulationRun(diagram, simulation, { seed: simulation.seed, luck: createLuck(simulation.seed!) });
+  let backlog = 0;
+  const waits = new Set(
+    diagram.nodes.filter((n) => !diagram.edges.some((e) => e.to === n.id && e.props?.dlq)).map((n) => n.id),
+  );
+  while (!run.state().done) {
+    run.step(STEP);
+    for (const id of waits) backlog = Math.max(backlog, run.engine.measure({ node: id, field: "backlog" }) ?? 0);
+  }
+  const frame = realSnapshot(run.engine.snapshot());
+  return { ...frame, backlog: backlog * simulation.scale!, met: run.state().expectations.map((e) => e.status) };
 }
 
-const DESIGNS: [name: string, seed: number, only?: Kind][] = [
-  ...Array.from({ length: 48 }, (_, i): [string, number] => [`random ${i + 1}`, i + 1]),
-  ...KINDS.filter((kind) => kind !== "loop").map((kind): [string, number, Kind] => [`scaled, ${kind}`, 1, kind]),
-];
-const SHOWN: string[] = [];
+const DESIGNS = Array.from({ length: 40 }, (_, i) => i + 1);
+const SEEN = new Map<string, number>();
+const saw = (what: string) => SEEN.set(what, (SEEN.get(what) ?? 0) + 1);
 
-describe("the account of a run agrees with the engine's counters", () => {
-  it.each(DESIGNS)("in design: %s", (name, seed, only) => {
-    const { diagram, simulation, sources, loops } = design(seed, only);
-    const all = playVersions({ older: diagram, newer: diagram }, simulation);
+describe("every number in the table is the one that Live shows", { timeout: 30_000 }, () => {
+  it.each(DESIGNS)("in design %i", (seed) => {
+    const { diagram, simulation } = design(seed);
+    const versions = { older: diagram, newer: diagram };
+    const all = playVersions(versions, simulation);
     let step = all.next();
     while (!step.done) step = all.next();
     if (step.value.end !== "complete") throw new Error(step.value.end);
-    const { pairs } = step.value;
-    const { rows } = judge(pairs)!;
-    const processed = processedIn(diagram, simulation, pairs.length);
-    const arrived = rows.find((r): r is RunRow & { kind: "arrived" } => r.kind === "arrived")?.older;
-    if (arrived) SHOWN.push(name);
-    pairs.forEach(({ older }, i) => {
-      const sent = (older.sent * older.scale) / sources.length;
-      const total = (of: (ended: number[]) => number) => ended.reduce((sum, source) => sum + of(source), 0);
-      const ended = sources.map((branches) =>
-        branches.map((ends) => ends.reduce((sum, id) => sum + processed[i](id), 0)),
-      );
-      if (arrived) {
-        // All of a message has arrived once every branch is done with it, and not before.
-        expect(arrived[i], "no more than each branch processed").toBeLessThanOrEqual(
-          total((n) => Math.min(...n)) + 1e-6,
-        );
-        if (!loops) {
-          const least = total((all) => Math.max(0, sent - all.reduce((missed, n) => missed + (sent - n), 0)));
-          expect(arrived[i], "no fewer than got to all ends").toBeGreaterThanOrEqual(least - 1e-6);
+    const { rows } = judge(step.value.pairs, simulation.expectations)!;
+    // The even and the odd runs have dots of different sizes.
+    for (const i of [0, 1]) {
+      const same = simulationFor(versions, simulation, i);
+      const { nodes, edges, backlog, met } = live(diagram, same);
+      for (const row of rows) {
+        saw(row.kind);
+        if (row.kind === "expectation") {
+          expect(met[simulation.expectations!.findIndex((e) => e.label === row.label)]).toBe(
+            row.older ? "pass" : "fail",
+          );
+          continue;
+        }
+        const shown = row.older[i];
+        if (row.kind === "backlog") {
+          expect(shown, "backlog").toBeCloseTo(backlog, 5);
+          continue;
+        }
+        const node = nodes[row.node];
+        if (row.kind === "time") expect(shown).toBe(node.latency![row.percentile]);
+        else if (row.kind === "pace") expect(shown).toBeCloseTo(node.processed / 4, 5);
+        else {
+          expect(shown, `processed at ${row.node}`).toBeCloseTo(node.processed, 5);
+          // What a source waits for is told at its one connection: under way, for a place in the pool, or for another try.
+          const call = edges[diagram.edges.find((e) => e.from === row.node && e.kind === "sync")?.id ?? ""]?.calls;
+          const counters = {
+            ...node,
+            fallback: node.degraded,
+            waiting: call && call.inFlight + call.held + (call.backingOff ?? 0),
+          };
+          for (const [kind, values] of Object.entries(row.parts.older)) {
+            saw(kind);
+            expect(values[i], `${kind} at ${row.node}`).toBeCloseTo(
+              (counters[kind as keyof typeof counters] as number | undefined) ?? 0,
+              5,
+            );
+          }
+        }
+        // The caller's own count over its connection, where that is told apart: a second source for the same number.
+        const [only, ...others] = diagram.edges.filter((e) => e.from === row.node);
+        const own = edges[only?.id]?.calls;
+        if (row.kind === "requests" && same.scale === 1 && !others.length && own?.requests !== undefined) {
+          saw("checked twice");
+          expect(shown).toBeCloseTo(own.succeeded! + (own.fallback ?? 0), 5);
         }
       }
-      if (older.harmed === false && !older.left && !loops)
-        for (const n of ended.flat()) expect(n, "everything, when nothing was lost").toBeCloseTo(sent, 5);
-    });
+    }
   });
 
-  it("and is shown for enough of them to matter", () => {
-    expect(SHOWN.length).toBeGreaterThan(DESIGNS.length / 4);
-    expect(SHOWN.length).toBeLessThan(DESIGNS.length);
+  it("and the designs have all there is to show", () => {
+    for (const what of ["requests", "pace", "time", "work", "backlog", "expectation", "checked twice"])
+      expect(SEEN.get(what), what).toBeGreaterThan(5);
+    for (const what of ["failed", "waiting", "fallback", "rejected"]) expect(SEEN.get(what), what).toBeGreaterThan(2);
   });
 });
