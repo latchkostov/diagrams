@@ -78,7 +78,8 @@ export function createExecutionReservations<
 ) {
   type Work = ExecutionWork<Group>;
   const laneOf = (work: Work) => (work.delivery?.reader && work.lane) ?? Infinity;
-  const usesLedger = (node: Node) => waits() && node.role === "processor";
+  // A service's threads, or a database's queries at once: every other component has no limit.
+  const usesLedger = (node: Node) => waits() && node.props.concurrency < Infinity;
   /** Real requests this work executes for: its message's represented size, fixed once its
    * thread, admission or CPU is sized. A live scale edit never resizes that cohort. */
   const cohort = (work: Work): number =>
@@ -127,7 +128,11 @@ export function createExecutionReservations<
     return thread;
   }
   /** Capacity only: preserve the attempt's timing, policy and quota transaction. */
-  function reacquireCapacity(node: Node, work: Work): boolean {
+  function reacquireCapacity(
+    node: Node,
+    work: Work,
+    room = slots(node) - node.threadWeight.work - node.threadWeight.wait,
+  ): boolean {
     const admission = readAdmission();
     if (!usesLedger(node) || ledger.get(work.thread)) return true;
     if (!callerReservations(node)) {
@@ -136,7 +141,7 @@ export function createExecutionReservations<
         node,
         work,
         cohort(work),
-        slots(node) - node.threadWeight.work - node.threadWeight.wait,
+        room,
         Math.min(retained?.weight ?? Infinity, work.message?.width ?? Infinity, laneOf(work)),
       );
       if (!thread) return false;
@@ -149,7 +154,6 @@ export function createExecutionReservations<
     // Admission can precede execution while paused. A live scale edit must not
     // resize that already-charged transaction when it enters the ledger.
     const represented = cohort(work);
-    const room = slots(node) - node.threadWeight.work - node.threadWeight.wait;
     let cap = Math.min(
       lease?.weight ?? Infinity,
       request?.weight ?? recovery?.request.weight ?? Infinity,

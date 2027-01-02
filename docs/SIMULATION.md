@@ -5,7 +5,7 @@ each node's stencil `simRole`, edge direction and `kind`, plus optional `props`.
 
 ## Caching
 
-New diagrams use `p4-w3` (see [Failure, retry, dead-letter](#failure-retry-dead-letter)); caching needs `p3-w3` or later. An edge CDN or cache store's ordered `props.cache.rules` matches request
+New diagrams use `p4-w5` (see [Failure, retry, dead-letter](#failure-retry-dead-letter)); caching needs `p3-w3` or later. An edge CDN or cache store's ordered `props.cache.rules` matches request
 addresses and types; the first match wins, then optional Default. A storing policy sets `ttlMs`,
 item count (`keys`) and popularity (Even, Gentle, Typical or Steep). `noStore: true` passes through.
 Only GET/HEAD Requests store. Routing denials and rate limits run first, including for cache hits.
@@ -291,9 +291,9 @@ capabilities and numerical explanation data for modest graphs.
 
 `travelMs` remains legacy transit/animation timing. `networkDelayMs` is physical one-way delay, unknown
 when absent: P1 stores it as bounded metadata, never adds it to animation time, and never reports
-animation as measured network latency. Store `connections` is a connection ceiling; `querySlots`
-is concurrent active queries. Both are distinct bounded metadata, currently unmodelled. Stores still
-accept parallel work; no ineffective new controls are shown.
+animation as measured network latency. Store `connections` is a connection ceiling: bounded
+metadata, unmodelled, with no control. `querySlots` is a database's [queries at once](#a-databases-queries-at-once),
+which count from `p4-w5`. Without it a store accepts any number in parallel.
 
 ## Model
 
@@ -425,6 +425,29 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
 - **Slow motion** says "kept in Kafka Topic: nobody reads it" (a queue: "parked in …"), and ends on "Kept in Kafka
   Topic, unread". The trace card's status is **Kept** (a queue: **Waiting**).
 - **Checks** agree: `no-reader` says a topic "keeps every message, unread", a queue's messages "pile up".
+
+## A database's queries at once
+
+`querySlots` on a database (the SQL and NoSQL families) is how many queries it works on at the same time, all callers
+together. It counts from `p4-w5`; earlier revisions and every other component ignore it. Unset: no limit. Why there is
+no limit on connections: [database limits](research/database-limits.md).
+
+- **Full:** the next query waits at the database, first come, first served. Nothing is refused. Its caller waits for the
+  answer as for any other: a blocking one keeps its thread, a pool its connection.
+- **A caller that gives up** gets its thread and its connection back. Its query stays in line and still runs, and a retry
+  is one more. So a database that gets more than it can take goes on with queries nobody waits for.
+- **Messages** from a queue or a log stay there until the database has room. A down database fails what runs and waits.
+- **Changed in a run:** what runs goes on and counts. A lower limit starts nothing new until there is room.
+- **Dots:** they take places by the ledger that a service's threads use, so a dot for several queries takes one for each,
+  or those that are free and keeps them longer. An automatic scale is at most a quarter of the limit,
+  or larger where a lot of traffic would make more than 600 dots a second.
+- **Live** shows `8/8 queries · 56 waiting` under the database while some wait, and says in its card that it's at its
+  limit. Callers say they wait on it, as before.
+- **The time it takes** holds a caller's threads in Expected too, from `p4-w5`, with a limit or without one. So it does for
+  other stores and gateways. Earlier revisions take those to answer at once.
+- **Show capacity** and the `capacity` check use limit × 1000 ÷ latency, with no one-click fix: more replicas of its
+  callers don't add to it. The check says that queries wait, in the database or in what calls it, and no more.
+- **Monthly use** counts the same traffic, and says on the row that more arrives than it can handle.
 
 ## A hot key
 

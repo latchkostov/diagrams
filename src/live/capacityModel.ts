@@ -33,9 +33,11 @@ export {
 export { hasInputs, withFix, inputsWithoutFix, freePlaySaveProps } from "./inputEdits";
 
 /** Roles whose capacity limits playback. Gateways, stores and sinks accept parallel work in the
- *  simulation, so their single-lane estimates would paint every database red; they stay neutral. */
+ *  simulation, so they stay neutral, unless they have a limit of their own. */
 const MODELED: ReadonlySet<SimRole> = new Set(["processor", "topic", "stream", "queue"]);
-export const isModeled = (role: SimRole) => MODELED.has(role);
+/** A network device (a gateway) has its datasheet's throughput, a managed component its quota, and a database may have
+ * a limit on its queries at once. */
+export const isModeled = (n: NodeCapacity) => MODELED.has(n.role) || !!n.device || !!n.managed || !!n.queryLimit;
 const BROKERS: ReadonlySet<SimRole> = new Set(["topic", "stream", "queue"]);
 
 const roleOf = (n: DiagramNode): SimRole => stencilRole(n.stencil);

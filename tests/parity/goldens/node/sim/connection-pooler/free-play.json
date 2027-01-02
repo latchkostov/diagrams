@@ -1,0 +1,203 @@
+{
+  "run": { "time": 60000, "scale": 2, "traffic": true },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "top-shop": { "replicas": [1, 1, 0] },
+        "top-orders": { "replicas": [10, 10, 0] },
+        "top-db": { "replicas": [1, 1, 0] },
+        "bottom-shop": { "replicas": [1, 1, 0] },
+        "bottom-orders": { "replicas": [10, 10, 0] },
+        "pooler": { "replicas": [1, 1, 0] },
+        "bottom-db": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 46,
+      "nodes": {
+        "top-shop": { "processed": 293, "throughput": 30.048256720013306, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 293, "inFlight": 7, "throughput": 30.048256720013306, "replicas": [10, 10, 0] },
+        "top-db": { "processed": 293, "inFlight": 6, "throughput": 30.048256720013306, "replicas": [1, 1, 0] },
+        "bottom-shop": { "processed": 293, "throughput": 30.048256720013306, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 293, "inFlight": 7, "throughput": 30.048256720013306, "replicas": [10, 10, 0] },
+        "pooler": { "processed": 293, "inFlight": 6, "throughput": 30.048256720013306, "replicas": [1, 1, 0] },
+        "bottom-db": { "processed": 293, "inFlight": 6, "throughput": 30.048256720013306, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 46,
+      "nodes": {
+        "top-shop": { "processed": 593, "throughput": 30.049979251101256, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 593, "inFlight": 7, "throughput": 30.049979251101256, "replicas": [10, 10, 0] },
+        "top-db": { "processed": 593, "inFlight": 6, "throughput": 30.049979251101256, "replicas": [1, 1, 0] },
+        "bottom-shop": { "processed": 593, "throughput": 30.049979251101256, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 593, "inFlight": 7, "throughput": 30.049979251101256, "replicas": [10, 10, 0] },
+        "pooler": { "processed": 593, "inFlight": 6, "throughput": 30.049979251101256, "replicas": [1, 1, 0] },
+        "bottom-db": { "processed": 593, "inFlight": 6, "throughput": 30.049979251101256, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 30000,
+      "inSystem": 46,
+      "nodes": {
+        "top-shop": { "processed": 893, "throughput": 30.049979329304055, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 893, "inFlight": 7, "throughput": 30.049979329304055, "replicas": [10, 10, 0] },
+        "top-db": { "processed": 893, "inFlight": 6, "throughput": 30.049979329304055, "replicas": [1, 1, 0] },
+        "bottom-shop": { "processed": 893, "throughput": 30.049979329304055, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 893, "inFlight": 7, "throughput": 30.049979329304055, "replicas": [10, 10, 0] },
+        "pooler": { "processed": 893, "inFlight": 6, "throughput": 30.049979329304055, "replicas": [1, 1, 0] },
+        "bottom-db": { "processed": 893, "inFlight": 6, "throughput": 30.049979329304055, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 40000,
+      "inSystem": 46,
+      "nodes": {
+        "top-shop": { "processed": 1193, "throughput": 30.04997932930757, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 1193, "inFlight": 7, "throughput": 30.04997932930757, "replicas": [10, 10, 0] },
+        "top-db": { "processed": 1193, "inFlight": 6, "throughput": 30.04997932930757, "replicas": [1, 1, 0] },
+        "bottom-shop": { "processed": 1193, "throughput": 30.04997932930757, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 1193, "inFlight": 7, "throughput": 30.04997932930757, "replicas": [10, 10, 0] },
+        "pooler": { "processed": 1193, "inFlight": 6, "throughput": 30.04997932930757, "replicas": [1, 1, 0] },
+        "bottom-db": { "processed": 1193, "inFlight": 6, "throughput": 30.04997932930757, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 50000,
+      "inSystem": 46,
+      "nodes": {
+        "top-shop": { "processed": 1493, "throughput": 30.04997932930757, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 1493, "inFlight": 7, "throughput": 30.04997932930757, "replicas": [10, 10, 0] },
+        "top-db": { "processed": 1493, "inFlight": 6, "throughput": 30.04997932930757, "replicas": [1, 1, 0] },
+        "bottom-shop": { "processed": 1493, "throughput": 30.04997932930757, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 1493, "inFlight": 7, "throughput": 30.04997932930757, "replicas": [10, 10, 0] },
+        "pooler": { "processed": 1493, "inFlight": 6, "throughput": 30.04997932930757, "replicas": [1, 1, 0] },
+        "bottom-db": { "processed": 1493, "inFlight": 6, "throughput": 30.04997932930757, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 60000,
+      "inSystem": 46,
+      "nodes": {
+        "top-shop": { "processed": 1793, "throughput": 30.04997932930757, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 1793, "inFlight": 7, "throughput": 30.04997932930757, "replicas": [10, 10, 0] },
+        "top-db": { "processed": 1793, "inFlight": 6, "throughput": 30.04997932930757, "replicas": [1, 1, 0] },
+        "bottom-shop": { "processed": 1793, "throughput": 30.04997932930757, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 1793, "inFlight": 7, "throughput": 30.04997932930757, "replicas": [10, 10, 0] },
+        "pooler": { "processed": 1793, "inFlight": 6, "throughput": 30.04997932930757, "replicas": [1, 1, 0] },
+        "bottom-db": { "processed": 1793, "inFlight": 6, "throughput": 30.04997932930757, "replicas": [1, 1, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 60000,
+    "inSystem": 46,
+    "real": {
+      "top-shop": { "processed": 3586, "throughput": 60.09995865861514, "replicas": [1, 1, 0] },
+      "top-orders": { "processed": 3586, "inFlight": 14, "throughput": 60.09995865861514, "replicas": [10, 10, 0] },
+      "top-db": { "processed": 3586, "inFlight": 12, "throughput": 60.09995865861514, "replicas": [1, 1, 0] },
+      "bottom-shop": { "processed": 3586, "throughput": 60.09995865861514, "replicas": [1, 1, 0] },
+      "bottom-orders": { "processed": 3586, "inFlight": 14, "throughput": 60.09995865861514, "replicas": [10, 10, 0] },
+      "pooler": { "processed": 3586, "inFlight": 12, "throughput": 60.09995865861514, "replicas": [1, 1, 0] },
+      "bottom-db": { "processed": 3586, "inFlight": 12, "throughput": 60.09995865861514, "replicas": [1, 1, 0] }
+    },
+    "edges": { "top-in": 1800, "top-query": 1799, "bottom-in": 1800, "bottom-query": 1799, "pooled": 1799 }
+  },
+  "events": {
+    "total": 21548,
+    "byKind": { "deliver": 8997, "process": 12551 },
+    "byNode": {
+      "top-orders": { "deliver": 1800, "process": 1793 },
+      "bottom-orders": { "deliver": 1800, "process": 1793 },
+      "top-db": { "deliver": 1799, "process": 1793 },
+      "pooler": { "deliver": 1799, "process": 1793 },
+      "bottom-db": { "deliver": 1799, "process": 1793 },
+      "top-shop": { "process": 1793 },
+      "bottom-shop": { "process": 1793 }
+    },
+    "perSecond": [
+      "f758b35cf249",
+      "b3a2d5a00cfe",
+      "b722dd17d403",
+      "5617c8d70775",
+      "0d287d478621",
+      "516fa4a2080e",
+      "485ea515f38e",
+      "2315ea9d4ce0",
+      "130896c66730",
+      "598efe9e1d6f",
+      "84e06285885e",
+      "d24909f45e64",
+      "85e497ebd94d",
+      "801b251c1559",
+      "ee2f6a4df4ce",
+      "3f6248ded97c",
+      "fcf1c8bd5933",
+      "725b64451969",
+      "5fb7e9435346",
+      "bfe23fbf1b6d",
+      "80e79402435c",
+      "2588e443e431",
+      "bb13107abc9a",
+      "5dbfcbe3a061",
+      "4be66ceb79ee",
+      "69ba14ce2cf3",
+      "83f764d344e0",
+      "afeb650f0ee4",
+      "26704138385d",
+      "6595a80b3b01",
+      "55f27e16ca58",
+      "2187b8312388",
+      "93c243b12759",
+      "9cc48f939661",
+      "9a336554e280",
+      "f693658b437e",
+      "2b5ef7ad72d1",
+      "26d7d4423516",
+      "6e6b37ca932a",
+      "723792321134",
+      "de6598b60c0e",
+      "817ba0db28a5",
+      "4417b22b3cff",
+      "55f311741e7d",
+      "e2a9228ccc5e",
+      "b32c74c45a9d",
+      "8319a05d737d",
+      "c29c8e4f6791",
+      "13dfad83e794",
+      "35ad5f609b80",
+      "9a8877377c55",
+      "6ce742b8737f",
+      "ed82bf67bb61",
+      "5f02c17674f9",
+      "d54747604c97",
+      "827e7084c444",
+      "1cbcff9026f9",
+      "da1d5021c57f",
+      "82f79e987209",
+      "88303a83fa00",
+      "0d1b6869ab79"
+    ]
+  },
+  "notes": [],
+  "latency": {
+    "journeys": { "done": 3586, "retried": 0, "deadLettered": 0, "dropped": 0, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 3586, "min": 220, "mean": 220, "p50": 220, "p90": 220, "max": 220 },
+    "waitMs": {
+      "top-orders": { "count": 1793, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "top-db": { "count": 1793, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 },
+      "bottom-orders": { "count": 1793, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "bottom-db": { "count": 1793, "min": 10, "mean": 10, "p50": 10, "p90": 10, "max": 10 }
+    },
+    "processMs": {
+      "top-orders": { "count": 1793, "min": 220, "mean": 220, "p50": 220, "p90": 220, "max": 220 },
+      "top-db": { "count": 1793, "min": 200, "mean": 200, "p50": 200, "p90": 200, "max": 200 },
+      "bottom-orders": { "count": 1793, "min": 220, "mean": 220, "p50": 220, "p90": 220, "max": 220 },
+      "bottom-db": { "count": 1793, "min": 200, "mean": 200, "p50": 200, "p90": 200, "max": 200 }
+    }
+  }
+}

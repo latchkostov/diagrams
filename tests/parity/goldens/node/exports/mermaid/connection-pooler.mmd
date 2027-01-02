@@ -1,0 +1,17 @@
+---
+title: A rush, with and without a connection pooler
+---
+flowchart LR
+  top_shop(["Web shop<br/>60 orders a second"])
+  top_orders["Orders<br/>10 copies"]
+  top_db[("Orders database<br/>20 queries at once")]
+  bottom_shop(["Web shop<br/>60 orders a second"])
+  bottom_orders["Orders<br/>10 copies"]
+  pooler["Connection pooler<br/>25 connections"]
+  bottom_db[("Orders database<br/>20 queries at once")]
+  top_shop --> top_orders
+  top_orders --> top_db
+  bottom_shop --> bottom_orders
+  bottom_orders --> pooler
+  pooler --> bottom_db
+%% diagrams:{"v":1,"description":"Two shops with the same services and the same database, which works on 20 queries at once. In a rush, more orders come in than it can take. At the top they all wait in the database. At the bottom a connection pooler lets through what the database can take, and turns away what has waited for a second.","nodes":{"top_shop":["top-shop","client.browser"],"top_orders":["top-orders","service.node"],"top_db":["top-db","postgres"],"bottom_shop":["bottom-shop","client.browser"],"bottom_orders":["bottom-orders","service.node"],"pooler":["pooler","generic.service"],"bottom_db":["bottom-db","postgres"]},"edges":["top-in","top-query","bottom-in","bottom-query","pooled"],"relations":{}}

@@ -153,8 +153,7 @@ export function capacityView(
   const fedByBrokers = (id: string): string[] | undefined =>
     feeds.get(id)?.map((b) => byId.get(b)?.label || b) ?? undefined;
   for (const [id, n] of Object.entries(analysis.nodes)) {
-    // A network device is a gateway with a real ceiling (its datasheet's throughput).
-    const modeled = isModeled(n.role) || !!n.device || !!n.managed;
+    const modeled = isModeled(n);
     const st = byId.has(id) ? nodeStatus(byId.get(id)!, sim, status) : undefined;
     // A broker with no route out: nothing consumes it (dead-letter routes don't read it either).
     const noReader = BROKERS.has(n.role) && !routes.get(id)?.length;
@@ -252,7 +251,9 @@ export function capacityView(
     detail =
       top.managed && !top.hotRead?.keyFull
         ? `${top.text}. ${refuses ? t("admission.reduce") : t("admission.increase")}`
-        : top.text;
+        : top.queryLimit
+          ? `${top.text}. ${t("capacityView.databaseHelp")}`
+          : top.text;
   } else if (top.level === "warn") {
     headline = t("capacityView.busy", { name: top.label });
     detail = t("capacityView.busyDetail", { text: top.text });

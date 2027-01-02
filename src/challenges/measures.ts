@@ -82,9 +82,10 @@ export function measures(diagram: DiagramFile, state: { snapshot: Seen }, crossi
     ];
   }
   const busy = s.threads ? s.threads.working + s.threads.waiting : s.inFlight;
+  const of = s.threads?.slots ?? s.queryLimit ?? Infinity;
   return [
     rate,
-    { ...count("busy", busy), ...(s.threads && Number.isFinite(s.threads.slots) && { of: s.threads.slots }) },
+    { ...count("busy", busy), ...(Number.isFinite(of) && { of }) },
     ...(s.threads?.waitingOn ?? []).map(([on, value]) => ({ ...count(`waiting-${on}`, value), on })),
     count("line", s.backlog),
     failed,

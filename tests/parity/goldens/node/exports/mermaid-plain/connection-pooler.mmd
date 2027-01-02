@@ -1,0 +1,16 @@
+---
+title: A rush, with and without a connection pooler
+---
+flowchart LR
+  top_shop(["Web shop<br/>60 orders a second"])
+  top_orders["Orders<br/>10 copies"]
+  top_db[("Orders database<br/>20 queries at once")]
+  bottom_shop(["Web shop<br/>60 orders a second"])
+  bottom_orders["Orders<br/>10 copies"]
+  pooler["Connection pooler<br/>25 connections"]
+  bottom_db[("Orders database<br/>20 queries at once")]
+  top_shop --> top_orders
+  top_orders --> top_db
+  bottom_shop --> bottom_orders
+  bottom_orders --> pooler
+  pooler --> bottom_db

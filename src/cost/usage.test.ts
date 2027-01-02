@@ -54,6 +54,24 @@ describe("monthly quantities", () => {
     ]);
   });
 
+  it.each(["aws.dynamodb", "gcp.firestore", "postgres", "mysql", "mongodb", "aws.aurora", "gcp.cloud-sql"])(
+    "counts the queries of %s whatever its limit, and says when more arrive than it can handle",
+    (stencil) => {
+      const d = (querySlots?: number) =>
+        file(
+          [source(300), ["db", stencil, { latencyMs: 40, costInputs: { writePercent: 20 }, querySlots }]],
+          [["app", "db"]],
+          planned("p4-w5"),
+        );
+      const [free, room, full] = [d(), d(20), d(8)].map((x) => row(costReport(x), "db"));
+      expect(room).toEqual(free);
+      expect(full.lines).toEqual(free.lines);
+      expect(free.notes).not.toContain("overloaded");
+      expect(full.notes).toContain("overloaded");
+      expect(full.notes).not.toContain("behind");
+    },
+  );
+
   it("never assumes a function's memory", () => {
     const r = costReport(file([source(40), ["fn", "aws.lambda"]], [["app", "fn"]]));
     expect(line(r, "fn", "gbSeconds")).toMatchObject({ unknown: "memoryMB" });

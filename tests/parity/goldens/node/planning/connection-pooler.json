@@ -1,0 +1,429 @@
+{
+  "autoScale": { "freePlay": 2, "rush": 5 },
+  "brokerAssignments": { "brokers": {}, "consumers": {} },
+  "edit": {
+    "configured": true,
+    "simulation": "free-play",
+    "analysis": {
+      "bottleneck": "top-db",
+      "suggestion": "Orders database: 60% utilized",
+      "converged": true,
+      "iterations": 4,
+      "nodes [capacity, offered, utilization, replicas, active, idle]": { "top-shop": ["Infinity", 60, 0, 1, 1, 0], "top-orders": [4761.9047619047615, 60, 0.012600000000000002, 10, 10, 0], "top-db": [100, 60, 0.6, 1, 1, 0], "bottom-shop": ["Infinity", 60, 0, 1, 1, 0], "bottom-orders": [4761.9047619047615, 60, 0.012600000000000002, 10, 10, 0], "pooler": [125, 60, 0.48, 1, 1, 0], "bottom-db": [100, 60, 0.6, 1, 1, 0] },
+      "connections": { "top-in": 60, "bottom-in": 60, "top-query": 60, "bottom-query": 60, "pooled": 60 },
+      "offeredTypes": { "top-shop": ["Web shop"], "bottom-shop": ["Web shop"], "top-orders": ["Web shop"], "bottom-orders": ["Web shop"], "top-db": ["Web shop"], "pooler": ["Web shop"], "bottom-db": ["Web shop"] }
+    },
+    "explanations": {
+      "top-orders": {
+        "waits": { "workMs": 10, "callMs": 200, "threadHoldMs": 210, "memoryResidenceMs": 210, "slots": 1000, "ceiling": 4761.9047619047615 },
+        "id": "top-orders",
+        "role": "processor",
+        "status": "up",
+        "reason": "throughput",
+        "evidence": "configured",
+        "unit": "req/s",
+        "capacity": 4761.9047619047615,
+        "offered": 60,
+        "replicas": 10,
+        "baseReplicas": 10,
+        "omittedContributors": 0,
+        "activeReplicas": 10,
+        "assignments": [],
+        "slots": 100,
+        "seconds": 0.21,
+        "utilization": 0.012600000000000002,
+        "growth": 0,
+        "contributors": [{ "edge": "top-in", "node": "top-shop", "label": "Web shop", "rate": 60 }],
+        "target": 0.5,
+        "minimumReplicas": 10,
+        "changes": null,
+        "converged": true
+      },
+      "bottom-orders": {
+        "waits": { "workMs": 10, "callMs": 200, "threadHoldMs": 210, "memoryResidenceMs": 210, "slots": 1000, "ceiling": 4761.9047619047615 },
+        "id": "bottom-orders",
+        "role": "processor",
+        "status": "up",
+        "reason": "throughput",
+        "evidence": "configured",
+        "unit": "req/s",
+        "capacity": 4761.9047619047615,
+        "offered": 60,
+        "replicas": 10,
+        "baseReplicas": 10,
+        "omittedContributors": 0,
+        "activeReplicas": 10,
+        "assignments": [],
+        "slots": 100,
+        "seconds": 0.21,
+        "utilization": 0.012600000000000002,
+        "growth": 0,
+        "contributors": [{ "edge": "bottom-in", "node": "bottom-shop", "label": "Web shop", "rate": 60 }],
+        "target": 0.5,
+        "minimumReplicas": 10,
+        "changes": null,
+        "converged": true
+      },
+      "pooler": {
+        "waits": { "workMs": 0, "callMs": 200, "threadHoldMs": 200, "memoryResidenceMs": 200, "slots": 25, "ceiling": 125 },
+        "id": "pooler",
+        "role": "processor",
+        "status": "up",
+        "reason": "throughput",
+        "evidence": "configured",
+        "unit": "req/s",
+        "capacity": 125,
+        "offered": 60,
+        "replicas": 1,
+        "baseReplicas": 1,
+        "omittedContributors": 0,
+        "activeReplicas": 1,
+        "assignments": [],
+        "slots": 25,
+        "seconds": 0.2,
+        "utilization": 0.48,
+        "growth": 0,
+        "contributors": [{ "edge": "bottom-query", "node": "bottom-orders", "label": "Orders", "rate": 60 }],
+        "target": 0.5,
+        "minimumReplicas": 1,
+        "changes": null,
+        "converged": true
+      }
+    },
+    "capabilities": {
+      "top-shop": [{ "kind": "calls", "edge": "top-in", "peer": "top-orders" }],
+      "top-orders": [{ "kind": "calls", "edge": "top-query", "peer": "top-db" }],
+      "bottom-shop": [{ "kind": "calls", "edge": "bottom-in", "peer": "bottom-orders" }],
+      "bottom-orders": [{ "kind": "calls", "edge": "bottom-query", "peer": "pooler" }],
+      "pooler": [{ "kind": "calls", "edge": "pooled", "peer": "bottom-db" }]
+    },
+    "sizing": null,
+    "redundancy": {},
+    "resolved": {
+      "top-shop": {
+        "profile": { "family": "client", "revision": "p4-w5", "evidence": [], "units": "real" },
+        "ratePerSec": 60,
+        "latencyMs": 0,
+        "concurrency": "Infinity",
+        "replicas": 1,
+        "jitter": 0.2,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Web shop",
+        "healthChecks": false
+      },
+      "top-orders": {
+        "profile": { "family": "service", "revision": "p4-w5", "evidence": ["replicas", "concurrency", "latencyMs", "failureRate"], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 10,
+        "concurrency": 100,
+        "replicas": 10,
+        "jitter": 0,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Orders",
+        "healthChecks": false
+      },
+      "top-db": {
+        "profile": { "family": "sql", "revision": "p4-w5", "evidence": [], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 200,
+        "concurrency": 20,
+        "replicas": 1,
+        "jitter": 0,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Orders database",
+        "healthChecks": false
+      },
+      "bottom-shop": {
+        "profile": { "family": "client", "revision": "p4-w5", "evidence": [], "units": "real" },
+        "ratePerSec": 60,
+        "latencyMs": 0,
+        "concurrency": "Infinity",
+        "replicas": 1,
+        "jitter": 0.2,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Web shop",
+        "healthChecks": false
+      },
+      "bottom-orders": {
+        "profile": { "family": "service", "revision": "p4-w5", "evidence": ["replicas", "concurrency", "latencyMs", "failureRate"], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 10,
+        "concurrency": 100,
+        "replicas": 10,
+        "jitter": 0,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Orders",
+        "healthChecks": false
+      },
+      "pooler": {
+        "queue": { "maxWaitMs": 1000 },
+        "profile": { "family": "service", "revision": "p4-w5", "evidence": ["replicas", "concurrency", "latencyMs", "failureRate"], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 0,
+        "concurrency": 25,
+        "replicas": 1,
+        "jitter": 0,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Connection pooler",
+        "healthChecks": false
+      },
+      "bottom-db": {
+        "profile": { "family": "sql", "revision": "p4-w5", "evidence": [], "units": "real" },
+        "ratePerSec": 2,
+        "latencyMs": 200,
+        "concurrency": 20,
+        "replicas": 1,
+        "jitter": 0,
+        "retry": "requeue",
+        "retryBackoffMs": 0,
+        "failureRate": 0,
+        "maxDeliveryCount": 3,
+        "partitions": 3,
+        "messageType": "Orders database",
+        "healthChecks": false
+      }
+    }
+  },
+  "simulations": {
+    "rush": {
+      "configured": "(same as edit)",
+      "simulation": "rush",
+      "analysis": {
+        "bottleneck": "top-db",
+        "suggestion": "Orders database: make its queries shorter, or let it work on more of them at once.",
+        "converged": true,
+        "iterations": 4,
+        "nodes [capacity, offered, utilization, replicas, active, idle]": { "top-shop": ["Infinity", 160, 0, 1, 1, 0], "top-orders": [4761.9047619047615, 160, 0.033600000000000005, 10, 10, 0], "top-db": [100, 160, 1.6, 1, 1, 0], "bottom-shop": ["Infinity", 160, 0, 1, 1, 0], "bottom-orders": [4761.9047619047615, 160, 0.033600000000000005, 10, 10, 0], "pooler": [125, 160, 1.28, 1, 1, 0], "bottom-db": [100, 160, 1.6, 1, 1, 0] },
+        "connections": { "top-in": 160, "bottom-in": 160, "top-query": 160, "bottom-query": 160, "pooled": 160 },
+        "offeredTypes": { "top-shop": ["Web shop"], "bottom-shop": ["Web shop"], "top-orders": ["Web shop"], "bottom-orders": ["Web shop"], "top-db": ["Web shop"], "pooler": ["Web shop"], "bottom-db": ["Web shop"] }
+      },
+      "explanations": {
+        "top-orders": {
+          "waits": { "workMs": 10, "callMs": 200, "threadHoldMs": 210, "memoryResidenceMs": 210, "slots": 1000, "ceiling": 4761.9047619047615 },
+          "id": "top-orders",
+          "role": "processor",
+          "status": "up",
+          "reason": "throughput",
+          "evidence": "configured",
+          "unit": "req/s",
+          "capacity": 4761.9047619047615,
+          "offered": 160,
+          "replicas": 10,
+          "baseReplicas": 10,
+          "omittedContributors": 0,
+          "activeReplicas": 10,
+          "assignments": [],
+          "slots": 100,
+          "seconds": 0.21,
+          "utilization": 0.033600000000000005,
+          "growth": 0,
+          "contributors": [{ "edge": "top-in", "node": "top-shop", "label": "Web shop", "rate": 160 }],
+          "target": 0.5,
+          "minimumReplicas": 10,
+          "changes": null,
+          "converged": true
+        },
+        "bottom-orders": {
+          "waits": { "workMs": 10, "callMs": 200, "threadHoldMs": 210, "memoryResidenceMs": 210, "slots": 1000, "ceiling": 4761.9047619047615 },
+          "id": "bottom-orders",
+          "role": "processor",
+          "status": "up",
+          "reason": "throughput",
+          "evidence": "configured",
+          "unit": "req/s",
+          "capacity": 4761.9047619047615,
+          "offered": 160,
+          "replicas": 10,
+          "baseReplicas": 10,
+          "omittedContributors": 0,
+          "activeReplicas": 10,
+          "assignments": [],
+          "slots": 100,
+          "seconds": 0.21,
+          "utilization": 0.033600000000000005,
+          "growth": 0,
+          "contributors": [{ "edge": "bottom-in", "node": "bottom-shop", "label": "Web shop", "rate": 160 }],
+          "target": 0.5,
+          "minimumReplicas": 10,
+          "changes": null,
+          "converged": true
+        },
+        "pooler": {
+          "waits": { "workMs": 0, "callMs": 200, "threadHoldMs": 200, "memoryResidenceMs": 200, "slots": 25, "ceiling": 125 },
+          "id": "pooler",
+          "role": "processor",
+          "status": "up",
+          "reason": "capacity",
+          "evidence": "configured",
+          "unit": "req/s",
+          "capacity": 125,
+          "offered": 160,
+          "replicas": 1,
+          "baseReplicas": 1,
+          "omittedContributors": 0,
+          "activeReplicas": 1,
+          "assignments": [],
+          "slots": 25,
+          "seconds": 0.2,
+          "utilization": 1.28,
+          "growth": 35,
+          "contributors": [{ "edge": "bottom-query", "node": "bottom-orders", "label": "Orders", "rate": 160 }],
+          "target": 0.5,
+          "minimumReplicas": 2,
+          "targetReplicas": 3,
+          "changes": [{ "nodeId": "pooler", "key": "replicas", "from": 1, "to": 3 }],
+          "fixId": "capacity:pooler",
+          "converged": true
+        }
+      },
+      "capabilities": "(same as edit)",
+      "sizing": [{ "nodeId": "pooler", "key": "replicas", "from": 1, "to": 3 }],
+      "redundancy": {
+        "top-db": { "replicas": 2, "enough": false },
+        "pooler": { "replicas": 3, "enough": true },
+        "bottom-db": { "replicas": 2, "enough": false }
+      },
+      "resolved": "(same as edit)"
+    }
+  },
+  "capacity": {
+    "freePlay": {
+      "normal": {
+        "inputs": { "props": {}, "rates": {}, "traffic": 1, "capacity": 1 },
+        "view": {
+          "tone": "warn",
+          "top": "top-db",
+          "headline": "Orders database is busy",
+          "detail": "60% · 60/s of 100/s. Still some headroom.",
+          "fix": null,
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "top-shop": ["idle", "60/s · no limit", { "modeled": false }],
+            "top-orders": ["ok", "1% · 60/s of 4.8k/s"],
+            "top-db": ["warn", "60% · 60/s of 100/s"],
+            "bottom-shop": ["idle", "60/s · no limit", { "modeled": false }],
+            "bottom-orders": ["ok", "1% · 60/s of 4.8k/s"],
+            "pooler": ["ok", "48% · 60/s of 125/s"],
+            "bottom-db": ["warn", "60% · 60/s of 100/s"]
+          }
+        },
+        "partitionsNotes": {}
+      },
+      "black-friday": {
+        "inputs": { "props": {}, "rates": {}, "traffic": 5 },
+        "view": {
+          "tone": "over",
+          "top": "top-db",
+          "headline": "Orders database and 2 more are over capacity",
+          "detail": "300% · 300/s of 100/s. Shorter queries, or a higher limit, let it take more.",
+          "fix": {
+            "changes": [{ "nodeId": "pooler", "key": "replicas", "from": 1, "to": 5, "label": "Connection pooler" }],
+            "label": "Connection pooler 1 → 5 replicas"
+          },
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "top-shop": ["idle", "300/s · no limit", { "modeled": false }],
+            "top-orders": ["ok", "6% · 300/s of 4.8k/s"],
+            "top-db": ["over", "300% · 300/s of 100/s"],
+            "bottom-shop": ["idle", "300/s · no limit", { "modeled": false }],
+            "bottom-orders": ["ok", "6% · 300/s of 4.8k/s"],
+            "pooler": ["over", "240% · 300/s of 125/s"],
+            "bottom-db": ["over", "300% · 300/s of 100/s"]
+          }
+        },
+        "partitionsNotes": {}
+      },
+      "half-pods": {
+        "inputs": { "props": {}, "rates": {}, "capacity": 0.5 },
+        "view": {
+          "tone": "warn",
+          "top": "top-db",
+          "headline": "Orders database is busy",
+          "detail": "60% · 60/s of 100/s. Still some headroom.",
+          "fix": null,
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "top-shop": ["idle", "60/s · no limit", { "modeled": false }],
+            "top-orders": ["ok", "3% · 60/s of 2.4k/s"],
+            "top-db": ["warn", "60% · 60/s of 100/s"],
+            "bottom-shop": ["idle", "60/s · no limit", { "modeled": false }],
+            "bottom-orders": ["ok", "3% · 60/s of 2.4k/s"],
+            "pooler": ["ok", "48% · 60/s of 125/s"],
+            "bottom-db": ["warn", "60% · 60/s of 100/s"]
+          }
+        },
+        "partitionsNotes": {}
+      },
+      "double-partitions": {
+        "inputs": { "props": {}, "rates": {} },
+        "view": {
+          "tone": "warn",
+          "top": "top-db",
+          "headline": "Orders database is busy",
+          "detail": "60% · 60/s of 100/s. Still some headroom.",
+          "fix": null,
+          "addConsumer": null,
+          "converged": true,
+          "nodes": {
+            "top-shop": ["idle", "60/s · no limit", { "modeled": false }],
+            "top-orders": ["ok", "1% · 60/s of 4.8k/s"],
+            "top-db": ["warn", "60% · 60/s of 100/s"],
+            "bottom-shop": ["idle", "60/s · no limit", { "modeled": false }],
+            "bottom-orders": ["ok", "1% · 60/s of 4.8k/s"],
+            "pooler": ["ok", "48% · 60/s of 125/s"],
+            "bottom-db": ["warn", "60% · 60/s of 100/s"]
+          }
+        },
+        "partitionsNotes": {}
+      }
+    },
+    "rush": {
+      "tone": "over",
+      "top": "top-db",
+      "headline": "Orders database and 2 more are over capacity",
+      "detail": "160% · 160/s of 100/s. Shorter queries, or a higher limit, let it take more.",
+      "fix": {
+        "changes": [{ "nodeId": "pooler", "key": "replicas", "from": 1, "to": 3, "label": "Connection pooler" }],
+        "label": "Connection pooler 1 → 3 replicas"
+      },
+      "addConsumer": null,
+      "converged": true,
+      "nodes": {
+        "top-shop": ["idle", "160/s · no limit", { "modeled": false }],
+        "top-orders": ["ok", "3% · 160/s of 4.8k/s"],
+        "top-db": ["over", "160% · 160/s of 100/s"],
+        "bottom-shop": ["idle", "160/s · no limit", { "modeled": false }],
+        "bottom-orders": ["ok", "3% · 160/s of 4.8k/s"],
+        "pooler": ["over", "128% · 160/s of 125/s"],
+        "bottom-db": ["over", "160% · 160/s of 100/s"]
+      }
+    }
+  }
+}

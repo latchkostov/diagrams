@@ -78,6 +78,15 @@ export function NodeDetailSections({
               {t("resilience.queueOf", { count: s.queueDepth ?? 0, limit: s.queueLimit })}
             </p>
           )}
+          {!!s.queryLimit && (
+            <p data-testid={`node-queries-detail-${node.id}`}>
+              {t("hover.queriesDetail", {
+                working: formatCount(s.inFlight),
+                limit: formatCount(s.queryLimit),
+                waiting: formatCount(s.backlog),
+              })}
+            </p>
+          )}
           {s.threads && (
             <div className="lv-thread-detail" data-testid={`thread-detail-${node.id}`}>
               <b>

@@ -32,7 +32,7 @@ export function clipboardNodes(d: DiagramFile) {
         ? deviceValues(node.stencil, props.size)
         : undefined;
     const values = { ...(role === "processor" ? PROCESSOR_VALUES : {}), ...preset, ...props };
-    for (const key of ["preset", "presetRevision", "connections", "querySlots"]) Reflect.deleteProperty(values, key);
+    for (const key of ["preset", "presetRevision", "connections"]) Reflect.deleteProperty(values, key);
     return { ...node, props: values };
   });
 }

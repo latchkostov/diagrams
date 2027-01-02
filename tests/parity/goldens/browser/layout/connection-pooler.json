@@ -1,0 +1,30 @@
+{
+  "autoLayout": {
+    "viewport": "translate(-8.12308px, 287.582px) scale(1.00308)",
+    "nodes": {
+      "top-shop": { "kind": "node", "box": "translate(40px, 40px) 220×72", "text": "Web shop 60 orders a second" },
+      "top-orders": { "kind": "node", "box": "translate(400px, 40px) 220×72", "text": "Orders 10 copies" },
+      "top-db": { "kind": "node", "box": "translate(760px, 40px) 220×72", "text": "Orders database 20 queries at once" },
+      "bottom-shop": { "kind": "node", "box": "translate(40px, 160px) 220×72", "text": "Web shop 60 orders a second" },
+      "bottom-orders": { "kind": "node", "box": "translate(400px, 160px) 220×72", "text": "Orders 10 copies" },
+      "pooler": { "kind": "node", "box": "translate(760px, 160px) 220×72", "text": "Connection pooler 25 connections" },
+      "bottom-db": { "kind": "node", "box": "translate(1120px, 100px) 220×72", "text": "Orders database 20 queries at once" }
+    },
+    "edges": { "top-in": "M260,76 L400,76", "top-query": "M620,76 L760,76", "bottom-in": "M260,196 L400,196", "bottom-query": "M620,196 L760,196", "pooled": "M980,196 L1040,196 Q1050,196 1050,186 L1050,146 Q1050,136 1060,136 L1120,136" },
+    "labels": {}
+  },
+  "tidy": {
+    "viewport": "translate(-154px, 287.582px) scale(1.00308)",
+    "nodes": {
+      "top-shop": { "kind": "node", "box": "translate(0px, 0px) 220×72", "text": "Web shop 60 orders a second" },
+      "top-orders": { "kind": "node", "box": "translate(360px, 0px) 220×72", "text": "Orders 10 copies" },
+      "top-db": { "kind": "node", "box": "translate(720px, 0px) 220×72", "text": "Orders database 20 queries at once" },
+      "bottom-shop": { "kind": "node", "box": "translate(0px, 120px) 220×72", "text": "Web shop 60 orders a second" },
+      "bottom-orders": { "kind": "node", "box": "translate(360px, 120px) 220×72", "text": "Orders 10 copies" },
+      "pooler": { "kind": "node", "box": "translate(720px, 120px) 220×72", "text": "Connection pooler 25 connections" },
+      "bottom-db": { "kind": "node", "box": "translate(1080px, 60px) 220×72", "text": "Orders database 20 queries at once" }
+    },
+    "edges": { "top-in": "M220,36 L360,36", "top-query": "M580,36 L720,36", "bottom-in": "M220,156 L360,156", "bottom-query": "M580,156 L720,156", "pooled": "M940,156 L1000,156 Q1010,156 1010,146 L1010,106 Q1010,96 1020,96 L1080,96" },
+    "labels": {}
+  }
+}

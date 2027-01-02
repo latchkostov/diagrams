@@ -52,6 +52,8 @@ export function nodeSettings(d: DiagramFile, node: DiagramNode): { text: string;
   }
   if ((role === "processor" || typed("latencyMs")) && used.latencyMs > 0 && role !== "source")
     add("latencyMs", t("inspector.latency"), time(used.latencyMs));
+  if (role === "store" && Number.isFinite(used.concurrency))
+    add("querySlots", t("inspector.queryLimit"), count(used.concurrency));
   if (used.failureRate > 0) add("failureRate", t("inspector.failureRate"), formatPercent(used.failureRate, 1));
   if (role === "stream" || (role === "topic" && typed("partitions")))
     add("partitions", t("inspector.partitions"), count(used.partitions));

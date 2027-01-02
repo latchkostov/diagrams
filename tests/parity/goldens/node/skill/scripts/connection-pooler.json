@@ -1,0 +1,196 @@
+{
+  "layout": {
+    "status": 0,
+    "stdout": "<tmp>/laid.json: placed 7 nodes.\n",
+    "nodes": { "top-shop": [40, 40], "top-orders": [400, 40], "top-db": [760, 40], "bottom-shop": [40, 160], "bottom-orders": [400, 160], "pooler": [760, 160], "bottom-db": [1120, 100] },
+    "groups": {}
+  },
+  "shareLink": {
+    "status": 0,
+    "prefix": "https://www.livediagrams.dev/#d=",
+    "decoded": { "sha256": "0a7d07b45a217250d0aedb5fd005ab5d9ee49a6d22397ac1cab92a0a3a32f197", "bytes": 4320 },
+    "sameAsFile": true,
+    "warned": false
+  },
+  "exportHtml": {
+    "status": 0,
+    "stdout": "<tmp>/export.html (<size>, plays \"A rush of 12 seconds\" when opened)\nPrivate: it works offline and makes no network requests, and only people who have the file can open it. Share it where your team already controls access.\n",
+    "stderr": "",
+    "payload": {
+      "version": 1,
+      "diagram": {
+        "format": "diagrams/v2",
+        "planning": { "revision": "p4-w5" },
+        "title": "A rush, with and without a connection pooler",
+        "description": "Two shops with the same services and the same database, which works on 20 queries at once. In a rush, more orders come in than it can take. At the top they all wait in the database. At the bottom a connection pooler lets through what the database can take, and turns away what has waited for a second.",
+        "nodes": [
+          {
+            "id": "top-shop",
+            "stencil": "client.browser",
+            "label": "Web shop",
+            "sublabel": "60 orders a second",
+            "x": 0,
+            "y": 0,
+            "props": { "ratePerSec": 60 }
+          },
+          {
+            "id": "top-orders",
+            "stencil": "service.node",
+            "label": "Orders",
+            "sublabel": "10 copies",
+            "x": 360,
+            "y": 0,
+            "props": { "replicas": 10, "concurrency": 100, "latencyMs": 10, "jitter": 0 }
+          },
+          {
+            "id": "top-db",
+            "stencil": "postgres",
+            "label": "Orders database",
+            "sublabel": "20 queries at once",
+            "x": 1080,
+            "y": 0,
+            "props": { "querySlots": 20, "latencyMs": 200, "jitter": 0 }
+          },
+          {
+            "id": "bottom-shop",
+            "stencil": "client.browser",
+            "label": "Web shop",
+            "sublabel": "60 orders a second",
+            "x": 0,
+            "y": 240,
+            "props": { "ratePerSec": 60 }
+          },
+          {
+            "id": "bottom-orders",
+            "stencil": "service.node",
+            "label": "Orders",
+            "sublabel": "10 copies",
+            "x": 360,
+            "y": 240,
+            "props": { "replicas": 10, "concurrency": 100, "latencyMs": 10, "jitter": 0 }
+          },
+          {
+            "id": "pooler",
+            "stencil": "generic.service",
+            "label": "Connection pooler",
+            "sublabel": "25 connections",
+            "x": 720,
+            "y": 240,
+            "props": { "replicas": 1, "concurrency": 25, "latencyMs": 0, "jitter": 0, "queue": { "maxWaitMs": 1000 } }
+          },
+          {
+            "id": "bottom-db",
+            "stencil": "postgres",
+            "label": "Orders database",
+            "sublabel": "20 queries at once",
+            "x": 1080,
+            "y": 240,
+            "props": { "querySlots": 20, "latencyMs": 200, "jitter": 0 }
+          }
+        ],
+        "edges": [
+          { "id": "top-in", "from": "top-shop", "to": "top-orders", "kind": "sync", "props": { "travelMs": 200 } },
+          {
+            "id": "top-query",
+            "from": "top-orders",
+            "to": "top-db",
+            "kind": "sync",
+            "props": { "travelMs": 20, "caller": { "deadlineMs": 2000 } }
+          },
+          {
+            "id": "bottom-in",
+            "from": "bottom-shop",
+            "to": "bottom-orders",
+            "kind": "sync",
+            "props": { "travelMs": 200 }
+          },
+          {
+            "id": "bottom-query",
+            "from": "bottom-orders",
+            "to": "pooler",
+            "kind": "sync",
+            "props": { "travelMs": 10, "caller": { "deadlineMs": 2000 } }
+          },
+          { "id": "pooled", "from": "pooler", "to": "bottom-db", "kind": "sync", "props": { "travelMs": 10 } }
+        ],
+        "simulations": [
+          {
+            "id": "rush",
+            "title": "A rush of 12 seconds",
+            "description": "160 orders a second, where each database can take 100. Watch where they wait, and how long it takes after the rush.",
+            "seed": 7,
+            "scale": 1,
+            "durationMs": 45000,
+            "traffic": [
+              {
+                "id": "top-orders",
+                "node": "top-shop",
+                "shape": { "kind": "spike", "baseRate": 60, "peakRate": 160, "atMs": 8000, "peakMs": 12000, "durationMs": 45000 }
+              },
+              {
+                "id": "bottom-orders",
+                "node": "bottom-shop",
+                "shape": { "kind": "spike", "baseRate": 60, "peakRate": 160, "atMs": 8000, "peakMs": 12000, "durationMs": 45000 }
+              }
+            ],
+            "timeline": [
+              {
+                "atMs": 1000,
+                "action": { "do": "note", "text": "Two shops, each with 60 orders a second. Each database works on 20 queries at once, and a query takes 200 ms. So it can take 100 a second.", "focus": ["top-db", "bottom-db"] }
+              },
+              {
+                "atMs": 8500,
+                "action": { "do": "note", "text": "A rush: 160 orders a second. Both databases are full, so orders have to wait.", "focus": ["top-shop", "bottom-shop"] }
+              },
+              {
+                "atMs": 14500,
+                "action": { "do": "note", "text": "At the top they wait in the database. After 2 seconds a caller gives up, but its query stays in line and still runs.", "focus": ["top-orders", "top-db"] }
+              },
+              {
+                "atMs": 18000,
+                "action": { "do": "note", "text": "Now every answer at the top comes too late. At the bottom about 100 orders a second still go through, and the pooler turns the others away.", "focus": ["top-db", "pooler"] }
+              },
+              {
+                "atMs": 23000,
+                "action": { "do": "note", "text": "The rush is over. At the bottom every order goes through again.", "focus": ["pooler", "bottom-db"] }
+              },
+              {
+                "atMs": 28000,
+                "action": { "do": "note", "text": "At the top the database still works on queries that nobody waits for. New orders wait behind them, and time out too.", "focus": ["top-db"] }
+              },
+              {
+                "atMs": 41000,
+                "action": { "do": "note", "text": "About 15 seconds after the rush, the top answered in time again. The pooler didn't make the database faster. It kept the line short.", "focus": ["top-db", "bottom-db"] }
+              }
+            ],
+            "expectations": [
+              {
+                "id": "top-line",
+                "label": "Top: at most 10 queries wait in the database",
+                "metric": { "node": "top-db", "field": "backlog" },
+                "op": "<=",
+                "value": 10,
+                "when": "always"
+              },
+              {
+                "id": "bottom-line",
+                "label": "Bottom: at most 10 queries wait in the database",
+                "metric": { "node": "bottom-db", "field": "backlog" },
+                "op": "<=",
+                "value": 10,
+                "when": "always"
+              }
+            ]
+          }
+        ]
+      },
+      "icons": {
+        "client-browser": { "sha256": "c66b629864dc684d451c1c280107fe74cdd69ffb9d17be64673c90c7c92434f7", "bytes": 476 },
+        "generic-service": { "sha256": "3fe5e72fd8c35eb0ef93e590677e2e7ffb6b3d31449533176a4e82fe9b6d0add", "bytes": 579 },
+        "nodejs": { "sha256": "5d31625856d847dbfd22e16f061e65622e638f5621e5b49b8fec1fdde933de7e", "bytes": 1848 },
+        "postgresql": { "sha256": "ff764edfa8295e5149af8e20e2a93c03c9ff06326ed1a517c1c673279a0db1b6", "bytes": 5658 }
+      },
+      "options": { "theme": "dark", "startSimulation": "rush", "exportedOn": "2026-01-01" }
+    }
+  }
+}

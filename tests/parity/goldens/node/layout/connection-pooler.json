@@ -1,0 +1,22 @@
+{
+  "autoLayout": {
+    "LR": { "top-shop": [40, 40], "bottom-shop": [40, 160], "top-orders": [400, 40], "bottom-orders": [400, 160], "top-db": [760, 40], "pooler": [760, 160], "bottom-db": [1120, 100] },
+    "TB": { "top-shop": [40, 40], "bottom-shop": [320, 40], "top-orders": [40, 200], "bottom-orders": [320, 200], "top-db": [40, 360], "pooler": [320, 360], "bottom-db": [180, 520] }
+  },
+  "tidy": { "top-shop": [0, 0], "top-orders": [360, 0], "top-db": [720, 0], "bottom-shop": [0, 120], "bottom-orders": [360, 120], "pooler": [720, 120], "bottom-db": [1080, 60] },
+  "arrange": {
+    "alignLeft": { "top-shop": [0, 0], "top-orders": [0, 0], "top-db": [0, 0], "bottom-shop": [0, 240], "bottom-orders": [0, 240], "pooler": [0, 240], "bottom-db": [0, 240] },
+    "alignMiddle": { "top-shop": [0, 120], "top-orders": [360, 120], "top-db": [1080, 120], "bottom-shop": [0, 120], "bottom-orders": [360, 120], "pooler": [720, 120], "bottom-db": [1080, 120] },
+    "distributeH": { "top-shop": [0, 0], "top-orders": [360, 0], "top-db": [900, 0], "bottom-shop": [180, 240], "bottom-orders": [540, 240], "pooler": [720, 240], "bottom-db": [1080, 240] },
+    "distributeV": { "top-shop": [0, 0], "top-orders": [360, 40], "top-db": [1080, 80], "bottom-shop": [0, 120], "bottom-orders": [360, 160], "pooler": [720, 200], "bottom-db": [1080, 240] },
+    "spreadH": { "top-shop": [0, 0], "top-orders": [520, 0], "top-db": [1300, 0], "bottom-shop": [260, 0], "bottom-orders": [780, 0], "pooler": [1040, 0], "bottom-db": [1560, 0] },
+    "boundaryAround": { "x": -40, "y": -64, "width": 1380, "height": 416 }
+  },
+  "skillLayout": {
+    "laidOut": true,
+    "fitted": [],
+    "placedNotes": [],
+    "nodes": { "top-shop": [40, 40], "top-orders": [400, 40], "top-db": [760, 40], "bottom-shop": [40, 160], "bottom-orders": [400, 160], "pooler": [760, 160], "bottom-db": [1120, 100] },
+    "groups": {}
+  }
+}

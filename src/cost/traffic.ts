@@ -260,7 +260,7 @@ function analyze(diagram: DiagramFile, chosen: Simulation): Traffic {
   const over = (n: NodeCapacity, rate: number) => rate > room(n) * 1.0005;
   const busy = new Set<string>();
   const sharedThreads = new Set<string>();
-  // Show capacity takes plain gateways and stores to answer at once. Waiting for them may leave too little room.
+  // Before p4-w5, Show capacity takes plain gateways and stores to answer at once. Waiting for them may leave too little room.
   const stuck = new Set<string>();
   const full = new Set(
     diagram.nodes.flatMap(({ id }) => {

@@ -12,8 +12,8 @@ rate, ramps at their last stage, bursts not at all.
 All of it comes from one analysis with the real response times of gateways and stores, so an attempt that times out is
 counted at the store and billed at the function alike. Only the instances and "More arrives than it can handle" come from
 the analysis behind **Show capacity**, because those are what the panel shows beside them. Instances are the diagram's replicas, or what
-autoscaling settles at. Show capacity's own rates can differ from the ones here: it takes plain gateways and stores to
-answer at once, passes on what fails, doesn't follow dead letters, and shares a queue between its readers by what they
+autoscaling settles at. Show capacity's own rates can differ from the ones here: before `p4-w5` it takes plain
+gateways and stores to answer at once, and it passes on what fails, doesn't follow dead letters, and shares a queue between its readers by what they
 can take ([to fix there](backlog/2026-12-24-show-capacity-gaps.md)).
 
 Each row can show its working: `40/s × 2.628 million seconds × 3 attempts`. When a number can't be known the row says

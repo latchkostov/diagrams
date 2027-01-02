@@ -407,7 +407,8 @@ describe("P2 broker assignment", () => {
           d.planning?.revision === "p3-w1" ||
           d.planning?.revision === "p3-w2" ||
           d.planning?.revision === "p3-w3" ||
-          d.planning?.revision === "p4-w4"
+          d.planning?.revision === "p4-w4" ||
+          d.planning?.revision === "p4-w5"
         )
           return undefined;
         const p1 = upgradePlanning(d);

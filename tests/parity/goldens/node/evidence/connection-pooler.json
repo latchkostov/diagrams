@@ -1,0 +1,149 @@
+{
+  "evidence": {
+    "played": [{ "id": "rush", "title": "A rush of 12 seconds", "playedMs": 45000, "capped": false }],
+    "expectationSummaries": [
+      { "id": "rush", "title": "A rush of 12 seconds", "playedMs": 45000, "scale": 1, "total": 2, "complete": true, "passed": 1, "failed": 1, "pending": 0, "failedLabels": ["Top: at most 10 queries wait in the database"] }
+    ],
+    "outcomeSummaries": [
+      [
+        "rush",
+        {
+          "id": "rush",
+          "title": "A rush of 12 seconds",
+          "playedMs": 45000,
+          "scale": 1,
+          "dropped": 5732,
+          "destinations": [
+            { "id": "top-db", "label": "Orders database", "processed": 3886 },
+            { "id": "bottom-db", "label": "Orders database", "processed": 3269 }
+          ],
+          "moreDestinations": 0
+        }
+      ]
+    ],
+    "unplayed": [],
+    "tooBig": [],
+    "losses": [
+      { "simulation": "A rush of 12 seconds", "node": "top-shop", "broker": false, "what": "dropped", "count": 2249 },
+      { "simulation": "A rush of 12 seconds", "node": "top-orders", "broker": false, "what": "dropped", "count": 2249 },
+      { "simulation": "A rush of 12 seconds", "node": "bottom-shop", "broker": false, "what": "dropped", "count": 617 },
+      { "simulation": "A rush of 12 seconds", "node": "bottom-orders", "broker": false, "what": "dropped", "count": 617 }
+    ],
+    "dropped": [
+      {
+        "id": "dropped:top-shop",
+        "rule": "dropped",
+        "severity": "suggestion",
+        "target": "top-shop",
+        "elements": ["top-shop"],
+        "title": "Failed messages to Web shop are lost",
+        "message": "Web shop fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.",
+        "rationale": "A message that fails where nothing can deliver it again, or that runs out of deliveries with no dead-letter route, is gone. Whether that happens depends on the traffic and the failures a simulation plays, so only playing it shows where, and how many.",
+        "evidence": []
+      },
+      {
+        "id": "dropped:top-orders",
+        "rule": "dropped",
+        "severity": "suggestion",
+        "target": "top-orders",
+        "elements": ["top-orders"],
+        "title": "Failed requests to Orders are lost",
+        "message": "Orders fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.",
+        "rationale": "A message that fails where nothing can deliver it again, or that runs out of deliveries with no dead-letter route, is gone. Whether that happens depends on the traffic and the failures a simulation plays, so only playing it shows where, and how many.",
+        "evidence": []
+      },
+      {
+        "id": "dropped:bottom-shop",
+        "rule": "dropped",
+        "severity": "suggestion",
+        "target": "bottom-shop",
+        "elements": ["bottom-shop"],
+        "title": "Failed messages to Web shop are lost",
+        "message": "Web shop fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.",
+        "rationale": "A message that fails where nothing can deliver it again, or that runs out of deliveries with no dead-letter route, is gone. Whether that happens depends on the traffic and the failures a simulation plays, so only playing it shows where, and how many.",
+        "evidence": []
+      },
+      {
+        "id": "dropped:bottom-orders",
+        "rule": "dropped",
+        "severity": "suggestion",
+        "target": "bottom-orders",
+        "elements": ["bottom-orders"],
+        "title": "Failed requests to Orders are lost",
+        "message": "Orders fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.",
+        "rationale": "A message that fails where nothing can deliver it again, or that runs out of deliveries with no dead-letter route, is gone. Whether that happens depends on the traffic and the failures a simulation plays, so only playing it shows where, and how many.",
+        "evidence": []
+      }
+    ]
+  },
+  "planned": [],
+  "counted": 4,
+  "findings": [
+    {
+      "id": "single-point:pooler",
+      "rule": "single-point",
+      "severity": "suggestion",
+      "target": "pooler",
+      "elements": ["pooler", "bottom-shop"],
+      "fix": { "ops": [{ "op": "update", "target": "pooler", "props": { "replicas": 2 } }], "needsChoice": false }
+    },
+    {
+      "id": "dropped:top-shop",
+      "rule": "dropped",
+      "severity": "suggestion",
+      "target": "top-shop",
+      "elements": ["top-shop"],
+      "evidence": [{ "simulation": "A rush of 12 seconds", "what": "dropped", "count": 2249 }],
+      "evidenceText": ["2,249 dropped in “A rush of 12 seconds”"]
+    },
+    {
+      "id": "dropped:top-orders",
+      "rule": "dropped",
+      "severity": "suggestion",
+      "target": "top-orders",
+      "elements": ["top-orders"],
+      "evidence": [{ "simulation": "A rush of 12 seconds", "what": "dropped", "count": 2249 }],
+      "evidenceText": ["2,249 dropped in “A rush of 12 seconds”"]
+    },
+    {
+      "id": "dropped:bottom-shop",
+      "rule": "dropped",
+      "severity": "suggestion",
+      "target": "bottom-shop",
+      "elements": ["bottom-shop"],
+      "evidence": [{ "simulation": "A rush of 12 seconds", "what": "dropped", "count": 617 }],
+      "evidenceText": ["617 dropped in “A rush of 12 seconds”"]
+    },
+    {
+      "id": "dropped:bottom-orders",
+      "rule": "dropped",
+      "severity": "suggestion",
+      "target": "bottom-orders",
+      "elements": ["bottom-orders"],
+      "evidence": [{ "simulation": "A rush of 12 seconds", "what": "dropped", "count": 617 }],
+      "evidenceText": ["617 dropped in “A rush of 12 seconds”"]
+    }
+  ],
+  "agentReport": {
+    "findings": [
+      {
+        "id": "single-point:pooler",
+        "rule": "single-point",
+        "severity": "suggestion",
+        "title": "Every request goes through one Connection pooler",
+        "message": "It runs 1 replica, and every request from Web shop goes through it: if it stops, Web shop gets nothing.",
+        "targets": ["pooler", "bottom-shop"],
+        "fix": {
+          "label": "Set replicas to 2",
+          "ops": [{ "op": "update", "target": "pooler", "props": { "replicas": 2 } }]
+        }
+      },
+      { "id": "dropped:top-shop", "rule": "dropped", "severity": "suggestion", "title": "Failed messages to Web shop are lost", "message": "Web shop fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.", "targets": ["top-shop"], "evidence": ["2,249 dropped in “A rush of 12 seconds”"] },
+      { "id": "dropped:top-orders", "rule": "dropped", "severity": "suggestion", "title": "Failed requests to Orders are lost", "message": "Orders fails some of what it's sent, and nothing delivers it again: there's no queue or topic in front of it to redeliver.", "targets": ["top-orders"], "evidence": ["2,249 dropped in “A rush of 12 seconds”"] }
+    ],
+    "summary": "0 warnings, 5 suggestions.",
+    "simulations": "Played 1 saved simulation (at most 60 s each).",
+    "hint": "To fix one, send its fix.ops to edit_diagram as they are (one undo step). Only the person can ignore a finding.",
+    "more": "2 more findings omitted; call check_diagram with rules to see them."
+  }
+}

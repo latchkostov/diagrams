@@ -8,4 +8,4 @@ import type { NodeCapacity } from "./capacity";
 export const byUse = (a: NodeCapacity, b: NodeCapacity): number =>
   (b.utilization === a.utilization ? 0 : b.utilization > a.utilization ? 1 : -1) || Number(works(b)) - Number(works(a));
 
-const works = (n: NodeCapacity) => n.role === "processor" || !!n.queued || n.laneRate !== undefined;
+const works = (n: NodeCapacity) => n.role === "processor" || !!n.queryLimit || !!n.queued || n.laneRate !== undefined;

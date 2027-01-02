@@ -7,7 +7,7 @@ import { stencilRole } from "../stencils/roles";
 import type { BreakerView } from "../sim/breaker";
 import type { NodeSimState, EdgeSimState } from "../sim/types";
 import { formatCount, formatRate } from "./format";
-import { currentHealth, callsSucceeding } from "./healthWindow";
+import { currentHealth, callsSucceeding, threadsFull } from "./healthWindow";
 import { allAnswered, FAILING, fallsBehind, nodeProblems, retrying, type Problem, type ProblemKey } from "./problems";
 import { isolate } from "./bidi";
 import { latencyDuration } from "./latencyFormat";
@@ -58,12 +58,16 @@ const PROBLEMS: Record<ProblemKey, [text: (count: number, s: NodeSimState) => st
   down: [() => t("hover.downVerdict"), true],
   timeout: [(count) => t("hover.timeoutVerdict", { count }), true],
   threads: [
-    (_, { backlog, threads: { slots, working, waiting } = { slots: 0, working: 0, waiting: 0 } }) =>
-      working + waiting < slots
+    (_, s) => {
+      const { backlog, threads: { slots, working, waiting } = { slots: 0, working: 0, waiting: 0 } } = s;
+      if (s.queryLimit)
+        return threadsFull(s) ? t("hover.queriesFull", { limit: formatCount(s.queryLimit) }) : t("hover.queriesLately");
+      return working + waiting < slots
         ? t("hover.threadsLately")
         : backlog
           ? t("hover.threadsVerdict", { count: formatCount(slots) })
-          : t("hover.threadsBusy", { count: formatCount(slots) }),
+          : t("hover.threadsBusy", { count: formatCount(slots) });
+    },
     true,
   ],
   breaker: [() => t("health.breakerAttention")],
@@ -134,7 +138,15 @@ export function nodeSummary(s: NodeSimState, own?: NonNullable<EdgeSimState["cal
               ratio: busy / s.threads.slots,
               bad: has("threads") && busy >= s.threads.slots,
             }
-          : { key: "inFlight", label: t("hover.inFlight"), value: formatCount(s.inFlight) },
+          : s.queryLimit
+            ? {
+                key: "queries",
+                label: t("hover.queries"),
+                value: `${formatCount(s.inFlight)}/${formatCount(s.queryLimit)}`,
+                ratio: s.inFlight / s.queryLimit,
+                bad: has("threads"),
+              }
+            : { key: "inFlight", label: t("hover.inFlight"), value: formatCount(s.inFlight) },
         cpu !== undefined
           ? { key: "cpu", label: t("hover.cpu"), value: `${Math.round(cpu)}%`, ratio: cpu / 100, bad: cpu > 100 }
           : queue,
@@ -187,7 +199,9 @@ export function nodeSummary(s: NodeSimState, own?: NonNullable<EdgeSimState["cal
           label: t("hover.calls"),
           summary: s.threads
             ? t("hover.workingWaiting", { working: s.threads.working, waiting: s.threads.waiting })
-            : t("hover.noWaiting"),
+            : s.queryLimit
+              ? t("hover.workingWaiting", { working: formatCount(s.inFlight), waiting: formatCount(s.backlog) })
+              : t("hover.noWaiting"),
         },
         {
           key: "resources",

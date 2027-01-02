@@ -5,6 +5,7 @@ import { stencilRole } from "../../stencils/roles";
 import { NodeQueueFields } from "./QueueFields";
 import { DeliveryFields } from "./DeliveryFields";
 import { HotKeyField } from "./HotKeyField";
+import { QueryLimitField } from "./QueryLimitField";
 import "../../styles/inspector-layout.css";
 import { resolveProps } from "../../sim/defaults";
 import { admissionFieldBindings, admissionFieldLabel } from "../../planning/admissionFieldBindings";
@@ -284,6 +285,15 @@ export function NodeSimulation({
               partitions={resolveProps(role, "", props, stencil, meta.planning).partitions}
               assignment={broker?.assignment}
               set={(hotKeyShare) => editor.setNodeProps(nodeId, { hotKeyShare }, merge("hotKeyShare"))}
+            />
+          )}
+          {role === "store" && (
+            <QueryLimitField
+              editor={editor}
+              diagram={readDiagram?.() ?? editor.getDiagram()}
+              nodeId={nodeId}
+              stencil={stencil}
+              props={props}
             />
           )}
         </AutoscalingWorkload>

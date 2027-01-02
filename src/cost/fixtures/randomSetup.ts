@@ -16,7 +16,7 @@ const BROKERS = [
   "kafka.topic",
   "aws.kinesis",
 ];
-const ORDER = ["p1", "p2", "p3", "p3-a1", "p3-w1", "p3-w2", "p3-w3", "p4", "p4-w2", "p4-w3", "p4-w4"];
+const ORDER = ["p1", "p2", "p3", "p3-a1", "p3-w1", "p3-w2", "p3-w3", "p4", "p4-w2", "p4-w3", "p4-w4", "p4-w5"];
 const at = (revision: string | undefined, since: string) => ORDER.indexOf(revision ?? "") >= ORDER.indexOf(since);
 
 /** Ways to tell the three requests below apart. */

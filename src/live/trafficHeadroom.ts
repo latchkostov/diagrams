@@ -102,7 +102,7 @@ export function* trafficHeadroom(
         if (route.throttled > route.offered * 1e-12) routes.push({ routeId, throttled: route.throttled });
         if (route.rejected > 0) rejected = true;
       }
-      const modeled = isModeled(n.role) || n.device || n.managed || n.waits?.poolCeiling !== undefined;
+      const modeled = isModeled(n) || n.waits?.poolCeiling !== undefined;
       if (rejected) gap("route-rejected", nodeId);
       if (n.managed && n.capacity === 0) caveats.push({ reason: "admission", nodeId });
       else if (brokerRole(n.role) && !topology.outgoing.get(nodeId)?.length) gap("no-reader", nodeId);

@@ -1,0 +1,11 @@
+---
+title: "Web shop #1 · 230 ms end to end · 2 copies"
+---
+sequenceDiagram
+  participant top_shop as Web shop
+  participant top_orders as Orders
+  participant top_db as Orders database
+  top_shop->>top_orders: Web shop (+0.00 s)
+  top_orders->>top_db: Web shop (+0.02 s)
+  top_db-->>top_orders: reply (+0.23 s)
+  top_orders-->>top_shop: reply (+0.23 s)

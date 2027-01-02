@@ -69,8 +69,18 @@ type Frame = {
     string,
     Pick<
       NodeSimState,
-      "processed" | "failed" | "dropped" | "rejected" | "backlog" | "shed" | "degraded" | "cacheDetails" | "threads"
-    >
+      | "processed"
+      | "failed"
+      | "dropped"
+      | "rejected"
+      | "backlog"
+      | "shed"
+      | "degraded"
+      | "cacheDetails"
+      | "threads"
+      | "queryLimit"
+    > &
+      Partial<Pick<NodeSimState, "inFlight">>
   >;
   edges: Record<string, Pick<EdgeSimState, "calls" | "breaker">>;
 };
@@ -96,9 +106,17 @@ const callCounts = (c: EdgeSimState["calls"], pressed: boolean) => [
   Number(pressed),
   c?.fallback ?? 0,
 ];
-/** Every thread is busy now, and work waits for one or a call holds one: a full pool that keeps up is only at work. */
-export const threadsFull = ({ threads: t, backlog }: Pick<NodeSimState, "threads" | "backlog">) =>
-  !!t && t.slots > 0 && t.working + t.waiting >= t.slots && t.waiting + backlog > 0;
+/** Every thread is busy now, and work waits for one or a call holds one: a full pool that keeps up is only at work.
+ * So are all the queries a database works on at once, while others wait. */
+export const threadsFull = ({
+  threads: t,
+  backlog,
+  queryLimit,
+  inFlight = 0,
+}: Pick<NodeSimState, "threads" | "backlog" | "queryLimit"> & { inFlight?: number }) =>
+  queryLimit
+    ? backlog > 0 && inFlight >= queryLimit - 1e-6
+    : !!t && t.slots > 0 && t.working + t.waiting >= t.slots && t.waiting + backlog > 0;
 
 /** What was true this lately still holds: a verdict doesn't flip back and forth at a threshold. */
 const HOLD_MS = 3_000;
@@ -202,7 +220,7 @@ export class HealthWindow {
         degraded: delta(n.degraded ?? 0, start?.[5]),
         growing: held(grew) && !(over && !n.backlog),
         rising: held(grew) && grew >= (sample ?? last)!.time && n.backlog >= (prev?.[3] ?? 0),
-        pressed: !!pressed && !!n.threads?.slots && !(over && !threadsFull(n)),
+        pressed: !!pressed && !!(n.threads?.slots || n.queryLimit) && !(over && !threadsFull(n)),
         ...(n.cacheDetails ? { cache: n.cacheDetails } : {}),
       });
     }

@@ -1,0 +1,227 @@
+{
+  "run": {
+    "time": 45000,
+    "totalMs": 45000,
+    "done": true,
+    "scale": 1,
+    "multipliers": { "traffic": 1, "capacity": 1 },
+    "expectations": [
+      { "id": "top-line", "label": "Top: at most 10 queries wait in the database", "status": "fail", "value": 0 },
+      { "id": "bottom-line", "label": "Bottom: at most 10 queries wait in the database", "status": "pass", "value": 0 }
+    ],
+    "markers": [
+      { "atMs": 0, "kind": "traffic", "label": "top-orders" },
+      { "atMs": 0, "kind": "traffic", "label": "bottom-orders" },
+      { "atMs": 1000, "kind": "note", "label": "Two shops, each with 60 orders a second. Each database works on 20 queries at once, and a query takes 200 ms. So it can take 100 a second." },
+      { "atMs": 8500, "kind": "note", "label": "A rush: 160 orders a second. Both databases are full, so orders have to wait." },
+      { "atMs": 14500, "kind": "note", "label": "At the top they wait in the database. After 2 seconds a caller gives up, but its query stays in line and still runs." },
+      { "atMs": 18000, "kind": "note", "label": "Now every answer at the top comes too late. At the bottom about 100 orders a second still go through, and the pooler turns the others away." },
+      { "atMs": 23000, "kind": "note", "label": "The rush is over. At the bottom every order goes through again." },
+      { "atMs": 28000, "kind": "note", "label": "At the top the database still works on queries that nobody waits for. New orders wait behind them, and time out too." },
+      { "atMs": 41000, "kind": "note", "label": "About 15 seconds after the rush, the top answered in time again. The pooler didn't make the database faster. It kept the line short." },
+      { "atMs": 45000, "kind": "traffic", "label": "top-orders ends" },
+      { "atMs": 45000, "kind": "traffic", "label": "bottom-orders ends" }
+    ]
+  },
+  "checkpoints": [
+    {
+      "atMs": 0,
+      "inSystem": 0,
+      "nodes": {
+        "top-shop": { "replicas": [1, 1, 0] },
+        "top-orders": { "replicas": [10, 10, 0] },
+        "top-db": { "replicas": [1, 1, 0] },
+        "bottom-shop": { "replicas": [1, 1, 0] },
+        "bottom-orders": { "replicas": [10, 10, 0] },
+        "pooler": { "replicas": [1, 1, 0] },
+        "bottom-db": { "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 10000,
+      "inSystem": 868,
+      "nodes": {
+        "top-shop": { "processed": 658, "throughput": 92.55151821140174, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 658, "inFlight": 140, "throughput": 92.55151821140174, "replicas": [10, 10, 0] },
+        "top-db": { "processed": 658, "backlog": 118, "inFlight": 20, "throughput": 92.55151821140174, "replicas": [1, 1, 0] },
+        "bottom-shop": { "processed": 658, "throughput": 92.55151821140174, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 658, "inFlight": 140, "throughput": 92.55151821140174, "replicas": [10, 10, 0] },
+        "pooler": { "processed": 658, "queueDepth": 114, "backlog": 114, "inFlight": 24, "throughput": 92.55151821140174, "replicas": [1, 1, 0] },
+        "bottom-db": { "processed": 658, "backlog": 4, "inFlight": 20, "throughput": 92.55151821140174, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 20000,
+      "inSystem": 1973,
+      "nodes": {
+        "top-shop": { "processed": 958, "failed": 1118, "dropped": 1118, "throughput": 0.08995109450478948, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 958, "failed": 1118, "dropped": 1118, "inFlight": 322, "throughput": 0.08995109450478948, "replicas": [10, 10, 0] },
+        "top-db": { "processed": 1658, "backlog": 718, "inFlight": 20, "throughput": 98.96224773088922, "replicas": [1, 1, 0] },
+        "bottom-shop": { "processed": 1658, "failed": 553, "dropped": 553, "throughput": 98.96224773088922, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 1658, "failed": 553, "dropped": 553, "inFlight": 187, "throughput": 98.96224773088922, "replicas": [10, 10, 0] },
+        "pooler": {
+          "processed": 1658,
+          "rejected": 553,
+          "shed": 553,
+          "queueDepth": 161,
+          "backlog": 161,
+          "inFlight": 24,
+          "throughput": 98.96224773088922,
+          "rejectionReasons": { "shed: waited too long": 553 },
+          "replicas": [1, 1, 0]
+        },
+        "bottom-db": { "processed": 1658, "backlog": 4, "inFlight": 20, "throughput": 98.96224773088922, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 30000,
+      "inSystem": 636,
+      "nodes": {
+        "top-shop": { "processed": 958, "failed": 1920, "dropped": 1920, "throughput": 0.0000040837733725763, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 958, "failed": 1920, "dropped": 1920, "inFlight": 121, "throughput": 0.0000040837733725763, "replicas": [10, 10, 0] },
+        "top-db": { "processed": 2658, "backlog": 320, "inFlight": 20, "throughput": 98.96253877755916, "replicas": [1, 1, 0] },
+        "bottom-shop": { "processed": 2369, "failed": 617, "dropped": 617, "throughput": 60.22726476904349, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 2369, "failed": 617, "dropped": 617, "inFlight": 13, "throughput": 60.22726476904349, "replicas": [10, 10, 0] },
+        "pooler": {
+          "processed": 2369,
+          "rejected": 617,
+          "shed": 617,
+          "inFlight": 12,
+          "throughput": 60.22726476904349,
+          "rejectionReasons": { "shed: waited too long": 617 },
+          "replicas": [1, 1, 0]
+        },
+        "bottom-db": { "processed": 2369, "inFlight": 12, "throughput": 60.22726476904349, "replicas": [1, 1, 0] }
+      }
+    },
+    {
+      "atMs": 40000,
+      "inSystem": 92,
+      "nodes": {
+        "top-shop": { "processed": 1337, "failed": 2249, "dropped": 2249, "throughput": 65.51695949738819, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 1337, "failed": 2249, "dropped": 2249, "inFlight": 13, "throughput": 65.51695949738819, "replicas": [10, 10, 0] },
+        "top-db": { "processed": 3586, "inFlight": 12, "throughput": 66.60657270748204, "replicas": [1, 1, 0] },
+        "bottom-shop": { "processed": 2969, "failed": 617, "dropped": 617, "throughput": 60.199004687675966, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 2969, "failed": 617, "dropped": 617, "inFlight": 13, "throughput": 60.199004687675966, "replicas": [10, 10, 0] },
+        "pooler": {
+          "processed": 2969,
+          "rejected": 617,
+          "shed": 617,
+          "inFlight": 12,
+          "throughput": 60.199004687675966,
+          "rejectionReasons": { "shed: waited too long": 617 },
+          "replicas": [1, 1, 0]
+        },
+        "bottom-db": { "processed": 2969, "inFlight": 12, "throughput": 60.199004687675966, "replicas": [1, 1, 0] }
+      }
+    }
+  ],
+  "final": {
+    "atMs": 45000,
+    "inSystem": 92,
+    "real": {
+      "top-shop": { "processed": 1637, "failed": 2249, "dropped": 2249, "throughput": 60.2348355109086, "replicas": [1, 1, 0] },
+      "top-orders": { "processed": 1637, "failed": 2249, "dropped": 2249, "inFlight": 13, "throughput": 60.2348355109086, "replicas": [10, 10, 0] },
+      "top-db": { "processed": 3886, "inFlight": 12, "throughput": 60.24217726696769, "replicas": [1, 1, 0] },
+      "bottom-shop": { "processed": 3269, "failed": 617, "dropped": 617, "throughput": 60.199003413257245, "replicas": [1, 1, 0] },
+      "bottom-orders": { "processed": 3269, "failed": 617, "dropped": 617, "inFlight": 13, "throughput": 60.199003413257245, "replicas": [10, 10, 0] },
+      "pooler": {
+        "processed": 3269,
+        "rejected": 617,
+        "shed": 617,
+        "inFlight": 12,
+        "throughput": 60.199003413257245,
+        "rejectionReasons": { "shed: waited too long": 617 },
+        "replicas": [1, 1, 0]
+      },
+      "bottom-db": { "processed": 3269, "inFlight": 12, "throughput": 60.199003413257245, "replicas": [1, 1, 0] }
+    },
+    "edges": { "top-in": 3899, "top-query": 3898, "bottom-in": 3899, "bottom-query": 3898, "pooled": 3281 }
+  },
+  "events": {
+    "total": 58992,
+    "byKind": { "inject": 7800, "deliver": 18875, "process": 20236, "reject": 617, "fail": 5732, "drop": 5732 },
+    "byNode": {
+      "top-shop": { "inject": 3900, "process": 1637, "fail": 2249, "drop": 2249 },
+      "bottom-shop": { "inject": 3900, "process": 3269, "fail": 617, "drop": 617 },
+      "top-orders": { "deliver": 3899, "process": 1637, "fail": 2249, "drop": 2249 },
+      "bottom-orders": { "deliver": 3899, "process": 3269, "fail": 617, "drop": 617 },
+      "top-db": { "deliver": 3898, "process": 3886 },
+      "pooler": { "deliver": 3898, "process": 3269, "reject": 617 },
+      "bottom-db": { "deliver": 3281, "process": 3269 }
+    },
+    "perSecond": [
+      "1133b4ea7abb",
+      "033198cc9682",
+      "fcc07aeb6fc8",
+      "6e03d92d452d",
+      "92bc65cf5dc1",
+      "6158782133c6",
+      "aaef2df78351",
+      "34ab2083ef22",
+      "c81f260b24bb",
+      "d549fbc23cc0",
+      "2917fb42b510",
+      "9286eeedca1e",
+      "5da572520c9e",
+      "2bbb80cb8979",
+      "9dee37e3c0c5",
+      "817167f2ad45",
+      "5a1651bed1f9",
+      "b0d8a25f34ce",
+      "772f31d8ba75",
+      "b31f1525814d",
+      "394b7b1ab75f",
+      "68625dd78bc0",
+      "7e022ed7b93c",
+      "1cd8983c347e",
+      "8b5a4a34a73a",
+      "a2ef0c717e0a",
+      "435ac0ed451e",
+      "fa66513668c8",
+      "1a13ea552765",
+      "1a2e06beda06",
+      "01506db15964",
+      "7a5d78d95168",
+      "790c9acf1457",
+      "521244871ca3",
+      "7063388de5e7",
+      "95276bf1d08e",
+      "b836a50aa96a",
+      "c280d5ca40fc",
+      "6a3b03c9cc8d",
+      "ffb21c9a0393",
+      "ff9edc80a384",
+      "142910021e1b",
+      "75b0b7accc30",
+      "3f857daccba7",
+      "b23ef2658bc1",
+      "82ba016f1911"
+    ]
+  },
+  "notes": [
+    { "atMs": 1000, "text": "Two shops, each with 60 orders a second. Each database works on 20 queries at once, and a query takes 200 ms. So it can take 100 a second.", "focus": ["top-db", "bottom-db"] },
+    { "atMs": 8500, "text": "A rush: 160 orders a second. Both databases are full, so orders have to wait.", "focus": ["top-shop", "bottom-shop"] },
+    { "atMs": 14500, "text": "At the top they wait in the database. After 2 seconds a caller gives up, but its query stays in line and still runs.", "focus": ["top-orders", "top-db"] },
+    { "atMs": 18000, "text": "Now every answer at the top comes too late. At the bottom about 100 orders a second still go through, and the pooler turns the others away.", "focus": ["top-db", "pooler"] },
+    { "atMs": 23000, "text": "The rush is over. At the bottom every order goes through again.", "focus": ["pooler", "bottom-db"] },
+    { "atMs": 28000, "text": "At the top the database still works on queries that nobody waits for. New orders wait behind them, and time out too.", "focus": ["top-db"] },
+    { "atMs": 41000, "text": "About 15 seconds after the rush, the top answered in time again. The pooler didn't make the database faster. It kept the line short.", "focus": ["top-db", "bottom-db"] }
+  ],
+  "latency": {
+    "journeys": { "done": 2327, "retried": 0, "deadLettered": 0, "dropped": 11, "blocked": 0, "partial": 0, "truncated": 0 },
+    "endToEndMs": { "count": 2327, "min": 230, "mean": 290.96691018478725, "p50": 230, "p90": 310, "max": 4130 },
+    "waitMs": {
+      "top-orders": { "count": 1134, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "top-db": { "count": 1134, "min": 10, "mean": 129.34744268077603, "p50": 10, "p90": 430, "max": 3910 },
+      "bottom-orders": { "count": 1193, "min": 0, "mean": 0, "p50": 0, "p90": 0, "max": 0 },
+      "bottom-db": { "count": 1193, "min": 10, "mean": 11.207041072925398, "p50": 10, "p90": 10, "max": 80 }
+    },
+    "processMs": {
+      "top-orders": { "count": 1123, "min": 220, "mean": 313.25022261798756, "p50": 220, "p90": 610, "max": 1990 },
+      "top-db": { "count": 1134, "min": 200, "mean": 200, "p50": 200, "p90": 200, "max": 200 },
+      "bottom-orders": { "count": 1193, "min": 220, "mean": 225.47359597652977, "p50": 220, "p90": 220, "max": 450 },
+      "bottom-db": { "count": 1193, "min": 200, "mean": 200, "p50": 200, "p90": 200, "max": 200 }
+    }
+  }
+}

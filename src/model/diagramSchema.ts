@@ -543,7 +543,9 @@ export const diagramV2Schema = {
           properties: {
             planning: {
               additionalProperties: true,
-              properties: { revision: { enum: ["p3-a1", "p3-w1", "p3-w2", "p3-w3", "p4", "p4-w2", "p4-w3", "p4-w4"] } },
+              properties: {
+                revision: { enum: ["p3-a1", "p3-w1", "p3-w2", "p3-w3", "p4", "p4-w2", "p4-w3", "p4-w4", "p4-w5"] },
+              },
             },
           },
         },

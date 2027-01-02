@@ -286,8 +286,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     // Only an echo's arrival carries a message (calls and thread graces don't).
     for (const event of logical) if (event.message) visit(event.edge!.to, event.message);
   }
+  /** A database with a limit: what it works on is what it has places for, whatever the size of the dots they're in. */
+  const limitedStore = (node: Node) => node.role === "store" && usesLedger(node);
   const threadOccupancy = (node: Node) =>
-    callerReservations(node) ? (node.threadWeight.work + node.threadWeight.wait) / scale : workingDots(node);
+    callerReservations(node) || limitedStore(node)
+      ? (node.threadWeight.work + node.threadWeight.wait) / scale
+      : workingDots(node);
   function threadPhase(node: Node, reservation: Reservation | undefined, phase: "work" | "wait"): void {
     if (!reservation || reservation.phase === phase) return;
     node.threadWeight[reservation.phase] = --node.threadCount[reservation.phase]
@@ -961,6 +965,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         (isBroker(node) && node.props.partitions !== previous.partitions)
       )
         changed.add(id);
+      // Queries that run when a database gets a limit keep running, and count. Those of one that's down have ended.
+      if (node.role === "store" && previous.concurrency === Infinity && node.status !== "down")
+        for (const work of node.working) reacquireCapacity(node, work, Infinity);
       if (node.props.concurrency !== previous.concurrency || node.props.latencyMs !== previous.latencyMs)
         for (const group of groupsByConsumer.get(id) ?? []) limits.add(group);
     }
@@ -1114,7 +1121,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     if (node.fleet && work.replica !== undefined && node.fleet.busy.get(work.replica)?.drainAt !== undefined)
       return false;
     if (work.slotted && (!node.fleet || work.replica !== undefined || work.cpuParts?.length)) return true;
-    if (callerReservations(node) && threadOccupancy(node) >= slots(node) / scale) return false;
+    if ((callerReservations(node) || limitedStore(node)) && threadOccupancy(node) >= slots(node) / scale) return false;
     if (
       node.fleet
         ? (scale === 1 ? node.fleet.active : threadOccupancy(node) * scale) >= slots(node)
@@ -4479,6 +4486,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           ...(node.props.admission || node.table || node.props.queue || node.shed
             ? { rejected: roundDots(node.rejected), rejectionReasons: roundCounts(node.rejectionReasons) }
             : {}),
+          ...(limitedStore(node) ? { queryLimit: node.props.concurrency / scale } : {}),
           ...(node.table ? { routeRejections: roundCounts(node.routeRejections) } : {}),
           ...(held(node) ? { failingOver: true } : {}),
           throughput: node.throughput,

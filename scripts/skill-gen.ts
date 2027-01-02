@@ -62,10 +62,12 @@ const NODE_PROP_NOTES: Record<string, string> = {
     "what the monthly cost hints can't read off the diagram: {memoryMB (functions), batch (messages a reader takes at a time), writePercent (stores, 0..100), inputTokens, outputTokens (per model call), prices: {for: stencil id, currency, asOf, drivers: {<driver>: {price, per}}} for this component only}. Playback ignores it. Write only prices the person gave you.",
   resumeAutoscaling:
     "repeatable command: true resumes HPA after an authored replicas patch enters fixed override; not retained in engine state",
-  connections: "store connection ceiling, distinct from active query slots; planning metadata, not enforced in P1",
+  connections:
+    "store connection ceiling, distinct from active query slots; planning metadata, never enforced in playback",
   ingestUnits:
     "broker provisioned ingest units, in the profile's native unit; metadata only, no vendor hard ingest ceiling in P2",
-  querySlots: "measured concurrent active queries; planning metadata, stores remain parallel in P1 playback",
+  querySlots:
+    "p4-w5 SQL and NoSQL databases: the most queries worked on at once (1..10000), all callers together, whatever their replicas; the next ones wait there first come, first served, also after their caller timed out. Unset: no limit. Other stores and earlier revisions ignore it.",
   ratePerSec: "messages per second a source sends in free play (default 2)",
   messageType: 'what a source sends, e.g. "OrderPlaced"',
   latencyMs: "time to handle one message (processor 250, gateway 60, store 40 by default)",

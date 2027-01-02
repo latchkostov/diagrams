@@ -70,6 +70,7 @@ const NODE_COUNTS = [
   "degraded",
   "shedLost",
   "queueDepth",
+  "queryLimit",
   "shed",
   "rejected",
   "throughput",
