@@ -20,6 +20,28 @@ import type { NodeStatus, ParticleKind } from "../types";
 import type { Cover } from "../covers";
 import type { Keyed, Keys, Lines, Reader } from "../keyedLines";
 
+/**
+ * What a message carries about itself from p4-w6. All tries of one piece of work share one: what it's sent from holds it,
+ * so it's gone as soon as nothing can send that work again.
+ */
+export interface Once {
+  /** The connection it came along, or the broker's group: the first try's is found by it. */
+  way?: string;
+  /** All of the requests it stands for. */
+  size: number;
+  /** Who sent something on from it or finished it. By anybody else it's another component's work. */
+  by?: string;
+  /** How many of its requests are done. */
+  done?: number;
+  /** The share of the answer that a fallback gave. */
+  degraded?: number;
+  /** Parts of it went separate ways, or another component had it first: nobody can tell what was done before. */
+  unsure?: boolean;
+  /** At an idempotent component: who works on it. */
+  first?: Work;
+  next?: Once[];
+}
+
 export interface Message {
   /**
    * Real requests this message carries when it is a partial dot: part of a dot split at one instant
@@ -63,6 +85,8 @@ export interface Message {
   request?: CompiledRoute;
   /** Which of its message's copies this is, whatever the others do (EngineOptions.luck). */
   lane?: number;
+  /** From p4-w6, but not on a cache's own fetch: whether it was done before (once.ts). */
+  once?: Once;
   /** Only in a topic that has or had a hot key (keyedLines.ts): its number there, where its own luck puts it, and its
    *  partition. */
   order?: number;
@@ -159,6 +183,10 @@ export interface Work extends ExecutionWork<Group> {
   slotted?: boolean;
   /** A router's table chose this connection on arrival; the work forwards there. */
   route?: RouteDecision;
+  /** Its idempotent component did this before: it only gets its answer. */
+  skipped?: true;
+  /** At an idempotent component: the try whose answer this copy waits for. */
+  copyOf?: Work;
 }
 export interface RouteDecision {
   edge: Edge;
@@ -259,6 +287,13 @@ export interface Node {
   blocked: number;
   /** Dots completed with a fallback's answer. Absent until the first. */
   degraded?: number;
+  /** Dots it did again, and those it only answered because it's idempotent. Absent until the first. */
+  repeated?: number;
+  skipped?: number;
+  /** Something came again and nobody can tell what: neither number is right any more. */
+  unsure?: true;
+  /** At an idempotent component: copies that wait for the first one's answer, without a thread. */
+  copies?: Work[];
   /** Dots this node's callers' fallbacks answered, a shared fetch's readers included. Absent until the first. */
   fallbacks?: number;
   /** Dots dropped here while a caller above them can still answer: in `dropped` only once none did. */
@@ -414,7 +449,7 @@ export interface DeliveryPart {
 /** Every location that can own a live message, including exclusive continuations. */
 export function* liveWork(node: Node, groupsByConsumer: ReadonlyMap<string, Group[]>): IterableIterator<Work> {
   const seen = new Set<Work>();
-  for (const collection of [node.working, node.takeovers, queuedWork(node, groupsByConsumer)])
+  for (const collection of [node.working, node.takeovers, node.copies ?? [], queuedWork(node, groupsByConsumer)])
     for (const work of collection)
       if (!seen.has(work)) {
         seen.add(work);
@@ -481,6 +516,8 @@ class WorkRecord implements Work {
   lane: Work["lane"] = undefined;
   slotted: Work["slotted"] = undefined;
   route: Work["route"] = undefined;
+  skipped: Work["skipped"] = undefined;
+  copyOf: Work["copyOf"] = undefined;
   thread: Work["thread"] = undefined;
   requestLease: Work["requestLease"] = undefined;
   localThread: Work["localThread"] = undefined;

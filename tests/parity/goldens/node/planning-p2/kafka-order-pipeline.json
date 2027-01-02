@@ -42,6 +42,7 @@
       "planning.revision",
       "orders.props.preset",
       "orders.props.presetRevision",
+      "orders.props.idempotent",
       "inventory.props.preset",
       "inventory.props.presetRevision",
       "payments.props.preset",

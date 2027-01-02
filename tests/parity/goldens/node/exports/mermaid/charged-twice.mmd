@@ -1,0 +1,19 @@
+---
+title: Charged twice, or once
+---
+flowchart LR
+  top_shop(["Web shop<br/>2 orders a second"])
+  top_orders["Orders<br/>waits 1 s, tries twice"]
+  top_payments["Payments<br/>keeps no keys"]
+  top_bank["Bank<br/>charges the card"]
+  bottom_shop(["Web shop<br/>2 orders a second"])
+  bottom_orders["Orders<br/>waits 1 s, tries twice"]
+  bottom_payments["Payments<br/>idempotent"]
+  bottom_bank["Bank<br/>charges the card"]
+  top_shop --> top_orders
+  top_orders --> top_payments
+  top_payments --> top_bank
+  bottom_shop --> bottom_orders
+  bottom_orders --> bottom_payments
+  bottom_payments --> bottom_bank
+%% diagrams:{"v":1,"description":"Two shops with the same slow bank. When a charge takes too long, Orders tries again, although the first try goes on. At the top the card is charged twice. At the bottom Payments is idempotent: it recognises the second try, and answers it with the result of the first.","nodes":{"top_shop":["top-shop","client.browser"],"top_orders":["top-orders","service.node"],"top_payments":["top-payments","service.node"],"top_bank":["top-bank","generic.service"],"bottom_shop":["bottom-shop","client.browser"],"bottom_orders":["bottom-orders","service.node"],"bottom_payments":["bottom-payments","service.node"],"bottom_bank":["bottom-bank","generic.service"]},"edges":["top-in","top-pay","top-charge","bottom-in","bottom-pay","bottom-charge"],"relations":{}}

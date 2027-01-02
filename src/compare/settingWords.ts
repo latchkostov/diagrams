@@ -303,6 +303,7 @@ export const NODE_SETTINGS: Record<string, Words> = {
   healthChecks: of(() => t("inspector.healthChecks"), onOff),
   connections: of(() => t("compare.connections")),
   querySlots: of(() => t("compare.querySlots")),
+  idempotent: of(() => t("inspector.idempotent"), yesNo),
   ingestUnits: of(() => t("cost.throughputUnits")),
 
   scaling: of(

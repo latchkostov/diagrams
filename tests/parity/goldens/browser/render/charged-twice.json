@@ -1,0 +1,15 @@
+{
+  "viewport": "translate(32px, 267.52px) scale(1.00308)",
+  "nodes": {
+    "top-shop": { "kind": "node", "box": "translate(0px, 0px) 220×72", "text": "Web shop 2 orders a second" },
+    "top-orders": { "kind": "node", "box": "translate(360px, 0px) 220×72", "text": "Orders waits 1 s, tries twice" },
+    "top-payments": { "kind": "node", "box": "translate(720px, 0px) 220×72", "text": "Payments keeps no keys" },
+    "top-bank": { "kind": "node", "box": "translate(1080px, 0px) 220×72", "text": "Bank charges the card" },
+    "bottom-shop": { "kind": "node", "box": "translate(0px, 240px) 220×72", "text": "Web shop 2 orders a second" },
+    "bottom-orders": { "kind": "node", "box": "translate(360px, 240px) 220×72", "text": "Orders waits 1 s, tries twice" },
+    "bottom-payments": { "kind": "node", "box": "translate(720px, 240px) 220×72", "text": "Payments idempotent" },
+    "bottom-bank": { "kind": "node", "box": "translate(1080px, 240px) 220×72", "text": "Bank charges the card" }
+  },
+  "edges": { "top-in": "M220,36 L360,36", "top-pay": "M580,36 L720,36", "top-charge": "M940,36 L1080,36", "bottom-in": "M220,276 L360,276", "bottom-pay": "M580,276 L720,276", "bottom-charge": "M940,276 L1080,276" },
+  "labels": {}
+}

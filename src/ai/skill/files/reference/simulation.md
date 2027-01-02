@@ -19,6 +19,8 @@ Stencil roles are listed in [stencils.md](stencils.md):
   gets 50%. More readers help only until that partition has its own.
 - `props.querySlots` (from `p4-w5`) on a SQL or NoSQL database: the most queries it works on at once, all callers
   together. The next ones wait there, and still run after their caller timed out. More caller replicas don't add to it.
+- `props.idempotent: true` (`p4-w6`): a service, function or store doesn't redo finished work on a retry or redelivery.
+  If a worker calls Payments and then fails, set it on Payments.
 
 Broker-delivered processing failures retry up to `maxDeliveryCount` (default 3), then follow a
 broker edge with `props.dlq: true` (or a DLQ/dead-letter target label), or drop without one.

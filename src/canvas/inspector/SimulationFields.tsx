@@ -6,6 +6,7 @@ import { NodeQueueFields } from "./QueueFields";
 import { DeliveryFields } from "./DeliveryFields";
 import { HotKeyField } from "./HotKeyField";
 import { QueryLimitField } from "./QueryLimitField";
+import { IdempotentField } from "./IdempotentField";
 import "../../styles/inspector-layout.css";
 import { resolveProps } from "../../sim/defaults";
 import { admissionFieldBindings, admissionFieldLabel } from "../../planning/admissionFieldBindings";
@@ -307,6 +308,9 @@ export function NodeSimulation({
         </p>
       ) : (
         <p className="insp-note">{t("inspector.thisStencilIsDecorativeAndDoesnTTakePart")}</p>
+      )}
+      {(role === "processor" || role === "store") && (
+        <IdempotentField editor={editor} diagram={readDiagram?.() ?? editor.getDiagram()} nodeId={nodeId} />
       )}
       {role === "processor" &&
         !resolveProps(role, "", props, stencil, meta.planning).admission &&

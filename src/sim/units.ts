@@ -68,6 +68,8 @@ const NODE_COUNTS = [
   "outageDropped",
   "blocked",
   "degraded",
+  "repeated",
+  "skipped",
   "shedLost",
   "queueDepth",
   "queryLimit",

@@ -1,6 +1,7 @@
 import type { DiagramFile } from "../model/types";
 import type { EdgeSimProps, SimSnapshot } from "../sim/types";
 import { t } from "../i18n";
+import { resolveNodeProps } from "../sim/defaults";
 import { retryIdempotency } from "../sim/resiliencePresets";
 import { callFailureRate } from "./callFailureRate";
 import { isolate } from "./bidi";
@@ -30,7 +31,8 @@ export function CallsReadout({
         const policy = (e.props?.caller as EdgeSimProps["caller"])?.retry ?? { maxAttempts: 1, backoffMs: 0 };
         const breaker = snapshot.edges[e.id].breaker;
         const request = diagram.planning?.requestRoutes?.find((r) => r.id === e.props?.requestRouteId);
-        const name = diagram.nodes.find((n) => n.id === e.to)?.label ?? e.to;
+        const target = diagram.nodes.find((n) => n.id === e.to);
+        const name = target?.label ?? e.to;
         const failurePercent = failures.available ? isolate(`${Math.round(100 * failures.rate)}%`) : "—";
         const retryValues = {
           percent: failurePercent,
@@ -73,6 +75,7 @@ export function CallsReadout({
             )}
             {breaker && <BreakerReadout id={e.id} breaker={breaker} calls={calls} testId={`calls-breaker-${e.id}`} />}
             {!!calls.ambiguous &&
+              !(target && resolveNodeProps(diagram, target).idempotent) &&
               retryIdempotency((e.props?.caller as EdgeSimProps["caller"])?.retry, request?.address.method) !==
                 true && (
                 <p data-testid={`calls-ambiguous-${e.id}`}>{t("resilience.ambiguous", { count: calls.ambiguous })}</p>

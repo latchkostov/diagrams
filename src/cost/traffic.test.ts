@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { validateDiagram } from "../interop/native";
 import type { DiagramFile, Simulation } from "../model/types";
 import { trafficOf } from "./traffic";
+import { createEngine } from "../sim/engine";
 import { costReport, WARNINGS, type CostNote } from "./usage";
 
 type N = [id: string, stencil: string, props?: Record<string, unknown>];
@@ -657,5 +658,76 @@ describe("what isn't counted", () => {
     const timeline = [{ id: "t", atMs: 1000, action: { type: "set-status", node: "fn", status: "down" } }];
     expect(costReport(call({}), play).events).toBe(false);
     expect(costReport(call({}), { ...play, timeline } as unknown as Simulation).events).toBe(true);
+  });
+});
+
+describe("work that an idempotent component skips", () => {
+  const pay: N = ["pay", "service.node", { ...fast, idempotent: true }];
+  const fn: N = ["fn", "aws.lambda", fast];
+  const told = (d: DiagramFile, id = "fn") => notes(d, id).includes("skips");
+  /** A worker that reads a queue, pays, and sends a mail. */
+  const worker = (own: number, mail: number, more: Record<string, unknown> = {}) =>
+    plan(
+      "p4-w6",
+      [
+        browser(10),
+        ["q", "aws.sqs", { maxDeliveryCount: 3, redeliveryMs: 200, ...more }],
+        ["w", "service.node", { ...fast, failureRate: own }],
+        pay,
+        fn,
+        ["mail", "service.node", { ...fast, failureRate: mail }],
+      ],
+      [
+        ["app", "q", "async"],
+        ["q", "w", "async"],
+        ["w", "pay"],
+        ["w", "mail"],
+        ["pay", "fn"],
+      ],
+    );
+  const skipped = (d: DiagramFile) => {
+    const engine = createEngine({ scale: 1, seed: 3, maxParticles: 0 });
+    engine.load(d);
+    engine.setTraffic(true);
+    engine.step(30_000);
+    return engine.snapshot().nodes.pay.skipped ?? 0;
+  };
+
+  it("is said behind it when a broker delivers again what had called it, as playback does", () => {
+    const d = worker(0, 0.3);
+    expect(skipped(d)).toBeGreaterThan(10);
+    expect(told(d)).toBe(true);
+    expect(told(d, "mail")).toBe(false);
+  });
+
+  it("isn't when the worker fails before it calls anything, or nothing fails", () => {
+    const quiet = [worker(0.3, 0), worker(0, 0)];
+    expect(quiet.map((d) => [skipped(d), told(d)])).toEqual(quiet.map(() => [0, false]));
+  });
+
+  it("is when a caller tries again after a timeout, not for a failure somewhere else", () => {
+    const calls = (caller: Record<string, unknown>, bad = 0) =>
+      plan(
+        "p4-w6",
+        [
+          browser(10),
+          ["api", "service.node", fast],
+          ["pay", "service.node", { ...fast, latencyMs: 200, idempotent: true }],
+          fn,
+          ["bad", "service.node", { ...fast, failureRate: bad }],
+        ],
+        [
+          ["app", "api"],
+          ["api", "pay", "sync", { caller }],
+          ["pay", "fn"],
+          ["app", "bad"],
+        ],
+      );
+    const late = calls({ deadlineMs: 205, ...retry(2, ["timeout"]) });
+    expect(skipped(late)).toBeGreaterThan(10);
+    expect(told(late)).toBe(true);
+    for (const d of [calls({ deadlineMs: 205 }), calls(retry(2)), calls({}, 0.5)]) {
+      expect([skipped(d), told(d)]).toEqual([0, false]);
+    }
   });
 });

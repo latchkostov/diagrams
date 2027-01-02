@@ -247,6 +247,8 @@ export function noteText(note: CostNote, { chunkKB = 0, leastMs = 0 }: Pick<Cost
       return t("cost.noteTime");
     case "siblings":
       return t("cost.noteSiblings");
+    case "skips":
+      return t("cost.noteSkips");
     case "cache":
       return t("cost.noteCache");
   }

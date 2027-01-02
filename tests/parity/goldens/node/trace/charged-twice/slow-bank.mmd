@@ -1,0 +1,15 @@
+---
+title: "Web shop #1 · 350 ms end to end · 3 copies"
+---
+sequenceDiagram
+  participant top_shop as Web shop
+  participant top_orders as Orders
+  participant top_payments as Payments
+  participant top_bank as Bank
+  top_shop->>top_orders: Web shop (+0.00 s)
+  top_orders->>top_payments: Web shop (+0.03 s)
+  top_payments->>top_bank: Web shop (+0.09 s)
+  Note over top_shop,top_bank: ⏱ 260 ms at Bank: processing
+  top_bank-->>top_payments: reply (+0.35 s)
+  top_payments-->>top_orders: reply (+0.35 s)
+  top_orders-->>top_shop: reply (+0.35 s)

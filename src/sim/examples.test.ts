@@ -16,6 +16,7 @@ const SIMULATIONS: Record<string, number> = {
   "../examples/retry-storm.json": 5,
   "../examples/optional-reviews.json": 3,
   "../examples/connection-pooler.json": 1,
+  "../examples/charged-twice.json": 1,
   "../examples/one-bad-order.json": 3,
   "../examples/one-big-shop.json": 2,
   "../examples/scale-on-busy-threads.json": 3,
@@ -100,6 +101,7 @@ describe("saved example simulations with the real stencil registry", () => {
                   (simulation.id === "short-outage" && ["bus-aside", "kafka-lost"].includes(e.id)))) ||
               (path === "../examples/one-big-shop.json" && simulation.id === "more-readers") ||
               (path === "../examples/connection-pooler.json" && e.id === "top-line") ||
+              (path === "../examples/charged-twice.json" && e.id === "top-charges") ||
               (path === "../examples/bad-release.json" && simulation.id === "all-at-once") ||
               (path === "../examples/zone-outage-drill.json" &&
                 simulation.id === "no-health-checks" &&

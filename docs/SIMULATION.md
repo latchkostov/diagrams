@@ -5,7 +5,7 @@ each node's stencil `simRole`, edge direction and `kind`, plus optional `props`.
 
 ## Caching
 
-New diagrams use `p4-w5` (see [Failure, retry, dead-letter](#failure-retry-dead-letter)); caching needs `p3-w3` or later. An edge CDN or cache store's ordered `props.cache.rules` matches request
+New diagrams use `p4-w6` (see [Failure, retry, dead-letter](#failure-retry-dead-letter)); caching needs `p3-w3` or later. An edge CDN or cache store's ordered `props.cache.rules` matches request
 addresses and types; the first match wins, then optional Default. A storing policy sets `ttlMs`,
 item count (`keys`) and popularity (Even, Gentle, Typical or Steep). `noStore: true` passes through.
 Only GET/HEAD Requests store. Routing denials and rate limits run first, including for cache hits.
@@ -448,6 +448,32 @@ no limit on connections: [database limits](research/database-limits.md).
 - **Show capacity** and the `capacity` check use limit × 1000 ÷ latency, with no one-click fix: more replicas of its
   callers don't add to it. The check says that queries wait, in the database or in what calls it, and no more.
 - **Monthly use** counts the same traffic, and says on the row that more arrives than it can handle.
+
+## The same work, done again
+
+From `p4-w6` playback counts how often a component finishes a message that it finished before, when both came the same
+way: a caller gave up, tried again and both tries finished, or a broker delivered a message again after its consumer had
+already called something. What counts and why: [duplicate work](research/duplicate-work.md).
+
+- **Counted** are services, functions, outside APIs and stores without cache rules (`repeated` in a frame). Two
+  connections are two ways, so a fan-out to one component is no duplicate. Nor is a try after one that failed there.
+- **How:** a message carries a note of who finished it, and what it sends gets notes under that one, one for each connection
+  (`src/sim/once.ts`). Every try of the same work shares a note. Nobody keeps a list: a note is gone once nothing can
+  send its work again.
+- **No number** is shown for a component, for the rest of the run, once one of its messages can't be told apart: parts of a dot
+  that went separate ways, a full queue that dropped some of it, a queue's message that another consumer had first, or a gateway that sent the next try to another target.
+- **`idempotent: true`** makes a component do such work once. It still takes the copy in, with a thread and its own time, and
+  then only answers (`skipped`). A copy that comes while the first is at work waits for its answer, without a thread. A first try
+  that failed is forgotten, and the next one does the work. Playback never forgets what was done. Real ones do after a while.
+- **Live** says `12 done again` or `12 copies skipped` under the component, and has both in its card. It doesn't say that
+  repeating did harm: a repeated read counts too.
+- **The `retry-idempotency` check** leaves out calls to an idempotent component. Expected and Monthly use don't take off what
+  is skipped. Monthly use says so on the rows behind one that work can reach again: after a call that came too late and is tried
+  again, or when a caller that had already called it fails, and is tried or delivered again. Its quick fix "It's idempotent"
+  sets `idempotent` on the component from `p4-w6`, and `retry.idempotent` on the call before.
+- **Earlier revisions** count nothing and ignore the setting. Switching it on moves the diagram to `p4-w6`, in the same undo step.
+  The switch isn't offered where a run would play otherwise. From before `p4-w5`, Expected and the checks that go by it then also
+  count the time that stores and gateways take. The switch says so before it's used.
 
 ## A hot key
 

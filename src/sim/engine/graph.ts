@@ -382,6 +382,7 @@ export function createGraph(
       node.blocked = 0;
       if (node.degraded) node.degraded = 0;
       if (node.fallbacks) node.fallbacks = 0;
+      node.repeated = node.skipped = node.unsure = node.copies = undefined;
       node.undecided = undefined;
       node.shedLost = 0;
       node.shed = 0;

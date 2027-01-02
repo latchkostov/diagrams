@@ -4,8 +4,7 @@
   caller makes, so the outbox's Order events shows hundreds dropped although Billing gets every event. True of any diagram.
 - **Messages behind the phone's sheet.** With Properties open on a phone, a message such as "Added after Checkout" is behind
   the sheet, its Undo too. True of every message; the layers are a decision of `2026-10-25-toast-layering.md`.
-- **Left out until the simulation can show them:** claim check (a message's size has no effect), idempotent consumer
-  (messages have no identity) and bulkhead (a caller has one pool of threads).
+- **Left out until the simulation can show them:** claim check (a message's size has no effect) and bulkhead (a caller has one pool of threads).
 - **The vendor's own queue.** Patterns use generic stencils. Which vendor a diagram uses isn't predictable, and vendor
   stencils have delivery rules that would change what a pattern shows.
 - **Properties doesn't name a circuit breaker while folded.** The Simulation heading of a connection with one can say "Off",

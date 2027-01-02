@@ -115,7 +115,7 @@ export const planningSchema: JsonSchema = {
   additionalProperties: false,
   properties: {
     revision: {
-      enum: ["p1", "p2", "p3", "p3-a1", "p3-w1", "p3-w2", "p3-w3", "p4", "p4-w2", "p4-w3", "p4-w4", "p4-w5"],
+      enum: ["p1", "p2", "p3", "p3-a1", "p3-w1", "p3-w2", "p3-w3", "p4", "p4-w2", "p4-w3", "p4-w4", "p4-w5", "p4-w6"],
     },
     requestRoutes: requestRoutesSchema,
     sharedQuotas: { type: "array", maxItems: 128, items: quotaSchema },

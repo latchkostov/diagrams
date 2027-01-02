@@ -125,6 +125,8 @@ export function helpChanges(
   const endpoints = [target.props, ...patches].flatMap((p) => (p?.endpoints as ApiEndpoint[] | undefined) ?? []);
   /** Whether a call is safe to repeat: only if it is by every method it can have, whenever that is. */
   const safety = ({ compiled, edge }: Call): boolean | "unknown" => {
+    // The component itself does nothing twice, unless the run switches that off.
+    if (props.idempotent && !patches.some((patch) => patch.idempotent === false)) return true;
     const methods = [
       routes.get(String(edge.props?.requestRouteId ?? "")),
       ...endpoints.filter((e) => e.id === compiled.endpointId).map((e) => e.method),

@@ -1,0 +1,2 @@
+exit 0
+VALID <repo>/src/examples/charged-twice.json: 8 nodes, 6 edges, 1 simulation

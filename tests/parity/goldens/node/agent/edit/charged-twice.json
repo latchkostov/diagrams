@@ -1,0 +1,493 @@
+{
+  "steps": [
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 node, +1 connection",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "topic-1",
+            "label": "parity.events",
+            "stencil": { "id": "kafka.topic", "label": "Kafka Topic", "confidence": "high", "alternatives": ["pulsar.topic", "confluent.cloud", "aws.msk"] }
+          },
+          { "i": 1, "op": "connect", "id": "e-1", "from": "top-shop", "to": "topic-1" }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+2 nodes, +2 connections",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "dotnet-1",
+            "label": "Parity reader",
+            "stencil": { "id": "service.dotnet", "label": ".NET Service", "confidence": "medium", "alternatives": ["bunny.cdn", "azure.functions", "azure.app-service"] }
+          },
+          { "i": 1, "op": "connect", "id": "e-2", "from": "topic-1", "to": "dotnet-1" },
+          {
+            "i": 2,
+            "op": "add_node",
+            "id": "key-vault-1",
+            "label": "Parity secrets",
+            "stencil": { "id": "azure.key-vault", "label": "Key Vault", "confidence": "high", "alternatives": [] }
+          },
+          { "i": 3, "op": "connect", "id": "e-3", "from": "dotnet-1", "to": "key-vault-1" }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 node, +2 connections, −1 connection",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "insert_between",
+            "id": "queue-1",
+            "label": "buffer",
+            "stencil": { "id": "rabbitmq.queue", "label": "RabbitMQ Queue", "confidence": "high", "alternatives": ["aws.mq"] },
+            "from": "top-shop",
+            "to": "top-orders"
+          }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "1 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "update", "id": "top-orders" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "1 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "update",
+            "id": "top-payments",
+            "stencil": { "id": "aws.lambda", "label": "AWS Lambda", "confidence": "high", "alternatives": [] }
+          }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 boundary, 2 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "add_boundary", "id": "boundary-1", "label": "Parity zone" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 note",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "add_note", "id": "note-1" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "title or direction changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "set_meta" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "−1 node, −2 connections",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "remove", "ids": ["dotnet-1", "e-2", "e-3"] }]
+      }
+    },
+    {
+      "isError": true,
+      "output": {
+        "ok": false,
+        "i": 0,
+        "error": "Unknown reference \"no-such-node\".",
+        "ref": "no-such-node",
+        "candidates": [
+          { "id": "top-shop", "label": "Web shop", "stencil": "client.browser" },
+          { "id": "top-orders", "label": "Renamed by parity", "stencil": "service.node" },
+          { "id": "top-payments", "label": "Payments", "stencil": "aws.lambda" },
+          { "id": "top-bank", "label": "Bank", "stencil": "generic.service" },
+          { "id": "bottom-shop", "label": "Web shop", "stencil": "client.browser" },
+          { "id": "bottom-orders", "label": "Orders", "stencil": "service.node" },
+          { "id": "bottom-payments", "label": "Payments", "stencil": "service.node" },
+          { "id": "bottom-bank", "label": "Bank", "stencil": "generic.service" },
+          { "id": "topic-1", "label": "parity.events", "stencil": "kafka.topic" },
+          { "id": "key-vault-1", "label": "Parity secrets", "stencil": "azure.key-vault" },
+          { "id": "queue-1", "label": "buffer", "stencil": "rabbitmq.queue" },
+          { "id": "note-1", "label": "Pinned by the parity harness" }
+        ],
+        "hint": "Use an id from candidates, or call describe_diagram.",
+        "applied": false
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "dryRun": true,
+        "summary": "+1 node",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "postgres-1",
+            "label": "Dry run only",
+            "stencil": { "id": "postgres", "label": "PostgreSQL", "confidence": "high", "alternatives": ["gcp.cloud-sql", "aws.aurora", "supabase"] }
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "isError": false,
+      "output": { "ok": true, "id": "sim-1", "title": "Parity rush", "summary": "Added simulation \"Parity rush\": 4 traffic, 2 events, 1 expectations.", "undo": "One undo step reverts this call.", "play": "The user plays it in live view (L), or from the command palette." }
+    },
+    {
+      "isError": true,
+      "output": { "ok": false, "error": "constant traffic needs ratePerSec.", "hint": "Check the input against the tool's schema and try again." }
+    }
+  ],
+  "applied": [
+    { "tool": "edit_diagram", "summary": "+1 node, +1 connection", "changed": ["topic-1", "e-1"] },
+    {
+      "tool": "edit_diagram",
+      "summary": "+2 nodes, +2 connections",
+      "changed": ["dotnet-1", "key-vault-1", "e-2", "e-3"],
+      "choices": [
+        {
+          "nodeId": "dotnet-1",
+          "kind": ".NET consumer",
+          "stencil": { "id": "service.dotnet", "label": ".NET Service", "confidence": "medium", "alternatives": ["bunny.cdn", "azure.functions", "azure.app-service"] },
+          "node": {
+            "id": "dotnet-1",
+            "stencil": "service.dotnet",
+            "label": "Parity reader",
+            "x": 600,
+            "y": 112,
+            "props": { "replicas": 3 }
+          }
+        }
+      ]
+    },
+    { "tool": "edit_diagram", "summary": "+1 node, +2 connections, −1 connection", "changed": ["queue-1", "e-4", "e-5"] },
+    { "tool": "edit_diagram", "summary": "1 changed", "changed": ["top-orders"] },
+    { "tool": "edit_diagram", "summary": "1 changed", "changed": ["top-payments"] },
+    { "tool": "edit_diagram", "summary": "+1 boundary, 2 changed", "changed": ["boundary-1", "top-shop", "top-orders"] },
+    { "tool": "edit_diagram", "summary": "+1 note", "changed": ["note-1"] },
+    { "tool": "edit_diagram", "summary": "title or direction changed", "changed": [] },
+    { "tool": "edit_diagram", "summary": "−1 node, −2 connections", "changed": [] },
+    { "tool": "set_simulation", "summary": "Added simulation “Parity rush”", "changed": ["top-shop"] }
+  ],
+  "diagram": {
+    "format": "diagrams/v2",
+    "planning": {
+      "revision": "p4-w6",
+      "requestRoutes": [{ "id": "charge", "label": "Charge", "address": { "method": "POST", "path": "/payments" } }]
+    },
+    "title": "Parity edit",
+    "description": "Two shops with the same slow bank. When a charge takes too long, Orders tries again, although the first try goes on. At the top the card is charged twice. At the bottom Payments is idempotent: it recognises the second try, and answers it with the result of the first.",
+    "nodes": [
+      {
+        "id": "top-shop",
+        "stencil": "client.browser",
+        "label": "Web shop",
+        "sublabel": "2 orders a second",
+        "x": 0,
+        "y": 0,
+        "props": { "ratePerSec": 2 },
+        "group": "boundary-1"
+      },
+      {
+        "id": "top-orders",
+        "stencil": "service.node",
+        "label": "Renamed by parity",
+        "sublabel": "waits 1 s, tries twice",
+        "x": 360,
+        "y": 0,
+        "props": { "replicas": 2, "concurrency": 25, "latencyMs": 120, "jitter": 0 },
+        "group": "boundary-1"
+      },
+      {
+        "id": "top-payments",
+        "stencil": "aws.lambda",
+        "label": "Payments",
+        "sublabel": "keeps no keys",
+        "x": 720,
+        "y": 0,
+        "props": { "replicas": 2, "concurrency": 25, "latencyMs": 50, "jitter": 0 }
+      },
+      {
+        "id": "top-bank",
+        "stencil": "generic.service",
+        "label": "Bank",
+        "sublabel": "charges the card",
+        "x": 1080,
+        "y": 0,
+        "props": { "replicas": 2, "concurrency": 50, "latencyMs": 250, "jitter": 0 }
+      },
+      {
+        "id": "bottom-shop",
+        "stencil": "client.browser",
+        "label": "Web shop",
+        "sublabel": "2 orders a second",
+        "x": 0,
+        "y": 240,
+        "props": { "ratePerSec": 2 }
+      },
+      {
+        "id": "bottom-orders",
+        "stencil": "service.node",
+        "label": "Orders",
+        "sublabel": "waits 1 s, tries twice",
+        "x": 360,
+        "y": 240,
+        "props": { "replicas": 2, "concurrency": 25, "latencyMs": 20, "jitter": 0 }
+      },
+      {
+        "id": "bottom-payments",
+        "stencil": "service.node",
+        "label": "Payments",
+        "sublabel": "idempotent",
+        "x": 720,
+        "y": 240,
+        "props": { "replicas": 2, "concurrency": 25, "latencyMs": 50, "jitter": 0, "idempotent": true }
+      },
+      {
+        "id": "bottom-bank",
+        "stencil": "generic.service",
+        "label": "Bank",
+        "sublabel": "charges the card",
+        "x": 1080,
+        "y": 240,
+        "props": { "replicas": 2, "concurrency": 50, "latencyMs": 250, "jitter": 0 }
+      },
+      { "id": "topic-1", "stencil": "kafka.topic", "label": "parity.events", "x": 300, "y": 112 },
+      { "id": "key-vault-1", "stencil": "azure.key-vault", "label": "Parity secrets", "x": 40, "y": 104 },
+      { "id": "queue-1", "stencil": "rabbitmq.queue", "label": "buffer", "x": 300, "y": 336 }
+    ],
+    "edges": [
+      {
+        "id": "top-pay",
+        "from": "top-orders",
+        "to": "top-payments",
+        "kind": "sync",
+        "props": {
+          "travelMs": 150,
+          "caller": {
+            "deadlineMs": 1000,
+            "retry": {
+              "maxAttempts": 2,
+              "backoffMs": 100,
+              "strategy": "exponential",
+              "maxBackoffMs": 1000,
+              "jitter": 1,
+              "retryOn": ["timeout"],
+              "budget": { "percent": 100, "minPerSec": 10 }
+            }
+          },
+          "requestRouteId": "charge"
+        }
+      },
+      {
+        "id": "top-charge",
+        "from": "top-payments",
+        "to": "top-bank",
+        "kind": "sync",
+        "props": { "travelMs": 150, "caller": { "deadlineMs": 5000 } }
+      },
+      { "id": "bottom-in", "from": "bottom-shop", "to": "bottom-orders", "kind": "sync", "props": { "travelMs": 150 } },
+      {
+        "id": "bottom-pay",
+        "from": "bottom-orders",
+        "to": "bottom-payments",
+        "kind": "sync",
+        "props": {
+          "travelMs": 150,
+          "caller": {
+            "deadlineMs": 1000,
+            "retry": {
+              "maxAttempts": 2,
+              "backoffMs": 100,
+              "strategy": "exponential",
+              "maxBackoffMs": 1000,
+              "jitter": 1,
+              "retryOn": ["timeout"],
+              "budget": { "percent": 100, "minPerSec": 10 }
+            }
+          },
+          "requestRouteId": "charge"
+        }
+      },
+      {
+        "id": "bottom-charge",
+        "from": "bottom-payments",
+        "to": "bottom-bank",
+        "kind": "sync",
+        "props": { "travelMs": 150, "caller": { "deadlineMs": 5000 } }
+      },
+      { "id": "e-1", "from": "top-shop", "to": "topic-1", "kind": "async" },
+      { "id": "e-4", "from": "top-shop", "to": "queue-1", "kind": "sync", "props": { "travelMs": 150 } },
+      { "id": "e-5", "from": "queue-1", "to": "top-orders", "kind": "sync", "props": { "travelMs": 150 } }
+    ],
+    "simulations": [
+      {
+        "id": "slow-bank",
+        "title": "A slow bank for 12 seconds",
+        "description": "Watch how many charges each bank makes for the same 60 orders.",
+        "seed": 7,
+        "scale": 1,
+        "durationMs": 41000,
+        "traffic": [
+          {
+            "id": "top-orders",
+            "node": "top-shop",
+            "shape": { "kind": "constant", "ratePerSec": 2, "durationMs": 30000 }
+          },
+          {
+            "id": "bottom-orders",
+            "node": "bottom-shop",
+            "shape": { "kind": "constant", "ratePerSec": 2, "durationMs": 30000 }
+          }
+        ],
+        "timeline": [
+          {
+            "atMs": 1000,
+            "action": { "do": "note", "text": "Two shops, each with 2 orders a second. Orders waits a second for Payments, and tries once more.", "focus": ["top-orders", "bottom-orders"] }
+          },
+          {
+            "atMs": 6500,
+            "action": { "do": "note", "text": "Both banks get slow: a charge takes 1.25 seconds instead of 0.25.", "focus": ["top-bank", "bottom-bank"] }
+          },
+          { "atMs": 7000, "action": { "do": "fault", "fault": { "kind": "slow", "node": "top-bank", "factor": 5 } } },
+          {
+            "atMs": 7000,
+            "action": { "do": "fault", "fault": { "kind": "slow", "node": "bottom-bank", "factor": 5 } }
+          },
+          {
+            "atMs": 10500,
+            "action": { "do": "note", "text": "Orders gives up after a second and tries again. But the first try goes on, and the card is charged.", "focus": ["top-orders", "top-bank"] }
+          },
+          {
+            "atMs": 13000,
+            "action": { "do": "note", "text": "At the top the second try charges the card again. Both tries take too long, so the order fails all the same.", "focus": ["top-payments", "top-bank"] }
+          },
+          {
+            "atMs": 16000,
+            "action": { "do": "note", "text": "At the bottom Payments knows the order. The second try waits for the first one's answer: one charge, and the order goes through.", "focus": ["bottom-payments", "bottom-bank"] }
+          },
+          { "atMs": 19000, "action": { "do": "fault", "fault": { "kind": "slow", "node": "top-bank", "factor": 1 } } },
+          {
+            "atMs": 19000,
+            "action": { "do": "fault", "fault": { "kind": "slow", "node": "bottom-bank", "factor": 1 } }
+          },
+          {
+            "atMs": 31000,
+            "action": { "do": "note", "text": "That was all 60 orders. At the top 24 were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice.", "focus": ["top-payments", "bottom-payments"] }
+          }
+        ],
+        "expectations": [
+          {
+            "id": "top-charges",
+            "label": "Top: at most 60 charges for 60 orders",
+            "metric": { "node": "top-bank", "field": "processed" },
+            "op": "<=",
+            "value": 60,
+            "when": "always"
+          },
+          {
+            "id": "bottom-charges",
+            "label": "Bottom: at most 60 charges for 60 orders",
+            "metric": { "node": "bottom-bank", "field": "processed" },
+            "op": "<=",
+            "value": 60,
+            "when": "always"
+          }
+        ]
+      },
+      {
+        "id": "sim-1",
+        "title": "Parity rush",
+        "durationMs": 20000,
+        "traffic": [
+          {
+            "id": "traffic-1",
+            "node": "top-shop",
+            "shape": { "kind": "constant", "ratePerSec": 20, "fromMs": 0, "durationMs": 10000 }
+          },
+          {
+            "id": "traffic-2",
+            "node": "top-shop",
+            "shape": { "kind": "burst", "count": 50, "atMs": 5000, "spreadMs": 2000 },
+            "messageType": "ParityBurst"
+          },
+          {
+            "id": "traffic-3",
+            "node": "top-shop",
+            "shape": {
+              "kind": "ramp",
+              "fromMs": 0,
+              "startRate": 1,
+              "stages": [{ "durationMs": 8000, "targetRate": 30 }]
+            }
+          },
+          {
+            "id": "traffic-4",
+            "node": "top-shop",
+            "shape": { "kind": "spike", "baseRate": 5, "peakRate": 40, "atMs": 12000, "peakMs": 1000, "durationMs": 4000 }
+          }
+        ],
+        "timeline": [
+          { "atMs": 6000, "action": { "do": "status", "node": "top-payments", "status": "down" } },
+          { "atMs": 6000, "action": { "do": "note", "text": "It goes down", "focus": ["top-payments"] } }
+        ],
+        "expectations": [
+          {
+            "id": "expectation-1",
+            "label": "Nothing dropped",
+            "metric": { "node": "top-payments", "field": "dropped" },
+            "op": "==",
+            "value": 0,
+            "when": "end"
+          }
+        ],
+        "scale": 2
+      }
+    ],
+    "groups": [
+      { "id": "boundary-1", "label": "Parity zone", "tone": "neutral", "x": -40, "y": -64, "width": 662, "height": 176 }
+    ],
+    "annotations": [
+      { "id": "note-1", "kind": "note", "text": "Pinned by the parity harness", "x": 1380, "y": 120, "width": 240, "height": 160 }
+    ],
+    "direction": "TB"
+  }
+}

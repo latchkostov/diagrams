@@ -3,6 +3,7 @@ import { hasServiceTime } from "../defaults";
 import { triggerFits } from "../../model/kedaBindings";
 import { JOINS } from "../joins";
 import { LUCK } from "../luck";
+import { cutOnce, onceMore } from "../once";
 import { STEP } from "../timing";
 import { shareOut } from "../brokerDelivery";
 import { deliveryLimit } from "../retryPolicy";
@@ -469,6 +470,7 @@ export function createBroker(
     const copies = fanOut(node, message, accepting.length);
     accepting.forEach((group, i) => {
       if (LUCK && luck) copies[i].lane = luck.lane(copies[i].lane, place(node, group));
+      copies[i].once = onceMore(node, copies[i].once, group.name);
       join(node, group, copies[i]);
     });
   }
@@ -491,6 +493,7 @@ export function createBroker(
       attempts: trip.message.attempts,
       // A partial dot (a throttle split's admitted part) is redelivered at its own size.
       represented: trip.message.represented,
+      once: trip.message.once,
       workMs: trip.message.workMs,
       travelMs: trip.message.travelMs,
       requested: trip.message.requested,
@@ -656,7 +659,10 @@ export function createBroker(
   function hand(node: Node, group: Group, message: Message, edge: Edge, part: number, reader?: Reader): void {
     const whole = part >= sizeOf(message) - 1e-9;
     const delivered = whole ? message : { ...copy(node, message), attempts: message.attempts, represented: part };
-    if (!whole) message.represented = sizeOf(message) - part;
+    if (!whole) {
+      message.represented = sizeOf(message) - part;
+      cutOnce(message, delivered, message.represented, part);
+    }
     group.pendingUnits = settled(group.pendingUnits - dotsOf(delivered));
     if (edge.deny) {
       deliver(edge, delivered, "message");

@@ -3,6 +3,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { revisionAtLeast } from "../../model/revisions";
 import { hasKeys } from "../../model/brokers";
 import { takesQueryLimit } from "../../sim/defaults";
+import { offersIdempotent } from "../../planning/idempotent";
 import { managedKind } from "../../model/admissionPresets";
 import { defineLazySurface } from "../../lib/lazySurface";
 import { routingIntent } from "../../editor/routingIntent";
@@ -72,17 +73,21 @@ export function NodeSettings({
   const billed = !!costRule(stencilId);
   const keyed = hasKeys(stencilId, meta.planning);
   const limited = takesQueryLimit(stencilId, meta.planning);
+  const diagram = readDiagram?.() ?? editor.getDiagram();
+  const shown = diagram.nodes.find((n) => n.id === nodeId);
+  const once = !!shown && offersIdempotent(diagram, shown);
   const baseHidden = useMemo(
     () =>
-      billed || keyed || limited
+      billed || keyed || limited || once
         ? new Set([
             ...settings,
             ...(billed ? ["costInputs"] : []),
             ...(keyed ? ["hotKeyShare"] : []),
             ...(limited ? ["querySlots"] : []),
+            ...(once ? ["idempotent"] : []),
           ])
         : settings,
-    [billed, keyed, limited, settings],
+    [billed, keyed, limited, once, settings],
   );
   const hidden = useMemo(
     () =>

@@ -9,7 +9,7 @@ import { callerOf, classKey, type Asked, type Brokers, type Chances, type Design
 // others miss, calls given up because another one failed, and caches, whose hits are an estimate. Each names the
 // components whose numbers it changes, and their rows say so. ./counted.ts lists every setting.
 
-export type Doubt = "full" | "busy" | "sharedThreads" | "breaker" | "timeout" | "time" | "siblings" | "cache";
+export type Doubt = "full" | "busy" | "sharedThreads" | "breaker" | "timeout" | "time" | "siblings" | "skips" | "cache";
 export type Unsure = Record<Doubt, ReadonlySet<string>>;
 
 export function unsure(
@@ -321,6 +321,35 @@ export function unsure(
       })
     );
   });
+  /**
+   * What a component calls that may have finished when the component fails, and is then done again with it: what answers
+   * too late, or beside another call that fails, and the same of a callee that fails.
+   */
+  const undone = (id: string, seen = new Set<string>()): CompiledEdge[] => {
+    if (seen.has(id)) return [];
+    seen.add(id);
+    const made = (topology.outgoing.get(id) ?? []).filter(isCall).map((edge) => ({ edge, ...outcome(edge) }));
+    const bad = made.filter(
+      ({ edge, failed, late, refused }) =>
+        !callerOf(design, edge)?.fallback && (edge.deny || failed + late + refused > 0),
+    );
+    if (!bad.length) return [];
+    return made.flatMap(({ edge, failed, late }) => [
+      ...(late > 0 || (roles.get(id) !== "gateway" && bad.some((b) => b.edge !== edge)) ? [edge] : []),
+      ...(failed > 0 ? undone(edge.to, seen) : []),
+    ]);
+  };
+  const again = [
+    ...calls.flatMap(({ edge, classes }) => {
+      if (![...classes.values()].some(({ m }) => attempts(edge, m) > 1 + 1e-9)) return [];
+      return [...(outcome(edge).late > 0 ? [edge] : []), ...undone(edge.to)];
+    }),
+    ...[...brokers.deliveries().values()].flatMap((d) => (d.attempts > 1 + 1e-9 ? undone(d.to) : [])),
+  ];
+  const repeated = reach(again);
+  const skipping = new Set(
+    design.diagram.nodes.flatMap(({ id }) => (props[id].idempotent && repeated.has(id) ? [id] : [])),
+  );
   const aside = topology.edges.filter((e) => callerOf(design, e)?.onMiss);
   return {
     full: limited(full),
@@ -330,6 +359,7 @@ export function unsure(
     timeout: around(calls.filter(({ edge }) => close(edge)).map(({ edge }) => edge)),
     time: new Set(uneven.map((n) => n.id)),
     siblings: around(siblings.map(({ edge }) => edge)),
+    skips: reach(topology.edges.filter((e) => skipping.has(e.from) && !e.deny)),
     cache: new Set([...reach(aside, caches.keys()), ...aside.map((e) => e.from)]),
   };
 }

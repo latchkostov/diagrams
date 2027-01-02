@@ -6,6 +6,7 @@ import { currentHealth } from "./healthWindow";
 import { formatCount, formatRate } from "./format";
 import { latencyLabel } from "./latencyFormat";
 import { cacheReadout } from "./cacheReadout";
+import { doneAgain } from "./doneAgain";
 import { BROKERS } from "./badgeMemo";
 
 const families = new WeakMap<DiagramFile, Map<string, string>>();
@@ -117,6 +118,7 @@ export function refresh(
             waiting: formatCount(s.backlog),
           })
         : "",
+      doneAgain(s),
       s.latency ? latencyLabel(s.latency) : "",
       cacheReadout(s)?.label ?? "",
       s.failingOver ? t("hover.failoverVerdict") : "",

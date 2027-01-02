@@ -62,7 +62,8 @@ export interface ResolutionEvidence {
     | "p4-w2"
     | "p4-w3"
     | "p4-w4"
-    | "p4-w5";
+    | "p4-w5"
+    | "p4-w6";
   preset?: string;
   presetRevision?: string;
   units: "real";

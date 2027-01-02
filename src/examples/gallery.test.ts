@@ -135,6 +135,7 @@ describe("example gallery", () => {
       "bad-release",
       "slow-payment-provider",
       "connection-pooler",
+      "charged-twice",
       "scale-on-busy-threads",
     ]);
   });

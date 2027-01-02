@@ -537,6 +537,14 @@ const en = {
   "inspector.queryLimitDormant": "This saved limit doesn't count yet. Type it again to use it.",
   // {names}: other databases in the same diagram.
   "inspector.queryLimitOthers": "Setting a limit also turns on the one saved for {names}.",
+  // A switch on a component: it recognises a message that comes again.
+  "inspector.idempotent": "Idempotent",
+  "inspector.idempotentHint": "When a message it finished comes again, it gives the same answer and does nothing more.",
+  "inspector.idempotentNote":
+    "A copy still takes as long as the component's own work. Real ones forget what they did after a while.",
+  // Under the switch in an older diagram, which it moves to the newest version of the simulation.
+  "inspector.idempotentMoves":
+    "Switching it on moves this diagram to a newer version. There, Expected also counts the time that stores and gateways take.",
   "inspector.redelivery": "Redelivery delay",
   "inspector.redeliveryHint":
     "How long a failed message stays hidden before the broker offers it again (a visibility timeout). On a log, the wait between attempts.",
@@ -1683,6 +1691,8 @@ const en = {
   // A run: one time a function works, from its start to its answer.
   "cost.noteTime": "Runs differ in length: some fail early, skip a call or wait for a slow one. This is an estimate.",
   "cost.noteSiblings": "When one of several calls fails, the others stop retrying. This counts all their retries.",
+  // A component on the way is idempotent: it recognises a message that comes again.
+  "cost.noteSkips": "A component before it skips work that comes again. This may count some of it.",
   "cost.noteCache": "How much the cache answers is an estimate.",
   // The factors of a multiplication that shows how a quantity was worked out:
   // "40/s × 2.628 million seconds × 1.75 attempts × 0.5 GB". {value} is the formatted number, and {count} the same number
@@ -4905,6 +4915,13 @@ const en = {
   "hover.queriesNow": "{working}/{limit} queries · {waiting} waiting",
   "hover.queriesDetail":
     "Works on {working} of at most {limit} queries at once. {waiting} waiting, first come, first served.",
+  // Over a number: messages that a component finished again after it had finished them before.
+  "hover.repeated": "Done again",
+  // Over a number: messages that came again to a component which recognises them, and did nothing with them.
+  "hover.skipped": "Copies skipped",
+  // The same two on a small label under the component. {shown} is the formatted {count}.
+  "hover.repeatedNow": "{shown} done again",
+  "hover.skippedNow": "{count, plural, one {{shown} copy skipped} other {{shown} copies skipped}}",
   "hover.inFlight": "In flight",
   "hover.lost": "Lost",
   "hover.processed": "Processed",

@@ -1,0 +1,82 @@
+<mxfile host="Diagrams" agent="Diagrams" version="24.0.0" type="device">
+  <diagram id="dg-dwrpbb" name="Charged twice, or once">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1600" pageHeight="900" math="0" shadow="0">
+      <root>
+        <object id="0" dg_format="diagrams/v2" dg_description="Two shops with the same slow bank. When a charge takes too long, Orders tries again, although the first try goes on. At the top the card is charged twice. At the bottom Payments is idempotent: it recognises the second try, and answers it with the result of the first." dg_simulations="[{&quot;id&quot;:&quot;slow-bank&quot;,&quot;title&quot;:&quot;A slow bank for 12 seconds&quot;,&quot;description&quot;:&quot;Watch how many charges each bank makes for the same 60 orders.&quot;,&quot;seed&quot;:7,&quot;scale&quot;:1,&quot;durationMs&quot;:41000,&quot;traffic&quot;:[{&quot;id&quot;:&quot;top-orders&quot;,&quot;node&quot;:&quot;top-shop&quot;,&quot;shape&quot;:{&quot;kind&quot;:&quot;constant&quot;,&quot;ratePerSec&quot;:2,&quot;durationMs&quot;:30000}},{&quot;id&quot;:&quot;bottom-orders&quot;,&quot;node&quot;:&quot;bottom-shop&quot;,&quot;shape&quot;:{&quot;kind&quot;:&quot;constant&quot;,&quot;ratePerSec&quot;:2,&quot;durationMs&quot;:30000}}],&quot;timeline&quot;:[{&quot;atMs&quot;:1000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;Two shops, each with 2 orders a second. Orders waits a second for Payments, and tries once more.&quot;,&quot;focus&quot;:[&quot;top-orders&quot;,&quot;bottom-orders&quot;]}},{&quot;atMs&quot;:6500,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;Both banks get slow: a charge takes 1.25 seconds instead of 0.25.&quot;,&quot;focus&quot;:[&quot;top-bank&quot;,&quot;bottom-bank&quot;]}},{&quot;atMs&quot;:7000,&quot;action&quot;:{&quot;do&quot;:&quot;fault&quot;,&quot;fault&quot;:{&quot;kind&quot;:&quot;slow&quot;,&quot;node&quot;:&quot;top-bank&quot;,&quot;factor&quot;:5}}},{&quot;atMs&quot;:7000,&quot;action&quot;:{&quot;do&quot;:&quot;fault&quot;,&quot;fault&quot;:{&quot;kind&quot;:&quot;slow&quot;,&quot;node&quot;:&quot;bottom-bank&quot;,&quot;factor&quot;:5}}},{&quot;atMs&quot;:10500,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;Orders gives up after a second and tries again. But the first try goes on, and the card is charged.&quot;,&quot;focus&quot;:[&quot;top-orders&quot;,&quot;top-bank&quot;]}},{&quot;atMs&quot;:13000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;At the top the second try charges the card again. Both tries take too long, so the order fails all the same.&quot;,&quot;focus&quot;:[&quot;top-payments&quot;,&quot;top-bank&quot;]}},{&quot;atMs&quot;:16000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;At the bottom Payments knows the order. The second try waits for the first one's answer: one charge, and the order goes through.&quot;,&quot;focus&quot;:[&quot;bottom-payments&quot;,&quot;bottom-bank&quot;]}},{&quot;atMs&quot;:19000,&quot;action&quot;:{&quot;do&quot;:&quot;fault&quot;,&quot;fault&quot;:{&quot;kind&quot;:&quot;slow&quot;,&quot;node&quot;:&quot;top-bank&quot;,&quot;factor&quot;:1}}},{&quot;atMs&quot;:19000,&quot;action&quot;:{&quot;do&quot;:&quot;fault&quot;,&quot;fault&quot;:{&quot;kind&quot;:&quot;slow&quot;,&quot;node&quot;:&quot;bottom-bank&quot;,&quot;factor&quot;:1}}},{&quot;atMs&quot;:31000,&quot;action&quot;:{&quot;do&quot;:&quot;note&quot;,&quot;text&quot;:&quot;That was all 60 orders. At the top 24 were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice.&quot;,&quot;focus&quot;:[&quot;top-payments&quot;,&quot;bottom-payments&quot;]}}],&quot;expectations&quot;:[{&quot;id&quot;:&quot;top-charges&quot;,&quot;label&quot;:&quot;Top: at most 60 charges for 60 orders&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;top-bank&quot;,&quot;field&quot;:&quot;processed&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:60,&quot;when&quot;:&quot;always&quot;},{&quot;id&quot;:&quot;bottom-charges&quot;,&quot;label&quot;:&quot;Bottom: at most 60 charges for 60 orders&quot;,&quot;metric&quot;:{&quot;node&quot;:&quot;bottom-bank&quot;,&quot;field&quot;:&quot;processed&quot;},&quot;op&quot;:&quot;&lt;=&quot;,&quot;value&quot;:60,&quot;when&quot;:&quot;always&quot;}]}]" dg_planning="{&quot;revision&quot;:&quot;p4-w6&quot;,&quot;requestRoutes&quot;:[{&quot;id&quot;:&quot;charge&quot;,&quot;label&quot;:&quot;Charge&quot;,&quot;address&quot;:{&quot;method&quot;:&quot;POST&quot;,&quot;path&quot;:&quot;/payments&quot;}}]}">
+          <mxCell />
+        </object>
+        <mxCell id="1" parent="0" />
+        <object id="dg-n-top-shop" label="Web shop&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;2 orders a second&lt;/span&gt;" dg_id="top-shop" dg_stencil="client.browser" dg_props="{&quot;ratePerSec&quot;:2}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#6366F11A;strokeColor=#6366F1;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="20" y="6" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-top-orders" label="Orders&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;waits 1 s, tries twice&lt;/span&gt;" dg_id="top-orders" dg_stencil="service.node" dg_props="{&quot;replicas&quot;:2,&quot;concurrency&quot;:25,&quot;latencyMs&quot;:20,&quot;jitter&quot;:0}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#5FA04E1A;strokeColor=#5FA04E;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="380" y="6" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-top-payments" label="Payments&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;keeps no keys&lt;/span&gt;" dg_id="top-payments" dg_stencil="service.node" dg_props="{&quot;replicas&quot;:2,&quot;concurrency&quot;:25,&quot;latencyMs&quot;:50,&quot;jitter&quot;:0}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#5FA04E1A;strokeColor=#5FA04E;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="740" y="6" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-top-bank" label="Bank&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;charges the card&lt;/span&gt;" dg_id="top-bank" dg_stencil="generic.service" dg_props="{&quot;replicas&quot;:2,&quot;concurrency&quot;:50,&quot;latencyMs&quot;:250,&quot;jitter&quot;:0}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#6366F11A;strokeColor=#6366F1;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="1100" y="6" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-bottom-shop" label="Web shop&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;2 orders a second&lt;/span&gt;" dg_id="bottom-shop" dg_stencil="client.browser" dg_props="{&quot;ratePerSec&quot;:2}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#6366F11A;strokeColor=#6366F1;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="20" y="246" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-bottom-orders" label="Orders&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;waits 1 s, tries twice&lt;/span&gt;" dg_id="bottom-orders" dg_stencil="service.node" dg_props="{&quot;replicas&quot;:2,&quot;concurrency&quot;:25,&quot;latencyMs&quot;:20,&quot;jitter&quot;:0}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#5FA04E1A;strokeColor=#5FA04E;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="380" y="246" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-bottom-payments" label="Payments&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;idempotent&lt;/span&gt;" dg_id="bottom-payments" dg_stencil="service.node" dg_props="{&quot;replicas&quot;:2,&quot;concurrency&quot;:25,&quot;latencyMs&quot;:50,&quot;jitter&quot;:0,&quot;idempotent&quot;:true}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#5FA04E1A;strokeColor=#5FA04E;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="740" y="246" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-n-bottom-bank" label="Bank&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#6B7280;&quot;&gt;charges the card&lt;/span&gt;" dg_id="bottom-bank" dg_stencil="generic.service" dg_props="{&quot;replicas&quot;:2,&quot;concurrency&quot;:50,&quot;latencyMs&quot;:250,&quot;jitter&quot;:0}">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;arcSize=18;fillColor=#6366F11A;strokeColor=#6366F1;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="1100" y="246" width="180" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-top-in" label="" dg_id="top-in" dg_kind="sync" dg_props="{&quot;travelMs&quot;:150}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#475569;" edge="1" parent="1" source="dg-n-top-shop" target="dg-n-top-orders">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-top-pay" label="" dg_id="top-pay" dg_kind="sync" dg_props="{&quot;travelMs&quot;:150,&quot;caller&quot;:{&quot;deadlineMs&quot;:1000,&quot;retry&quot;:{&quot;maxAttempts&quot;:2,&quot;backoffMs&quot;:100,&quot;strategy&quot;:&quot;exponential&quot;,&quot;maxBackoffMs&quot;:1000,&quot;jitter&quot;:1,&quot;retryOn&quot;:[&quot;timeout&quot;],&quot;budget&quot;:{&quot;percent&quot;:100,&quot;minPerSec&quot;:10}}},&quot;requestRouteId&quot;:&quot;charge&quot;}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#475569;" edge="1" parent="1" source="dg-n-top-orders" target="dg-n-top-payments">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-top-charge" label="" dg_id="top-charge" dg_kind="sync" dg_props="{&quot;travelMs&quot;:150,&quot;caller&quot;:{&quot;deadlineMs&quot;:5000}}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#475569;" edge="1" parent="1" source="dg-n-top-payments" target="dg-n-top-bank">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-bottom-in" label="" dg_id="bottom-in" dg_kind="sync" dg_props="{&quot;travelMs&quot;:150}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#475569;" edge="1" parent="1" source="dg-n-bottom-shop" target="dg-n-bottom-orders">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-bottom-pay" label="" dg_id="bottom-pay" dg_kind="sync" dg_props="{&quot;travelMs&quot;:150,&quot;caller&quot;:{&quot;deadlineMs&quot;:1000,&quot;retry&quot;:{&quot;maxAttempts&quot;:2,&quot;backoffMs&quot;:100,&quot;strategy&quot;:&quot;exponential&quot;,&quot;maxBackoffMs&quot;:1000,&quot;jitter&quot;:1,&quot;retryOn&quot;:[&quot;timeout&quot;],&quot;budget&quot;:{&quot;percent&quot;:100,&quot;minPerSec&quot;:10}}},&quot;requestRouteId&quot;:&quot;charge&quot;}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#475569;" edge="1" parent="1" source="dg-n-bottom-orders" target="dg-n-bottom-payments">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dg-e-bottom-charge" label="" dg_id="bottom-charge" dg_kind="sync" dg_props="{&quot;travelMs&quot;:150,&quot;caller&quot;:{&quot;deadlineMs&quot;:5000}}">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;strokeColor=#475569;" edge="1" parent="1" source="dg-n-bottom-payments" target="dg-n-bottom-bank">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </object>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

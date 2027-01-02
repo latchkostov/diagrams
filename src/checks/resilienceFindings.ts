@@ -10,6 +10,7 @@ import { activeCall } from "../sim/topology";
 import { callPolicy } from "../sim/callPolicy";
 import { STEP } from "../sim/timing";
 import { requestResponseMs } from "../sim/responseTime";
+import { mayBeIdempotent, resolveNodeProps } from "../sim/defaults";
 import { profileOf } from "../stencils/profiles";
 import { RECOMMENDED_RETRY, recommendedQueue, retryIdempotency } from "../sim/resiliencePresets";
 import { confirmedResilienceFix, type RecoveryEvidence } from "../live/resilienceFixPlan";
@@ -167,6 +168,7 @@ export function computeResilienceFindings(ctx: CheckContext): Finding[] {
       const method = methods.get(String(e.props?.requestRouteId ?? ""));
       if (
         retryIdempotency(retry, method) === false &&
+        !resolveNodeProps(ctx.diagram, ctx.nodes.get(e.to)!).idempotent &&
         retry.retryOn.some((c) => c === "timeout" || c === "transient")
       ) {
         const action = fix("Retry only throttled responses", "throttled", [
@@ -178,7 +180,12 @@ export function computeResilienceFindings(ctx: CheckContext): Finding[] {
               label: "It's idempotent (it has an idempotency key)",
               short: "It's idempotent",
               resilienceLabel: { kind: "idempotent" },
-              ops: [update(e, { ...caller, retry: { ...retry, idempotent: true } })],
+              // Where playback knows an idempotent component, it's one: then Live stops doing the work twice too.
+              ops:
+                revisionAtLeast(ctx.diagram.planning?.revision, "p4-w6") &&
+                mayBeIdempotent(ctx.role(e.to), ctx.nodes.get(e.to)!.props ?? {})
+                  ? [{ op: "update", target: e.to, props: { idempotent: true } }]
+                  : [update(e, { ...caller, retry: { ...retry, idempotent: true } })],
             },
           ];
         emit(

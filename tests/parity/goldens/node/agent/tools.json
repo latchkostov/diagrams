@@ -1322,6 +1322,7 @@
               "ha": { "type": "string", "enum": ["standalone", "active-standby", "active-active"] },
               "failoverMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": "boolean" },
+              "idempotent": { "type": "boolean" },
               "trafficMix": {
                 "type": "object",
                 "additionalProperties": false,
@@ -2942,6 +2943,7 @@
               "ha": { "type": ["string", "null"], "enum": ["standalone", "active-standby", "active-active", null] },
               "failoverMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": ["boolean", "null"] },
+              "idempotent": { "type": ["boolean", "null"] },
               "trafficMix": {
                 "type": ["object", "null"],
                 "additionalProperties": false,
@@ -4441,6 +4443,7 @@
               "ha": { "type": "string", "enum": ["standalone", "active-standby", "active-active"] },
               "failoverMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": "boolean" },
+              "idempotent": { "type": "boolean" },
               "trafficMix": {
                 "type": "object",
                 "additionalProperties": false,
@@ -6061,6 +6064,7 @@
               "ha": { "type": ["string", "null"], "enum": ["standalone", "active-standby", "active-active", null] },
               "failoverMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": ["boolean", "null"] },
+              "idempotent": { "type": ["boolean", "null"] },
               "trafficMix": {
                 "type": ["object", "null"],
                 "additionalProperties": false,
@@ -7523,6 +7527,7 @@
               "ha": { "type": "string", "enum": ["standalone", "active-standby", "active-active"] },
               "failoverMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": "boolean" },
+              "idempotent": { "type": "boolean" },
               "trafficMix": {
                 "type": "object",
                 "additionalProperties": false,
@@ -9143,6 +9148,7 @@
               "ha": { "type": ["string", "null"], "enum": ["standalone", "active-standby", "active-active", null] },
               "failoverMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": ["boolean", "null"] },
+              "idempotent": { "type": ["boolean", "null"] },
               "trafficMix": {
                 "type": ["object", "null"],
                 "additionalProperties": false,
@@ -10606,6 +10612,7 @@
               "ha": { "type": "string", "enum": ["standalone", "active-standby", "active-active"] },
               "failoverMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": "boolean" },
+              "idempotent": { "type": "boolean" },
               "trafficMix": {
                 "type": "object",
                 "additionalProperties": false,
@@ -12226,6 +12233,7 @@
               "ha": { "type": ["string", "null"], "enum": ["standalone", "active-standby", "active-active", null] },
               "failoverMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": ["boolean", "null"] },
+              "idempotent": { "type": ["boolean", "null"] },
               "trafficMix": {
                 "type": ["object", "null"],
                 "additionalProperties": false,
@@ -13904,6 +13912,7 @@
               "ha": { "type": "string", "enum": ["standalone", "active-standby", "active-active"] },
               "failoverMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": "boolean" },
+              "idempotent": { "type": "boolean" },
               "trafficMix": {
                 "type": "object",
                 "additionalProperties": false,
@@ -15524,6 +15533,7 @@
               "ha": { "type": ["string", "null"], "enum": ["standalone", "active-standby", "active-active", null] },
               "failoverMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": ["boolean", "null"] },
+              "idempotent": { "type": ["boolean", "null"] },
               "trafficMix": {
                 "type": ["object", "null"],
                 "additionalProperties": false,
@@ -17185,6 +17195,7 @@
               "ha": { "type": "string", "enum": ["standalone", "active-standby", "active-active"] },
               "failoverMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": "boolean" },
+              "idempotent": { "type": "boolean" },
               "trafficMix": {
                 "type": "object",
                 "additionalProperties": false,
@@ -18805,6 +18816,7 @@
               "ha": { "type": ["string", "null"], "enum": ["standalone", "active-standby", "active-active", null] },
               "failoverMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": ["boolean", "null"] },
+              "idempotent": { "type": ["boolean", "null"] },
               "trafficMix": {
                 "type": ["object", "null"],
                 "additionalProperties": false,
@@ -20267,6 +20279,7 @@
               "ha": { "type": "string", "enum": ["standalone", "active-standby", "active-active"] },
               "failoverMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": "boolean" },
+              "idempotent": { "type": "boolean" },
               "trafficMix": {
                 "type": "object",
                 "additionalProperties": false,
@@ -21887,6 +21900,7 @@
               "ha": { "type": ["string", "null"], "enum": ["standalone", "active-standby", "active-active", null] },
               "failoverMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": ["boolean", "null"] },
+              "idempotent": { "type": ["boolean", "null"] },
               "trafficMix": {
                 "type": ["object", "null"],
                 "additionalProperties": false,
@@ -23345,6 +23359,7 @@
               "ha": { "type": "string", "enum": ["standalone", "active-standby", "active-active"] },
               "failoverMs": { "type": "number", "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": "boolean" },
+              "idempotent": { "type": "boolean" },
               "trafficMix": {
                 "type": "object",
                 "additionalProperties": false,
@@ -24965,6 +24980,7 @@
               "ha": { "type": ["string", "null"], "enum": ["standalone", "active-standby", "active-active", null] },
               "failoverMs": { "type": ["number", "null"], "minimum": 0, "maximum": 600000 },
               "healthChecks": { "type": ["boolean", "null"] },
+              "idempotent": { "type": ["boolean", "null"] },
               "trafficMix": {
                 "type": ["object", "null"],
                 "additionalProperties": false,

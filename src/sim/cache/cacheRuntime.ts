@@ -169,6 +169,7 @@ export const cacheRuntime: CacheRuntime = {
         represented: size,
         width: undefined,
         returnCall: undefined,
+        once: undefined,
         family: {
           root: id,
           bornAt: now,

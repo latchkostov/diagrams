@@ -200,6 +200,7 @@ const BY_THEME: Record<string, string[]> = {
     "bad-release",
     "slow-payment-provider",
     "connection-pooler",
+    "charged-twice",
     "scale-on-busy-threads",
     "outbox-saga-checkout",
     "zone-outage-drill",

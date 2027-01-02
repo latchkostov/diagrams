@@ -59,6 +59,10 @@ export const takesQueryLimit = (stencil: string | undefined, planning: PlanningM
 export const isDatabase = (stencil: string | undefined): boolean =>
   ["sql", "nosql"].includes(profileOf(stencil)?.family ?? "");
 
+/** A component that may be told to do a message only once (`idempotent`, docs/research/duplicate-work.md): from p4-w6. */
+export const mayBeIdempotent = (role: SimRole, props: Record<string, unknown>): boolean =>
+  (role === "processor" || role === "store") && props.cache === undefined;
+
 type DeviceKey = "size" | "gbps" | "messageKB" | "ha" | "failoverMs" | "healthChecks";
 
 /** A network device's settings, its size preset's values under the node's own. */
@@ -94,6 +98,7 @@ export type ResolvedProps = Required<
     | "presetRevision"
     | "connections"
     | "querySlots"
+    | "idempotent"
     | "ingestUnits"
     | "trafficMix"
     | "routeTable"
@@ -108,6 +113,8 @@ export type ResolvedProps = Required<
     redeliveryMs?: number;
     /** Only where the topic can have one and it is above 0. */
     hotKeyShare?: number;
+    /** p4-w6, and only where it's switched on. */
+    idempotent?: true;
     /** p4-w4: a Lambda function reads this log's failed records again (VendorDelivery.lambda, deliveryLimit). */
     lambdaDeliveries?: number;
     queue?: NodeSimProps["queue"];
@@ -337,6 +344,9 @@ export function resolveProps(
     partitions: Math.floor(number("partitions", 3, 1)),
     ...(broker && number("hotKeyShare", 0) && hasKeys(stencil, planning)
       ? { hotKeyShare: number("hotKeyShare", 0, 0, 1) }
+      : {}),
+    ...(props.idempotent === true && revisionAtLeast(planning?.revision, "p4-w6") && mayBeIdempotent(role, props)
+      ? { idempotent: true }
       : {}),
     emits: emitsMapping(props.emits),
     messageType: typeof props.messageType === "string" ? props.messageType : label || "Message",
