@@ -456,13 +456,10 @@ export function* playOutage(
   const onTheWay = by.some((id) => ends.onTheWay(id, usually.answering.has(id)));
   const share = !missing && !onTheWay ? null : missing;
   const { expectations } = run.state();
-  // A message is lost only where less of it got there. With nothing missing, whatever failed on the way there was made up for.
+  // With nothing missing, others got through in the place of those that failed: none is called lost on the way there.
   const countedIds = new Set(counted.map(({ id }) => id));
-  const counts = (id: string) => {
-    if (!countedIds.has(id)) return undefined;
-    return ends.onTheWay(id, usually.answering.has(id)) ? share !== 0 || undefined : false;
-  };
-  const lost = real(lostForGood(account, usually, counts) - lostForGood(usually, account, counts));
+  const counts = (id: string) => countedIds.has(id) && (share !== 0 || !ends.onTheWay(id, usually.answering.has(id)));
+  const lost = real(lostForGood(account, counts) - lostForGood(usually, counts));
   const attempts = lost ? 0 : real(extra("lost"));
   const outcome: OutageOutcome = {
     ...outage,

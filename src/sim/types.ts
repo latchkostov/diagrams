@@ -29,6 +29,8 @@ export interface LossProvenance {
   origin?: number;
   at?: number;
   lane?: number;
+  /** With it too: a caller waits for the answer. */
+  call?: boolean;
 }
 
 /** Why a particle is travelling along an edge. Drives its colour / style in the UI. */
@@ -558,8 +560,8 @@ export interface SimEngine {
   timeoutLosses(edges: ReadonlySet<string>): Record<string, number>;
   /** Message lineage: follow one message and its copies hop by hop. Its state is part of checkpoints. */
   readonly tracer: MessageTracer;
-  /** Where each copy still on its way is, or gets to next, by its message's number, and the way it came. Needs LUCK (luck.ts). */
-  whereabouts?: (see: (origin: number | undefined, node: string, lane?: number) => void) => void;
+  /** Where each copy still on its way is, or gets to next, by its message's number. Needs LUCK (luck.ts). */
+  whereabouts?: (see: (origin: number | undefined, node: string) => void) => void;
   replicaPage(nodeId: string, page?: number): import("./autoscaling").ReplicaRow[];
   /** A resource-enabled node's fleet counts and latest decision, without copying other state. */
   fleet(nodeId: string): import("./autoscaling").FleetReadout | undefined;
@@ -694,8 +696,6 @@ export interface MessageLuck {
   arrived(who: Lucky, node: string, at: number, via?: string): void;
   /** What a component's limit had turned away was answered from a caller's fallback after all. */
   answered(node: string, dots: number): void;
-  /** A broker gave up on a copy and keeps it in a dead-letter queue. */
-  deadLettered(who: Lucky): void;
 }
 
 export interface EngineOptions {

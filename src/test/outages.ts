@@ -4,6 +4,7 @@ import { damage, watch, type Account } from "../checks/outageDamage";
 import {
   outageSimulation,
   targetsOf,
+  type Down,
   type OutageOutcome,
   type OutagePlan,
   type OutageTarget,
@@ -100,7 +101,6 @@ const only = (account: Account, messages: readonly number[]): Account => {
     lost: some(account.lost),
     done: some(account.done),
     still: some(account.still),
-    stillBy: some(account.stillBy),
     visits: new Map(
       [...account.visits].map(([id, { first, last, met }]) => [
         id,
@@ -119,7 +119,7 @@ export function accounts(d: DiagramFile, simulation?: string) {
   const plan = planOf(d, simulation);
   const ctx = buildContext(d);
   const ends = arrivalsOf(ctx, plan.simulation);
-  const play = (down?: string) => {
+  const play = (down?: string | Down) => {
     const { run, read, account } = watch(
       ctx,
       ends,

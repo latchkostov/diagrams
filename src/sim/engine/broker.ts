@@ -502,14 +502,12 @@ export function createBroker(
         broker.deadLettered += dotsOf(trip.message);
         log("deadletter", broker, trip.message, `${trip.message.attempts} deliveries`);
         lineage.deadLettered(trip.message, broker.id, trip.message.attempts);
-        if (LUCK) luck?.deadLettered(trip.message);
         deliver(broker.dlq, trip.message, "dlq");
       } else if (broker.props.deadLetter === "built-in") {
         // P4: the broker's own dead-letter subqueue keeps it (Service Bus); nothing is lost and no edge is drawn.
         broker.deadLettered += dotsOf(trip.message);
         log("deadletter", broker, trip.message, `${trip.message.attempts} deliveries; built-in dead-letter queue`);
         lineage.deadLettered(trip.message, broker.id, trip.message.attempts);
-        if (LUCK) luck?.deadLettered(trip.message);
         gone(broker, trip.message, "deadletter", "built-in dead-letter queue");
       } else if (broker.props.deadLetter === "skip")
         // P4 `skip` (Kafka): the consumer commits past the record. It stays in the log, but is never processed.

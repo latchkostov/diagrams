@@ -331,7 +331,9 @@ the outage starts, what counts as arrived, the order, the limits) are in the des
 [first](design-review/2026-12-24-what-breaks-first.md) and [second round](design-review/2026-12-25-what-breaks-second-round.md).
 Agents get the same ranking from `rank_outages` (`src/checks/outageReport.ts`).
 A row counts each lost message once, however many of its copies or waiting callers lost it (`lostForGood` in
-`outageDamage.ts`). What a dead-letter queue has isn't lost: it has a line of its own. Where attempts failed and no message
+`outageDamage.ts`): what nobody waited for and never got there, over the run with nothing down. A failed call is its
+caller's to answer for. What a dead-letter queue has isn't lost: it has a line of its own. `outageLost.heavy.test.ts`
+compares the rows of the examples with the engine's own losses. Where attempts failed and no message
 was lost in the end, such as where a queue delivered them again, it says "attempts failed". Live's drill report always
 does: its engine doesn't follow each message, so a message counts once per attempt and per caller that waited.
 

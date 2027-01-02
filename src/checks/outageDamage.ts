@@ -29,9 +29,10 @@ interface Event {
   node: string;
   /** The share of the job a fallback answered: what didn't get to the stores on its way was answered all the same. */
   degraded?: number;
-  /** For a loss: the way it came, and that a dead-letter queue has that copy since, so it isn't lost by this. */
+  /** For a loss: the way it came, whether a caller waited for it, and whether all of it came that way again. */
   lane?: number;
-  dead?: true;
+  call?: boolean;
+  again?: true;
 }
 
 /** With how much of a message it was, and the way it came (HandledMessage.lane). */
@@ -88,8 +89,6 @@ export interface Account {
   done: readonly (number | undefined)[];
   /** Where those that still were are, or get to next. */
   still: readonly (ReadonlySet<string> | undefined)[];
-  /** And the ways they came. */
-  stillBy: readonly (ReadonlySet<number> | undefined)[];
   /** By component: when it first handled a message, by message number. */
   handled: ReadonlyMap<string, readonly (number | undefined)[]>;
   /** By component, in a run asked for them. */
@@ -162,11 +161,6 @@ export function watch(
       const { met } = seenAt(ways, way, origin, at);
       if (isDown(at)) met[origin] ||= 1;
     },
-    deadLettered({ family: { origin }, lane: dead = 0 }) {
-      // What was lost on the way on from that delivery: another copy can be lost all the same.
-      for (const e of (origin !== undefined && lost[origin]) || [])
-        for (let lane = e.lane; lane !== undefined; lane = lanes.get(lane)?.way) if (lane === dead) e.dead = true;
-    },
     answered: (node, dots) => refusedThenAnswered.set(node, (refusedThenAnswered.get(node) ?? 0) + dots),
   });
   const luck: typeof own = {
@@ -187,6 +181,9 @@ export function watch(
       const { origin, node, at } = h;
       if (origin === undefined) return;
       handled.get(node)![origin] ??= at;
+      // Sent again the same way. A part of a split one says nothing of the other parts.
+      if (h.dots > 1 - SOME)
+        for (const e of lost[origin] ?? []) if (e.node === node && e.lane === h.lane) e.again = true;
       const { degraded } = h;
       if (times || (degraded && !h.answers))
         (arrived[origin] ??= []).push({
@@ -205,10 +202,10 @@ export function watch(
         if (way?.first[origin]) way.met[origin] ||= e.sync && h.answers && isDown(at) ? THERE : 2;
       }
     },
-    onLoss({ origin, at = 0, node, dots, connection, intentional, lane }) {
+    onLoss({ origin, at = 0, node, dots, connection, intentional, lane, call }) {
       const out = intentional === "down";
       losses.push({ origin, at, told: (steps + 1) * STEP, node, dots, via: connection, out });
-      if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node, lane });
+      if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node, lane, call });
       lostAt.set(node, (lostAt.get(node) ?? 0) + dots);
     },
   });
@@ -266,11 +263,8 @@ export function watch(
     },
     account() {
       const still: Set<string>[] = [];
-      const stillBy: Set<number>[] = [];
-      run.engine.whereabouts!((origin, node, lane = 0) => {
-        if (origin === undefined) return;
-        (still[origin] ??= new Set()).add(node);
-        (stillBy[origin] ??= new Set()).add(lane);
+      run.engine.whereabouts!((origin, node) => {
+        if (origin !== undefined) (still[origin] ??= new Set()).add(node);
       });
       return {
         messages: luck.messages.map(({ kind, bornAt, choices }) => ({ kind, bornAt, choices })),
@@ -283,7 +277,6 @@ export function watch(
         waiting,
         done,
         still,
-        stillBy,
         handled,
         visits,
         ways,
@@ -754,37 +747,16 @@ function measured(
 
 /**
  * How many messages one run lost for good, where `Account.lost` has every attempt that failed: each message once, however
- * many of its copies and of the callers that waited for it were lost. Lost is one that a component lost and didn't handle
- * after that, that no dead-letter queue has since, and that nothing still on its way can bring there again. Where arrivals
- * count (`counts`; undefined: leave that component out), only if fewer of them than in the `other` run. So a delivery that
- * worked the second time isn't a lost message.
+ * many of its copies were lost. A call that fails is its caller's to answer for: that one tries again, or is lost itself,
+ * or goes back to its broker, which hands it out again, keeps it in a dead-letter queue, or loses it. So only what nobody
+ * waited for counts, unless the same copy got there after all.
  */
-export function lostForGood(
-  account: Account,
-  other?: Account,
-  counts: (node: string) => boolean | undefined = () => true,
-): number {
+export function lostForGood({ lost }: Account, counts: (node: string) => boolean = () => true): number {
   let all = 0;
-  for (const [origin, events] of account.lost.entries()) {
-    if (!events) continue;
-    const open = account.stillBy[origin];
-    /** Whether it can be tried again: some of the message is still where that came by. Another branch never gets there. */
-    const again = (lane = 0) => {
-      let way = lane;
-      while (way && !open?.has(way)) way = account.lanes.get(way)?.way ?? 0;
-      return !!open?.has(way);
-    };
-    const [now, then] = [account.arrived[origin], other?.arrived[origin]];
-    const short = !other || sum(answered(then, now)) > sum(answered(now, then)) + SOME;
+  for (const events of lost) {
     const gone = new Map<string, number>();
-    for (const { at, node, dots, dead, lane } of events) {
-      if (dead || again(lane)) continue;
-      const counted = counts(node);
-      if (counted === undefined || (counted && !short)) continue;
-      // A broker has handled what it took in, and can give up on it later.
-      if ((account.handled.get(node)?.[origin] ?? -1) >= at) continue;
-      gone.set(node, Math.min(1, (gone.get(node) ?? 0) + dots));
-    }
+    for (const { node, dots, call, again } of events ?? [])
+      if (!call && !again && counts(node)) gone.set(node, Math.min(1, (gone.get(node) ?? 0) + dots));
     all += Math.max(0, ...gone.values());
   }
   return all;

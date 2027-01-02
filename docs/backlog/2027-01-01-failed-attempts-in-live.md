@@ -7,11 +7,13 @@ arrived: the line when a run ends ("Lost 26 messages at Checkout API", `runResul
 same words would do there. To say how many messages were really lost, Live's engine would have to follow each message: a
 counter for failed deliveries that go back to their broker doesn't cover callers that try again, nor callers that waited.
 
-## What breaks first? misses a lost copy where another copy came by later
+## What breaks first? says "attempts failed" where nothing is missing, also for messages that are gone
 
-A component that handled the message after it lost it has made up for that (`handled` in `lostForGood`). That doesn't look
-at which way each copy came: in `rag-assistant` with `eval-job-to-llm` cut, the model's later answer to the assistant hides
-the copy that the evaluation lost. The row says "4 attempts failed" beside 4% missing, and 4 messages were lost.
+With nothing missing it never says that messages were lost, because others can get through in the place of those that
+failed (`shared-api-quotas`). But a dead-letter queue that is down loses what would be parked in it (`orders-dlq` in
+`black-friday-commerce`), and a broken order that would end in one is lost before it gets there (`commands` in the `poison`
+simulation of `azure-service-bus-integration`). Nothing of those is missing, as they never arrive, and the row says how many
+attempts failed.
 
 ## A cut connection from a source without a timeout
 
