@@ -1,0 +1,14 @@
+{
+  "viewport": "translate(32px, 267.52px) scale(1.00308)",
+  "nodes": {
+    "top-shop": { "kind": "node", "box": "translate(0px, 0px) 220×72", "text": "Web shop 60 orders a second" },
+    "top-orders": { "kind": "node", "box": "translate(360px, 0px) 220×72", "text": "Orders 10 copies" },
+    "top-db": { "kind": "node", "box": "translate(1080px, 0px) 220×72", "text": "Orders database 20 queries at once" },
+    "bottom-shop": { "kind": "node", "box": "translate(0px, 240px) 220×72", "text": "Web shop 60 orders a second" },
+    "bottom-orders": { "kind": "node", "box": "translate(360px, 240px) 220×72", "text": "Orders 10 copies" },
+    "pooler": { "kind": "node", "box": "translate(720px, 240px) 220×72", "text": "Connection pooler 25 connections" },
+    "bottom-db": { "kind": "node", "box": "translate(1080px, 240px) 220×72", "text": "Orders database 20 queries at once" }
+  },
+  "edges": { "top-in": "M220,36 L360,36", "top-query": "M580,36 L1080,36", "bottom-in": "M220,276 L360,276", "bottom-query": "M580,276 L720,276", "pooled": "M940,276 L1080,276" },
+  "labels": {}
+}
