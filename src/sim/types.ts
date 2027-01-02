@@ -558,8 +558,8 @@ export interface SimEngine {
   timeoutLosses(edges: ReadonlySet<string>): Record<string, number>;
   /** Message lineage: follow one message and its copies hop by hop. Its state is part of checkpoints. */
   readonly tracer: MessageTracer;
-  /** Where each copy still on its way is, or gets to next, by its message's number. Needs LUCK (luck.ts). */
-  whereabouts?: (see: (origin: number | undefined, node: string) => void) => void;
+  /** Where each copy still on its way is, or gets to next, by its message's number, and the way it came. Needs LUCK (luck.ts). */
+  whereabouts?: (see: (origin: number | undefined, node: string, lane?: number) => void) => void;
   replicaPage(nodeId: string, page?: number): import("./autoscaling").ReplicaRow[];
   /** A resource-enabled node's fleet counts and latest decision, without copying other state. */
   fleet(nodeId: string): import("./autoscaling").FleetReadout | undefined;

@@ -36,6 +36,7 @@ const account = (stories: Story[]): Account => ({
   lost: stories.map(({ lost }) => lost?.map((at) => ({ at, node: "db", dots: 1 }))),
   done: stories.map(({ done }) => done),
   still: stories.map(({ done, still = ["queue"] }) => (done === undefined ? new Set(still) : undefined)),
+  stillBy: [],
   visits: new Map([
     // They all go through the queue.
     ["queue", seen(stories.map(({ born = 8000 }) => born))],

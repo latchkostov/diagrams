@@ -449,6 +449,16 @@ describe("agrees with the panels in the corners too", () => {
     expect(text([])).not.toContain("these percentages");
   });
 
+  it("says both that messages pile up and that some are lost with nothing down", () => {
+    const d = shop();
+    const found = outagesOf(d);
+    if (found.status !== "done") throw new Error("nothing was tried");
+    const plan = { ...found.plan, baselinePilesUp: true, baselineLoses: true };
+    const text = section(source(d, { ...only("outages"), outages: { ok: { ...found, plan } } }), "What breaks first");
+    expect(text).toContain("these percentages are rough");
+    expect(text).toContain("loses messages even with nothing down");
+  });
+
   it("counts the defaults of the components past the cut", () => {
     const nodes = Array.from({ length: CAPS.components + 10 }, (_, i): DiagramNode => ({
       id: `n${i}`,

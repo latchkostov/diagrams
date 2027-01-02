@@ -260,17 +260,15 @@ function Result(p: WhatBreaksViewProps & { view: Extract<OutageView, { status: "
       <p className="checks-breaks-note" data-testid="checks-breaks-assumption">
         {outageAssumption(plan, p.used === null ? null : (saved?.title ?? plan.simulation.title))}
       </p>
-      {/* One or the other: with both, that the percentages are rough is what matters for reading them. */}
-      {plan.baselinePilesUp && worst.length > 0 ? (
+      {plan.baselinePilesUp && worst.length > 0 && (
         <p className="checks-breaks-note" data-testid="checks-breaks-piles-up">
           {t("whatBreaks.pilesUp")}
         </p>
-      ) : (
-        plan.baselineLoses && (
-          <p className="checks-breaks-note" data-testid="checks-breaks-loses-anyway">
-            {t("whatBreaks.losesAnyway")}
-          </p>
-        )
+      )}
+      {plan.baselineLoses && (
+        <p className="checks-breaks-note" data-testid="checks-breaks-loses-anyway">
+          {t("whatBreaks.losesAnyway")}
+        </p>
       )}
       {kinds.length > 1 && (
         <Segmented

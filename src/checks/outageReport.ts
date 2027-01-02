@@ -164,12 +164,13 @@ export function outageReport(diagram: DiagramFile, view: Done, traffic: string |
   const beyond = early === "only" ? 0 : plan.beyond.boundaries + plan.beyond.connections;
   const [one] = outcomes;
   const notes = [
-    // One or the other, as in the card.
+    // As in the card.
     plan.baselinePilesUp
       ? "With nothing down, messages already come in faster than they're handled, so these percentages are rough."
-      : plan.baselineLoses
-        ? "This traffic loses messages even with nothing down. The outages below are on top of that."
-        : "",
+      : "",
+    plan.baselineLoses
+      ? "This traffic loses messages even with nothing down. The outages below are on top of that."
+      : "",
     beyond ? `Not tried: ${whole(beyond)} less busy boundaries or connections, past the ${MOST} busiest of each.` : "",
   ].filter(Boolean);
   const fixed = {

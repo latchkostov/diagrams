@@ -88,6 +88,8 @@ export interface Account {
   done: readonly (number | undefined)[];
   /** Where those that still were are, or get to next. */
   still: readonly (ReadonlySet<string> | undefined)[];
+  /** And the ways they came. */
+  stillBy: readonly (ReadonlySet<number> | undefined)[];
   /** By component: when it first handled a message, by message number. */
   handled: ReadonlyMap<string, readonly (number | undefined)[]>;
   /** By component, in a run asked for them. */
@@ -264,8 +266,11 @@ export function watch(
     },
     account() {
       const still: Set<string>[] = [];
-      run.engine.whereabouts!((origin, node) => {
-        if (origin !== undefined) (still[origin] ??= new Set()).add(node);
+      const stillBy: Set<number>[] = [];
+      run.engine.whereabouts!((origin, node, lane = 0) => {
+        if (origin === undefined) return;
+        (still[origin] ??= new Set()).add(node);
+        (stillBy[origin] ??= new Set()).add(lane);
       });
       return {
         messages: luck.messages.map(({ kind, bornAt, choices }) => ({ kind, bornAt, choices })),
@@ -278,6 +283,7 @@ export function watch(
         waiting,
         done,
         still,
+        stillBy,
         handled,
         visits,
         ways,
@@ -749,8 +755,9 @@ function measured(
 /**
  * How many messages one run lost for good, where `Account.lost` has every attempt that failed: each message once, however
  * many of its copies and of the callers that waited for it were lost. Lost is one that a component lost and didn't handle
- * after that, that no dead-letter queue has since, and with nothing of it on its way any more, unless its source gave up. Where arrivals count
- * (`counts`; undefined: leave that component out), only if fewer of them than in the `other` run. So a delivery that worked the second time isn't a lost message.
+ * after that, that no dead-letter queue has since, and that nothing still on its way can bring there again. Where arrivals
+ * count (`counts`; undefined: leave that component out), only if fewer of them than in the `other` run. So a delivery that
+ * worked the second time isn't a lost message.
  */
 export function lostForGood(
   account: Account,
@@ -760,13 +767,18 @@ export function lostForGood(
   let all = 0;
   for (const [origin, events] of account.lost.entries()) {
     if (!events) continue;
-    // What is still on its way can arrive, but not for a source that gave up on it: it's lost there, whatever goes on.
-    const source = account.done[origin] === undefined && JSON.parse(account.messages[origin].kind)[0];
+    const open = account.stillBy[origin];
+    /** Whether it can be tried again: some of the message is still where that came by. Another branch never gets there. */
+    const again = (lane = 0) => {
+      let way = lane;
+      while (way && !open?.has(way)) way = account.lanes.get(way)?.way ?? 0;
+      return !!open?.has(way);
+    };
     const [now, then] = [account.arrived[origin], other?.arrived[origin]];
     const short = !other || sum(answered(then, now)) > sum(answered(now, then)) + SOME;
     const gone = new Map<string, number>();
-    for (const { at, node, dots, dead } of events) {
-      if (dead || (source && node !== source)) continue;
+    for (const { at, node, dots, dead, lane } of events) {
+      if (dead || again(lane)) continue;
       const counted = counts(node);
       if (counted === undefined || (counted && !short)) continue;
       // A broker has handled what it took in, and can give up on it later.

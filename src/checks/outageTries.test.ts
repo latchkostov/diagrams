@@ -70,11 +70,12 @@ it("says so in an overloaded system too, where others get through in the place o
 /** One message that failed at these, and arrived in "db" so many times; handled only where it says. */
 const account = (lost: string[], arrived: number, handled: string[] = []) =>
   ({
-    messages: [{ kind: JSON.stringify(["web", "order", ""]) }],
     arrived: [arrived ? [{ at: 9000, dots: arrived, node: "db" }] : undefined],
     lost: [lost.map((node) => ({ at: 8000, dots: 1, node }))],
     handled: new Map(handled.map((node) => [node, [8500]])),
     done: [9000],
+    lanes: new Map(),
+    stillBy: [],
   }) as unknown as Account;
 
 it("counts a message once wherever it failed, however often, and only if it didn't get there", () => {
@@ -86,10 +87,18 @@ it("counts a message once wherever it failed, however often, and only if it didn
   expect(lostForGood(account(["db-a"], 1, ["db-b"]), normal)).toBe(0);
   // A broker that took it in, and gave up on it later.
   expect(lostForGood({ ...account(["jobs"], 0), handled: new Map([["jobs", [1000]]]) }, normal)).toBe(1);
-  // Still on its way: held up.
-  expect(lostForGood({ ...account(["db"], 0), done: [undefined] }, normal)).toBe(0);
-  // The same, but the source got no answer, and asks no more.
-  expect(lostForGood({ ...account(["db", "web"], 0), done: [undefined] }, normal)).toBe(1);
+  // Lost on way 3, that goes on from 2, from 1. Still at 1, or at 3 itself, it can be tried again: held up.
+  const lanes = new Map([2, 3, 4].map((lane) => [lane, { way: lane === 4 ? 1 : lane - 1, by: "api" }]));
+  const open = (way: number) => ({
+    ...account([], 0),
+    lost: [[{ at: 8000, dots: 1, node: "db", lane: 3 }]],
+    done: [undefined],
+    lanes,
+    stillBy: [new Set([way])],
+  });
+  for (const way of [0, 1, 2, 3]) expect(lostForGood(open(way), normal), String(way)).toBe(0);
+  // Only another branch is: that never gets there.
+  expect(lostForGood(open(4), normal)).toBe(1);
   // A copy for a topic nobody reads never counts as missing, and is lost all the same.
   expect(lostForGood(account(["log"], 1, ["db"]), normal, (id) => id !== "log")).toBe(1);
 });
@@ -188,6 +197,32 @@ describe("against the engine's own counters", () => {
     expect(both.missing).toBe(67);
     expect(both.lost).toBe(alone[0][0]);
     expect(both.lost).toBe(alone[1][0]);
+  });
+
+  it("counts a copy that is lost while another branch is still on its way at the end", () => {
+    const slow = { latencyMs: 1000, concurrency: 1, jitter: 0 };
+    const d: DiagramFile = {
+      ...chain("api"),
+      nodes: [
+        node("web", "client.browser", { ratePerSec: 20 }),
+        node("api", "service.node", { latencyMs: 10, concurrency: 50, jitter: 0 }),
+        node("audit", "postgres"),
+        node("queue", "azure.service-bus.queue"),
+        node("worker", "service.node", slow),
+      ],
+      edges: [
+        edge("web", "api"),
+        edge("api", "audit", "async"),
+        edge("api", "queue", "async"),
+        edge("queue", "worker", "async"),
+      ],
+    };
+    const o = sweep(d).by("audit");
+    expect(o.lost).toBe(counted(d, "audit")("audit"));
+    expect(o.lost).toBeGreaterThan(190);
+    expect(o.attempts).toBeUndefined();
+    // What waits in the queue while its worker is down is still to come, not lost.
+    expect(sweep(d).by("worker").lost).toBeLessThanOrEqual(1);
   });
 
   it("counts none when each is delivered again until it arrives", () => {

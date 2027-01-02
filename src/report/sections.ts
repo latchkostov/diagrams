@@ -576,11 +576,8 @@ function outages(s: ReportSource): Block[] {
     ),
     ...(view.early ? [p({ bold: [endedEarly(view)] })] : []),
     // As in the panel: "these percentages" are only there with something in the ranking.
-    ...(plan.baselinePilesUp && worst.length
-      ? [p(t("whatBreaks.pilesUp"))]
-      : plan.baselineLoses
-        ? [p(t("whatBreaks.losesAnyway"))]
-        : []),
+    ...(plan.baselinePilesUp && worst.length ? [p(t("whatBreaks.pilesUp"))] : []),
+    ...(plan.baselineLoses ? [p(t("whatBreaks.losesAnyway"))] : []),
     ...(worst.length
       ? [
           {

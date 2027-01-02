@@ -100,6 +100,7 @@ const only = (account: Account, messages: readonly number[]): Account => {
     lost: some(account.lost),
     done: some(account.done),
     still: some(account.still),
+    stillBy: some(account.stillBy),
     visits: new Map(
       [...account.visits].map(([id, { first, last, met }]) => [
         id,
