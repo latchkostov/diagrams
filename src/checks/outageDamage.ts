@@ -71,6 +71,12 @@ export interface Account {
   /** By component: how often something went wrong there and when, but for what was lost. */
   harm: ReadonlyMap<string, readonly Readonly<Moment>[]>;
   losses: readonly Loss[];
+  /** By message number: a copy was turned away for good, with nobody waiting for its answer. */
+  refused: ReadonlySet<number>;
+  /** By message number: where and when a copy was set aside as a dead letter, last. */
+  setAside: ReadonlyMap<number, { node: string; at: number }>;
+  /** By message number: some of it is somewhere at the end, be it in a queue that nobody reads. */
+  left: readonly boolean[];
   /** By component: how many wait there, after each step of the simulation. The first is the start. */
   waiting: ReadonlyMap<string, Readonly<Float64Array>>;
   /** When none of its copies was on its way any more. Missing: some still were at the end. */
@@ -118,6 +124,9 @@ export function watch(
   const into = new Map<string, CompiledEdge[]>();
   for (const e of connections) into.set(e.to, [...(into.get(e.to) ?? []), e]);
   const answering = new Set<string>();
+  const refused = new Set<number>();
+  const setAside = new Map<number, { node: string; at: number }>();
+  const deadLetterWays = new Set(ctx.topology.edges.filter((e) => e.dlq && isBroker(ctx, e.from)).map((e) => e.id));
   const refusedThenAnswered = new Map<string, number>();
   const isDown = (at: number) => startMs !== undefined && at >= startMs && at < startMs + OUTAGE_MS;
   /** Notes that a message is at a component, or on a connection. */
@@ -136,6 +145,7 @@ export function watch(
   const seed = seedOf(simulation);
   const luck = createLuck(seed, {
     arrived({ family: { origin } }, node, at, via) {
+      if (origin !== undefined && via !== undefined && deadLetterWays.has(via)) setAside.set(origin, { node, at });
       if (origin === undefined || startMs === undefined) return;
       const { met } = seenAt(visits, node, origin, at);
       if (!isDown(at)) return;
@@ -146,6 +156,11 @@ export function watch(
       if (origin === undefined || !watched.has(way)) return;
       const { met } = seenAt(ways, way, origin, at);
       if (isDown(at)) met[origin] ||= 1;
+    },
+    ended(origin, node, how, at, call) {
+      if (origin === undefined) return;
+      if (how === "deadletter") setAside.set(origin, { node, at });
+      else if (!call) refused.add(origin);
     },
     answered: (node, dots) => refusedThenAnswered.set(node, (refusedThenAnswered.get(node) ?? 0) + dots),
   });
@@ -241,6 +256,9 @@ export function watch(
         lost: lost.map((events) => events.sort((a, b) => a.at - b.at)),
         harm,
         losses,
+        refused,
+        setAside,
+        left: luck.messages.map(({ family }) => family.alive > 0),
         waiting,
         done,
         still,

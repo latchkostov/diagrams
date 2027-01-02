@@ -101,6 +101,12 @@ describe("the traffic two versions share", () => {
     expect(free.simulation.traffic[0].messageType).toBe("Shop website");
   });
 
+  it("lets a simulation change what a source sends when that is the same in both", () => {
+    const change = (props: Record<string, unknown>) =>
+      sim({ timeline: [{ atMs: 1, action: { do: "props", node: "web", props } }] });
+    expect(refusal(only(withSims(shopBefore, change({ messageType: "Sale" })), withSims(shopAfter)))).toBeUndefined();
+  });
+
   it("says when the versions play by different revisions of the model", () => {
     const [free] = trafficsOf({
       older: shopBefore,

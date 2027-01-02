@@ -528,6 +528,11 @@
   margin: 8px 12px;
 }
 
+/* A panel in place of the list brings its own foot, which comes before the messages in the page. */
+.cmp-side > .cmp-foot {
+  order: 1;
+}
+
 .cmp-foot {
   display: flex;
   flex-direction: column;

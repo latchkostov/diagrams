@@ -19,7 +19,7 @@ const RunsPanel = lazyComponent<RunsPanelProps>(
     ),
   (_props, { failed, retry }) => (
     <p className="cmp-list" role={failed ? "alert" : "status"} data-testid="compare-runs-loading">
-      {failed ? t("fileDialog.loadFailed") : t("compare.runsLoading")}{" "}
+      {failed ? t("fileDialog.loadFailed") : t("common.loading")}{" "}
       {failed && (
         <button type="button" className="btn" onClick={retry} data-testid="compare-runs-retry">
           {t("common.retry")}

@@ -37,7 +37,7 @@ test("plays both versions, shows what was measured, and leaves the diagram alone
   const before = await savedCurrentDiagram(page);
   await page.getByTestId("compare-runs-open").click();
   await expect(panel(page)).toHaveAttribute("data-status", "done", { timeout: 60_000 });
-  for (const row of ["short", "finished", "backlog", "p50-web", "p95-web"])
+  for (const row of ["arrived", "short", "finished", "backlog", "p50-web", "p95-web"])
     await expect(page.getByTestId(`compare-runs-row-${row}`)).toBeVisible();
   await expect(page.getByTestId("compare-runs-missing")).toBeVisible();
 
@@ -82,7 +82,11 @@ test("can be cancelled and played again", async ({ page }) => {
   await expect(page.getByTestId("compare-runs-table")).toHaveCount(0);
   await page.evaluate(() => ((window as unknown as { holdRuns?: boolean }).holdRuns = false));
   await page.keyboard.press("Enter");
+  // The button is gone. The keyboard is at the results, and Escape still closes the dialog.
   await expect(panel(page)).toHaveAttribute("data-status", "done", { timeout: 60_000 });
+  await expect(page.getByTestId("compare-runs-status")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("compare-view")).toHaveCount(0);
 });
 
 test("its words, code and worker load only when asked for", async ({ page }) => {

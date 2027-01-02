@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { surfaceCatalogs } from "../../i18n/surfaces";
 import { shopAfter, shopBefore } from "../../lab/compareFixture";
 import { compareRunsStates } from "../../lab/compareRunsFixture";
+import { literal } from "../exportText";
 import { judge } from "./judge";
 import { trafficsOf, type Traffic, type Versions } from "./plan";
 import { namesIn, reportOf, runsMarkdown } from "./words";
@@ -11,8 +12,9 @@ const plain = (s: string) => s.replace(/[\u2066-\u2069]/g, "").replace(/[\u00a0\
 function report(state: string, on: Versions = versions) {
   const { state: now, guessed = false } = compareRunsStates[state];
   if (now.status !== "ended" || now.end.end !== "complete") throw new Error(state);
-  const traffic = trafficsOf(on)[0] as Traffic;
-  return { traffic, made: reportOf(judge(now.end.pairs)!, now.end.use, traffic, namesIn(on), guessed) };
+  const all = trafficsOf(on);
+  const traffic = all[0] as Traffic;
+  return { traffic, made: reportOf(judge(now.end.pairs)!, now.end.use, traffic, all, namesIn(on), guessed) };
 }
 
 describe("the comparison in words", () => {
@@ -33,15 +35,25 @@ describe("the comparison in words", () => {
     expect(lines.find((l) => l.key === "short")!.verdict).toBe("Couldn't tell");
     expect(lines.find((l) => l.key === "p50-web")!.note).toBe("No verdict");
     expect(remarks.join()).toContain("a call that fails at once");
-    expect(missing.map(plain)).toContain("Response time at Shop website, 95% within: too few answers to tell.");
+    expect(missing.map(plain)).toContain("There were too few answers to tell all response times at Shop website.");
     expect(remarks.join()).toContain("matched by name");
   });
 
   it("puts use that can't be known on the list, not in the table", () => {
     const { use, missing } = report("better").made;
     expect(use.map((l) => l.key)).toEqual(["use-azure.functions-requests"]);
-    expect(missing.some((m) => m.startsWith("Monthly use of") && m.includes("numbers wouldn't be right"))).toBe(true);
+    expect(missing.some((m) => m.startsWith("Monthly use of") && m.includes("can't be told"))).toBe(true);
     expect(missing.some((m) => m.includes("doesn't count") && m.includes("Email sender"))).toBe(true);
+  });
+
+  it("says which simulations can't be played, on screen and copied", () => {
+    const down = { atMs: 1, action: { do: "status" as const, node: "invoices", status: "down" as const } };
+    const refused = { id: "r", title: "Invoices down", traffic: shopAfter.simulations![0].traffic, timeline: [down] };
+    const on = { older: shopBefore, newer: { ...shopAfter, simulations: [refused] } };
+    const { made, traffic } = report("better", on);
+    const said = made.missing.find((m) => m.includes("Invoices down"))!;
+    expect(plain(said)).toContain("only in the newer version");
+    expect(runsMarkdown(made, { older: "a", newer: "b" }, traffic)).toContain(literal(said));
   });
 
   it("copies the same as Markdown, with names taken literally", () => {
@@ -56,9 +68,11 @@ describe("the comparison in words", () => {
     expect(text).not.toContain(odd);
     expect(text).not.toContain("[new](x)");
     const rows = text.split("\n").filter((l) => l.startsWith("|"));
-    expect(rows).toHaveLength(2 + made.lines.length + made.use.length);
+    expect(rows).toHaveLength(4 + made.lines.length + made.use.length);
     for (const row of rows) expect(row.match(/(?<!\\)\|/g)).toHaveLength(5);
     expect(text).toContain("**Not compared**");
-    expect(text).toContain("not of a real system");
+    expect(text).toContain("**Used in a month of this traffic**");
+    for (const item of [...made.remarks, ...made.missing, ...made.about])
+      expect(text).toContain(plain(literal(item)).slice(0, 60));
   });
 });

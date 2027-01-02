@@ -691,6 +691,11 @@ export interface MessageLuck {
   arrived(who: Lucky, node: string, at: number, via?: string): void;
   /** What a component's limit had turned away was answered from a caller's fallback after all. */
   answered(node: string, dots: number): void;
+  /**
+   * A copy's way ended by being turned away, or in a broker's own dead-letter queue. `call`: its caller is told, and
+   * decides what becomes of the message.
+   */
+  ended?(origin: number | undefined, node: string, how: "reject" | "deadletter", at: number, call: boolean): void;
 }
 
 export interface EngineOptions {

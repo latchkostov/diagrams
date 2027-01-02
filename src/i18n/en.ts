@@ -9668,127 +9668,126 @@ const en = {
   "compare.runsHint": "Play both with the same traffic and see what happens in each",
   // Back from there to the list of differences.
   "compare.runsBack": "Show the list of differences",
-  "compare.runsLoading": "Loading…",
-  // Compare how they run. "Older" and "newer" are the two versions of a diagram; {side} is the word older or newer.
-  // Headings of the table, and the words for a difference. They say what was measured, never why or what to do.
-  "compareRuns.title": "How they run: {older} → {newer}",
+  // Compare how they run. Its words say what was measured, never why or what to do.
+  // Above the table when it's copied. {older}, {newer}: file names, or titles.
+  "compareRuns.title": "How {older} and {newer} run",
   "compareRuns.caption": "What was measured in the older and the newer version",
   "compareRuns.measured": "Measured",
-  "compareRuns.difference": "Difference",
   "compareRuns.better": "Better",
   "compareRuns.worse": "Worse",
   "compareRuns.same": "About the same",
   "compareRuns.unclear": "Couldn't tell",
+  // Beside what was played: one of the next two messages, or a simulation's name.
   "compareRuns.traffic": "Traffic",
-  // {traffic}: "Free play, as in the older version", or a simulation's name.
-  "compareRuns.trafficLine": "Traffic: {traffic}",
   "compareRuns.freePlay": "Free play, as in the older version",
   "compareRuns.trafficIn": "{title} ({side, select, older {older version} other {newer version}})",
   "compareRuns.running": "Playing run {done, number} of {total, number}…",
   "compareRuns.cancelled": "Cancelled. Both versions have to be played to compare them.",
-  "compareRuns.edited": "One of the versions changed, so these runs no longer count.",
   "compareRuns.again": "Run again",
   // {time}: "75 s". How long the longest run lasted, in simulated time.
   "compareRuns.lead":
-    "{count, plural, one {# message} other {# messages}}, up to {time} of simulated time, played twice with each version.",
+    "{count, plural, one {# message} other {# messages}}, up to {time} of simulated time, played {runs, plural, one {# time} other {# times}} with each version.",
   "compareRuns.nothing": "There is no traffic that can be the same in both versions.",
-  "compareRuns.outOfTime": "Out of time before both versions were played twice, so there is nothing to compare.",
+  "compareRuns.outOfTime": "Out of time before all runs were played, so there is nothing to compare.",
   "compareRuns.tooBig":
-    "This traffic makes more messages than can be played here in the {side, select, older {older} other {newer}} version.",
+    "This traffic makes more messages than can be played here in {side, select, older {the older version} other {the newer version}}.",
   "compareRuns.failed": "Something went wrong while playing them.",
   "compareRuns.unsupported": "This browser can't play them in the background.",
   "compareRuns.uneven": "The versions didn't get the same messages, so there is nothing to compare.",
-  // The rows. {name}: a component that sends requests and waits for answers.
+  // The rows. The first three together are all messages. {name}: a component that sends requests and waits for answers.
+  "compareRuns.arrived": "Messages that arrived",
   "compareRuns.short": "Messages that didn't get through",
-  "compareRuns.open": "Messages still under way at the end",
-  "compareRuns.finished": "Messages finished per second",
+  "compareRuns.open": "Messages still under way or waiting at the end",
+  "compareRuns.finished": "Messages arrived per second",
   "compareRuns.deadLettered": "Dead letters",
   "compareRuns.standIns": "Calls answered by a fallback",
   "compareRuns.backlog": "Largest backlog",
   "compareRuns.p50": "Response time at {name}, half within",
   "compareRuns.p95": "Response time at {name}, 95% within",
-  "compareRuns.expectation": "Expectation “{label}”",
   "compareRuns.met": "Met",
   "compareRuns.notMet": "Not met",
-  // Where the two runs of one version gave different numbers: "40 to 52".
+  // From the lowest to the highest of one version's runs: "40 to 52".
   "compareRuns.range": "{low} to {high}",
   // {count}: a number, or "40 to 52". {share}: a percentage of all messages.
   "compareRuns.ofAll": "{count} ({share})",
-  // Less than the smallest percentage shown.
-  "compareRuns.under": "under {value}",
   // How many waited, and at which component.
   "compareRuns.at": "{count} at {name}",
-  // In place of Better or Worse, under a response time. The next message, under the table, says why.
+  // In place of Better or Worse. The next message, under the table, says why.
   "compareRuns.held": "No verdict",
   "compareRuns.heldWhy":
-    "Response times have no verdict where the versions differ, or may differ, in how many messages got through: a call that fails at once counts as a quick one.",
+    "A response time has no verdict unless everything its source sent got through in every run, because a call that fails at once counts as a quick one. Nor has a smaller backlog when fewer messages may have got through.",
+  // Heading of the lower table.
   "compareRuns.use": "Used in a month of this traffic",
   // {what}: a kind of component, "AWS Lambda". {unit}: what it's billed by, "Requests".
   "compareRuns.useOf": "{what}: {unit}",
   "compareRuns.none": "None",
   // {date}: the day the prices were typed.
   "compareRuns.cost": "Cost, at the newer version's prices of {date}",
-  // Two lists under the table.
+  // Two lists under the tables.
   "compareRuns.remarks": "Good to know",
   "compareRuns.missing": "Not compared",
   "compareRuns.cut": "A run was stopped before the simulation was over.",
   "compareRuns.scale":
-    "To keep the runs short, a dot stands for up to {count} messages. Small limits count less exactly then.",
+    "To keep the runs short, a dot stands for up to {count, plural, one {# message} other {# messages}}. Small limits count less exactly then.",
   "compareRuns.guessed": "Some things were matched by name, as the list of differences marks them.",
+  // {names}: components. They are where messages end.
+  "compareRuns.ends":
+    "Messages arrive at {names} only in {side, select, older {the older version} other {the newer version}}, so to arrive doesn't mean the same in both.",
   "compareRuns.rate": "{name} sends {older}/s, as in the older version. In the newer version it is set to {newer}/s.",
   "compareRuns.settings":
     "The simulation has settings of its own for {names}. They replace those of both versions, so a difference there doesn't show.",
   "compareRuns.model":
     "The versions play by different revisions of the simulation model. That alone can make a difference.",
   "compareRuns.silentOnly":
-    "{name} sends nothing in these runs: only the {side, select, older {older} other {newer}} version has it.",
-  "compareRuns.silentMix": "{name} sends nothing in these runs: it asks for other things in each version.",
+    "{name} sends nothing in these runs, because it is only in {side, select, older {the older version} other {the newer version}}.",
+  "compareRuns.silentMix": "{name} sends nothing in these runs, because it asks for other things in each version.",
   "compareRuns.expectationOnly":
-    "Expectation “{label}”: what it measures is only in the {side, select, older {older} other {newer}} version.",
+    "Expectation “{label}” measures something that is only in {side, select, older {the older version} other {the newer version}}.",
   "compareRuns.expectationDisagree":
-    "Expectation “{label}”: one run met it and the other didn't, in the {side, select, older {older} other {newer}} version.",
+    "Expectation “{label}” was met in some runs of {side, select, older {the older version} other {the newer version}} and not in others.",
   "compareRuns.expectationPending":
-    "Expectation “{label}”: it couldn't be checked in the {side, select, older {older} other {newer}} version.",
+    "Expectation “{label}” wasn't due before the end in {side, select, older {the older version} other {the newer version}}.",
   "compareRuns.expectationUnmeasured":
-    "Expectation “{label}”: there was nothing to measure in the {side, select, older {older} other {newer}} version.",
-  // {what}: "Response time at Website, 95% within".
-  "compareRuns.timeFew": "{what}: too few answers to tell.",
-  "compareRuns.timeSince": "Response time at {name}: counted from different moments after a fault.",
-  "compareRuns.times": "Response times: no source waits for an answer.",
+    "Expectation “{label}” had nothing to go by in {side, select, older {the older version} other {the newer version}} when it was checked, or measures something that can't be compared here.",
+  "compareRuns.timeFew": "There were too few answers to tell all response times at {name}.",
+  "compareRuns.timeSince": "The response times at {name} were counted from different moments after a fault.",
+  "compareRuns.times": "There are no response times, because no source waits for an answer.",
   "compareRuns.timesIn":
-    "Response times: in the {side, select, older {older} other {newer}} version no source got an answer that it waited for.",
-  "compareRuns.atOnce": "Messages finished per second: all of them are sent at once.",
-  "compareRuns.useSame": "Monthly use: the same in both versions, as far as it can be told.",
-  // {what}: kinds of component. {reason}: a few words from Monthly use, "Memory not set", or the next message.
+    "There are no response times, because no source got an answer that it waited for in {side, select, older {the older version} other {the newer version}}.",
+  "compareRuns.noPace": "Messages arrived per second are only counted when they are sent without a break.",
+  "compareRuns.useSame": "Monthly use is the same in both versions, as far as it can be told.",
+  "compareRuns.useSteady":
+    "Monthly use needs traffic at one steady rate, without batches, outages or other changes on the timeline.",
+  // {what}: kinds of component. {reason}: a few words from Monthly use, "Memory not set".
   "compareRuns.useGap": "Monthly use of {what}: {reason}",
   "compareRuns.useLimit":
-    "More arrives than it can handle, a circuit breaker would open, or it starts out down, so the numbers wouldn't be right.",
-  "compareRuns.unpriced": "Cost: not everything in both versions has a price.",
+    "Monthly use of {what} can't be told, because more arrives than it can handle, a circuit breaker would open, or it starts out down.",
+  "compareRuns.unpriced": "The cost can't be compared, because not everything in both versions has a price.",
   "compareRuns.noRule": "Monthly use doesn't count {names}.",
-  "compareRuns.more": "{count, number} more",
+  // At the end of a list of names.
+  "compareRuns.more": "{count, plural, one {# more} other {# more}}",
   // {title}: a simulation, with its version where it matters. {name}: a component, boundary or connection.
   "compareRuns.refusedSender":
-    "{title}: it sends messages from {name}, which only the {side, select, older {older} other {newer}} version has.",
+    "{title} sends messages from {name}, which is only in {side, select, older {the older version} other {the newer version}}.",
   "compareRuns.refusedChange":
-    "{title}: it changes {name} or takes it down, and only the {side, select, older {older} other {newer}} version has that.",
-  "compareRuns.refusedMix": "{title}: {name} asks for other things in each version.",
+    "{title} changes {name} or takes it down, which is only in {side, select, older {the older version} other {the newer version}}.",
+  "compareRuns.refusedMix": "In {title}, {name} doesn't send the same in both versions.",
+  // {reason}: a sentence of its own.
   "compareRuns.refusedInvalid":
-    "{title}: it can't be played in the {side, select, older {older} other {newer}} version. {reason}",
-  "compareRuns.refusedEmpty": "{title}: it sends nothing.",
-  "compareRuns.refusedNone": "{title}: no source that is in both versions sends anything.",
-  // A connection without a name.
-  "compareRuns.connection": "{from} to {to}",
+    "{title} can't be played in {side, select, older {the older version} other {the newer version}}. {reason}",
+  "compareRuns.refusedEmpty": "{title} sends nothing.",
+  "compareRuns.refusedNone": "Free play can't be compared, because no source that is in both versions sends anything.",
   "compareRuns.about": "How it was measured",
   "compareRuns.aboutSame":
-    "Both versions get the same messages with the same luck, and both are played twice. Better and Worse need both runs to say so, by more than the measurement can blur. Where the two runs gave different numbers, both are shown.",
+    "Both versions get the same messages with the same luck, {runs, plural, one {# time} other {# times}}. Better and Worse need every run of one version to lie beyond every run of the other, by more than the measurement can blur. Where the runs gave different numbers, the lowest and the highest are shown.",
   "compareRuns.aboutShort":
-    "A message didn't get through if a part of it was lost, or if it ended without arriving: turned away, set aside as a dead letter, or taken by nothing.",
+    "Every message is counted once. It didn't get through if a part of it was lost, turned away or set aside as a dead letter. What waits where nobody reads hasn't arrived. Better and Worse hold even if everything still under way were lost.",
   "compareRuns.aboutTimes": "Response times include calls that failed. They are known to within 12%.",
-  "compareRuns.aboutUse":
-    "Monthly use is calculated, not played: this traffic at its steady rate for a month, without spikes, outages and other changes on the timeline.",
+  "compareRuns.aboutUse": "Monthly use is calculated, not played: this traffic at its rate for a whole month.",
   "compareRuns.aboutNotReal":
     "These are numbers of the simulation, not of a real system. Live plays with other luck, so it can show others.",
   "compareRuns.copied": "Comparison copied",
+  "compareRuns.copyFailed": "The comparison wasn't copied: the browser refused. Try again.",
   // Review comments: short conversations on a component, a connection or a place on the canvas. They're saved in the
   // diagram's file. "Resolved" means dealt with; "open" means not yet.
   "comments.title": "Comments",

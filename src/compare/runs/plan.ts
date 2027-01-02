@@ -18,13 +18,18 @@ export type Versions = Readonly<Record<Side, DiagramFile>>;
 
 /** How long a run lasts at most, simulated; Free play's traffic; how long a run goes on without any; and all runs, for real. */
 export const RUN_LIMITS = { simulatedMs: 120_000, freePlayMs: 60_000, drainMs: 30_000, wallMs: 60_000 } as const;
-export const RUNS = 2;
+/**
+ * How often each version is played. Two versions that do the same differ one way in a run as easily as the other, so that
+ * all eight pairs differ in one direction by chance happens in at most 2 of 2^8 comparisons (0.8%), however much the
+ * messages of one run depend on each other.
+ */
+export const RUNS = 8;
 
 /** Why some traffic can't be the same in both versions. */
 export type Refusal =
   /** Only `in` has it: where the traffic starts, or what the simulation takes down or changes. */
   | { why: "sender" | "changed"; id: string; in: Side }
-  /** This source asks for other things in each version. */
+  /** This source asks for other things in each version, or comes to while the simulation runs. */
   | { why: "mix"; id: string }
   /** No source that both have sends anything. */
   | { why: "none" }
@@ -147,8 +152,19 @@ function refusalOf(both: Both, sim: Simulation): Refusal | undefined {
   for (const id of sends) {
     const only = onlyIn(has("node", id));
     if (only) return { why: "sender", id, in: only };
-    if (isSource(nodes.older.get(id)) && isSource(nodes.newer.get(id)) && !sameMix(both, id, sim.setup?.props?.[id]))
-      return { why: "mix", id };
+    if (!nodes.older.has(id)) continue;
+    const setup = sim.setup?.props?.[id];
+    const sources = SIDES.every((side) => isSource(nodes[side].get(id)));
+    if (sources && !sameMix(both, id, setup)) return { why: "mix", id };
+    // What changes what it sends on the timeline has to change it alike, too.
+    for (const { action } of sim.timeline ?? []) {
+      if (action.do !== "props" || action.node !== id) continue;
+      const { props } = action;
+      if ("trafficMix" in props && !sameMix(both, id, { ...setup, ...props })) return { why: "mix", id };
+      // A type of its own, pinned for the whole run because the names differ, would hide the change.
+      if ("messageType" in props && typeFrom(both, "older", id, setup).messageType !== undefined)
+        return { why: "mix", id };
+    }
   }
   const starts = Object.entries(sim.setup?.status ?? {}).filter(([, status]) => status !== "up");
   const changes: [Parameters<typeof has>[0], string][] = [

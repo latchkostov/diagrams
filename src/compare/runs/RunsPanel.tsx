@@ -6,16 +6,14 @@ import { toast } from "../../interop/ui/toast";
 import type { Comparison } from "../compare";
 import { runVersions, type RunsEvents } from "./client";
 import { judge } from "./judge";
-import { isRefused, trafficKey, trafficsOf, type Side, type Traffic, type Versions } from "./plan";
-import { endText, namesIn, refusalText, reportOf, runsMarkdown, trafficName, type Line, type Report } from "./words";
+import { isRefused, RUNS, SIDES, trafficKey, trafficsOf, type Side, type Traffic, type Versions } from "./plan";
+import { endText, namesIn, refusalsIn, reportOf, runsMarkdown, trafficName, type Line, type Report } from "./words";
 
 // Compare how they run, in place of the list of differences (docs/research/compare-runs.md). Loaded when it's asked for.
 
 type Ended = Parameters<RunsEvents["end"]>[0];
 export type RunsState =
-  | { status: "running"; done: number; total: number }
-  | { status: "stopped"; why: "cancel" | "edit" }
-  | { status: "ended"; end: Ended };
+  { status: "running"; done: number; total: number } | { status: "stopped" } | { status: "ended"; end: Ended };
 
 export interface RunsPanelProps {
   comparison: Comparison;
@@ -24,51 +22,46 @@ export interface RunsPanelProps {
   play?: typeof runVersions;
 }
 
-const RUNNING: RunsState = { status: "running", done: 0, total: 4 };
+const RUNNING: RunsState = { status: "running", done: 0, total: RUNS * SIDES.length };
 
 export function RunsPanel({ comparison, names, play = runVersions }: RunsPanelProps) {
   useLocale();
-  // What is played, and what the results are about: the versions as they were when it started.
-  const [basis, setBasis] = useState(comparison);
   const [chosen, setChosen] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<RunsState>(RUNNING);
-  const versions = useMemo<Versions>(() => ({ older: basis.before, newer: basis.after }), [basis]);
+  const versions = useMemo<Versions>(() => ({ older: comparison.before, newer: comparison.after }), [comparison]);
   const all = useMemo(() => trafficsOf(versions), [versions]);
   const playable = useMemo(() => all.filter((one): one is Traffic => !isRefused(one)), [all]);
   const traffic = playable.find((one) => trafficKey(one) === chosen) ?? playable.at(0);
-  const changed = comparison !== basis;
   const stop = useRef(() => {});
 
   useEffect(() => {
-    if (!traffic || changed) return;
+    if (!traffic) return;
     stop.current = play(versions, traffic.simulation, {
       playing: (done, total) => setState({ status: "running", done, total }),
       end: (end) => setState({ status: "ended", end }),
     });
     return () => stop.current();
-  }, [play, versions, traffic, changed, attempt]);
+  }, [play, versions, traffic, attempt]);
 
-  const shown: RunsState = changed ? { status: "stopped", why: "edit" } : state;
   return (
     <RunsView
       versions={versions}
       names={names}
       all={all}
       traffic={traffic}
-      state={shown}
-      guessed={basis.guessed > 0}
+      state={state}
+      guessed={comparison.guessed > 0}
       onTraffic={(key) => {
         setState(RUNNING);
         setChosen(key);
       }}
       onCancel={() => {
         stop.current();
-        setState({ status: "stopped", why: "cancel" });
+        setState({ status: "stopped" });
       }}
       onRun={() => {
         setState(RUNNING);
-        setBasis(comparison);
         setAttempt(attempt + 1);
       }}
     />
@@ -95,32 +88,43 @@ export function RunsView({ versions, names, all, traffic, state, guessed, onTraf
     if (!traffic || state.status !== "ended" || state.end.end !== "complete") return undefined;
     return { judged: judge(state.end.pairs, traffic.simulation.expectations), use: state.end.use };
   }, [traffic, state]);
-  const report = traffic && result?.judged && reportOf(result.judged, result.use, traffic, name, guessed);
+  const report = traffic && result?.judged && reportOf(result.judged, result.use, traffic, all, name, guessed);
   const playable = all.filter((one): one is Traffic => !isRefused(one));
-  const refused = all.filter(isRefused);
-  const running = !!traffic && state.status === "running";
+  const isRunning = !!traffic && state.status === "running";
+  const missing = report ? report.missing : isRunning ? [] : refusalsIn(all, name);
 
   // Cancel gives way to Run again, in the same place, so the keyboard stays on the button.
-  const again = !!traffic && !running && !report;
+  const again = !!traffic && !isRunning && !report;
   const status = !traffic
     ? t("compareRuns.nothing")
     : state.status === "running"
       ? t("compareRuns.running", { done: state.done + 1, total: state.total })
       : state.status === "stopped"
-        ? state.why === "edit"
-          ? t("compareRuns.edited")
-          : t("compareRuns.cancelled")
+        ? t("compareRuns.cancelled")
         : report
           ? report.lead
           : endText(state.end.end === "complete" ? { end: "uneven" } : state.end);
 
+  // The button goes when the results come. The keyboard moves on to them, and stays in the dialog.
+  const statusLine = useRef<HTMLParagraphElement>(null);
+  const before = useRef(!!report);
+  const done = !!report;
+  useEffect(() => {
+    if (done && !before.current && document.activeElement === document.body) statusLine.current?.focus();
+    before.current = done;
+  }, [done]);
+
   const copy = async (made: Report, of: Traffic) => {
     if (await copyText(runsMarkdown(made, names, of))) toast.success(t("compareRuns.copied"));
-    else toast.error(t("compare.copyFailed"));
+    else toast.error(t("compareRuns.copyFailed"));
   };
   return (
     <>
-      <div className="cmp-runs" data-testid="compare-runs" data-status={running ? "running" : report ? "done" : "none"}>
+      <div
+        className="cmp-runs"
+        data-testid="compare-runs"
+        data-status={isRunning ? "running" : report ? "done" : "none"}
+      >
         {traffic && playable.length > 1 ? (
           <label className="cmp-runs-traffic">
             <span>{t("compareRuns.traffic")}</span>
@@ -141,41 +145,33 @@ export function RunsView({ versions, names, all, traffic, state, guessed, onTraf
         ) : (
           traffic && (
             <p className="cmp-runs-traffic" data-testid="compare-runs-traffic-only">
-              {t("compareRuns.trafficLine", { traffic: trafficName(traffic.saved) })}
+              <span>{t("compareRuns.traffic")}</span> <strong>{trafficName(traffic.saved)}</strong>
             </p>
           )
         )}
         <div className="cmp-runs-status">
-          <p role="status" data-testid="compare-runs-status">
+          <p role="status" tabIndex={-1} ref={statusLine} data-testid="compare-runs-status">
             {status}
           </p>
-          {(running || again) && (
+          {(isRunning || again) && (
             <button
               type="button"
               className="btn"
-              onClick={running ? onCancel : onRun}
-              data-testid={running ? "compare-runs-cancel" : "compare-runs-again"}
+              onClick={isRunning ? onCancel : onRun}
+              data-testid={isRunning ? "compare-runs-cancel" : "compare-runs-again"}
             >
-              {running ? t("common.cancel") : t("compareRuns.again")}
+              {isRunning ? t("common.cancel") : t("compareRuns.again")}
             </button>
           )}
         </div>
         {report && <Results report={report} />}
-        {(report || !traffic || refused.length > 0) && !running && (
-          <Items
-            heading={t("compareRuns.missing")}
-            items={[...(report?.missing ?? []), ...refused.map((one) => refusalText(one, name))]}
-            testId="compare-runs-missing"
-          />
-        )}
+        <Items heading={t("compareRuns.missing")} items={missing} testId="compare-runs-missing" />
         {report && (
           <details className="cmp-runs-about">
             <summary data-testid="compare-runs-about">{t("compareRuns.about")}</summary>
-            <p>{t("compareRuns.aboutSame")}</p>
-            <p>{t("compareRuns.aboutShort")}</p>
-            {report.lines.some((l) => l.key.startsWith("p")) && <p>{t("compareRuns.aboutTimes")}</p>}
-            {report.use.length > 0 && <p>{t("compareRuns.aboutUse")}</p>}
-            <p>{t("compareRuns.aboutNotReal")}</p>
+            {report.about.map((text) => (
+              <p key={text}>{text}</p>
+            ))}
           </details>
         )}
       </div>

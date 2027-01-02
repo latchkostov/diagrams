@@ -7,12 +7,15 @@
 - **The verdict stands under the name of the row**, with a sign and words, never colour alone. A third column of numbers didn't fit
   372 px, and differences in percent looked more exact than they are.
 - **Four verdicts**: Better, Worse, About the same, Couldn't tell. Dead letters, fallbacks and Monthly use have none.
-- **Two numbers where the two runs differ** ("40 to 52"), so that nobody takes one of them for exact.
-- **Found while looking at it:** response times read "About the same, 11 ms" while far more calls failed at once. Now there is no
-  verdict on them unless it agrees with how many got through, and one line under the table says why.
+- **Two numbers where the runs differ** ("40 to 52"), so that nobody takes one of them for exact.
+- **Found while looking at it, and in two reviews:** response times read "About the same, 11 ms" while far more calls failed at once,
+  and two versions that do the same could differ by chance. Now a response time needs all its calls to succeed, each version is played 8
+  times, and a verdict needs all runs. Couldn't tell is shown more often, and that is the honest answer.
+- **The keyboard goes to the result** when it takes the place of Cancel. Before, it fell out of the dialog, and Escape did nothing.
 - **Also changed after looking:** an expectation met in both has no verdict, a reason for missing Monthly use is given once for all
   components it's about, and a browser isn't listed as missing from the bill.
 - **Not compared is always visible** when there is something in it. How it was measured is folded.
-- **An edit removes the table.** It isn't played again by itself: in a busy room that would never end.
+- **The copied text is made from the same lists as the screen**: monthly use has a heading and a table of its own there, too.
+- **The headings of the table stay** while it scrolls, and long names wrap.
 - **On a phone** the panel is under the drawing, the table keeps its three columns, and controls are 44 px high.
-- Looked at in 1440x900 and 390x844, light and dark. Not looked at: right-to-left languages.
+- Looked at in 1440x900 and 390x844, light and dark, and in Arabic.

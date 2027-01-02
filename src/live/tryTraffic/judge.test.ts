@@ -9,7 +9,7 @@ import { draftProblem } from "../draftProblem";
 import { emptyInputs, freePlaySimulation } from "../playbackInputs";
 import { answerOf, verdictOf, type Level, type Reading, type Sign, type TryPlan } from "./plan";
 import { planTry, playLevel, simulationAt } from "./play";
-import { shareRange } from "./shareRange";
+import { shareRange } from "./alone";
 import { searchTraffic, type TryOptions } from "./search";
 import { aboutWords, shown, tryWords } from "./words";
 

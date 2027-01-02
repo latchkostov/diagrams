@@ -11,7 +11,7 @@ const all = trafficsOf(versions);
 export function CompareRunsLab({ state }: { state: string }) {
   const { state: now, guessed = false } = compareRunsStates[state];
   return (
-    <div className="lv-note" style={{ position: "static", width: 372 }} data-testid="lab-compare-runs">
+    <div className="cmp-side" style={{ blockSize: "auto", maxInlineSize: "100%" }} data-testid="lab-compare-runs">
       <RunsView
         versions={versions}
         names={{ older: "online-shop.diagram.json", newer: "Online shop (now)" }}

@@ -32,7 +32,7 @@ const withProps = (d: DiagramFile, id: string, props: Record<string, unknown>): 
 describe("playing two versions", () => {
   it("sends both the same messages, and gives the same numbers every time", () => {
     const first = complete(play(shops, web(20)).end);
-    expect(first.pairs).toHaveLength(2);
+    expect(first.pairs).toHaveLength(8);
     for (const { older, newer } of first.pairs) {
       expect(older.sent).toBeGreaterThan(100);
       expect(newer.sent).toBe(older.sent);
@@ -60,7 +60,7 @@ describe("playing two versions", () => {
 
   it("tells how far it is, one run of one version at a time", () => {
     const playing = play(shops, web(5, 2000)).steps.filter((s) => s.kind === "playing");
-    expect(playing).toEqual([0, 1, 2, 3].map((done) => ({ kind: "playing", done, total: 4 })));
+    expect(playing).toEqual(Array.from({ length: 16 }, (_, done) => ({ kind: "playing", done, total: 16 })));
   });
 
   it("gives up when the time is over, without half a result", () => {
@@ -72,6 +72,6 @@ describe("playing two versions", () => {
     const [a, b] = [0, 1].map((run) => simulationFor(shops, web(20_000, 60_000), run));
     expect(a.seed).not.toBe(b.seed);
     expect(a.scale).toBeGreaterThan(1);
-    expect(b.scale!).toBeLessThan(a.scale!);
+    expect(b.scale!).toBeGreaterThan(a.scale!);
   });
 });

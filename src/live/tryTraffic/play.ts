@@ -10,14 +10,13 @@ import { createSimulationRun, sentBy, trafficWindow } from "../../sim/simulation
 import { resolveMultiplier, resolveScale } from "../../sim/units";
 import { runSeed, seedOf } from "../../checks/runSeed";
 import { DEFAULT_SEED } from "../storm";
-import { playAlone, type Alone } from "./alone";
+import { playAlone, shareRange, type Alone } from "./alone";
 import { createBooks, failedCalls, type Counts, type Given } from "./books";
 import { createOutcomes } from "./outcomes";
 import { aboveSince, FEW, growth, isSteady, leftAt, steps, type Amount, type Changes } from "./growth";
 import { isExact, levelsFor, LOST_SHARE, TRY_LIMITS, type Reading, type Sign, type TryPlan, type Unsure } from "./plan";
 import { watchPressure, type Loss } from "./pressure";
 import { kindOf, recordSends } from "./sends";
-import { shareRange } from "./shareRange";
 
 // One run of Try it in the simulation: the panel's simulation at one traffic level, and what gave way in it. Pure and
 // deterministic: the same plan, level and luck always give the same reading, on any machine.

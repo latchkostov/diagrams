@@ -4,27 +4,24 @@
 the new version lose less, and what does it cost? **Compare how they run** plays both versions with the same traffic and
 puts what was measured side by side, without cause or advice.
 
-It can be honest in a small version: the worker of What breaks first? already plays two runs in which each
+The worker of What breaks first? already plays runs in which each
 message has the same luck. What can't be held equal isn't played.
 
 ## What a person gets
 
 One button above the list of differences. It starts at once and shows a table in place of the list:
 
-> 1,200 messages, played twice with each version.
+> 1,200 messages, played 8 times with each version.
 > Didn't get through: 120 (10%) → 0 (0%). **Better**
-> Response time of Shop website, slowest 5%: 2,050 ms → 240 ms. **Better**
-> Largest backlog: 40 at Orders → 42 at Orders. **About the same**
 
-(Invented numbers.) Then Monthly use, what wasn't compared and why, and **Copy as Markdown**.
+(Invented.) Then Monthly use, what wasn't compared and why, and **Copy as Markdown**.
 
 ## The same traffic
 
 Things are the same in both versions when the comparison says so: by id, or by its marked guess while that switch is on.
 
 - **Free play** (the default): each source that both versions have sends at the rate it has in the **older** version, for 60 s. What is
-  under way then may finish.
-  A source that only one has sends nothing, in either, and is named. So is one whose rate differs.
+  under way then may finish. A source that only one has sends nothing, in either, and is named. So is one whose rate differs.
 - **A saved simulation** of either version. If both have it with the same content it is offered once, else once per version.
   Its traffic, timeline, settings and expectations are played on both.
 
@@ -35,66 +32,66 @@ Things are the same in both versions when the comparison says so: by id, or by i
 | What an expectation measures                          | That expectation isn't compared, and is named                |
 | A component that the simulation has settings for      | It's played. The settings apply where the component is       |
 | A source in both, with another mix of requests        | Not the same traffic: not offered, or not sent in Free play  |
+| A change on the timeline to what a source sends       | Not offered, unless it's the same change in both             |
 
-A simulation's own settings replace those of both versions, which can hide the very change under review. So those components
-are named.
+A simulation's own settings replace those of both versions, which can hide the change under review. So they are named.
 
 ## Same scale, same luck
 
 Both versions are played with the same seed and the same messages per dot, worked out from the larger of the two. Each message
-draws its luck from its own number and the place, so it has the same in both. If a run reports another scale than its
-counterpart, nothing is shown.
+draws its luck from its own number and the place. The worker also compares what was sent, message by message: when that differs, nothing
+is shown.
 
-Each version is played **twice**. The second pair has the next seed and up to three times smaller dots, so what only chance
-or the size of the dots decided shows as a disagreement.
+The messages of one run depend on each other: one open breaker decides about hundreds. So **a run counts once**, and each version is
+played **8 times**, each time with another seed. Two versions that do the same differ one way in a run as easily as the other, so all
+eight differ the same way in at most 2 of 2⁸ cases: 0.8%. Every second run has twice as many messages per
+dot, so what only the size of the dots decides shows as a disagreement.
 
 ## What is measured
 
-| Row                     | How                                                                                                  | Differs when, in both runs                              |
-| ----------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Didn't get through      | Messages sent of which a part was lost, or that ended without arriving: refused, dead-lettered       | Over 3 dots, and the 99% ranges of the shares are apart |
-| Still under way         | Not finished when the run ended. Shown if there are any: a version that only queues hasn't lost less | The same                                                |
-| Finished per second     | Messages that arrived with nothing lost while traffic was sent                                       | Over 3 dots and 5%                                      |
-| Largest backlog         | The most that waited in one component, and which                                                     | Over 3 dots and 10%                                     |
-| Response time           | p50 and p95 of each source that waits for an answer                                                  | Over 25% (two of the recorder's 12% steps) and 20 ms    |
-| Expectations            | Met or not                                                                                           | The result differs                                      |
-| Dead letters, stand-ins | Shown if there are any, without a verdict: copies set aside, and calls a fallback answered           | No verdict                                              |
-| Monthly use             | [COST.md](../COST.md)'s quantities, by kind of component, where they differ                          | No verdict: calculated, not played                      |
+Every message is in exactly one of the first three rows.
 
-What counts as arrived is What breaks first?'s own definition (`src/checks/arrivals.ts`).
+| Row                     | What                                                                                 | Verdict when the averages differ by                  |
+| ----------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| Arrived                 | All of it, as What breaks first? sees it (`src/checks/arrivals.ts`)                  | None                                                 |
+| Didn't get through      | A part was lost, turned away or set aside as a dead letter                           | Over 3 dots                                          |
+| Still under way         | Anything else, also what waits where nobody reads                                    | Over 3 dots                                          |
+| Arrived per second      | While messages are sent, if that is without a break. Notes and idle time don't count | Over 3 dots and 5%                                   |
+| Largest backlog         | The most that waited in one component, named if it's the same one in all runs        | Over 3 dots and 10%                                  |
+| Response time           | p50 and p95 of each source that waits for an answer                                  | Over 25% (two of the recorder's 12% steps) and 20 ms |
+| Expectations            | Met or not, in all runs                                                              | The result differs                                   |
+| Dead letters, fallbacks | Shown if there are any                                                               | None                                                 |
+| Monthly use             | [COST.md](../COST.md)'s quantities, by kind of component, where they differ          | None: calculated, not played                         |
 
-**Better** and **worse** need both runs, in the same direction. **About the same** needs both within the limits (for shares: within
-one percentage point). Anything else is **couldn't tell**. Where the runs differ, both numbers are shown.
+**Better** and **worse** also need every run of one version beyond every run of the other. **About the same** needs each pair within
+those limits (one percentage point for shares). Anything else is **couldn't tell**. The lowest and the highest run are shown.
 
 ## What it refuses to say
 
 - **Why**, what to do, or which version is better overall.
-- **Anything about response times when the versions differ in how many got through**, unless both point the same way. A call that
-  fails at once counts as a quick answer. The times are shown, without a verdict.
+- **That less was lost**, if that could change once what is still under way is done.
+- **That response times differ**, unless all that the source sent got through in every run, without a fallback.
+- **That a shorter backlog is better**, if more may have been lost.
 - **p50 from under 20 answers, p95 from under 100**, or times counted from different moments after a fault.
-- **An expectation with nothing to measure**, one the two runs disagree about, or one that wasn't due before the end.
-- **Monthly use** for a kind of component where COST.md can't say it, or warns that more arrives than it can handle. A
-  cost only when both versions are priced in full, at the newer version's prices.
-- **Anything from one run.** Out of time or stopped means no table.
+- **An expectation** without data when it's checked, not due before the end, or about what can't be told here (cache ratios, threads).
+- **Monthly use** unless the traffic has one steady rate and nothing else happens; nor where COST.md can't say it, or more arrives than
+  is handled. A cost needs both versions priced in full, at the newer version's prices.
 
 ## Limits
 
 One worker, started by the button: nothing at startup, in Live or on the canvas. 60 s for everything, with a watchdog. A run
 lasts until the simulation is over, or up to 30 s after its traffic, and 120 s at most; a longer one is cut, and that is
-said. The first runs aim for 30,000 messages with copies, the second for 90,000; a run stops at 400,000 (a loop), and then there
-is no table. On the built-in examples a run takes 0.1 to 4 s.
+said. A run aims for 10,000 or 20,000 messages with copies and stops at 200,000 (a loop); then there is
+no table. All 16 runs of a built-in example take 8 s at most on a busy Mac mini, and mostly 1 to 3 s.
 
-## Edits, and stopping
+## Stopping
 
-The worker gets a copy of both versions when it starts. **Cancel**, closing the view and going back to the list stop it at once.
-Results belong to the two versions they were played with. If one changes meanwhile (somebody else edits in a room),
-the run stops, the table goes, and it says so. Swap plays again, because the older version's rates then are the other one's.
+Compare versions works on copies taken when it opens, so nobody can change them meanwhile. **Cancel**, closing the view, going back
+to the list and another traffic stop the worker at once. Swap plays again: the older version's rates then are the other one's.
 
 ## Where it sits
 
-In Compare versions, so also in Version history and See what changed. The button is above the list; the results take the list's
-place, and the drawing stays beside them. **Traffic** is a choice only when there
-is more than one. Nothing is saved.
+In Compare versions, so also in Version history and See what changed. The results take the list's place; the drawing stays. Nothing is saved.
 
 ## In the code
 
@@ -104,5 +101,5 @@ loads when asked for.
 
 ## Left out
 
-One component or message type, outages that the simulation doesn't have, longer runs, charts, more than two versions, opening a
-run in Live, simulations with parts missing on one side, and agents.
+One component or message type, other outages, longer runs, charts, more than two versions, opening a run in Live, simulations
+with parts missing on one side, and agents.

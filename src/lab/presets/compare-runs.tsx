@@ -9,7 +9,7 @@ const presets: Preset[] = [
     title: "Compare how they run",
     group: "Simulation",
     description:
-      "In Compare versions: what two versions did with the same traffic, while it plays, cancelled, out of date and when it can't say. The numbers here are typed by hand. For the real thing, open Compare versions and choose Compare how they run.",
+      "In Compare versions: what two versions did with the same traffic, while it plays, cancelled and when it can't say. The numbers here are typed by hand. For the real thing, open Compare versions and choose Compare how they run.",
     controls: [
       {
         type: "select",

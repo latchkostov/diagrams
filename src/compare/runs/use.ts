@@ -24,8 +24,6 @@ export interface MonthlyUse {
   unpriced?: true;
   /** Components without a rule, in either version. What people use themselves is nobody's bill. */
   notCounted: string[];
-  /** Spikes, ramps and batches count at their steady rate, and what happens on the timeline doesn't. */
-  steady: boolean;
 }
 
 /** Less than this is how computers round. */
@@ -72,8 +70,15 @@ const alike = (a: Amount, b: Amount) =>
     ? Math.abs(a.quantity - b.quantity) <= SAME * Math.max(a.quantity, b.quantity)
     : false;
 
+/** One rate from start to end, the same for both versions: what there is a month of. */
+const isSteady = ({ traffic, timeline = [] }: Simulation) =>
+  traffic.length > 0 &&
+  traffic.every(({ shape }) => shape.kind === "constant") &&
+  timeline.every(({ action }) => action.do === "note" || action.do === "trace");
+
 /** Undefined when neither version has anything that is billed by a rule. */
-export function monthlyUse(versions: Versions, simulation: Simulation): MonthlyUse | undefined {
+export function monthlyUse(versions: Versions, simulation: Simulation): MonthlyUse | "unsteady" | undefined {
+  if (!isSteady(simulation)) return "unsteady";
   const reports = {
     older: costReport(repriced(versions.older, versions.newer), simulation),
     newer: costReport(versions.newer, simulation),
@@ -105,6 +110,5 @@ export function monthlyUse(versions: Versions, simulation: Simulation): MonthlyU
         SIDES.flatMap((side) => reports[side].notCounted.flatMap((n) => (people.has(n.id) ? [] : [n.label || n.id]))),
       ),
     ],
-    steady: now.shaped || now.events,
   };
 }

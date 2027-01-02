@@ -49,14 +49,14 @@ afterEach(async () => {
 it("plays Free play at once, and shows and copies what came of it", async () => {
   await show(compareVersions(shopBefore, shopAfter));
   expect(runs.map((r) => r.id)).toEqual(["compare-free-play"]);
-  await act(async () => runs[0].on.playing(2, 4));
-  expect(find("-status")!.textContent).toContain("run 3 of 4");
+  await act(async () => runs[0].on.playing(2, 16));
+  expect(find("-status")!.textContent).toContain("run 3 of 16");
   expect(find("-table")).toBeNull();
   await finish();
   expect(find("-row-short")!.dataset.verdict).toBe("better");
   expect(find("-missing")).not.toBeNull();
   await click("-copy");
-  expect(copied.mock.calls[0][0]).toContain("How they run: Before → After");
+  expect(copied.mock.calls[0][0]).toContain("How Before and After run");
 });
 
 it("can be cancelled, and played again", async () => {
@@ -82,21 +82,18 @@ it("plays another traffic when it's chosen, and drops the first", async () => {
   expect(find("-table")).toBeNull();
 });
 
-it("drops the results when a version changes, and plays the new one only when asked", async () => {
+it("keeps the keyboard in the dialog when the results take the button's place", async () => {
   await show(compareVersions(shopBefore, shopAfter));
+  find("-cancel")!.focus();
   await finish();
-  const edited = {
-    ...shopAfter,
-    nodes: shopAfter.nodes.filter((n) => n.id !== "invoices"),
-    edges: shopAfter.edges.slice(0, 3),
-  };
-  await show(compareVersions(shopBefore, edited));
-  expect(find("-table")).toBeNull();
-  expect(find("-status")!.textContent).toMatch(/changed/);
-  expect(runs).toHaveLength(1);
-  await click("-again");
-  expect(runs).toHaveLength(2);
-  expect(runs[1].versions.newer.nodes.some((n) => n.label === "Invoices")).toBe(false);
+  expect(document.activeElement).toBe(find("-status"));
+});
+
+it("leaves the keyboard where it is when it's somewhere else", async () => {
+  await show(compareVersions(shopBefore, shopAfter));
+  find("-traffic")!.focus();
+  await finish();
+  expect(document.activeElement).toBe(find("-traffic"));
 });
 
 it("says so when no traffic can be the same", async () => {

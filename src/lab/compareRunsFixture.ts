@@ -1,40 +1,57 @@
 import type { Pair, Played } from "../compare/runs/play";
 import type { RunsState } from "../compare/runs/RunsPanel";
+import { RUNS, SIDES } from "../compare/runs/plan";
 import type { MonthlyUse } from "../compare/runs/use";
 
 // Runs of the two shops of compareFixture.ts, typed by hand: for the tests and the Lab.
 
-export const played = (change: Partial<Played> = {}): Played => ({
-  scale: 1,
-  playedMs: 62_400,
-  cut: false,
-  sent: 1200,
-  short: 0,
-  open: 0,
-  finished: { dots: 1190, windowMs: 60_000 },
-  backlog: { dots: 4, node: "queue" },
-  deadLettered: 0,
-  standIns: 0,
-  answers: [{ node: "web", p50: 120, p95: 240, samples: 1200 }],
-  expectations: [],
-  ...change,
+export const played = (change: Partial<Played> = {}): Played => {
+  const { sent = 1200, short = 0, open = 0 } = change;
+  return {
+    scale: 1,
+    playedMs: 62_400,
+    cut: false,
+    sent,
+    stream: 1,
+    short,
+    open,
+    arrived: sent - short - open,
+    ends: ["email"],
+    finished: { dots: sent - short - open - 10, windowMs: 60_000 },
+    backlog: { dots: 4, node: "queue" },
+    deadLettered: 0,
+    standIns: 0,
+    answers: [web(120, 240)],
+    expectations: [],
+    ...change,
+  };
+};
+export const web = (p50: number, p95: number, more: Partial<Played["answers"][number]> = {}) => ({
+  node: "web",
+  p50,
+  p95,
+  samples: 1200,
+  whole: true,
+  ...more,
 });
 
-const older = (short: number): Played =>
+const older = (short: number) =>
   played({
     short,
     deadLettered: short,
-    finished: { dots: 1190 - short, windowMs: 60_000 },
+    answers: [web(120, 240, { whole: false })],
     backlog: { dots: 310, node: "queue" },
   });
-const better: Pair[] = [
-  { older: older(148), newer: played({ answers: [{ node: "web", p50: 125, p95: 410, samples: 1200 }] }) },
-  { older: older(131), newer: played({ answers: [{ node: "web", p50: 125, p95: 430, samples: 1200 }] }) },
-];
-const mixed: Pair[] = [
-  { older: played(), newer: played({ short: 90, answers: [{ node: "web", p50: 20, p95: 40, samples: 1200 }] }) },
-  { older: played(), newer: played({ short: 5, answers: [{ node: "web", p50: 20, p95: 40, samples: 60 }] }) },
-];
+/** As many runs as there are of each version. */
+const runs = (pair: (run: number) => Pair) => Array.from({ length: RUNS }, (_, run) => pair(run));
+const better = runs((run) => ({
+  older: older(131 + ((run * 5) % 18)),
+  newer: played({ answers: [web(125, 410 + run * 3)], ends: ["email", "invoices"] }),
+}));
+const mixed = runs((run) => ({
+  older: played(),
+  newer: played({ short: run % 2 ? 90 : 0, answers: [web(20, 40, { samples: run % 2 ? 60 : 1200, whole: false })] }),
+}));
 const use: MonthlyUse = {
   rows: [
     {
@@ -54,7 +71,6 @@ const use: MonthlyUse = {
   ],
   same: 0,
   notCounted: ["Email sender"],
-  steady: false,
 };
 
 export const compareRunsStates: Record<string, { title: string; state: RunsState; guessed?: boolean }> = {
@@ -63,13 +79,12 @@ export const compareRunsStates: Record<string, { title: string; state: RunsState
     state: { status: "ended", end: { end: "complete", pairs: better, use } },
   },
   unclear: {
-    title: "The two runs disagree",
+    title: "The runs disagree",
     state: { status: "ended", end: { end: "complete", pairs: mixed } },
     guessed: true,
   },
-  running: { title: "Playing", state: { status: "running", done: 1, total: 4 } },
-  cancelled: { title: "Cancelled", state: { status: "stopped", why: "cancel" } },
-  edited: { title: "A version changed", state: { status: "stopped", why: "edit" } },
+  running: { title: "Playing", state: { status: "running", done: 5, total: RUNS * SIDES.length } },
+  cancelled: { title: "Cancelled", state: { status: "stopped" } },
   time: { title: "Out of time", state: { status: "ended", end: { end: "time" } } },
   tooBig: { title: "Too many messages", state: { status: "ended", end: { end: "tooBig", side: "newer" } } },
   failed: { title: "Failed", state: { status: "ended", end: { end: "failed" } } },
