@@ -1,11 +1,33 @@
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { t, useLocale } from "../i18n";
+import { withCatalogs } from "../i18n/surfaces";
+import { lazyComponent } from "../lib/lazyLoad";
 import { isolate } from "../live/bidi";
 import { compareVersions, countEntries, withoutMoves } from "./compare";
 import { CompareFrame } from "./CompareFrame";
 import { countWords, groupByKind } from "./exportText";
 import type { VersionPair } from "./request";
+import type { RunsPanelProps } from "./runs/RunsPanel";
 import { StatusBadge } from "./StatusBadge";
+
+/** Compare how they run: its panel, the worker and their words load when it's asked for. */
+const RunsPanel = lazyComponent<RunsPanelProps>(
+  () =>
+    withCatalogs(
+      ["compareRuns", "simulation"],
+      import("./runs/RunsPanel").then((m) => m.RunsPanel),
+    ),
+  (_props, { failed, retry }) => (
+    <p className="cmp-list" role={failed ? "alert" : "status"} data-testid="compare-runs-loading">
+      {failed ? t("fileDialog.loadFailed") : t("compare.runsLoading")}{" "}
+      {failed && (
+        <button type="button" className="btn" onClick={retry} data-testid="compare-runs-retry">
+          {t("common.retry")}
+        </button>
+      )}
+    </p>
+  ),
+);
 
 export interface CompareViewProps {
   pair: VersionPair;
@@ -25,6 +47,15 @@ export function CompareView({ pair, onSwap, onAnother, anotherLabel, actions, pr
   const id = useId();
   const [guess, setGuess] = useState(true);
   const [moves, setMoves] = useState(false);
+  const [runs, setRuns] = useState(false);
+  /** Swapped, the older version is the other one: what was played says nothing about that. */
+  const [swaps, setSwaps] = useState(0);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const toggled = useRef(false);
+  // The button moves up or down as the rest comes and goes. The keyboard stays on it.
+  useEffect(() => {
+    if (toggled.current) toggle.current?.focus();
+  }, [runs]);
   const older = pair.older.diagram;
   const newer = pair.newer.diagram;
   const comparison = useMemo(() => compareVersions(older, newer, guess), [older, newer, guess]);
@@ -58,7 +89,10 @@ export function CompareView({ pair, onSwap, onAnother, anotherLabel, actions, pr
             <button
               type="button"
               className="icon-btn cmp-swap"
-              onClick={onSwap}
+              onClick={() => {
+                setSwaps(swaps + 1);
+                onSwap();
+              }}
               aria-label={t("compare.swap")}
               title={t("compare.swap")}
               data-testid="compare-swap"
@@ -79,9 +113,24 @@ export function CompareView({ pair, onSwap, onAnother, anotherLabel, actions, pr
           {actions && <div className="cmp-actions">{actions}</div>}
         </>
       }
+      panel={runs ? <RunsPanel key={swaps} comparison={comparison} names={names} /> : undefined}
       summary={
         <>
-          {counts.length > 0 && (
+          <button
+            ref={toggle}
+            type="button"
+            className="btn cmp-runs-open"
+            title={runs ? undefined : t("compare.runsHint")}
+            onPointerEnter={RunsPanel.preload}
+            onClick={() => {
+              toggled.current = true;
+              setRuns(!runs);
+            }}
+            data-testid={runs ? "compare-runs-back" : "compare-runs-open"}
+          >
+            {runs ? t("compare.runsBack") : t("compare.runs")}
+          </button>
+          {!runs && counts.length > 0 && (
             <p className="cmp-counts" data-testid="compare-counts">
               {counts.map(({ status, text }) => (
                 <span key={status} data-testid={`compare-count-${status}`}>
@@ -90,13 +139,13 @@ export function CompareView({ pair, onSwap, onAnother, anotherLabel, actions, pr
               ))}
             </p>
           )}
-          {!groups.length && (
+          {!runs && !groups.length && (
             <div className="cmp-same" data-testid="compare-same">
               <h3>{total.moved ? t("compare.onlyMoves") : t("compare.same")}</h3>
               <p>{total.moved ? t("compare.onlyMovesDesc", { count: total.moved }) : t("compare.sameDesc")}</p>
             </div>
           )}
-          {total.moved > 0 && (
+          {!runs && total.moved > 0 && (
             <label className="cmp-option" title={t("compare.showMovesHint")}>
               <input
                 type="checkbox"
@@ -108,7 +157,7 @@ export function CompareView({ pair, onSwap, onAnother, anotherLabel, actions, pr
               <span>{t("compare.showMoves", { count: total.moved })}</span>
             </label>
           )}
-          {guessed > 0 && (
+          {!runs && guessed > 0 && (
             <label className="cmp-option">
               <input
                 type="checkbox"

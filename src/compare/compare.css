@@ -330,6 +330,10 @@
   gap: 6px;
 }
 
+.cmp-runs-open {
+  align-self: flex-start;
+}
+
 .cmp-same h3 {
   margin: 0 0 4px;
   font-size: 14px;

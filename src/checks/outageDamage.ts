@@ -98,6 +98,8 @@ export function watch(
   startMs?: number,
   /** or would meet a cut in one of these. */
   connections: readonly CompiledEdge[] = [],
+  /** For a simulation that says itself when it's over: the latest it's read, and how many messages it may make. */
+  { lastMs = simulation.durationMs!, ...limits }: { lastMs?: number; messageBudget?: { remaining: number } } = {},
 ): { run: SimulationRun; read(at: number): void; account(): Account } {
   const arrivals = ends.counter();
   const arrived: Event[][] = [];
@@ -107,9 +109,7 @@ export function watch(
   /** Counted before there is a run: one that starts with more than a limit takes turns some away as it's made. */
   let steps = 0;
   const harm = new Map(ctx.diagram.nodes.map(({ id }): [string, Moment[]] => [id, []]));
-  const waiting = new Map(
-    ctx.diagram.nodes.map(({ id }) => [id, new Float64Array(Math.ceil(simulation.durationMs! / STEP) + 1)]),
-  );
+  const waiting = new Map(ctx.diagram.nodes.map(({ id }) => [id, new Float64Array(Math.ceil(lastMs / STEP) + 1)]));
   const handled = new Map(ctx.diagram.nodes.map(({ id }): [string, (number | undefined)[]] => [id, []]));
   const done: number[] = [];
   const visits = new Map<string, Visits>();
@@ -150,6 +150,7 @@ export function watch(
     answered: (node, dots) => refusedThenAnswered.set(node, (refusedThenAnswered.get(node) ?? 0) + dots),
   });
   const run = createSimulationRun(ctx.diagram, simulation, {
+    ...limits,
     seed,
     luck,
     onHandled(h) {

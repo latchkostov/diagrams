@@ -59,9 +59,9 @@ export const groupByKind = (entries: readonly Entry[]): (EntryGroup & { key: Kin
  * One line. The direction marks the screen needs would be stray characters in a file, but where text reads from right
  * to left "3 → 5" is wrong without them.
  */
-const flat = (s: string) => (needsMarks(s) ? s : s.replace(/[\u2066-\u2069]/g, "")).replace(/\s+/g, " ").trim();
+export const flat = (s: string) => (needsMarks(s) ? s : s.replace(/[\u2066-\u2069]/g, "")).replace(/\s+/g, " ").trim();
 /** What a diagram's names could start in Markdown or HTML, taken literally. */
-const literal = (s: string) => flat(s).replace(/[\\`*_[\]<>|~#@]/g, "\\$&");
+export const literal = (s: string) => flat(s).replace(/[\\`*_[\]<>|~#@]/g, "\\$&");
 
 function write(
   names: { older: string; newer: string },
