@@ -31,8 +31,8 @@ describe("the traffic two versions share", () => {
     });
     const all = trafficsOf({ older: withSims(shopBefore, sim({ timeline: [] })), newer: withSims(shopAfter, told) });
     expect(all.map(trafficKey)).toEqual(["free", "both:s"]);
-    // A note mustn't stop a run that nobody watches.
-    expect(JSON.stringify((all[1] as Traffic).simulation.timeline)).toContain('"pause":false');
+    // A note mustn't stop a run that nobody watches, or make it longer.
+    expect((all[1] as Traffic).simulation.timeline).toEqual([]);
   });
 
   it("sends Free play's traffic at the older version's rate, and says when the newer one has another", () => {

@@ -239,6 +239,8 @@ function missingText(missing: Missing, name: (id: string) => string): string {
       return missing.in ? t("compareRuns.timesIn", { side: missing.in }) : t("compareRuns.times");
     case "finished":
       return t("compareRuns.noPace");
+    case "outcomes":
+      return t("compareRuns.uncertain");
     case "expectation": {
       const label = isolate(missing.label);
       if (missing.why === "disagree") return t("compareRuns.expectationDisagree", { label, side: missing.in });
@@ -305,7 +307,7 @@ export function reportOf(
     ]),
     about: [
       t("compareRuns.aboutSame", { runs }),
-      t("compareRuns.aboutShort"),
+      ...(judged.rows.some((r) => r.kind === "short") ? [t("compareRuns.aboutShort")] : []),
       ...(judged.rows.some((r) => r.kind === "time") ? [t("compareRuns.aboutTimes")] : []),
       ...(lines.length ? [t("compareRuns.aboutUse")] : []),
       t("compareRuns.aboutNotReal"),

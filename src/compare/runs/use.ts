@@ -1,6 +1,7 @@
 import { costReport, WARNINGS, type CostReport, type Unknown } from "../../cost/usage";
 import type { CostKind, DriverId } from "../../cost/rules";
 import type { DiagramFile, Simulation } from "../../model/types";
+import { trafficWindow } from "../../sim/simulation";
 import { SIDES, type Side, type Versions } from "./plan";
 
 // Monthly use of two versions under the same traffic, as docs/COST.md works it out: calculated, not played. Requests of one
@@ -70,10 +71,11 @@ const alike = (a: Amount, b: Amount) =>
     ? Math.abs(a.quantity - b.quantity) <= SAME * Math.max(a.quantity, b.quantity)
     : false;
 
-/** One rate from start to end, the same for both versions: what there is a month of. */
+/** One rate from start to end, so all sources over the same time: what there is a month of. */
 const isSteady = ({ traffic, timeline = [] }: Simulation) =>
   traffic.length > 0 &&
   traffic.every(({ shape }) => shape.kind === "constant") &&
+  new Set(traffic.map(({ shape }) => JSON.stringify(trafficWindow(shape)))).size === 1 &&
   timeline.every(({ action }) => action.do === "note" || action.do === "trace");
 
 /** Undefined when neither version has anything that is billed by a rule. */

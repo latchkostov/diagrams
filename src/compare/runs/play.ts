@@ -11,18 +11,22 @@ import { sentBy, trafficWindow } from "../../sim/simulation";
 import { STEP } from "../../sim/timing";
 import type { ExpectationStatus, SimulationRun } from "../../sim/types";
 import { resolveMultiplier } from "../../sim/units";
-import { RUN_LIMITS, RUNS, SIDES, type Side, type Versions } from "./plan";
+import { FREE_PLAY, RUN_LIMITS, RUNS, SIDES, type Side, type Versions } from "./plan";
 import { monthlyUse, type MonthlyUse } from "./use";
 
 // Plays two versions with the same traffic (./plan.ts) and counts what became of it, in the worker of What breaks first?
 // (src/checks/outageWorker.ts), with its own account of a run (src/checks/outageDamage.ts). Nothing is judged here
 // (./judge.ts). Pure and deterministic: the clock only decides whether it finishes.
 
+/** As many messages as a run may have, with their copies, for a dot to be one of them. */
+const SINGLE = 20_000;
 /**
- * What the runs of a version aim for, in messages with their copies: a dot is one message up to there. Every other run has
- * half the dots, so what only the size of a dot decides shows as a disagreement.
+ * What the runs aim for beyond that. Every other run has half the dots, so what only the size of a dot decides shows as a
+ * disagreement.
  */
-const AIM = [20_000, 10_000];
+const AIM = [SINGLE, SINGLE / 2];
+/** Free play with more messages is played for a shorter time, but for no less than this. */
+const LEAST_FREE_PLAY_MS = 10_000;
 /** The most messages one run may make, loops and retries included. */
 const WORK = 200_000;
 /** Finished per second needs at least so much time with traffic. */
@@ -50,6 +54,12 @@ export interface Played {
   sent: number;
   /** What each message was and when it was sent, as one number: the same in both versions, or nothing is compared. */
   stream: number;
+  /** What became of every message is known. Else the next three, `ends` and `finished` say nothing. */
+  certain: boolean;
+  /** Something was lost, turned away, set aside, or failed on the way, be it made up for. */
+  harmed: boolean;
+  /** Something was still somewhere at the end. */
+  left: boolean;
   /** Every message is in one of these: lost in part, turned away or set aside; or else still somewhere at the end, */
   short: number;
   open: number;
@@ -76,7 +86,7 @@ export type RunsEnd =
   /** This version makes more messages than fit. */
   | { end: "tooBig"; side: Side };
 
-/** When the traffic is over, batches on the timeline included. */
+/** When the traffic is over, and whatever else the timeline does. */
 function trafficEnd({ traffic, timeline = [] }: Simulation): number {
   return Math.max(
     0,
@@ -85,8 +95,8 @@ function trafficEnd({ traffic, timeline = [] }: Simulation): number {
   );
 }
 
-/** The simulation one pair of runs plays: the same seed and scale for both versions. */
-export function simulationFor({ older, newer }: Versions, simulation: Simulation, run: number): Simulation {
+/** How many messages a simulation makes in the version where it makes more, with their copies and without. */
+function sizeOf({ older, newer }: Versions, simulation: Simulation) {
   const once = { ...simulation, scale: 1 };
   const work = Math.max(startWork(older, once), startWork(newer, once));
   const messages =
@@ -96,10 +106,25 @@ export function simulationFor({ older, newer }: Versions, simulation: Simulation
         (sum, { action }) => sum + (action.do === "inject" ? Math.max(0, action.count) : 0),
         0,
       ));
+  return { work, messages };
+}
+
+/** Free play has no length that anybody chose: rather a shorter time than more messages to a dot. */
+export function inSingles(versions: Versions, simulation: Simulation): Simulation {
+  if (simulation.id !== FREE_PLAY) return simulation;
+  const { work, messages } = sizeOf(versions, simulation);
+  const part = Math.min(1, SINGLE / work, SOURCE_VOLUME_CAP / messages);
+  const durationMs = Math.max(LEAST_FREE_PLAY_MS, Math.floor((RUN_LIMITS.freePlayMs * part) / 1000) * 1000);
+  return { ...simulation, traffic: simulation.traffic.map((p) => ({ ...p, shape: { ...p.shape, durationMs } })) };
+}
+
+/** The simulation one pair of runs plays: the same seed and scale for both versions. */
+export function simulationFor(versions: Versions, simulation: Simulation, run: number): Simulation {
+  const { work, messages } = sizeOf(versions, simulation);
   return {
     ...simulation,
     seed: runSeed(simulation, run),
-    scale: Math.max(1, work / AIM[run % AIM.length], messages / SOURCE_VOLUME_CAP),
+    scale: Math.max(1, messages / SOURCE_VOLUME_CAP, work > SINGLE ? work / AIM[run % AIM.length] : 1),
   };
 }
 
@@ -125,23 +150,26 @@ export function sendingWindow({ traffic, timeline = [] }: Simulation): { startMs
   return { startMs: first.startMs, endMs };
 }
 
-/**
- * What became of each message: exactly one of three. A dead letter didn't get through, unless something sent it on and
- * it arrived after all. What waits where nobody reads hasn't arrived, and never will.
- */
-function outcomesOf({ messages, arrived, lost, refused, setAside, left }: Account, ends: Arrivals) {
-  return messages.map((_, i): "short" | "open" | "arrived" => {
-    if (refused.has(i) || lost[i]?.some(({ dots }) => dots > SOME)) return "short";
-    const aside = setAside.get(i);
-    if (aside) {
-      const goesOn = (node: string) => node !== aside.node && ends.leads(aside.node, node);
-      const sentOn = arrived[i]?.some(({ at, node }) => at > aside.at && goesOn(node));
-      if (!sentOn && !(left[i] && ends.onTheWay(aside.node, false))) return "short";
-    }
+/** What became of each message: exactly one of three, or undefined where nothing tells. What waits where nobody reads hasn't arrived, and never will. */
+function outcomesOf({ messages, arrived, lost, refused, setAside, left }: Account) {
+  return messages.map((_, i): "short" | "open" | "arrived" | undefined => {
+    if (refused.has(i) || setAside.has(i) || lost[i]?.some(({ dots }) => dots > SOME)) return "short";
     if (left[i]) return "open";
-    return arrived[i]?.some(({ dots }) => dots > SOME) ? "arrived" : "short";
+    return arrived[i]?.some(({ dots }) => dots > SOME) ? "arrived" : undefined;
   });
 }
+
+/**
+ * Whether messages kept to the ways on which it's known where traffic ends. Not when they went to monitoring, or to a
+ * dead-letter queue that something reads. In a queue that nothing reads they just stay.
+ */
+const keptToWays = (ctx: CheckContext, { taken }: Account, ends: Arrivals): boolean =>
+  ctx.topology.edges.every(
+    ({ id, to, dlq }) =>
+      !taken.has(id) ||
+      (!dlq && ends.counts(to)) ||
+      (isBroker(ctx, to) && !ctx.topology.edges.some((e) => e.from === to)),
+  );
 
 /** The same messages in the same order and at the same time give the same number (FNV-1a). */
 function streamOf(messages: Account["messages"]): number {
@@ -205,8 +233,8 @@ function* playOne(
     yield { kind: "slice" };
   }
   const account = watched.account();
-  const { messages, done, waiting, totals } = account;
-  const outcomes = outcomesOf(account, ends);
+  const { messages, done, waiting, totals, split } = account;
+  const outcomes = outcomesOf(account);
   const counts = { short: 0, open: 0, arrived: 0, finished: 0 };
   const sending = sendingWindow(simulation);
   const windowMs = sending && Math.min(sending.endMs, lastMs) - sending.startMs;
@@ -214,12 +242,10 @@ function* playOne(
   /** Sources with a message that didn't get through, or not by the end. */
   const trouble = new Set<string>();
   outcomes.forEach((outcome, i) => {
-    counts[outcome]++;
-    if (outcome !== "arrived") trouble.add((JSON.parse(messages[i].kind) as string[])[0]);
-    else {
-      for (const { node } of account.arrived[i]!) ended.add(node);
-      if (sending && done[i]! <= sending.endMs) counts.finished++;
-    }
+    if (outcome) counts[outcome]++;
+    for (const { node } of account.arrived[i] ?? []) ended.add(node);
+    if (outcome !== "arrived" || split.has(i)) trouble.add((JSON.parse(messages[i].kind) as string[])[0]);
+    else if (sending && done[i]! <= sending.endMs) counts.finished++;
   });
   const { nodes } = run.engine.snapshot();
   const state = run.state();
@@ -241,6 +267,16 @@ function* playOne(
     cut: !state.done,
     sent: messages.length,
     stream: streamOf(messages),
+    // A part of a dot has a fate of its own, and what a deny rule stops has neither arrived nor got lost.
+    certain:
+      !split.size &&
+      outcomes.every(Boolean) &&
+      keptToWays(ctx, account, ends) &&
+      Object.values(nodes).every((n) => !n.blocked),
+    left: account.left.some(Boolean),
+    harmed:
+      split.size + account.losses.length + account.refused.size + account.setAside.size > 0 ||
+      [...account.harm.values()].some((moments) => moments.length > 0),
     short: counts.short,
     open: counts.open,
     arrived: counts.arrived,
@@ -281,8 +317,9 @@ export function* playVersions(
   const deadline = now() + wallMs;
   const outOfTime = () => now() > deadline;
   const pairs: Pair[] = [];
+  const fitted = inSingles(versions, simulation);
   for (let run = 0; run < RUNS; run++) {
-    const same = simulationFor(versions, simulation, run);
+    const same = simulationFor(versions, fitted, run);
     const pair: Partial<Record<Side, Played>> = {};
     for (const [i, side] of SIDES.entries()) {
       yield { kind: "playing", done: run * SIDES.length + i, total: RUNS * SIDES.length };

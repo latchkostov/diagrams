@@ -75,6 +75,10 @@ export interface Account {
   refused: ReadonlySet<number>;
   /** By message number: where and when a copy was set aside as a dead letter, last. */
   setAside: ReadonlyMap<number, { node: string; at: number }>;
+  /** By message number: only a part of a dot was handled, lost or turned away somewhere, so it has more than one fate. */
+  split: ReadonlySet<number>;
+  /** The connections that messages left along. */
+  taken: ReadonlySet<string>;
   /** By message number: some of it is somewhere at the end, be it in a queue that nobody reads. */
   left: readonly boolean[];
   /** By component: how many wait there, after each step of the simulation. The first is the start. */
@@ -125,6 +129,9 @@ export function watch(
   for (const e of connections) into.set(e.to, [...(into.get(e.to) ?? []), e]);
   const answering = new Set<string>();
   const refused = new Set<number>();
+  const split = new Set<number>();
+  const taken = new Set<string>();
+  const isPart = (dots: number) => Math.abs(dots - 1) > SOME;
   const setAside = new Map<number, { node: string; at: number }>();
   const deadLetterWays = new Set(ctx.topology.edges.filter((e) => e.dlq && isBroker(ctx, e.from)).map((e) => e.id));
   const refusedThenAnswered = new Map<string, number>();
@@ -153,12 +160,14 @@ export function watch(
       if (via !== undefined && watched.has(via)) seenAt(ways, via, origin, at).met[origin] ||= 1;
     },
     left({ family: { origin } }, way, at) {
+      taken.add(way);
       if (origin === undefined || !watched.has(way)) return;
       const { met } = seenAt(ways, way, origin, at);
       if (isDown(at)) met[origin] ||= 1;
     },
-    ended(origin, node, how, at, call) {
+    ended(origin, node, how, at, call, dots) {
       if (origin === undefined) return;
+      if (isPart(dots)) split.add(origin);
       if (how === "deadletter") setAside.set(origin, { node, at });
       else if (!call) refused.add(origin);
     },
@@ -173,6 +182,7 @@ export function watch(
       const times = arrivals(h);
       const { origin, node, at } = h;
       if (origin === undefined) return;
+      if (isPart(h.dots)) split.add(origin);
       handled.get(node)![origin] ??= at;
       const { degraded } = h;
       if (times || (degraded && !h.answers))
@@ -188,7 +198,10 @@ export function watch(
     onLoss({ origin, at = 0, node, dots, connection, intentional }) {
       const out = intentional === "down";
       losses.push({ origin, at, told: (steps + 1) * STEP, node, dots, via: connection, out });
-      if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node });
+      if (origin !== undefined) {
+        (lost[origin] ??= []).push({ at, dots, node });
+        if (isPart(dots)) split.add(origin);
+      }
       lostAt.set(node, (lostAt.get(node) ?? 0) + dots);
     },
   });
@@ -258,6 +271,8 @@ export function watch(
         losses,
         refused,
         setAside,
+        split,
+        taken,
         left: luck.messages.map(({ family }) => family.alive > 0),
         waiting,
         done,

@@ -35,7 +35,8 @@ export type RunRow =
       /** No verdict: not all that this source sent got through in every run, and a failed call has a time too. */
       held?: true;
     })
-  | ({ kind: "expectation"; label: string; verdict?: Verdict } & Record<Side, boolean>);
+  /** Never a verdict: it can be met because messages were lost on the way. `held`: as for a time, which it's about. */
+  | ({ kind: "expectation"; label: string; held?: true; verdict?: undefined } & Record<Side, boolean>);
 
 /** Why something has no row. */
 export type Missing =
@@ -43,6 +44,8 @@ export type Missing =
   /** No source waits for an answer, in this version or in both. */
   | { kind: "times"; in?: Side }
   | { kind: "finished" }
+  /** It isn't certain what became of every message. */
+  | { kind: "outcomes" }
   | { kind: "expectation"; label: string; why: "unmeasured" | "disagree" | "pending"; in: Side };
 
 export interface Judged {
@@ -120,30 +123,30 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
     return compare(exactly(all.older), exactly(all.newer), good, (a, b) => !blurred(a, b), blurred);
   };
 
-  rows.push({ kind: "arrived", ...real((p) => p.arrived) });
-  // What is still under way can be lost yet, all of it or none.
-  const short = shares(
-    (p) => p.short,
-    (p) => p.short + p.open,
-  );
-  rows.push({ kind: "short", ...real((p) => p.short), verdict: short });
-  if (any((p) => p.open)) rows.push({ kind: "open", ...real((p) => p.open), verdict: openVerdict() });
-  function openVerdict(): Verdict {
-    const verdict = shares((p) => p.open);
-    // Fewer under way because more were lost is nothing better.
-    return verdict === "better" && short !== "better" && short !== "same" ? "unclear" : verdict;
-  }
+  const every = pairs.flatMap(({ older, newer }) => [older, newer]);
+  const certain = every.every((p) => p.certain);
+  if (certain) {
+    rows.push({ kind: "arrived", ...real((p) => p.arrived) });
+    // What is still under way can be lost yet, all of it or none.
+    const verdict = shares(
+      (p) => p.short,
+      (p) => p.short + p.open,
+    );
+    rows.push({ kind: "short", ...real((p) => p.short), verdict });
+    // No verdict: what was lost isn't in it, so there can be more only because less was lost.
+    if (any((p) => p.open)) rows.push({ kind: "open", ...real((p) => p.open) });
+  } else missing.push({ kind: "outcomes" });
   for (const kind of ["deadLettered", "standIns"] as const)
     if (any((p) => p[kind])) rows.push({ kind, ...real((p) => p[kind]) });
-  if (pairs.every(({ older, newer }) => older.finished && newer.finished)) {
+  if (certain && every.every((p) => p.finished)) {
     const finished = real((p) => (p.finished!.dots * 1000) / p.finished!.windowMs);
     const few = (FEW * scale * 1000) / pairs[0].older.finished!.windowMs;
     rows.push({ kind: "finished", ...finished, verdict: amounts(finished, "more", PACE, few) });
-  } else missing.push({ kind: "finished" });
+  } else if (certain) missing.push({ kind: "finished" });
   const backlog = real((p) => p.backlog.dots);
   const queued = amounts(backlog, "less", QUEUE, FEW * scale);
-  // A short queue is no gain when messages are turned away before it.
-  const unearned = queued === "better" && short !== "better" && short !== "same";
+  // What is lost or turned away no longer waits, so a queue can be short because of it. That goes for both versions.
+  const held = (queued === "better" || queued === "worse") && every.some((p) => p.harmed);
   const placeIn = (side: Side) => {
     const places = new Set(pairs.map((pair) => pair[side].backlog.node));
     return places.size === 1 ? pairs[0][side].backlog.node : undefined;
@@ -152,7 +155,7 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
     kind: "backlog",
     ...backlog,
     at: { older: placeIn("older"), newer: placeIn("newer") },
-    ...(unearned ? { held: true } : { verdict: queued }),
+    ...(held ? { held } : { verdict: queued }),
   });
 
   const answering = (side: Side) => pairs.some((pair) => pair[side].answers.length > 0);
@@ -186,7 +189,9 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
     }
   }
 
-  expectations.forEach(({ label }, i) => {
+  /** Whether all that the times at a component are about got through: for a source what it sent, else everything. */
+  const isWhole = (p: Played, node: string) => p.answers.find((a) => a.node === node)?.whole ?? (!p.harmed && !p.left);
+  expectations.forEach(({ label, metric }, i) => {
     const met: Partial<Record<Side, boolean>> = {};
     for (const side of SIDES) {
       const results = new Set<Met>(pairs.map((pair) => pair[side].expectations[i]));
@@ -198,19 +203,13 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
         return;
       }
     }
-    const { older, newer } = met as Record<Side, boolean>;
-    rows.push({
-      kind: "expectation",
-      label,
-      older,
-      newer,
-      ...(older !== newer && { verdict: newer ? "better" : "worse" }),
-    });
+    const isTime = "node" in metric && (metric.field === "p50" || metric.field === "p95");
+    const held = isTime && !every.every((p) => isWhole(p, metric.node));
+    rows.push({ kind: "expectation", label, ...(met as Record<Side, boolean>), ...(held && { held }) });
   });
 
   const arrivesAt = (side: Side) => new Set(pairs.flatMap((pair) => pair[side].ends));
   const [then, now] = SIDES.map(arrivesAt);
-  const every = pairs.flatMap(({ older, newer }) => [older, newer]);
   return {
     sent: Math.round(pairs[0].older.sent * pairs[0].older.scale),
     scales: pairs.map(({ older }) => older.scale),
@@ -219,8 +218,8 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
     rows,
     missing,
     endsOnly: {
-      older: [...then].filter((id) => !now.has(id)),
-      newer: [...now].filter((id) => !then.has(id)),
+      older: !certain ? [] : [...then].filter((id) => !now.has(id)),
+      newer: !certain ? [] : [...now].filter((id) => !then.has(id)),
     },
   };
 }

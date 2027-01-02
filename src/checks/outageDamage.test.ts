@@ -50,6 +50,8 @@ const account = (stories: Story[]): Account => ({
   harm: new Map(),
   refused: new Set(),
   setAside: new Map(),
+  split: new Set(),
+  taken: new Set(),
   left: [],
   losses: [],
   waiting: new Map(),

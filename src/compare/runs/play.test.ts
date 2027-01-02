@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { shopAfter, shopBefore } from "../../lab/compareFixture";
 import type { DiagramFile, Simulation } from "../../model/types";
 import { judge } from "./judge";
-import type { Versions } from "./plan";
-import { playVersions, simulationFor, type RunsEnd, type RunsStep } from "./play";
+import { FREE_PLAY, type Versions } from "./plan";
+import { inSingles, playVersions, simulationFor, type RunsEnd, type RunsStep } from "./play";
 
 function play(versions: Versions, simulation: Simulation, options?: Parameters<typeof playVersions>[2]) {
   const steps: RunsStep[] = [];
@@ -73,5 +73,15 @@ describe("playing two versions", () => {
     expect(a.seed).not.toBe(b.seed);
     expect(a.scale).toBeGreaterThan(1);
     expect(b.scale!).toBeGreaterThan(a.scale!);
+  });
+
+  it("plays Free play for a shorter time, down to 10 s, rather than with more messages to a dot", () => {
+    const free = (rate: number) => inSingles(shops, { ...web(rate, 60_000), id: FREE_PLAY });
+    const lasts = (sim: Simulation) => "durationMs" in sim.traffic[0].shape && sim.traffic[0].shape.durationMs;
+    expect(lasts(free(5))).toBe(60_000);
+    expect(lasts(free(300))).toBeLessThan(60_000);
+    for (const run of [0, 1]) expect(simulationFor(shops, free(300), run).scale).toBe(1);
+    expect(lasts(free(20_000))).toBe(10_000);
+    expect(lasts(inSingles(shops, web(20_000, 60_000)))).toBe(60_000);
   });
 });

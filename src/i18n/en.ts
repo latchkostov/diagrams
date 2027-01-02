@@ -9697,7 +9697,7 @@ const en = {
   // The rows. The first three together are all messages. {name}: a component that sends requests and waits for answers.
   "compareRuns.arrived": "Messages that arrived",
   "compareRuns.short": "Messages that didn't get through",
-  "compareRuns.open": "Messages still under way or waiting at the end",
+  "compareRuns.open": "Messages still under way or waiting, with nothing lost so far",
   "compareRuns.finished": "Messages arrived per second",
   "compareRuns.deadLettered": "Dead letters",
   "compareRuns.standIns": "Calls answered by a fallback",
@@ -9715,7 +9715,7 @@ const en = {
   // In place of Better or Worse. The next message, under the table, says why.
   "compareRuns.held": "No verdict",
   "compareRuns.heldWhy":
-    "A response time has no verdict unless everything its source sent got through in every run, because a call that fails at once counts as a quick one. Nor has a smaller backlog when fewer messages may have got through.",
+    "A response time, or an expectation about one, has no verdict unless everything sent got through in every run, because a call that fails at once counts as a quick one. Nor has the backlog when something failed or was lost on the way, because what is gone no longer waits.",
   // Heading of the lower table.
   "compareRuns.use": "Used in a month of this traffic",
   // {what}: a kind of component, "AWS Lambda". {unit}: what it's billed by, "Requests".
@@ -9751,13 +9751,15 @@ const en = {
     "Expectation “{label}” had nothing to go by in {side, select, older {the older version} other {the newer version}} when it was checked, or measures something that can't be compared here.",
   "compareRuns.timeFew": "There were too few answers to tell all response times at {name}.",
   "compareRuns.timeSince": "The response times at {name} were counted from different moments after a fault.",
-  "compareRuns.times": "There are no response times, because no source waits for an answer.",
+  "compareRuns.times": "No response times were measured at any source.",
   "compareRuns.timesIn":
-    "There are no response times, because no source got an answer that it waited for in {side, select, older {the older version} other {the newer version}}.",
+    "Response times can't be compared, because none were measured at any source in {side, select, older {the older version} other {the newer version}}.",
   "compareRuns.noPace": "Messages arrived per second are only counted when they are sent without a break.",
+  "compareRuns.uncertain":
+    "How many messages arrived isn't certain. Some were only partly let in, stopped by a deny rule, or went to monitoring or on from a dead-letter queue.",
   "compareRuns.useSame": "Monthly use is the same in both versions, as far as it can be told.",
   "compareRuns.useSteady":
-    "Monthly use needs traffic at one steady rate, without batches, outages or other changes on the timeline.",
+    "Monthly use needs traffic at one steady rate from start to end, without batches, outages or other changes on the timeline.",
   // {what}: kinds of component. {reason}: a few words from Monthly use, "Memory not set".
   "compareRuns.useGap": "Monthly use of {what}: {reason}",
   "compareRuns.useLimit":

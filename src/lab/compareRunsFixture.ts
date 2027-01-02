@@ -13,6 +13,9 @@ export const played = (change: Partial<Played> = {}): Played => {
     cut: false,
     sent,
     stream: 1,
+    certain: true,
+    harmed: short > 0,
+    left: open > 0,
     short,
     open,
     arrived: sent - short - open,
@@ -50,7 +53,11 @@ const better = runs((run) => ({
 }));
 const mixed = runs((run) => ({
   older: played(),
-  newer: played({ short: run % 2 ? 90 : 0, answers: [web(20, 40, { samples: run % 2 ? 60 : 1200, whole: false })] }),
+  newer: played({
+    short: run % 2 ? 90 : 0,
+    open: 40,
+    answers: [web(20, 40, { samples: run % 2 ? 60 : 1200, whole: false })],
+  }),
 }));
 const use: MonthlyUse = {
   rows: [

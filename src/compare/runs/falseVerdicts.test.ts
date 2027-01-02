@@ -77,7 +77,7 @@ describe("what isn't done", () => {
     const older = diagram([web, queue, worker], [sends("web", "queue"), sends("queue", "worker")]);
     const newer = diagram([web, queue], [sends("web", "queue")]);
     const all = judged(older, newer, sim([steady("web", 20, 6000)]));
-    for (const kind of ["finished", "backlog", "open"] as const) expect(verdict(all, kind), kind).toBe("worse");
+    for (const kind of ["finished", "backlog"] as const) expect(verdict(all, kind), kind).toBe("worse");
     expect(row(all, "arrived")!.newer).toEqual(Array(8).fill(0));
     expect(verdict(all, "short")).not.toBe("better");
   });
@@ -270,5 +270,111 @@ describe("the largest backlog", () => {
     );
     const all = judged(d, d, sim([steady("web", 15, 5000)], { seed: 3 }));
     expect(row(all, "backlog")).toMatchObject({ at: { older: undefined, newer: undefined } });
+  });
+});
+
+describe("the second review", () => {
+  const web = node("web", "client.browser");
+  const counted = ["arrived", "short", "open", "finished"] as const;
+  const withheld = (all: Judged) => {
+    for (const kind of counted) expect(row(all, kind), kind).toBeUndefined();
+    expect(all.missing).toContainEqual({ kind: "outcomes" });
+  };
+
+  it("doesn't count messages of which a limit let in a part", () => {
+    const limited = (limit: number) =>
+      diagram(
+        [
+          web,
+          node("fn", "aws.lambda", {
+            jitter: 0,
+            latencyMs: 10,
+            replicas: 1,
+            concurrency: limit,
+            scaling: { mode: "fixed" },
+            admission: { concurrency: { limit } },
+          }),
+          node("db", "postgres", { jitter: 0, latencyMs: 5, concurrency: 100 }),
+        ],
+        [sends("web", "fn"), calls("fn", "db")],
+      );
+    const end = played(limited(1), limited(3), sim([steady("web", 400, 60_000)]));
+    expect("pairs" in end && end.pairs!.every(({ older }) => !older.certain)).toBe(true);
+    withheld("judged" in end ? end.judged! : (undefined as never));
+  });
+
+  it("doesn't count messages that go to monitoring", () => {
+    const api = node("api", "client.browser");
+    const on = (stencil: string) =>
+      diagram(
+        [web, api, service("a", { latencyMs: 20 }), node("b", stencil, { jitter: 0, latencyMs: 20, concurrency: 10 })],
+        [sends("web", "a"), sends("api", "b")],
+      );
+    const all = judged(on("generic.service"), on("datadog"), sim([steady("web", 25, 4000), steady("api", 25, 4000)]));
+    withheld(all);
+    expect(verdict(all, "backlog")).toBe("same");
+  });
+
+  it("doesn't count messages that go on from a dead-letter queue", () => {
+    const nodes = [
+      web,
+      node("q", "generic.queue", { maxDeliveryCount: 1 }),
+      service("bad", { failureRate: 1 }),
+      node("dead", "generic.queue"),
+    ];
+    const edges = [sends("web", "q"), sends("q", "bad"), sends("q", "dead", { dlq: true })];
+    const older = diagram(nodes, edges);
+    const newer = diagram([...nodes, node("db", "postgres")], [...edges, sends("dead", "db")]);
+    const traffic = sim([steady("web", 25, 4000)]);
+    withheld(judged(older, newer, traffic));
+    expect(row(judged(older, older, traffic), "short")).toMatchObject({ older: Array(8).fill(100), verdict: "same" });
+  });
+
+  it("gives no verdict on what is met because every call fails at once", () => {
+    const on = (deadlineMs: number) =>
+      diagram([web, service("api", { latencyMs: 360, concurrency: 100 })], [calls("web", "api", { deadlineMs })]);
+    const all = judged(
+      on(2500),
+      on(70),
+      sim([steady("web", 40, 3000)], {
+        expectations: [{ id: "e", label: "E", metric: { node: "web", field: "p95" }, op: "<", value: 150 }],
+      }),
+    );
+    expect(row(all, "expectation")).toMatchObject({ older: false, newer: true, held: true });
+    expect(verdict(all, "expectation")).toBeUndefined();
+  });
+
+  it("calls it no worse that what is under way isn't lost any more", () => {
+    const on = (failureRate: number) =>
+      diagram(
+        [web, service("flaky", { failureRate }), service("slow", { concurrency: 1, latencyMs: 1000 })],
+        [sends("web", "flaky"), sends("web", "slow")],
+      );
+    const traffic = sim([steady("web", 30, 3000)], { durationMs: 4000 });
+    for (const all of [judged(on(1), on(0), traffic), judged(on(0), on(1), traffic)]) {
+      expect(verdict(all, "open")).toBeUndefined();
+      expect(verdict(all, "backlog")).toBe("same");
+    }
+  });
+
+  it("has no month of rates that follow each other", () => {
+    const d = { ...(structuredClone(longPolling) as unknown as DiagramFile), simulations: [] };
+    const phones = d.nodes.find((n) => typeof n.props?.ratePerSec === "number")!.id;
+    const use = (...traffic: Simulation["traffic"]) => {
+      const end = played(d, d, sim(traffic));
+      return "use" in end && end.use;
+    };
+    const then = { ...steady(phones, 100, 2500, 2500), id: "then" };
+    expect(use(steady(phones, 40, 2500), then)).toBe("unsteady");
+    expect(use(steady(phones, 40, 2500), { ...then, shape: steady(phones, 100, 2500).shape })).not.toBe("unsteady");
+  });
+
+  it("doesn't count what a deny rule stops", () => {
+    const on = (deny: boolean) =>
+      diagram(
+        [web, service("a", {}), service("b", {})],
+        [sends("web", "a"), { ...sends("a", "b"), ...(deny && { props: { deny: true } }) } as DiagramEdge],
+      );
+    withheld(judged(on(false), on(true), sim([steady("web", 25, 4000)])));
   });
 });

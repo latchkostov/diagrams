@@ -695,7 +695,14 @@ export interface MessageLuck {
    * A copy's way ended by being turned away, or in a broker's own dead-letter queue. `call`: its caller is told, and
    * decides what becomes of the message.
    */
-  ended?(origin: number | undefined, node: string, how: "reject" | "deadletter", at: number, call: boolean): void;
+  ended?(
+    origin: number | undefined,
+    node: string,
+    how: "reject" | "deadletter",
+    at: number,
+    call: boolean,
+    dots: number,
+  ): void;
 }
 
 export interface EngineOptions {

@@ -55,12 +55,21 @@ describe("what the runs of two versions say", () => {
     expect(quick.verdict).toBeUndefined();
   });
 
-  it("doesn't praise a short queue when more may have been lost", () => {
+  it("has no verdict on a backlog when something was lost, whichever version it is", () => {
     const long = { backlog: { dots: 300, node: "queue" } };
     const backlog = row(runs(long, { short: 600 }), "backlog")!;
     expect(backlog.held).toBe(true);
     expect(backlog.verdict).toBeUndefined();
+    expect(row(runs({ short: 600 }, long), "backlog")).toMatchObject({ held: true });
     expect(row(runs(long, {}), "backlog")!.verdict).toBe("better");
+  });
+
+  it("leaves out what became of the messages when that isn't certain in one run", () => {
+    const all = runs({}, (run) => ({ certain: run !== 5, ends: ["email", "invoices"] }));
+    for (const kind of ["arrived", "short", "open", "finished"] as const) expect(row(all, kind)).toBeUndefined();
+    expect(all.missing).toContainEqual({ kind: "outcomes" });
+    expect(all.endsOnly).toEqual({ older: [], newer: [] });
+    expect(row(all, "backlog")!.verdict).toBe("same");
   });
 
   it("says why there's no response time", () => {
@@ -89,9 +98,7 @@ describe("what the runs of two versions say", () => {
     expect(row(met(["fail"], { expectations: ["pass"] }), "expectation")).toMatchObject({
       older: false,
       newer: true,
-      verdict: "better",
     });
-    expect(row(met(["pass"], { expectations: ["pass"] }), "expectation")!.verdict).toBeUndefined();
     const one = met(["pass"], (run) => ({ expectations: [run ? "pass" : "fail"] }));
     expect(one.missing).toContainEqual({ kind: "expectation", label: "E", why: "disagree", in: "newer" });
     expect(met(["pass"], { expectations: ["unmeasured"] }).missing[0]).toMatchObject({ why: "unmeasured" });

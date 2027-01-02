@@ -12,5 +12,8 @@ Left out of the [first version](../research/compare-runs.md).
 - **The newer version's rate in Free play**, as a choice. Today it's always the older one's; Swap gives the other.
 - **Simulations with parts that one version doesn't have.** They aren't offered today, with the reason.
 - **More messages in a short simulation.** With 100 messages, a real difference often reads Couldn't tell.
+- **Swapping versions whose parts were matched by name** can turn a verdict into Couldn't tell or back, because the newer version's
+  names decide the luck of both.
+- **How many messages arrived when dots were split, or went to monitoring or on from a dead-letter queue.** It isn't told today.
 - **Agents.** A tool could return the same table.
 - **Translate the new messages** (`compareRuns`, `compare.runs*`). They show in English until then.

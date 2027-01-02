@@ -19,11 +19,13 @@ export type Versions = Readonly<Record<Side, DiagramFile>>;
 /** How long a run lasts at most, simulated; Free play's traffic; how long a run goes on without any; and all runs, for real. */
 export const RUN_LIMITS = { simulatedMs: 120_000, freePlayMs: 60_000, drainMs: 30_000, wallMs: 60_000 } as const;
 /**
- * How often each version is played. Two versions that do the same differ one way in a run as easily as the other, so that
- * all eight pairs differ in one direction by chance happens in at most 2 of 2^8 comparisons (0.8%), however much the
- * messages of one run depend on each other.
+ * How often each version is played. For one row: if each pair of runs is as likely to differ one way as the other, whatever
+ * the other pairs do, all eight differ in one direction by chance in at most 2 of 2^8 comparisons (0.8%), however much
+ * the messages of one run depend on each other. A table has several rows, so one of them errs a little more often.
  */
 export const RUNS = 8;
+/** The id of Free play's simulation. */
+export const FREE_PLAY = "compare-free-play";
 
 /** Why some traffic can't be the same in both versions. */
 export type Refusal =
@@ -133,7 +135,7 @@ function freePlay(both: Both): Traffic | Refused {
   if (!traffic.length) return { refusal: { why: "none" } };
   return {
     // Without a length of its own, so that what is under way when the traffic stops can finish.
-    simulation: { id: "compare-free-play", title: "", seed: DEFAULT_SEED, traffic },
+    simulation: { id: FREE_PLAY, title: "", seed: DEFAULT_SEED, traffic },
     remarks: [...remarks, ...modelRemark(versions)],
   };
 }
@@ -220,17 +222,11 @@ function saved(both: Both, sim: Simulation, from: Side | "both"): Traffic | Refu
     simulation: {
       ...sim,
       traffic: sim.traffic.map(typed),
-      // A note mustn't stop the run. It still counts for how long the simulation lasts.
+      // A note mustn't stop the run, or make it longer.
       timeline: sim.timeline?.flatMap(({ atMs, action }) =>
-        action.do === "trace"
+        action.do === "trace" || action.do === "note"
           ? []
-          : [
-              {
-                atMs,
-                action:
-                  action.do === "note" ? { ...action, pause: false } : action.do === "inject" ? typed(action) : action,
-              },
-            ],
+          : [{ atMs, action: action.do === "inject" ? typed(action) : action }],
       ),
       expectations,
     },

@@ -20,8 +20,8 @@ One button above the list of differences. It starts at once and shows a table in
 
 Things are the same in both versions when the comparison says so: by id, or by its marked guess while that switch is on.
 
-- **Free play** (the default): each source that both versions have sends at the rate it has in the **older** version, for 60 s. What is
-  under way then may finish. A source that only one has sends nothing, in either, and is named. So is one whose rate differs.
+- **Free play** (the default): each source that both versions have sends at the rate it has in the **older** version, for 60 s, or
+  for a shorter time (10 s at least) when a dot would otherwise stand for several messages. What is under way then may finish. A source that only one has sends nothing, in either, and is named. So is one whose rate differs.
 - **A saved simulation** of either version. If both have it with the same content it is offered once, else once per version.
   Its traffic, timeline, settings and expectations are played on both.
 
@@ -43,23 +43,28 @@ draws its luck from its own number and the place. The worker also compares what 
 is shown.
 
 The messages of one run depend on each other: one open breaker decides about hundreds. So **a run counts once**, and each version is
-played **8 times**, each time with another seed. Two versions that do the same differ one way in a run as easily as the other, so all
-eight differ the same way in at most 2 of 2⁸ cases: 0.8%. Every second run has twice as many messages per
-dot, so what only the size of the dots decides shows as a disagreement.
+played **8 times**, each time with another seed. If each pair of runs is as likely to differ one way as the other, all eight differ
+the same way in at most 2 of 2⁸ cases: 0.8%. That is for one row; a table has several. A dot is one message up to 20,000
+messages with copies. Beyond that every second run has twice as many messages per dot, so what only the size of the dots decides
+shows as a disagreement.
 
 ## What is measured
 
-Every message is in exactly one of the first three rows.
+Every message is in exactly one of the first three rows. They and **Arrived per second** are shown only when it's certain what became of
+every message in all 16 runs. It isn't when a limit let in a part of a dot, a deny rule stopped something, or messages went where
+arriving isn't followed: to monitoring, or on from a dead-letter queue. Then one sentence under Not compared says so.
+`accountOfRuns.test.ts` checks this on random designs against the engine's own counters. With each version of the built-in examples
+against itself, the rows are left out in 9 of 44 in Free play and in 36 of 114 saved simulations.
 
 | Row                     | What                                                                                 | Verdict when the averages differ by                  |
 | ----------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------- |
 | Arrived                 | All of it, as What breaks first? sees it (`src/checks/arrivals.ts`)                  | None                                                 |
 | Didn't get through      | A part was lost, turned away or set aside as a dead letter                           | Over 3 dots                                          |
-| Still under way         | Anything else, also what waits where nobody reads                                    | Over 3 dots                                          |
+| Still under way         | Anything else, also what waits where nobody reads. Nothing of it is lost so far      | None: it grows when less is lost                     |
 | Arrived per second      | While messages are sent, if that is without a break. Notes and idle time don't count | Over 3 dots and 5%                                   |
 | Largest backlog         | The most that waited in one component, named if it's the same one in all runs        | Over 3 dots and 10%                                  |
 | Response time           | p50 and p95 of each source that waits for an answer                                  | Over 25% (two of the recorder's 12% steps) and 20 ms |
-| Expectations            | Met or not, in all runs                                                              | The result differs                                   |
+| Expectations            | Met or not, in all runs                                                              | None: one can be met because messages were lost      |
 | Dead letters, fallbacks | Shown if there are any                                                               | None                                                 |
 | Monthly use             | [COST.md](../COST.md)'s quantities, by kind of component, where they differ          | None: calculated, not played                         |
 
@@ -70,11 +75,11 @@ those limits (one percentage point for shares). Anything else is **couldn't tell
 
 - **Why**, what to do, or which version is better overall.
 - **That less was lost**, if that could change once what is still under way is done.
-- **That response times differ**, unless all that the source sent got through in every run, without a fallback.
-- **That a shorter backlog is better**, if more may have been lost.
+- **That response times differ**, or what an expectation about one is worth, unless all that the source sent got through in every run, without a fallback.
+- **That a backlog is better or worse**, if anything was lost, turned away or failed in any run: what is gone no longer waits.
 - **p50 from under 20 answers, p95 from under 100**, or times counted from different moments after a fault.
 - **An expectation** without data when it's checked, not due before the end, or about what can't be told here (cache ratios, threads).
-- **Monthly use** unless the traffic has one steady rate and nothing else happens; nor where COST.md can't say it, or more arrives than
+- **Monthly use** unless all sources send at one steady rate over the same time and nothing else happens; nor where COST.md can't say it, or more arrives than
   is handled. A cost needs both versions priced in full, at the newer version's prices.
 
 ## Limits
@@ -82,7 +87,7 @@ those limits (one percentage point for shares). Anything else is **couldn't tell
 One worker, started by the button: nothing at startup, in Live or on the canvas. 60 s for everything, with a watchdog. A run
 lasts until the simulation is over, or up to 30 s after its traffic, and 120 s at most; a longer one is cut, and that is
 said. A run aims for 10,000 or 20,000 messages with copies and stops at 200,000 (a loop); then there is
-no table. All 16 runs of a built-in example take 8 s at most on a busy Mac mini, and mostly 1 to 3 s.
+no table. All 16 runs of a built-in example take 9 s at most on a busy Mac mini, and mostly 1 to 4 s.
 
 ## Stopping
 
