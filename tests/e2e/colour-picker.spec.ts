@@ -96,9 +96,8 @@ for (const how of ["Escape", "outside", "close"]) {
 
   test(`dismissing the background picker preserves an unset color: ${how}`, async ({ page }) => {
     await seed(page);
-    await page.getByTestId("inspector-toggle").click();
     const before = await colours(page);
-    await page.getByTestId("inspector-diagram-color-custom-btn").click();
+    await openBackgroundPicker(page);
     await dismiss(page, how);
     expect(await colours(page)).toEqual(before);
     await expect(page.getByTestId("undo-button")).toBeDisabled();

@@ -2,32 +2,51 @@ import type { Page } from "@playwright/test";
 import { expect, it, vi } from "vitest";
 import { openBackgroundPicker } from "../../tests/e2e/colour-picker-setup";
 
-it("does not dispatch the Colour click until the independently loaded description acknowledges layout", async () => {
-  let mounted!: () => void;
-  let waiting!: () => void;
-  const requested = new Promise<void>((resolve) => {
-    waiting = resolve;
+it("does not dispatch the Colour click until the independently loaded planning section and description acknowledge layout", async () => {
+  let planningMounted!: () => void;
+  let descriptionMounted!: () => void;
+  let waitingPlanning!: () => void;
+  let waitingDescription!: () => void;
+  const planningRequested = new Promise<void>((resolve) => {
+    waitingPlanning = resolve;
+  });
+  const descriptionRequested = new Promise<void>((resolve) => {
+    waitingDescription = resolve;
+  });
+  const planning = new Promise<void>((resolve) => {
+    planningMounted = resolve;
   });
   const description = new Promise<void>((resolve) => {
-    mounted = resolve;
+    descriptionMounted = resolve;
   });
   const click = vi.fn(async () => {});
   const page = {
     getByTestId: (id: string) =>
-      id === "inspector-field-description"
+      id === "planning-model"
         ? {
             waitFor: ({ state }: { state: string }) => {
               expect(state).toBe("visible");
-              waiting();
-              return description;
+              waitingPlanning();
+              return planning;
             },
           }
-        : { click: id === "inspector-toggle" ? vi.fn(async () => {}) : click },
+        : id === "inspector-field-description"
+          ? {
+              waitFor: ({ state }: { state: string }) => {
+                expect(state).toBe("visible");
+                waitingDescription();
+                return description;
+              },
+            }
+          : { click: id === "inspector-toggle" ? vi.fn(async () => {}) : click },
   } as unknown as Page;
   const opening = openBackgroundPicker(page);
-  await requested;
+  await planningRequested;
   expect(click).not.toHaveBeenCalled();
-  mounted();
+  planningMounted();
+  await descriptionRequested;
+  expect(click).not.toHaveBeenCalled();
+  descriptionMounted();
   await opening;
   expect(click).toHaveBeenCalledOnce();
 });
