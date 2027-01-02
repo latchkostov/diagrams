@@ -1,7 +1,7 @@
 import { STEP } from "../sim/timing";
 import { isBroker, type CheckContext } from "./context";
 import { SOME, type Account, type Leads, type Moment } from "./outageDamage";
-import { OUTAGE_MS, type OutageOutcome, type Recovery } from "./outagePlan";
+import { OUTAGE_MS, type Down, type Recovery } from "./outagePlan";
 
 /**
  * Trouble in an outage: what it is, whose it is, when it starts and ends, and when everything is back to normal. What
@@ -62,8 +62,6 @@ function beyond(now: readonly Readonly<Moment>[], normally: readonly Readonly<Mo
     return dots > SOME ? [{ at, dots }] : [];
   });
 }
-
-type Down = Pick<OutageOutcome, "node" | "boundary" | "connection">;
 
 /** What goes wrong at each component: with nothing down, or in an outage that starts then. */
 function wrong(
@@ -128,8 +126,9 @@ export function troubleOf(
   outage: Down,
   leads: Leads,
 ): Trouble {
-  const { node, boundary, connection } = outage;
-  const down = new Set(boundary?.down ?? (connection ? [] : [node]));
+  const { node, boundary, connection, slow } = outage;
+  // One that is only slow is up: what goes wrong there is its own.
+  const down = new Set(boundary?.down ?? (connection || slow ? [] : [node]));
   const usually = wrong(ctx, normal, down);
   const today = wrong(ctx, asOfOutage(now, normal, startMs), down, connection && node, startMs);
   const [waits] = now.waiting.values();

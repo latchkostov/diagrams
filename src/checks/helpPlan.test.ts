@@ -1,29 +1,33 @@
 import { expect, it } from "vitest";
 import type { DiagramFile } from "../model/types";
 import { edge, node } from "../test/outages";
-import { helpCallers, helpDifference, pairsOf, runsDiffer, type HelpPair } from "./helpPlan";
+import { HELP_RUNS, helpCallers, helpDifference, pairsOf, type HelpBefore, type HelpPair } from "./helpPlan";
 import type { OutageMeasure, Recovery } from "./outagePlan";
 
-const o = (share: number | null, over: Partial<OutageMeasure> = {}): OutageMeasure => ({
+const o = (share: number | null, over: Partial<OutageMeasure> = {}): HelpBefore => ({
   share,
+  there: 1000,
   recoveredMs: 0,
-  standIns: 0,
+  standIns: {},
+  places: { web: -10 * (share ?? 0) },
   expectations: [],
   ...over,
 });
 const nothing = { callers: new Map(), choice: { changes: [], skipped: [] }, watchedMs: 15_000 };
-const pair = (before: OutageMeasure, after: OutageMeasure): HelpPair => ({ before, after });
+const pair = (before: HelpBefore, after: OutageMeasure): HelpPair => ({ before, after });
 const shares = (...runs: [number | null, number | null][]) =>
   helpDifference(runs.map(([a, b]) => pair(o(a), o(b)))).share;
 
-it("claims less or more only when both runs move that way by 2 points", () => {
+it("claims less or more only when every run with it lies 2 points beyond every run without it", () => {
   expect(shares([33, 20], [30, 21])).toBe(-1);
   expect(shares([33, 35], [30, 41])).toBe(1);
   expect(shares([33, 20], [30, 29])).toBe(0);
   expect(shares([33, 20], [30, 30])).toBe(0);
+  // Each run is better than the same one before, and the worst no better than the best was.
+  expect(shares([40, 30], [30, 20])).toBe(0);
   // One better and one worse is luck, however large.
   expect(shares([33, 10], [30, 60])).toBe(0);
-  expect(shares([33, 31], [30, 28])).toBe(-1);
+  expect(shares([33, 29], [31, 28])).toBe(-1);
   expect(shares([33, 31.1], [30, 28])).toBe(0);
   // By the exact shares: 2% → 0% can be less than 2 points, and 3% → 1% can be 2.
   expect(shares([1.667, 0], [1.667, 0])).toBe(0);
@@ -31,9 +35,13 @@ it("claims less or more only when both runs move that way by 2 points", () => {
   expect(shares([33.1, 31.1], [33.1, 31.1])).toBe(-1);
 });
 
-it("claims nothing without a second run to confirm it", () => {
-  expect(helpDifference([])).toMatchObject({ recovery: 0, standIns: 0, met: [], broken: [] });
-  expect(pairsOf({ ...nothing, before: [o(33), o(33)], after: { retry: [o(0)] } }, "retry")).toBe(undefined);
+it("claims nothing before every run has played, unless one rules it out", () => {
+  expect(helpDifference([])).toMatchObject({ standIns: 0, met: [], broken: [] });
+  const before = Array.from({ length: HELP_RUNS }, () => o(33));
+  const tried = (...retry: HelpBefore[]) => pairsOf({ ...nothing, before, after: { retry } }, "retry");
+  expect(tried(...Array.from({ length: HELP_RUNS - 1 }, () => o(0)))).toBe(undefined);
+  expect(tried(...Array.from({ length: HELP_RUNS }, () => o(0)))).toHaveLength(HELP_RUNS);
+  expect(tried(o(33))).toHaveLength(1);
 });
 
 it("a run without a percentage is no measurement of the share, whichever one it is", () => {
@@ -41,7 +49,6 @@ it("a run without a percentage is no measurement of the share, whichever one it 
   expect(shares([null, 50], [null, 50])).toBeNull();
   expect(shares([100, 0], [100, null])).toBeNull();
   expect(shares([null, null], [null, null])).toBeNull();
-  expect(runsDiffer([pair(o(100), o(0)), pair(o(100), o(null))])).toBe(false);
 });
 
 it("compares getting back to normal, with never as later than any time", () => {
@@ -50,6 +57,7 @@ it("compares getting back to normal, with never as later than any time", () => {
   expect(back([0, 5000], [0, 5500])).toBe(1);
   expect(back([0, 500], [0, 5500])).toBe(0);
   expect(back([null, 3000], [null, 9000])).toBe(-1);
+  expect(back([6000, 500], [6100, 5600])).toBe(0);
   expect(back([3000, null], [1000, null])).toBe(1);
   expect(back([null, null], [null, null])).toBe(0);
   expect(back([null, null], [null, 3000])).toBe(0);
@@ -62,7 +70,7 @@ it("compares getting back to normal, with never as later than any time", () => {
 const saved = (...met: [id: string, met: boolean][]) => ({
   expectations: met.map(([id, met]) => ({ id, label: "Orders arrive", met })),
 });
-it("names an expectation only when both runs agree on it, by its id", () => {
+it("names an expectation only when every run agrees on it, by its id", () => {
   const d = helpDifference([
     pair(
       o(50, saved(["a", false], ["b", false], ["c", true], ["d", true], ["e", false])),
@@ -78,20 +86,20 @@ it("names an expectation only when both runs agree on it, by its id", () => {
   expect(d.broken).toEqual([{ id: "d", label: "Orders arrive" }]);
 });
 
-it("counts the first run's stand-ins", () => {
-  expect(helpDifference([pair(o(50), o(0, { standIns: 240 })), pair(o(50), o(0, { standIns: 10 }))]).standIns).toBe(
-    240,
-  );
-});
-
-it("shows the second run's numbers only when they are 2 points away", () => {
-  expect(runsDiffer([pair(o(82), o(70)), pair(o(53), o(41))])).toBe(true);
-  expect(runsDiffer([pair(o(33), o(29)), pair(o(33), o(30))])).toBe(false);
+it("counts the stand-ins of the callers that gave more of them, in the first run", () => {
+  const gave = (standIns: Record<string, number>) => o(0, { standIns });
+  const d = (was: Record<string, number>, is: Record<string, number>) => {
+    const { standIns, standInsBefore } = helpDifference([pair(gave(was), gave(is)), pair(gave({}), gave({ shop: 9 }))]);
+    return [standIns, standInsBefore];
+  };
+  expect(d({}, { shop: 240 })).toEqual([240, 0]);
+  expect(d({ orders: 594 }, { orders: 494, shop: 102 })).toEqual([102, 0]);
+  expect(d({ shop: 30 }, { shop: 132 })).toEqual([132, 30]);
+  expect(d({ shop: 30 }, { shop: 30 })).toEqual([0, 0]);
 });
 
 it("a run that was too big answers for the change", () => {
   expect(pairsOf({ ...nothing, before: [o(1), o(1)], after: { retry: [null] } }, "retry")).toBeNull();
-  expect(pairsOf({ ...nothing, before: [o(1), o(1)], after: { retry: [o(2), o(3)] } }, "retry")).toHaveLength(2);
 });
 
 it("names a call by its caller, and says which one when several have that name", () => {

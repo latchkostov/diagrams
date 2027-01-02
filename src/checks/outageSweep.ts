@@ -7,7 +7,7 @@ import { sourceTraffic } from "../sim/capacityInputs";
 import { WorkBudgetError } from "../sim/engine";
 import { estimateTotalMs, trafficRateAt, trafficWindow } from "../sim/simulation";
 import { STEP } from "../sim/timing";
-import type { CompiledEdge } from "../sim/topology";
+import { takesAll, type CompiledEdge } from "../sim/topology";
 import type { SimulationRun } from "../sim/types";
 import { familyOf } from "../stencils/profileFamilies";
 import { arrivalsOf, type Arrivals } from "./arrivals";
@@ -15,7 +15,7 @@ import { isMonitoring } from "../model/outageEligibility";
 import { buildContext, isBroker, type CheckContext } from "./context";
 import { startWork } from "./evidence";
 import { EVIDENCE_LIMITS } from "./evidenceLimits";
-import { damage, lostForGood, SAMPLE_MS, SOME, watch, type Account } from "./outageDamage";
+import { damage, lostForGood, placesOf, SAMPLE_MS, SOME, watch, type Account } from "./outageDamage";
 import { noticedBy, queuesOf, slowestAnswers } from "./outageMoments";
 import { trafficSent } from "./outageTraffic";
 import { troubleOf } from "./outageTrouble";
@@ -29,6 +29,7 @@ import {
   toTenth,
   targetsOf,
   type BoundaryMembers,
+  type Down,
   wholeShare,
   type OutageMeasure,
   type OutageMoments,
@@ -315,9 +316,88 @@ function busiest(ids: readonly string[], busy: (id: string) => number, rank: (id
   return { ids: sorted.slice(0, MOST), beyond: Math.max(0, sorted.length - MOST) };
 }
 
-type Down = Pick<OutageOutcome, "node" | "boundary" | "connection">;
+/** Where this traffic starts. */
+const trafficFrom = ({ traffic, timeline = [] }: Simulation): ReadonlySet<string> =>
+  new Set([
+    ...traffic.map((p) => p.node),
+    ...timeline.flatMap((s) => (s.action.do === "inject" ? [s.action.node] : [])),
+  ]);
 
-/** Plays one outage and measures it against the run with nothing down. */
+/**
+ * Which place each component counts for: itself, or where consumers of one queue take each other's messages, all that only
+ * some of them lead to, as one: what one of them misses, another got. Only where each of them takes every message and does
+ * the same with it, in one place, and nothing gets there but through that queue; otherwise one could hide what another
+ * loses.
+ */
+function placesAs(ctx: CheckContext, ends: Arrivals, fed: ReadonlySet<string>): (id: string) => string {
+  const as = new Map<string, string>();
+  const ids = [...ctx.nodes.keys()];
+  for (const { members, edges } of [...ctx.topology.groups.values()].flat()) {
+    if (members.length < 2) continue;
+    if (!edges.every((e) => takesAll(ctx.edges.get(e.id)!.props ?? {}) && e.share !== 0 && !e.deny)) continue;
+    const some = new Set(
+      ids.filter((id) => {
+        const by = members.filter((member) => member === id || ends.leads(member, id)).length;
+        return by > 0 && by < members.length;
+      }),
+    );
+    const ways = new Set(edges.map((e) => e.id));
+    const alone = (id: string) =>
+      !fed.has(id) && !as.has(id) && ctx.incoming(id).every((e) => e.deny || ways.has(e.id) || some.has(e.from));
+    /** What a consumer does with a message: where it passes it on, and so on along the one way that only some have. */
+    const does = (id: string) => {
+      const steps: unknown[] = [];
+      let waits = false;
+      for (let at: string | undefined = id; at;) {
+        const on = ctx.topology.edges.filter((e) => e.from === at && !e.deny);
+        const own = on.filter((e) => some.has(e.to));
+        // What a call passes on is there besides the job that made it: two places, and one can be lost without the other.
+        if (own.length > 1 || (waits && on.length) || steps.length > some.size) return undefined;
+        steps.push(on.map((e) => JSON.stringify([e.sync, e.share, e.filter, own.includes(e) ? "" : e.to])).sort());
+        waits = !!own[0]?.sync;
+        at = own[0]?.to;
+      }
+      return JSON.stringify(steps);
+    };
+    const first = does(members[0]);
+    if (first && members.every((id) => does(id) === first) && [...some].every(alone))
+      for (const id of some) as.set(id, members[0]);
+  }
+  return (id) => as.get(id) ?? id;
+}
+
+/** See OutageMeasure.places. */
+function placesIn(
+  ctx: CheckContext,
+  ends: Arrivals,
+  normal: Account,
+  now: Account,
+  waits: (id: string) => boolean,
+  fed: ReadonlySet<string>,
+): Pick<OutageMeasure, "places" | "copies" | "twice"> {
+  const as = placesAs(ctx, ends, fed);
+  const {
+    normally: usually,
+    now: today,
+    copies,
+    twice,
+  } = placesOf(
+    normal,
+    now,
+    (id) => (waits(id) ? id : as(id)),
+    (id) => !waits(id),
+  );
+  const count = (of: Account, arrived: ReadonlyMap<string, number>, id: string) =>
+    waits(id) ? of.totals.get(id)!.processed : (arrived.get(id) ?? 0);
+  const places = Object.fromEntries(
+    [...now.totals.keys()].flatMap((id) =>
+      waits(id) || usually.has(id) || today.has(id) ? [[id, count(now, today, id) - count(normal, usually, id)]] : [],
+    ),
+  );
+  return { places, copies, twice };
+}
+
+/** Plays one outage and measures it against the run with nothing down. Only What would help? asks for its `measure`. */
 export function* playOutage(
   ctx: CheckContext,
   ends: Arrivals,
@@ -327,7 +407,7 @@ export function* playOutage(
   outOfTime: () => boolean,
 ): Generator<
   Slice,
-  { outcome: OutageOutcome; measure: OutageMeasure; moments: Omit<OutageMoments, "answers"> } | undefined,
+  { outcome: OutageOutcome; measure: () => OutageMeasure; moments: Omit<OutageMoments, "answers"> } | undefined,
   void
 > {
   const endMs = plan.simulation.durationMs!;
@@ -338,12 +418,14 @@ export function* playOutage(
   const account = watched.account();
   const usually = normal.account;
   const down = boundary?.down ?? (connection ? [] : [node]);
+  const waits = (id: string) => ctx.role(id) === "source" && ctx.requests(id).some((e) => !e.deny);
   const { missing, waiting } = damage(
     usually,
     account,
     plan,
     connection ? { id: node, ...connection } : down,
     ends.leads,
+    waits,
   );
   /** What a component counts over its own normal run. */
   type Field = Parameters<typeof more>[1];
@@ -398,14 +480,17 @@ export function* playOutage(
     ),
     failed: expectations.filter((e) => e.status === "fail" && normal.passed.has(e.id)).map((e) => e.label),
   };
-  const measure: OutageMeasure = {
+  const measure = (): OutageMeasure => ({
     share,
     recoveredMs,
-    standIns: real(extra("fallback")),
+    standIns: Object.fromEntries(
+      [...account.totals].flatMap(([id, { fallback }]) => (fallback > SOME ? [[id, real(fallback)]] : [])),
+    ),
+    ...placesIn(ctx, ends, usually, account, waits, trafficFrom(plan.simulation)),
     expectations: expectations.flatMap(({ id, label, status }) =>
       status === "pass" || status === "fail" ? [{ id, label, met: status === "pass" }] : [],
     ),
-  };
+  });
   const usual = (field: Field) => real(counted.reduce((sum, { id }) => sum + usually.totals.get(id)![field], 0));
   const open = ({ messages, done }: Account) => messages.filter((_, i) => done[i] === undefined).length;
   const moments = {

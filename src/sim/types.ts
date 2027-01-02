@@ -645,6 +645,8 @@ export interface HandledMessage {
   at: number;
   /** Which message it descends from, with `luck`. */
   origin?: number;
+  /** The way it came, with `luck`: the same for a copy that is asked or delivered again, and whichever consumer has it. */
+  lane?: number;
   /** The share of it a fallback answered, here or further down. */
   degraded: number;
 }

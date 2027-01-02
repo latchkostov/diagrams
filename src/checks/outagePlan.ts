@@ -130,10 +130,19 @@ export interface OutageMeasure {
   /** Percent of the traffic that didn't arrive, exactly. Null as in OutageOutcome.missing. */
   share: number | null;
   recoveredMs: Recovery;
-  /** Answers from a fallback, over those the run with nothing down has. Real ones. */
-  standIns: number;
+  /** Answers that each caller gave from a fallback, in the whole run. Real ones. */
+  standIns: Record<string, number>;
   /** Every saved expectation that was decided, whatever the run with nothing down makes of it. */
   expectations: { id: string; label: string; met: boolean }[];
+  /**
+   * How many simulated messages more, or fewer, than with nothing wrong: answered at each source that waits, by the engine's
+   * own count; and arrived at each other place where traffic ends, without copies.
+   */
+  places: Record<string, number>;
+  /** Copies of messages that `share` takes for messages, more or fewer than with nothing wrong. Missing: none. */
+  copies?: number;
+  /** Messages that several components handled, in this run or with nothing wrong: `places` can count those twice. Missing: none. */
+  twice?: number;
 }
 
 /** When things happen in one outage, for the drill sheet: times from its start, unless they say otherwise. Real messages. */
@@ -230,7 +239,13 @@ export function outageOrder(rank: (node: string) => number) {
 const byId = (a: OutageOutcome, b: OutageOutcome) => (a.node < b.node ? -1 : 1);
 
 /** How a target goes down, or comes back: these faults at the same moment. */
-function faultsOf({ node, boundary, connection }: Down): ((on: boolean) => Extract<TimelineAction, { do: "fault" }>)[] {
+function faultsOf({
+  node,
+  boundary,
+  connection,
+  slow,
+}: Down): ((on: boolean) => Extract<TimelineAction, { do: "fault" }>)[] {
+  if (slow) return [(on) => ({ do: "fault", fault: { kind: "slow", node, factor: on ? SLOW_TIMES : 1 } })];
   if (connection) return [(cut) => ({ do: "fault", fault: { kind: "link", edge: node, cut } })];
   if (!boundary) return [(down) => ({ do: "fault", fault: { kind: "node", node, down }, drill: "dependency-outage" })];
   // The boundary's own fault takes everything in it down: only right when nothing in it keeps going.
@@ -239,7 +254,10 @@ function faultsOf({ node, boundary, connection }: Down): ((on: boolean) => Extra
   return boundary.down.map((node) => (down) => ({ do: "fault", fault: { kind: "node", node, down } }));
 }
 
-type Down = Pick<OutageOutcome, "node" | "boundary" | "connection">;
+/** What goes down; or, for What would help? alone, the component that is only slow. */
+export type Down = Pick<OutageOutcome, "node" | "boundary" | "connection"> & { slow?: true };
+/** How many times as long a slow component takes for everything. */
+export const SLOW_TIMES = 5;
 
 /** Points apart, at most, that two shares say about the same. */
 const ABOUT = 5;

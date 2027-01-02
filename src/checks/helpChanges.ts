@@ -14,7 +14,15 @@ import { revisionAtLeast } from "../model/revisions";
 import { SIM_LIMITS } from "../model/simLimits";
 import type { DiagramEdge, DiagramFile, Simulation } from "../model/types";
 import { isBroker, type CheckContext } from "./context";
-import { HELP_KINDS, withChange, type HelpChange, type HelpChoice, type HelpKind, type HelpLeft } from "./helpPlan";
+import {
+  HELP_KINDS,
+  withChange,
+  type HelpChange,
+  type HelpChoice,
+  type HelpKind,
+  type HelpLeft,
+  type HelpTrouble,
+} from "./helpPlan";
 
 // What would help?: which settings there are to change for one component's outage (docs/research/what-would-help.md).
 // Each change is one setting, with the values the inspector's presets use, on every call into the component that lacks
@@ -48,8 +56,17 @@ const responseMs = (analysis: CapacityAnalysis, node: string, calls: readonly Ca
     ),
   );
 
-/** The changes to try for a component's outage, and the settings that aren't tried, with why. */
-export function helpChanges(ctx: CheckContext, node: string, simulation: Simulation): HelpChoice {
+/**
+ * The changes to try for a component's outage, and the settings that aren't tried, with why. For a `cut`, those of the
+ * calls over that one connection.
+ */
+export function helpChanges(
+  ctx: CheckContext,
+  node: string,
+  simulation: Simulation,
+  trouble: HelpTrouble = "down",
+  cut?: string,
+): HelpChoice {
   const { diagram } = ctx;
   const changes: HelpChange[] = [];
   const skipped: HelpChoice["skipped"] = [];
@@ -61,6 +78,7 @@ export function helpChanges(ctx: CheckContext, node: string, simulation: Simulat
   const played = new Map(simulationEdges(diagram, simulation).edges.map((e) => [e.id, callerOf(e)]));
   const calls: Call[] = ctx
     .incoming(node)
+    .filter((e) => cut === undefined || e.id === cut)
     // Of the stores, only a cache waits for what it asks: another passes its changes on.
     .filter((e) => activeCall(ctx.role(e.from), e, !!effectiveCacheTable(diagram, ctx.nodes.get(e.from)!, simulation)))
     .map((e) => ({ compiled: e, edge: ctx.edges.get(e.id)!, played: played.get(e.id)! }));
@@ -128,11 +146,14 @@ export function helpChanges(ctx: CheckContext, node: string, simulation: Simulat
       const safe = safety(call);
       if (safe === false) return "unsafe";
       // The preset retries only refusals when it can't tell whether repeating is safe. An outage isn't one, so here it
-      // also repeats what failed at once; the result says what that takes for granted.
+      // also repeats what failed at once; the result says what that takes for granted. Nor is a slowdown or a cut, in
+      // which a call only fails when its timeout is up.
       return {
         retry: {
           ...recommendedRetry(safe === true ? "GET" : undefined),
-          ...(safe === "unknown" && { retryOn: ["throttled", "transient"] }),
+          ...(safe === "unknown" && {
+            retryOn: trouble === "down" ? ["throttled", "transient"] : ["throttled", "transient", "timeout"],
+          }),
           ...(caller.retry?.idempotent !== undefined && { idempotent: caller.retry.idempotent }),
         },
       };
@@ -147,7 +168,7 @@ export function helpChanges(ctx: CheckContext, node: string, simulation: Simulat
   onCalls("fallback", (caller) => (caller.fallback ? "set" : { fallback: {} }));
 
   // A managed allocation decides how many there are.
-  if (deployable(target.stencil, ctx.role(node)) && !props.admission) {
+  if (cut === undefined && deployable(target.stencil, ctx.role(node)) && !props.admission) {
     if (ownProp("replicas") || ownProp("autoscaling")) skipped.push({ kind: "replicas", why: "simulation" });
     else if (props.autoscaling?.mode === "on") skipped.push({ kind: "replicas", why: "scales" });
     else {

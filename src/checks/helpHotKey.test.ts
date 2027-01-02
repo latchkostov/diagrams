@@ -27,13 +27,18 @@ it("plays the same messages in the same partitions, and sees no clear difference
     [{ props: { latencyMs: 100, concurrency: 1, replicas: 6 } }],
     24,
   );
-  const pairs: Partial<HelpPair>[] = [{}, {}];
+  const pairs: HelpPair[] = [];
   const done = HELP_KINDS.filter((kind) => kind !== "replicas");
   const by: Record<string, Map<number, number>> = {};
-  for (const step of playHelp(d, { node: "reader", wallMs: Infinity, done })) {
-    if (step.kind !== "before" && step.kind !== "after") continue;
-    pairs[step.run][step.kind] = step.outcome!;
-    by[`${step.kind} ${step.run}`] = [...plays.values()].at(-1)!;
+  for (const run of [0, 1]) {
+    const pair: Partial<HelpPair> = {};
+    for (const step of playHelp(d, { node: "reader", wallMs: Infinity, done, runs: [run] })) {
+      if (step.kind === "before") pair.before = step.outcome;
+      else if (step.kind === "after") pair.after = step.outcome!;
+      else continue;
+      by[`${step.kind} ${run}`] = [...plays.values()].at(-1)!;
+    }
+    pairs.push(pair as HelpPair);
   }
   for (const run of [0, 1]) {
     const [before, after] = [by[`before ${run}`], by[`after ${run}`]];
@@ -45,5 +50,5 @@ it("plays the same messages in the same partitions, and sees no clear difference
   }
   // Another run has other luck.
   expect([...by["before 1"]]).not.toEqual([...by["before 0"]]);
-  expect(helpDifference(pairs as HelpPair[])).toMatchObject({ share: 0, recovery: 0 });
+  expect(helpDifference(pairs)).toMatchObject({ share: 0, recovery: 0 });
 });

@@ -30,7 +30,7 @@ const account = (stories: Story[]): Account => ({
   arrived: stories.map(({ arrived }) =>
     arrived?.map((a) => {
       const [at, node, dots = 1] = typeof a === "number" ? [a, "db"] : a;
-      return { at, node, dots };
+      return { at, node, dots, size: dots, way: 0 };
     }),
   ),
   lost: stories.map(({ lost }) => lost?.map((at) => ({ at, node: "db", dots: 1 }))),
@@ -52,6 +52,7 @@ const account = (stories: Story[]): Account => ({
   waiting: new Map(),
   handled: new Map(),
   ways: new Map(),
+  lanes: new Map(),
   answering: new Set(),
   totals: new Map(),
 });

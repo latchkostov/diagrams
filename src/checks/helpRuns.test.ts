@@ -1,13 +1,22 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DiagramFile } from "../model/types";
 import { askHelp, type HelpEvents } from "./helpClient";
-import type { HelpChange, HelpKind } from "./helpPlan";
+import { HELP_RUNS, type HelpBefore, type HelpChange, type HelpKind } from "./helpPlan";
 import { helpDone, HelpRuns } from "./helpRuns";
-import type { OutageMeasure, OutageOutcome } from "./outagePlan";
+import type { OutageOutcome } from "./outagePlan";
 import type { HelpMessage, HelpRequest } from "./outageWorker";
 
 const row = { node: "db", missing: 33, fallback: [], failed: [], recoveredMs: 0 } as unknown as OutageOutcome;
-const measured: OutageMeasure = { share: 33, recoveredMs: 0, standIns: 0, expectations: [] };
+/** In every run the change helps, so it takes all of them. */
+const measured = (share: number): HelpBefore => ({
+  share,
+  there: 1000,
+  recoveredMs: 0,
+  standIns: {},
+  places: { web: -10 * share },
+  expectations: [],
+});
+const RUNS = Array.from({ length: HELP_RUNS }, (_, run) => run);
 const changes: HelpChange[] = (["retry", "fallback"] as HelpKind[]).map((kind) => ({ kind, edits: [] }));
 const diagram = { nodes: [], edges: [] } as unknown as DiagramFile;
 
@@ -22,8 +31,9 @@ function runs() {
   const choice = (at: number) =>
     asked[at].on.step({ kind: "choice", choice: { changes, skipped: [] }, watchedMs: 45_000 });
   const after = (at: number, change: HelpKind, run: number) =>
-    asked[at].on.step({ kind: "after", change, run, outcome: measured });
-  const before = (at: number) => [0, 1].forEach((run) => asked[at].on.step({ kind: "before", run, outcome: measured }));
+    asked[at].on.step({ kind: "after", change, run, outcome: measured(0) });
+  const before = (at: number) =>
+    RUNS.forEach((run) => asked[at].on.step({ kind: "before", run, outcome: measured(33) }));
   return { all, asked, choice, after, before };
 }
 
@@ -33,9 +43,9 @@ it("keeps what was tried when it stops, drops half a change, and goes on with th
   expect(all.get(row)).toEqual({ running: true });
   choice(0);
   before(0);
-  after(0, "retry", 0);
+  for (const run of RUNS.slice(1)) after(0, "retry", run);
   expect(helpDone(all.get(row)!.tried)).toEqual([]);
-  after(0, "retry", 1);
+  after(0, "retry", 0);
   after(0, "fallback", 0);
   expect(all.stop()).toBe(true);
   expect(asked[0].stop).toHaveBeenCalled();
@@ -46,8 +56,7 @@ it("keeps what was tried when it stops, drops half a change, and goes on with th
   expect(asked[1].done).toEqual(["retry"]);
   expect(all.get(row)!.tried!.after.fallback).toBeUndefined();
   choice(1);
-  after(1, "fallback", 0);
-  after(1, "fallback", 1);
+  for (const run of RUNS) after(1, "fallback", run);
   asked[1].on.end("complete");
   expect(all.get(row)).not.toHaveProperty("early");
   expect(helpDone(all.get(row)!.tried)).toEqual(["retry", "fallback"]);
@@ -58,7 +67,7 @@ it("a Stop after the last result left nothing out, and another outage stops the 
   all.start(row, diagram, null);
   choice(0);
   before(0);
-  for (const kind of ["retry", "fallback"] as const) [0, 1].forEach((run) => after(0, kind, run));
+  for (const kind of ["retry", "fallback"] as const) RUNS.forEach((run) => after(0, kind, run));
   all.stop("closed");
   expect(all.get(row)).not.toHaveProperty("early");
   const other = { ...row, node: "api" };
@@ -90,10 +99,12 @@ function ask(workers: number) {
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
-it("gives each of two workers a run of its own, and one worker both", () => {
-  expect(ask(2).made.map((w) => w.request!.help.runs)).toEqual([[0], [1]]);
-  expect(ask(1).made.map((w) => w.request!.help.runs)).toEqual([[0, 1]]);
-  // There are only two runs to share.
+it("shares the runs between two workers at most", () => {
+  expect(ask(2).made.map((w) => w.request!.help.runs)).toEqual([
+    RUNS.filter((run) => run % 2 === 0),
+    RUNS.filter((run) => run % 2),
+  ]);
+  expect(ask(1).made.map((w) => w.request!.help.runs)).toEqual([RUNS]);
   expect(ask(3).made).toHaveLength(2);
 });
 
