@@ -18,17 +18,13 @@ import { OnCallPanel } from "./OnCallPanel";
 import { OnCallReadings } from "./OnCallReadings";
 import { lastOpened, readTrail, recordSolved, saveTrail, solvedChallenges } from "./progress";
 import { CHALLENGE } from "./route";
-import { playIncident, type Played } from "./sealed";
+import { playIncident, type PlayOptions } from "./sealed";
 import type { IncidentId } from "./types";
+import { usePlayed } from "./usePlayed";
 import "./onCall.css";
 
 const noop = () => {};
 const NO_DIAGRAMS: never[] = [];
-/** Lets the page paint and answer between two simulated seconds. A tab in the background has a second's wait per timer. */
-const breathe = async () => {
-  if (!document.hidden) await new Promise<void>((resolve) => setTimeout(resolve));
-};
-
 /**
  * An incident: the challenges' shell around a system that runs, with something wrong in it. It can be looked at and
  * not changed, so there's no editor, no Live switch and nothing to save (docs/research/on-call-practice.md).
@@ -61,31 +57,15 @@ export function OnCallApp({ id }: { id: IncidentId }) {
   const [watched, setWatched] = useState(0);
   // Only what's been found or shown is played with the fault on it.
   const reveal = open && watched > 0;
-  const [round, setRound] = useState(0);
-  const [played, setPlayed] = useState<Played>();
-  useEffect(() => {
-    let current = true;
-    let running: Played | undefined;
-    let unfollow = noop;
-    void playIncident(incident, diagram, { reveal, pause: breathe }).then((next) => {
-      if (!current) return next.controller.dispose();
-      running = next;
-      const ended = next.controller.subscribe(() => {
-        if (next.controller.snapshot().time >= LASTS) setRound((n) => n + 1);
-      });
-      const stop = next.crossings.follow(next.controller);
-      unfollow = () => {
-        ended();
-        stop();
-      };
-      setPlayed(next);
-    });
-    return () => {
-      current = false;
-      unfollow();
-      running?.controller.dispose();
-    };
-  }, [incident, diagram, reveal, watched, round]);
+  const play = useCallback(
+    (options: PlayOptions) => {
+      // Asked for once more: from just before it went wrong again.
+      void watched;
+      return playIncident(incident, diagram, { ...options, reveal });
+    },
+    [incident, diagram, reveal, watched],
+  );
+  const played = usePlayed(play, LASTS);
 
   const [tools, setTools] = useState<HTMLElement | null>(null);
   const viewer = useMemo(

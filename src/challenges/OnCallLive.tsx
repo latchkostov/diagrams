@@ -16,11 +16,17 @@ import { LiveIcon } from "../live/icons";
 import { PanelIcon } from "../live/panelIcons";
 import { NodeBadges } from "../live/NodeBadges";
 import { useFrameLoop } from "../live/session/useFrameLoop";
-import type { Investigation } from "./investigation";
 import "../styles/live.css";
 
 // The running system of an incident, inside the read-only canvas: Live's own dots, lines and badges, and nothing that
 // looks for causes (Live's callouts, Checks, the simulation and its timeline). Numbers are in the panel.
+
+/** What is looked at, and how a click changes it. */
+export interface Looking {
+  getSnapshot(): { looking?: string };
+  subscribe(listener: () => void): () => void;
+  look(id: string): void;
+}
 
 const nothing = () => {};
 const ABSENT = { current: null };
@@ -56,7 +62,7 @@ export function OnCallLive({
   tools,
 }: {
   controller: LiveController;
-  investigation: Investigation;
+  investigation: Looking;
   /** Where the buttons go: the row above the canvas. */
   tools: HTMLElement | null;
 }) {
@@ -127,7 +133,7 @@ function lineAt(frame: HTMLElement, { clientX, clientY }: MouseEvent): string | 
 }
 
 /** Choosing a component or connection by clicking it, and a ring around the one that's chosen. */
-function Picking({ investigation }: { investigation: Investigation }) {
+function Picking({ investigation }: { investigation: Looking }) {
   const domNode = useStore((s) => s.domNode);
   const { looking } = useSyncExternalStore(investigation.subscribe, investigation.getSnapshot);
   useEffect(() => {

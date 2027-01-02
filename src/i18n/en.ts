@@ -2389,6 +2389,9 @@ const en = {
   // connection (its messages stop getting through). Keep them short: they are menu items.
   "menu.whatBreaksDown": "What breaks if this goes down?",
   "menu.whatBreaksCut": "What breaks if this is cut?",
+  // A command, a link in Checks, and the title of the view it opens: something in a copy of the diagram is made to go
+  // wrong, and the person finds out what.
+  "menu.practise": "Practise an outage",
   "menu.dependencies": "Dependencies",
   "menu.diagramProperties": "Diagram properties",
   "menu.editSubtitle": "Edit subtitle",
@@ -10061,6 +10064,24 @@ const en = {
   "challenge.onCall.next": "Next incident",
   "challenge.onCall.allFound": "You've found every cause.",
   "challenge.onCall.sandbox": "How far you got is kept in this browser.",
+  // Practise an outage: the same on the person's own diagram, with a fault the app picks. None of these may say which.
+  "challenge.own.checking":
+    "Looking for an outage you can work out from the numbers… In a large diagram that can take a minute.",
+  "challenge.own.none":
+    "No outage in this diagram harms a caller and can be told for certain from the numbers on screen. So there's nothing to practise here.",
+  "challenge.own.noTraffic":
+    "Nothing sends traffic in this diagram, so an outage would change nothing. Give a source a rate, then try again.",
+  "challenge.own.failed": "Couldn't play every outage of this diagram, so none can be picked.",
+  "challenge.own.problem":
+    "Something in this copy of your diagram is wrong: a component is down or five times slower, or a connection is cut. Find out which.",
+  // Beside each number, what it is when nothing is wrong: "usually 2/s".
+  "challenge.own.usual": "usually {value}",
+  "challenge.own.almost": "The right place, but something else is wrong with it",
+  "challenge.own.changed": "What changed",
+  "challenge.own.changedNote": "Without the outage → with it, {seconds} seconds after it began.",
+  "challenge.own.more": "{count, plural, one {and # more} other {and # more}}",
+  "challenge.own.another": "Try another one",
+  "challenge.own.kept": "Your diagram stays as it is. Nothing here is saved or shared.",
   "challenge.slowPages.title": "Slow pages",
   "challenge.slowPages.problem":
     "Pages take more than a second to open. They were quick this morning, and no more visitors come than usual.",

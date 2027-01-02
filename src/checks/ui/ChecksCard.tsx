@@ -8,6 +8,8 @@ import { FindingRow, type RowHost, type RowState } from "./FindingRow";
 import { SimulationsBar, type SimulationsHost } from "./SimulationsBar";
 import { WhatBreaks, type SweepSlot } from "./WhatBreaks";
 import { presentFinding, presentRule } from "../presentation";
+import { inChallenge } from "../../challenges/route";
+import { requestPractise } from "../../challenges/practice/request";
 import { t, useLocale } from "../../i18n";
 import { useFallbackOnUnmount, useSurvivingCheckFocus } from "./survivingFocus";
 import { filteredFindings, findingOrder, selectedFinding } from "../../canvas/checks/findingOrder";
@@ -241,6 +243,20 @@ export function ChecksCard(p: ChecksCardProps) {
       {r && sims}
       {r && p.sweepRef && r.ran.length > 0 && (
         <WhatBreaks editor={p.editor} state={p.state} reveal={p.reveal} sweepRef={p.sweepRef} />
+      )}
+      {r && p.sweepRef && r.ran.length > 0 && !inChallenge() && (
+        <div className="checks-sims">
+          <div className="checks-sims-row">
+            <button
+              type="button"
+              className="link-btn checks-sims-action"
+              data-testid="checks-practise"
+              onClick={requestPractise}
+            >
+              {t("menu.practise")}
+            </button>
+          </div>
+        </div>
       )}
       {filter && (
         <div className="checks-filter" data-testid="checks-filter">

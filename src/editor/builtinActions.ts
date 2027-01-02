@@ -37,6 +37,8 @@ import type { AlignMode } from "./arrange";
 import { arrangementSelection } from "./arrangementSelection";
 import { shortcutKeys } from "./shortcuts";
 import { checksPanel } from "../canvas/checks/checksPanel";
+import { inChallenge } from "../challenges/route";
+import { requestPractise } from "../challenges/practice/request";
 import { commentsPanel } from "../canvas/comments/panel";
 import { canProbeEdge, canProbeNode } from "../model/outageEligibility";
 import { editingRuns } from "../canvas/checks/editingRuns";
@@ -532,6 +534,18 @@ export function builtinActions(): Action[] {
       keywords: OUTAGE_WORDS,
       when: checksPanel.isAvailable,
       run: () => checksPanel.ask("all"),
+    },
+    {
+      // The other way in is the Checks card, under What breaks first?. A puzzle has its own question.
+      id: "canvas.practise",
+      paletteOnly: true,
+      section: "arrange",
+      targets: ["canvas"],
+      label: () => t("menu.practise"),
+      icon: "bolt",
+      keywords: OUTAGE_WORDS,
+      when: () => checksPanel.isAvailable() && !inChallenge(),
+      run: requestPractise,
     },
     {
       // Only this one's outage. A menu that has Simulation ▸ is full: there it's one of those.

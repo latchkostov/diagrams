@@ -483,6 +483,10 @@ One word per idea, everywhere (menus, inspector, File menu, live bar, docs):
     **What would help?**, in a component's open row, plays that outage again with one setting changed at a time. Results
     are measurements, never advice: always in the same order, harmful ones too, each with what it gives up, and stand-ins
     from a fallback counted apart. A difference is claimed only when a second run shows it. **Try it** is one Undo step.
+  - **Practise an outage** (a quiet link under it, and the palette) opens over the whole window on a copy of the diagram. Before
+    the answer nothing on the page, in the palette or for an agent may say which outage it is. Only outages that harm a caller and
+    that the numbers leave as the one cause are picked; otherwise it says there is nothing to practise. Afterwards it says what
+    was done and what was measured, and never why an answer was wrong. Leaving at any moment changes nothing.
     **Drill sheet…**, in every open row, makes one page to practise that outage with. What was measured always says "in the
     simulation". What the app can't know (who, where, how, whom to call) is an empty line, never a guess. It is off for a
     result from before an edit, and a sheet that goes out of date while it's open says so itself.
