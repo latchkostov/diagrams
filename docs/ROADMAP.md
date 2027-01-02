@@ -74,8 +74,19 @@ first version and the risks for each.
    keeps restarting, on purpose: two reviews of #607 found ways for somebody watching to see a different run
    ([what is left](backlog/2026-12-31-add-consumer-restarts.md)).
 
-All nine are done. The [ideas for the round after this](research/next-round-2027-2.md) wait for the owner's order;
-comparing how two versions run comes first and is being built.
+All nine are done. The round after this takes its order from these [ideas](research/next-round-2027-2.md):
+
+1. **Database limits.** **Done** (#619): how many queries a database works on at once. A limit on open connections needs a
+   pool per replica first ([how it works](research/database-limits.md), [what is left](backlog/2027-01-02-database-limits.md)).
+2. **What would help? for slowdowns and cut connections.** **Done** (#613)
+   ([how it works](research/what-would-help.md), [what is left](backlog/2026-12-31-what-would-help-followups.md)).
+3. **Compare how two versions run.** Built (#611): numbers side by side, without a verdict. It waits for the owner.
+4. **Practise an outage on your own diagram.** **Done** (#617)
+   ([how it works](research/practise-your-own.md), [what is left](backlog/2027-01-02-practise-an-outage.md)).
+5. **Duplicate work and idempotent consumers.** Being built.
+
+What breaks first? also counts each lost message once, **done** (#618)
+([what is left](backlog/2027-01-01-failed-attempts-in-live.md)).
 
 Beside it: Live says the same about health everywhere, and a proven fix says what it costs, **done** (#590)
 ([what is left](backlog/2027-01-01-live-health-leftovers.md)); and visitor analytics without cookies, which waits for the owner's approval.
