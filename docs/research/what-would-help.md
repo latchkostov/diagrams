@@ -60,8 +60,12 @@ Try it changes the diagram, and the change is there for the whole run.
 - **Somebody has to get more, and nobody less.** A percentage adds up places, and one can hide another. So each place where
   traffic ends is looked at by itself, over the same run with nothing wrong:
   - a source that waits for answers, by **the engine's own final count** of them, after retries and fallbacks;
-  - any other place, by how many messages got there, **each counted once**, however often it was delivered. Where consumers of one queue take each other's messages, they and
-    what only some of them lead to are one place: what one misses, another got.
+  - any other place, by how many messages got there. One message counts **as often as its kind always does there** with
+    nothing wrong, mostly once: an order can make two notifications. Copies from retries don't count.
+
+  Consumers of one queue that take each other's messages, and what only some of them lead to, are one place: what one
+  misses, another got. Only where each of them takes every message (no filter, no share of 0) and nothing gets there but
+  through that queue. In doubt they stay apart.
 
   Less is missing only when one of them clearly gets more by the rule above, and none gets less on average by as much: 2 in 100
   of the messages that met the trouble, and at least 3. The
@@ -169,7 +173,7 @@ difference" over "Back to normal: not within 15 s → after 1 s" would contradic
 ### Measured (1 January 2027)
 
 - **The same design twice.** Random designs with retries, timeouts, breakers, fallbacks, queues and limits, each against itself by
-  other names, which gives it other luck: 0 of 623 comparisons (outage, slowdown, cut) claimed a difference, 437 of them with harm
+  other names, which gives it other luck: 0 of 960 comparisons (outage, slowdown, cut) claimed a difference, 675 of them with harm
   done. The rule of two runs that outages had before claimed 13 in 269.
 - **"Arrived" against the engine.** In the same designs, 0% never hid more than two answers that a source was short of by
   the engine's own count. In 40 of them every answer was also compared with that count, and they were equal

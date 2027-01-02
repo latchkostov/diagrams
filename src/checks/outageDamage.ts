@@ -279,19 +279,44 @@ function answered(events: readonly Event[] = [], other: readonly Event[] = []): 
 }
 
 /**
- * How many messages arrived at each place, each counted once there, and where a stand-in came instead of an answer as in
- * the percentage. `as` says which place a component counts for. Where a source waits, those are its answers.
+ * How many messages arrived at each place, normally and now, where a stand-in came instead of an answer as in the
+ * percentage. `as` says which place a component counts for. Where a source waits, those are its answers.
+ *
+ * What one message of a source delivers at a place counts once, or as often as every one of its kind does that went through
+ * without trouble: an order makes two notifications. What comes on top of that was asked or delivered again.
  */
-export function placesOf({ arrived }: Account, other: Account, as: (node: string) => string): Map<string, number> {
-  const all = new Map<string, number>();
-  for (const [origin, events] of arrived.entries()) {
-    if (!events) continue;
-    const at = new Map<string, number>();
-    for (const { node, dots } of answered(events, other.arrived[origin]))
-      at.set(as(node), Math.min(1, (at.get(as(node)) ?? 0) + dots));
-    for (const [place, dots] of at) all.set(place, (all.get(place) ?? 0) + dots);
+export function placesOf(
+  normal: Account,
+  now: Account,
+  as: (node: string) => string,
+): [normally: Map<string, number>, now: Map<string, number>] {
+  const perMessage = (of: Account, other: Account) =>
+    // Not map(): it leaves out a message that got nowhere.
+    Array.from(of.arrived, (events, origin) => {
+      const at = new Map<string, number>();
+      for (const { node, dots } of events ? answered(events, other.arrived[origin]) : [])
+        at.set(as(node), (at.get(as(node)) ?? 0) + dots);
+      return at;
+    });
+  const runs = [perMessage(normal, now), perMessage(now, normal)];
+  const kinds = normal.messages.map(({ kind, choices }) => [kind, ...[...choices].sort()].join("\n"));
+  const least = new Map<string, Map<string, number>>();
+  for (const [origin, at] of runs[0].entries()) {
+    if (normal.done[origin] === undefined || normal.lost[origin]?.length) continue;
+    let known = least.get(kinds[origin]);
+    if (!known) least.set(kinds[origin], (known = new Map()));
+    for (const [place, dots] of at) known.set(place, Math.min(known.get(place) ?? Infinity, dots));
   }
-  return all;
+  const count = (run: Map<string, number>[]) => {
+    const all = new Map<string, number>();
+    for (const [origin, at] of run.entries())
+      for (const [place, dots] of at) {
+        const most = Math.max(1, least.get(kinds[origin])?.get(place) ?? 1);
+        all.set(place, (all.get(place) ?? 0) + Math.min(most, dots));
+      }
+    return all;
+  };
+  return [count(runs[0]), count(runs[1])];
 }
 
 /** One message in one run: where it arrived, when none of it was on its way any more, and if some still was, where. */

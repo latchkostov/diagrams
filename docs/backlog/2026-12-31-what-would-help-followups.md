@@ -32,3 +32,5 @@ Left out of the [first version](../research/what-would-help.md).
   request's method from its route only, so a call to a POST endpoint without a route counts as "not known".
 - **A browser test of a view-only guest** in a room. That they get the results without **Try it** is covered by a component
   test only.
+- **Copies in a log that nobody waits for.** The percentage counts each delivery there, so copies from retries can overstate a partial
+  recovery: a review found 38% → 18% where 38% → 30% was true. Only the size is off, not whether something helps.

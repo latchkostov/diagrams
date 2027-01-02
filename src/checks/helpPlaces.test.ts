@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import "../sim/cache/cacheRuntime";
 import type { DiagramFile } from "../model/types";
-import { outages, play, together } from "../test/helpMeasures";
+import { outages, play, played, together } from "../test/helpMeasures";
 import { edge, node, seeded, sweep } from "../test/outages";
 import { randomSystem } from "../test/randomSystems";
+import { arrivalsOf } from "./arrivals";
+import { buildContext } from "./context";
+import { placesOf } from "./outageDamage";
+import { baseline } from "./outageSweep";
 
 // What would help? says that something helps only where somebody gets more, and nobody less: an answer that never came
 // isn't made up for by what arrives somewhere else.
@@ -178,5 +182,133 @@ describe("consumers of one queue", () => {
       expect(of.share, `${seed}`).toBe(0);
     }
     expect(same).toBeGreaterThan(3);
+  });
+});
+
+describe("several consumers are one place", () => {
+  /** Two flows need the same service, and only the first asks it again. Then both put their work on one queue. */
+  const shared = (workers: Pick<DiagramFile, "nodes" | "edges">, orders = "q") =>
+    file(
+      {
+        nodes: [
+          node("s1", "client.browser"),
+          node("s2", "client.browser"),
+          service("gw1"),
+          service("gw2"),
+          service("svc", { latencyMs: 200, concurrency: 10, queue: { limit: 1 } }),
+          node("q", "aws.sqs"),
+          ...workers.nodes,
+        ],
+        edges: [
+          edge("s1", "gw1", "async", { emits: "order" }),
+          edge("s2", "gw2", "async", { emits: "payment" }),
+          edge("gw1", "svc", "sync", {
+            caller: {
+              deadlineMs: 600,
+              retry: {
+                maxAttempts: 3,
+                backoffMs: 100,
+                budgetPercent: 20,
+                retryOn: ["transient", "throttled", "timeout"],
+              },
+            },
+          }),
+          edge("gw2", "svc"),
+          edge("gw1", orders, "async"),
+          edge("gw2", "q", "async"),
+          ...workers.edges,
+        ],
+      },
+      { s1: { ratePerSec: 20, durationMs: 30_000 }, s2: { ratePerSec: 10, durationMs: 30_000 } },
+    );
+  const pair = (first: Record<string, unknown> = {}, second: Record<string, unknown> = {}) => ({
+    nodes: [service("orders"), service("payments")],
+    edges: [edge("q", "orders", "async", first), edge("q", "payments", "async", second)],
+  });
+  const stores = {
+    nodes: [service("w1"), service("w2"), node("db1", "postgres"), node("db2", "postgres")],
+    edges: [edge("q", "w1", "async"), edge("q", "w2", "async"), edge("w1", "db1", "async"), edge("w2", "db2", "async")],
+  };
+  const placesIn = (d: DiagramFile) => Object.keys(outages(d, ["svc"])[0].places).sort();
+
+  it("not when each takes its own kind of message: one gains what the other loses", { timeout: 60_000 }, () => {
+    const { pairs, did } = play(shared(pair({ filter: ["order"] }, { filter: ["payment"] })), "slow", "svc", "breaker");
+    // Without the change and with it, the engine's count of each.
+    for (const { before, after } of pairs) {
+      expect(after.places.orders).toBeLessThan(before.places.orders - 25);
+      expect(after.places.payments).toBeGreaterThan(before.places.payments + 25);
+    }
+    expect(did).toMatchObject({ share: 0, mixed: true });
+  });
+  it("only when any of them can take every message, and nothing else gets there", { timeout: 60_000 }, () => {
+    expect(placesIn(shared(pair()))).toEqual(["orders"]);
+    expect(placesIn(shared(stores))).toEqual(["w1"]);
+    const apart = ["orders", "payments"];
+    expect(placesIn(shared(pair({ filter: ["order"] })))).toEqual(apart);
+    expect(placesIn(shared(pair({ requestFilter: { methods: ["GET"] } })))).toContain("payments");
+    // A queue takes no notice of a share: the second consumer gets as much as with a whole one. In doubt, still apart.
+    const [none, whole] = [{ share: 0 }, {}].map((second) => outages(shared(pair({}, second)), ["svc"])[0]);
+    expect(Object.keys(none.places).sort()).toEqual(apart);
+    expect(none.done("payments")).toEqual(whole.done("payments"));
+    // The first flow writes to one of the stores itself.
+    expect(placesIn(shared(stores, "db1"))).toEqual(["db1", "db2"]);
+  });
+
+  /** An order makes two notifications, and the one for its shipment needs the carrier. */
+  const notified = () =>
+    file(
+      {
+        nodes: [
+          node("web", "client.browser"),
+          service("shop"),
+          service("orders"),
+          service("shipments"),
+          service("carrier"),
+          node("notify", "aws.sqs"),
+          service("email"),
+          service("push"),
+        ],
+        edges: [
+          edge("web", "shop", "async"),
+          edge("shop", "orders", "async"),
+          edge("shop", "shipments", "async"),
+          edge("shipments", "carrier"),
+          edge("orders", "notify", "async"),
+          edge("shipments", "notify", "async"),
+          edge("notify", "email", "async"),
+          edge("notify", "push", "async"),
+        ],
+      },
+      { web: { ratePerSec: 10, durationMs: 30_000 } },
+    );
+  it("and get every message of an order that makes two", { timeout: 60_000 }, () => {
+    const [of] = outages(notified(), ["carrier"]);
+    const [usually, now] = together(of, ["email", "push"]);
+    expect(usually - now).toBe(100);
+    expect(of.places.email).toBe(-100);
+    const { pairs, did } = play(notified(), "down", "carrier", "fallback");
+    expect(pairs.every(({ after }) => after.share === 0 && after.places.email === 0)).toBe(true);
+    expect(did).toMatchObject({ share: -1, standIns: 100 });
+  });
+  it("and what is asked again counts once, also with nothing down", () => {
+    const d = file(
+      {
+        nodes: [node("web", "client.browser"), service("api", { latencyMs: 200, jitter: 0.5 }), service("audit")],
+        edges: [
+          edge("web", "api", "sync", {
+            caller: { deadlineMs: 230, retry: { maxAttempts: 3, backoffMs: 100, retryOn: ["timeout"] } },
+          }),
+          edge("api", "audit", "async"),
+        ],
+      },
+      { web: { ratePerSec: 10, durationMs: 20_000 } },
+    );
+    const ctx = buildContext(d);
+    const { simulation } = baseline(d, "s")!;
+    const normal = played(ctx, arrivalsOf(ctx, simulation), simulation);
+    const [places] = placesOf(normal, normal, (id) => id);
+    expect(normal.totals.get("audit")!.processed).toBeGreaterThan(210);
+    expect(places.get("audit")).toBeLessThanOrEqual(200);
+    expect(places.get("audit")).toBeGreaterThan(190);
   });
 });
