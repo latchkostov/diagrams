@@ -27,7 +27,7 @@ describe("the traffic two versions share", () => {
   it("offers a simulation once when only its name or how it's told differs", () => {
     const told = sim({
       title: "Renamed",
-      timeline: [{ id: "n", atMs: 0, action: { do: "note", text: "Hi", pause: true } }],
+      timeline: [{ atMs: 0, action: { do: "note", text: "Hi", pause: true } }],
     });
     const all = trafficsOf({ older: withSims(shopBefore, sim({ timeline: [] })), newer: withSims(shopAfter, told) });
     expect(all.map(trafficKey)).toEqual(["free", "both:s"]);
@@ -72,7 +72,7 @@ describe("the traffic two versions share", () => {
       id: "cache",
       in: "older",
     });
-    const down = sim({ timeline: [{ id: "d", atMs: 1, action: { do: "status", node: "invoices", status: "down" } }] });
+    const down = sim({ timeline: [{ atMs: 1, action: { do: "status", node: "invoices", status: "down" } }] });
     expect(refusal(only(withSims(shopBefore), withSims(shopAfter, down)))).toEqual({
       why: "changed",
       id: "invoices",
@@ -104,7 +104,7 @@ describe("the traffic two versions share", () => {
   it("says when the versions play by different revisions of the model", () => {
     const [free] = trafficsOf({
       older: shopBefore,
-      newer: { ...shopAfter, planning: { revision: "other" } },
+      newer: { ...shopAfter, planning: { revision: "p4-w3" } },
     }) as Traffic[];
     expect(free.remarks.some((r) => r.kind === "model")).toBe(true);
   });
