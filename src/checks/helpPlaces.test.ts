@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import "../sim/cache/cacheRuntime";
 import type { DiagramFile } from "../model/types";
-import { edge, node, sweep } from "../test/outages";
+import { edge, node, seeded, sweep } from "../test/outages";
+import { randomSystem } from "../test/randomSystems";
+import { arrivalsOf } from "./arrivals";
+import { buildContext } from "./context";
 import {
   HELP_KINDS,
   helpDifference,
@@ -13,6 +16,7 @@ import {
 } from "./helpPlan";
 import { playHelp } from "./helpPlay";
 import type { OutageMeasure } from "./outagePlan";
+import { baseline, playNormal, playOutage } from "./outageSweep";
 
 // What would help? says that something helps only where somebody gets more, and nobody less: an answer that never came
 // isn't made up for by what arrives somewhere else.
@@ -145,4 +149,37 @@ it("the ranking doesn't call it nothing missing when retries fill the log", () =
     { web: { ratePerSec: 10, durationMs: 30_000 } },
   );
   expect(sweep(d, { simulation: "s" }).by("stock").missing).toBeGreaterThanOrEqual(50);
+});
+
+describe("a worker that stays stuck", () => {
+  // Every answer comes. Behind a queue, a worker whose call was cut waits for ever, and with all its places taken it does
+  // nothing more: it's short of 25 s of work, where the cut lasted 10.
+  const finish = <T>(work: Generator<unknown, T, void>): T => {
+    for (;;) {
+      const next = work.next();
+      if (next.done) return next.value;
+    }
+  };
+  const sharesOf = (system: number, cuts: string[]) => {
+    const d = seeded(randomSystem(system), 1);
+    const ctx = buildContext(d);
+    const plan = baseline(d, "s")!;
+    const ends = arrivalsOf(ctx, plan.simulation);
+    const ways = cuts.map((id) => ctx.topology.edges.find((e) => e.id === id)!);
+    const normal = finish(playNormal(ctx, ends, plan, ways, () => false))!;
+    return ways.map(({ id, from, to }) => {
+      const down = { node: id, connection: { from, to } };
+      return finish(playOutage(ctx, ends, plan, normal, down, () => false))!.measure.share;
+    });
+  };
+  it("counts for more than its own ten seconds, and together for no more than all", () => {
+    // 200 answers, and 200 jobs at each of two workers. One of them is short of about 500 of those 600: 83%, and not 67%.
+    // Cut behind both, it's about 1,000 of 600.
+    const [one, both] = sharesOf(301, ["s01-s10", "s20-db"]);
+    expect(one).toBeGreaterThan(80);
+    expect(one).toBeLessThan(87);
+    expect(both).toBe(100);
+    // The only worker, short of about 500 of 400.
+    expect(sharesOf(304, ["s20-db"])).toEqual([100]);
+  });
 });

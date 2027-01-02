@@ -81,7 +81,8 @@ Try it changes the diagram, and the change is there for the whole run.
 
 **What arrives twice arrived once.** The percentage itself (also in What breaks first?) counts a message at a place no more often
 than it normally gets there. And answers that sources wait for and deliveries further on are counted apart: 60 more copies in an
-audit log don't make up for 30 answers that never came.
+audit log don't make up for 30 answers that never came. Only what is missing of both is added, up to all
+that this kind of message delivers: a worker that stays stuck after the cut is short of more than its own ten seconds, and that counts.
 
 ## Budget
 
@@ -168,8 +169,7 @@ difference" over "Back to normal: not within 15 s → after 1 s" would contradic
 - **Built-in examples** with up to 25 components: of 18 cuts that did harm, a change helped in 16; of 14 slowdowns, in 7; of 52 outages,
   in 16. With two runs it was 18 outages. The two that went are both in Cache stampede, where later runs said otherwise.
 - **What breaks first?** In 43 examples, the percentages changed in two. Black Friday commerce has Push, Email and APNs down at
-  4% instead of 0% and SendGrid at 3%: what one channel got twice had made up for what the other never got. Its backbone
-  boundary went from 36% to 34%. Less than half a point changed in the other.
+  4% instead of 0% and SendGrid at 3%: what one channel got twice had made up for what the other never got. Less than half a point changed in the other.
 - **Time.** More runs, and most of them not needed: all outages of these examples together took 467 runs instead of 306, and as
   long in all (44 s, before 45 s). The longest took 9 s, in one worker on a busy Mac. The price is in the
   largest example (60 components), at 1 to 1.5 s a run: a change that helps there needs all eight. Checkout API down took 48 s in one worker,

@@ -487,11 +487,22 @@ export function damage(
         isMet(answers) ? [measured(only(normal, answers), only(now, answers), plan, target, leads)] : [],
       )
     : [all];
-  const usual = parts.reduce((sum, part) => sum + part.usual, 0);
-  const missing = parts.reduce((sum, part) => sum + part.missing, 0);
+  let usual = 0;
+  let missing = 0;
+  // Each part has the same kinds in the same order. What one is short of beyond the outage's own traffic counts up to all
+  // that the kind delivers, in both parts together: a place that stays stuck loses more than its own share of it.
+  for (const i of all.kinds.keys()) {
+    const normally = parts.reduce((sum, { kinds }) => sum + kinds[i].usual, 0);
+    usual += normally;
+    missing += Math.min(
+      normally,
+      parts.reduce((sum, { kinds }) => sum + kinds[i].missing, 0),
+    );
+  }
   return { missing: usual ? (100 * missing) / usual : null, waiting: all.waiting };
 }
 
+/** What each kind normally delivers of the outage's traffic, and what it is short of, which can be more. */
 function measured(
   normal: Account,
   now: Account,
@@ -611,10 +622,8 @@ function measured(
     } else if (got > all + SOME && (!all || lostBefore.length)) kind.spared += got - all - sooner;
   }
 
-  let usual = 0;
-  let missing = 0;
   let waiting = 0;
-  for (const kind of kinds.values()) {
+  const shares = [...kinds.values()].map((kind) => {
     const each = kind.done ? kind.delivered / kind.done : kind.arrived / kind.all;
     // One in three of a kind gets to one of three equal targets.
     const part = partOf(kind, each);
@@ -622,7 +631,6 @@ function measured(
     if (!kind.met && !kind.metOpen) Object.assign(kind, kind.there);
     const met = Math.max(kind.metShort, kind.met + each * kind.metOpen);
     const weight = kind.sent ? each * kind.sent : part && met / part;
-    usual += weight;
     const gone = Math.max(0, kind.gone - kind.spared);
     let heldUp = 0;
     for (const { short, messages } of kind.held.values()) {
@@ -637,10 +645,11 @@ function measured(
       const others =
         (kind.sentShort && kind.sentShort / kind.usual) +
         Math.max(0, kind.short - kind.metShort - kind.sentShort) / weight;
-      missing += weight * Math.min(1, (own + others) * (short / kind.short));
+      return { usual: weight, missing: weight * (own + others) * (short / kind.short) };
     }
-  }
-  return { missing, usual, waiting };
+    return { usual: weight, missing: 0 };
+  });
+  return { kinds: shares, waiting };
 }
 
 /**
