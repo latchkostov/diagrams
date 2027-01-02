@@ -36,6 +36,8 @@ export interface AgentOutage {
   /** Null: no share to give, as in this diagram its messages aren't on the way to where traffic ends. */
   missingPercent: number | null;
   lost?: number;
+  /** Instead of `lost`, where fewer messages than that were lost in the end, or none. */
+  failedAttempts?: number;
   deadLettered?: number;
   /** Turned away by a limit, and not answered from a fallback. */
   refused?: number;
@@ -121,7 +123,7 @@ function row(o: OutageOutcome, name: ReadonlyMap<string, string>): AgentOutage {
     ...(label && label !== o.node ? { name: clip(label, MAX_NAME) } : {}),
     ...o.connection,
     missingPercent: o.missing === null ? null : Number(o.missing.toFixed(1)),
-    ...(o.lost ? { lost: o.lost } : {}),
+    ...(o.lost ? { [o.tries ? "failedAttempts" : "lost"]: o.lost } : {}),
     ...(o.deadLettered ? { deadLettered: o.deadLettered } : {}),
     ...(o.refused ? { refused: o.refused } : {}),
     ...(heldUp ? { heldUp } : {}),

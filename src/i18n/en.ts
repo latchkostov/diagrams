@@ -5244,6 +5244,8 @@ const en = {
   "whatBreaks.shareNone": "no percentage",
   "whatBreaks.noShare": "No percentage: in this diagram, its messages aren't on the way to where traffic ends",
   "whatBreaks.lost": "{count, plural, =0 {No messages lost} one {# message lost} other {# messages lost}}",
+  // In the place of whatBreaks.lost, when failed messages were tried again, and fewer of them were lost in the end, or none.
+  "whatBreaks.attemptsFailed": "{count, plural, one {# attempt failed} other {# attempts failed}}",
   "whatBreaks.deadLettered":
     "{count, plural, one {# message went to a dead-letter queue} other {# messages went to a dead-letter queue}}",
   "whatBreaks.refused":
@@ -5305,7 +5307,8 @@ const en = {
     "100% is all that the traffic of those {seconds, number} s normally delivers, in every place where traffic ends and however long it takes to get there. Every arrival counts the same, so a busy log feed weighs more than a small checkout flow.",
   "whatBreaks.aboutRank":
     "Ordered by the share still missing when the run ended, then by messages lost, then by the slower recovery.",
-  "whatBreaks.aboutLost": "Every copy and every retry counts as a message, so more can be lost than were sent.",
+  "whatBreaks.aboutLost":
+    "Every copy, every retry and every caller left without an answer counts, so more can be lost than were sent. Where failed attempts were tried again, a row says how many attempts failed.",
   "whatBreaks.aboutBaseline":
     "Both runs send the same messages with the same luck, so each message is compared with itself, and only what the outage changed counts. While the run goes on, a message less than a second late counts as on time. When it ends, whatever is still on its way and normally had arrived counts as held up. This is one run, and Live plays another: near its limits, a system can rank differently each time.",
   "whatBreaks.aboutBaselineLoses":
@@ -5496,6 +5499,8 @@ const en = {
   // {share}: a percentage, or words such as "under 1%".
   "drillSheet.shareOfNormal": "{share} of what normally arrives",
   "drillSheet.lost": "Messages lost",
+  // In the place of drillSheet.lost, as whatBreaks.attemptsFailed is of whatBreaks.lost.
+  "drillSheet.attemptsFailed": "Attempts that failed",
   // {count}: messages over the {usual} that are lost, set aside or turned away in the same run with nothing down.
   "drillSheet.moreThanUsual": "{count} more than the usual {usual}",
   "drillSheet.noMoreThanUsual": "no more than the usual {usual}",

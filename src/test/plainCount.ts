@@ -397,13 +397,15 @@ export function disagreements(diagram: DiagramFile, target: OutageTarget, simula
 
   // How much: in all, over normal.
   const real = (dots: number) => (dots > ROUNDING ? Math.max(1, Math.round(dots * now.scale)) : 0);
-  for (const [key, label] of [
+  for (const [key, usually] of [
     ["lost", "Messages lost"],
     ["deadLettered", "Messages set aside in a dead-letter queue"],
     ["refused", "Messages turned away by a limit"],
   ] as const) {
     const [more, before] = [real(now.totals[key] - usual.totals[key]), real(usual.totals[key])];
     same(`the ranking's ${key}`, outcome[key], more);
+    // Which of the two it is, is tested in src/checks/outageTries.test.ts.
+    const label = key === "lost" && sheet.value(usually) === undefined ? "Attempts that failed" : usually;
     if (key === "lost" || more)
       same(label, sheet.numbers(sheet.value(label)), before ? (more ? [more, before] : [before]) : [more]);
     else same(label, sheet.value(label), undefined);

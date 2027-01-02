@@ -15,7 +15,7 @@ import { isMonitoring } from "../model/outageEligibility";
 import { buildContext, isBroker, type CheckContext } from "./context";
 import { startWork } from "./evidence";
 import { EVIDENCE_LIMITS } from "./evidenceLimits";
-import { damage, SAMPLE_MS, SOME, watch, type Account } from "./outageDamage";
+import { damage, lostForGood, SAMPLE_MS, SOME, watch, type Account } from "./outageDamage";
 import { noticedBy, queuesOf, slowestAnswers } from "./outageMoments";
 import { trafficSent } from "./outageTraffic";
 import { troubleOf } from "./outageTrouble";
@@ -374,10 +374,20 @@ export function* playOutage(
   const onTheWay = by.some((id) => ends.onTheWay(id, usually.answering.has(id)));
   const share = !missing && !onTheWay ? null : missing;
   const { expectations } = run.state();
+  // Attempts that failed are lost messages only where that many never got there, nor to a dead-letter queue. With nothing
+  // missing, whatever failed on the way there was made up for.
+  const countedIds = new Set(counted.map(({ id }) => id));
+  const counts = (id: string) => {
+    if (!countedIds.has(id)) return undefined;
+    return ends.onTheWay(id, usually.answering.has(id)) ? share !== 0 || undefined : false;
+  };
+  const gone = lostForGood(account, usually, counts) - lostForGood(usually, account, counts);
+  const tries = extra("lost") > Math.max(0, gone - Math.max(0, extra("deadLettered"))) + SOME;
   const outcome: OutageOutcome = {
     ...outage,
     missing: share && wholeShare(share),
     lost: real(extra("lost")),
+    ...(tries && { tries }),
     deadLettered: real(extra("deadLettered")),
     refused: real(extra("rejected")),
     waiting: real(waiting),
@@ -400,7 +410,12 @@ export function* playOutage(
   const open = ({ messages, done }: Account) => messages.filter((_, i) => done[i] === undefined).length;
   const moments = {
     ...noticedBy(trouble, plan.startMs, outcome.callers),
-    usual: { lost: usual("lost"), deadLettered: usual("deadLettered"), refused: usual("rejected") },
+    usual: {
+      lost: usual("lost"),
+      ...(usual("lost") > real(lostForGood(usually)) && { tries: true as const }),
+      deadLettered: usual("deadLettered"),
+      refused: usual("rejected"),
+    },
     queues: queuesOf(ctx, plan.startMs, usually, account, real),
     open: { more: real(open(account) - open(usually)), usual: real(open(usually)) },
     scale,
@@ -468,7 +483,7 @@ export function* sweepOutages(diagram: DiagramFile, opts: SweepOptions = {}): Ge
       boundaries: boundaries.ids,
       connections: cuts.ids,
       beyond: { boundaries: boundaries.beyond, connections: cuts.beyond },
-      baselineLoses: [...totals.values()].some((of) => of.lost > 0),
+      baselineLoses: lostForGood(normal.account) > SOME,
       baselinePilesUp: normal.pilesUp,
     };
     yield { kind: "plan", plan };

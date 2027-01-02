@@ -330,6 +330,8 @@ when something in it keeps going) and cuts connections (`link` faults), at most 
 the outage starts, what counts as arrived, the order, the limits) are in the design notes of the
 [first](design-review/2026-12-24-what-breaks-first.md) and [second round](design-review/2026-12-25-what-breaks-second-round.md).
 Agents get the same ranking from `rank_outages` (`src/checks/outageReport.ts`).
+A row's count is every attempt that failed. It says "messages lost" only where that many never got there
+(`lostForGood` in `outageDamage.ts`), and "attempts failed" otherwise, such as where a queue delivered them again.
 
 **What would help?** (`src/checks/helpPlay.ts`, in the same worker) plays one component's outage again, first as the
 diagram is and then with one setting changed at a time, each with two seeds. The changes are chosen in
