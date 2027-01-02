@@ -17,3 +17,22 @@ The plan, with its reasons, is in [the research note](../research/database-limit
   timeouts. Other components get "its backlog only grows", which wouldn't always be true here.
 - **One step back.** In an older diagram, setting a limit also moves it to the version that plays it. One undo takes both back.
   If another database has a saved limit that would start to count, the field names it first.
+
+### UX review
+
+Tried at 1440×900, light and dark, in Properties, on the canvas, on the card and in the example.
+
+- In an older diagram the field lost its focus after the first digit, so "12" became 1. It keeps it now, and a browser test
+  types both digits.
+- **Connections** said "One shared pool: 1 replica × 20 slots" of a database. That is a service's sentence. It's gone there.
+- The label under the database showed for a moment at low traffic, when several queries arrived together. It now shows only
+  while every place is taken.
+- Two subtitles in the example were cut off. They're shorter.
+
+### Left as it is
+
+- Compare calls the setting "Queries at the same time", as it did before there was a control.
+
+### Not done
+
+See [the follow-ups](../backlog/2027-01-02-database-limits.md).
