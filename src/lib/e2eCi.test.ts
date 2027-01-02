@@ -519,6 +519,8 @@ it("gives every unit test file and every cache agreement batch to exactly one jo
     ["b", "c"],
   ]);
   expect(
-    timingsFromLog(" ✓  unit  src/a.test.ts (3 tests | 1 skipped) 1600ms\n ✓ heavy src/b.heavy.test.tsx (1 test) 90ms"),
-  ).toEqual({ "src/a.test.ts": 2, "src/b.heavy.test.tsx": 0 });
+    timingsFromLog(
+      " ✓  unit  src/a.test.ts (3 tests | 1 skipped) 1600ms\n ✓ heavy src/b.heavy.test.tsx (1 test) 90ms\n ^[[32m✓^[[39m ^[[30m^[[45m heavy ^[[49m^[[39m src/c.heavy.test.ts ^[[2m(^[[22m^[[2m4 tests^[[22m^[[2m)^[[22m^[[33m 6224^[[2mms^[[22m^[[39m",
+    ),
+  ).toEqual({ "src/a.test.ts": 2, "src/b.heavy.test.tsx": 0, "src/c.heavy.test.ts": 6 });
 });

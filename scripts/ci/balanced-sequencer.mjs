@@ -30,7 +30,8 @@ export function balancedShard(files, index, count, seconds) {
 /** Seconds per test file from Vitest's default report ("✓ unit src/a.test.ts (3 tests) 1234ms"). */
 export function timingsFromLog(text) {
   const seconds = {};
-  const plain = text.replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"), "");
+  // `gh run view --log` escapes ESC to `^[` when redirected, so strip both real and caret-escaped ANSI codes.
+  const plain = text.replace(new RegExp(`(?:${String.fromCharCode(27)}|\\^\\[)\\[[0-9;]*m`, "g"), "");
   for (const [, file, ms] of plain.matchAll(/✓\s+(?:unit|heavy)\s+(\S+\.test\.tsx?) \([^)]*\) (\d+)\s?ms/g))
     seconds[file] = Math.round(Number(ms) / 1000);
   return seconds;
@@ -47,15 +48,20 @@ export default class BalancedSequencer extends BaseSequencer {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] === "--update") {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const existing = existsSync(TIMINGS) ? JSON.parse(readFileSync(TIMINGS, "utf8")).seconds : {};
   const all = {};
   for (const log of process.argv.slice(3))
     for (const [file, s] of Object.entries(timingsFromLog(readFileSync(log, "utf8")))) (all[file] ??= []).push(s);
-  const seconds = Object.fromEntries(
-    Object.entries(all)
-      .map(([file, runs]) => [file, Math.round((runs.reduce((a, b) => a + b, 0) / runs.length) * 10) / 10])
-      .filter(([, s]) => s >= 2)
-      .sort(([a], [b]) => (a < b ? -1 : 1)),
-  );
+  const merged = {};
+  // Keep measured timings for files that still exist but run in another step (e.g. caching.noop).
+  for (const [file, s] of Object.entries(existing))
+    if (!(file in all) && existsSync(resolve(root, file)) && s >= 2) merged[file] = s;
+  for (const [file, runs] of Object.entries(all)) {
+    const avg = Math.round((runs.reduce((a, b) => a + b, 0) / runs.length) * 10) / 10;
+    if (avg >= 2) merged[file] = avg;
+  }
+  const seconds = Object.fromEntries(Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : 1)));
   const about =
     "Seconds per unit and heavy test file on CI (two or more), for scripts/ci/balanced-sequencer.mjs. Regenerate, don't hand-edit.";
   writeFileSync(TIMINGS, JSON.stringify({ about, seconds }, null, 2) + "\n");
