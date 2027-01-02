@@ -4,7 +4,7 @@ import { canProbeEdge } from "../../model/outageEligibility";
 import type { DiagramFile } from "../../model/types";
 import { createHeadlessRun } from "../../sim/headless";
 import { stencilRole } from "../../stencils/roles";
-import { Crossings, measures, type Measure } from "../measures";
+import { Crossings, measures, uncounted, type Measure } from "../measures";
 import { allFaults, LOOKS, practiceRun, sameCause, sparedBy, type PracticeFault } from "./run";
 
 // Which faults a practice may pick (docs/research/practise-your-own.md). It plays them, and keeps one only when a caller
@@ -29,9 +29,8 @@ export function* pictures(
   const spared = sparedBy(diagram, fault);
   let snapshot = run.units.realSnapshot();
   const see = () => {
-    snapshot = run.units.realSnapshot();
-    const own = spared === undefined ? undefined : snapshot.nodes[spared];
-    if (own) own.failed = 0;
+    const real = run.units.realSnapshot();
+    snapshot = { ...real, nodes: uncounted(real.nodes, spared) };
     health.observe(snapshot, 0, diagram.edges);
     crossings.observe({ snapshot });
   };

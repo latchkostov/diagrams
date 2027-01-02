@@ -130,6 +130,14 @@ test("what happened is in order, and says nothing of what was going on before", 
   await started(page);
   await expect(page.getByTestId("practise-progress")).toHaveCount(0);
   await page.getByTestId("practise-show").click();
+  // One at Payments: more happens after it. With Checkout gone nothing does. None comes twice before all five were there.
+  const cause = page.getByTestId("practise-cause");
+  for (let had = 1; had < 5 && !(await cause.innerText()).includes("Payments"); had++) {
+    await page.getByTestId("practise-another").click();
+    await started(page);
+    await page.getByTestId("practise-show").click();
+  }
+  await expect(cause).toContainText("Payments");
   const moments = page.getByTestId(/^live-run-story-\d+$/);
   await expect(moments.first()).toHaveAttribute("data-at", "10000");
   // The rest of it, once it was played with the outage and without.
@@ -164,9 +172,11 @@ test("nothing on the page gives it away, nor to an agent", async ({ page }) => {
   const dialog = page.getByTestId("practise-dialog");
   await dialog.getByTestId("node-page").click({ button: "right" });
   await dialog.getByTestId("node-page").hover();
-  await page.waitForFunction(
-    () => Number(document.querySelector<HTMLElement>('[data-testid="live-canvas"]')?.dataset.frames) > 120,
-  );
+  // Three seconds of the run, which keeps the clock's pace. Nothing on the page changes with every outage: a cut connection
+  // draws no dots, and with the page down no count moves.
+  await expect(dialog.getByTestId("on-call-play")).toHaveAccessibleName("Pause");
+  const from = await page.evaluate(() => performance.now());
+  await page.waitForFunction((from) => performance.now() - from > 3_000, from);
   for (const gone of [
     "command-input",
     "context-menu",

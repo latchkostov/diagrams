@@ -13,9 +13,10 @@ import { FAULT_AT, OPENS_AT } from "../incident";
 import { storyOf } from "./story";
 import { measures } from "../measures";
 import { causes, tryFaults, type Picture } from "./choose";
-import { offersIn } from "./offer";
+import { changesIn, offersIn } from "./offer";
+import type { DiagramFile } from "../../model/types";
 import { playPractice } from "./play";
-import { allFaults, LASTS, practiceRun, sameCause, sparedBy, type PracticeFault } from "./run";
+import { allFaults, causeOf, LASTS, practiceRun, sameCause, sparedBy, type PracticeFault } from "./run";
 
 // Nothing a person is given before they answer may hold the fault, in any diagram: the places on the page itself are in
 // tests/e2e/practise-outage.spec.ts. And what the worker promised is what the panel then shows.
@@ -193,3 +194,40 @@ it("stops on the way when nobody waits for it", async () => {
   expect(controller.snapshot().time).toBe(3_000);
   controller.dispose();
 });
+
+// Ids come from the files people open.
+it.each(["page", "reviews", "catalog", "views", "read-reviews"])(
+  'a diagram in which "%s" has the id "__proto__" is practised like any other',
+  async (id) => {
+    const original = (await loadExample("optional-reviews"))!;
+    const as = (x: string) => (x === id ? "__proto__" : x);
+    const diagram: DiagramFile = {
+      ...original,
+      simulations: undefined,
+      nodes: original.nodes.map((n) => ({ ...n, id: as(n.id) })),
+      edges: original.edges.map((e) => ({ ...e, id: as(e.id), from: as(e.from), to: as(e.to) })),
+    };
+    const clean = () => Object.getOwnPropertyNames(Object.prototype).sort();
+    const before = clean();
+    // As they come out of a worker.
+    const offers = offersIn(diagram, structuredClone([...tryFaults(diagram)]));
+    const places = (all: typeof offers) => all.map((o) => causeOf(o.fault).at);
+    expect(places(offers)).toEqual(places(offersIn(original, [...tryFaults(original)])).map(as));
+    // Nothing is offered at the reviews under their own name either.
+    expect(places(offers).includes("__proto__")).toBe(id !== "reviews");
+    for (const { fault, before: usual, after } of offers) {
+      expect(Object.keys(after)).toContain("__proto__");
+      expect(changesIn(diagram, { fault, before: usual, after }).length).toBeGreaterThan(0);
+      for (const reveal of [false, true]) {
+        const { controller, crossings } = await playPractice(diagram, fault, { reveal });
+        controller.advance(1_000);
+        controller.publish();
+        expect(measures(diagram, controller.getState(), crossings, "__proto__").length).toBeGreaterThan(0);
+        controller.dispose();
+      }
+    }
+    expect(clean()).toEqual(before);
+    expect(({} as { failed?: number }).failed).toBeUndefined();
+  },
+  60_000,
+);

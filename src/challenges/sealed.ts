@@ -2,7 +2,7 @@ import { LiveController, type LiveState } from "../live/controller";
 import type { DiagramFile, Simulation } from "../model/types";
 import type { NodeSimState, SimSnapshot } from "../sim/types";
 import { incidentRun, OPENS_AT, REPLAY_AT } from "./incident";
-import { Crossings } from "./measures";
+import { Crossings, uncounted } from "./measures";
 import type { Incident } from "./types";
 
 // The one place that keeps an incident's secret. Live draws and says everything from its controller, so what this one
@@ -41,16 +41,9 @@ function seal(snap: SimSnapshot, losses: boolean): SimSnapshot {
   return snap;
 }
 
-/**
- * The engine counts what a cut connection loses as failures of the component it leads to, which never got it. For one
- * that fails nothing otherwise: then these are all there are.
- */
-export function uncounted<T extends SimSnapshot>(snap: T, id: string | undefined): T {
-  const node = id === undefined ? undefined : snap.nodes[id];
-  if (node) {
-    node.failed = 0;
-    node.dropped = 0;
-  }
+/** In place, as `seal`. */
+function spare(snap: SimSnapshot, id: string | undefined): SimSnapshot {
+  snap.nodes = uncounted(snap.nodes, id);
   return snap;
 }
 
@@ -63,14 +56,14 @@ class SparingController extends LiveController {
     super(diagram);
   }
   override snapshot(): SimSnapshot {
-    return uncounted(super.snapshot(), this.spared);
+    return spare(super.snapshot(), this.spared);
   }
 }
 
 export class SealedController extends LiveController {
   /**
-   * `spared`: see `uncounted`. `losses`: whether the canvas may show what was lost, and where. For a component that is down that's the answer, and
-   * for a cut connection it's the wrong one: the far end.
+   * `losses`: whether the canvas may show what was lost, and where. For a component that is down that's the answer, and
+   * for a cut connection it's the wrong one: the far end. `spared`: see `uncounted` (./measures.ts).
    */
   constructor(
     diagram: DiagramFile,
@@ -90,7 +83,7 @@ export class SealedController extends LiveController {
     };
   }
   override snapshot(): SimSnapshot {
-    return uncounted(seal(super.snapshot(), this.losses ?? true), this.spared);
+    return spare(seal(super.snapshot(), this.losses ?? true), this.spared);
   }
 }
 

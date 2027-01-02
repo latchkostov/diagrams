@@ -16,6 +16,21 @@ export interface Measure {
 }
 type Seen = Pick<RealSimSnapshot, "time" | "nodes" | "edges">;
 
+/**
+ * The engine counts what a cut connection loses as failures of the component it leads to, which never got it. For one
+ * that fails nothing otherwise: then these are all there are. Ids come from files: "__proto__" is one like any other, so
+ * nothing is written to what an id finds.
+ */
+export function uncounted<T extends { failed: number; dropped: number }>(
+  nodes: Record<string, T>,
+  id: string | undefined,
+): Record<string, T> {
+  if (id === undefined || !Object.hasOwn(nodes, id) || !(nodes[id].failed || nodes[id].dropped)) return nodes;
+  const kept = Object.create(null) as Record<string, T>;
+  for (const [key, node] of Object.entries(nodes)) kept[key] = key === id ? { ...node, failed: 0, dropped: 0 } : node;
+  return kept;
+}
+
 const WINDOW = 10_000;
 /** How many requests got across each connection in the last ten seconds: Live counts them from the start. */
 export class Crossings {
