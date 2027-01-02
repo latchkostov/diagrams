@@ -400,9 +400,9 @@ test("copy notice stays clear of expanded stencil controls", async ({ page }) =>
   // Measure placement while the notice exists, independently of library load time.
   await pauseClock(page);
   await openLibrary(page);
+  // Wait for the lazy Palette to replace PaletteLoading so boundingBox never reads a detached placeholder control.
+  await expect(page.getByTestId("palette-family")).toBeVisible();
   const search = page.getByTestId("palette-search");
-  if (!(await search.isVisible())) await openLibrary(page);
-  await expect(search).toBeVisible();
   for (const control of [search, page.getByTestId("palette-toggle")]) {
     await expect
       .poll(async () => {

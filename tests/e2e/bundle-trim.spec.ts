@@ -25,28 +25,38 @@ async function seed(page: Page) {
   });
 }
 async function hold(page: Page, name: string, source: string) {
-  let release!: () => void;
   let requested = false;
-  let fail = false;
-  const pending = new Promise<void>((resolve) => {
-    release = resolve;
-  });
+  let gate: { promise: Promise<"pass" | "fail">; resolve: (outcome: "pass" | "fail") => void } | null = null;
+  const arm = () => {
+    let resolve!: (outcome: "pass" | "fail") => void;
+    const promise = new Promise<"pass" | "fail">((r) => {
+      resolve = r;
+    });
+    gate = { promise, resolve };
+  };
+  arm();
   await page.route(chunk(name, source), async (route) => {
     requested = true;
-    await pending;
-    if (fail) await route.abort("failed");
+    const outcome = gate ? await gate.promise : "pass";
+    if (outcome === "fail") await route.abort("failed");
     else await route.continue();
   });
+  const pass = () => {
+    const current = gate;
+    gate = null;
+    current?.resolve("pass");
+  };
   return {
-    release,
+    release: pass,
     requested: () => requested,
+    // Fail only the held request(s) and re-arm the gate so an unrelated idle preload (e.g. GalleryView)
+    // arriving before pass() waits instead of aborting and poisoning Retry's coalesced module import.
     fail: () => {
-      fail = true;
-      release();
+      const current = gate;
+      arm();
+      current?.resolve("fail");
     },
-    pass: () => {
-      fail = false;
-    },
+    pass,
   };
 }
 
