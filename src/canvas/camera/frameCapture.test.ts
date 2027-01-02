@@ -64,6 +64,23 @@ it("captures natural identity size even before any canvas surface has registered
   again();
   expect(props.get("--rf-zoom-exact")).toBe("0.24");
 });
+it("marks the enclosing flow root during capture so hover styles stay out of exports", () => {
+  const attrs = new Map<string, string>();
+  const flow = {
+    setAttribute: (name: string, value: string) => void attrs.set(name, value),
+    removeAttribute: (name: string) => void attrs.delete(name),
+  };
+  const viewport = {
+    closest: (selector: string) => (selector === ".react-flow" ? flow : null),
+  } as unknown as Element;
+  const first = suspendFrameCapture(viewport);
+  expect(attrs.has("data-frame-capture")).toBe(true);
+  const nested = suspendFrameCapture(viewport);
+  first();
+  expect(attrs.has("data-frame-capture")).toBe(true);
+  nested();
+  expect(attrs.has("data-frame-capture")).toBe(false);
+});
 it("takes Live's marks off only when asked, and not once Live has ended", () => {
   const viewport = {} as Element;
   const putBack = vi.fn();

@@ -6,8 +6,8 @@
   position: relative;
 }
 
-.dn .nb-card:hover,
-.dn .nb-compact:hover {
+:where(.react-flow:not([data-frame-capture])) .dn .nb-card:hover,
+:where(.react-flow:not([data-frame-capture])) .dn .nb-compact:hover {
   box-shadow: var(--node-shadow-hover);
 }
 
@@ -179,13 +179,13 @@
     background-color var(--dur-1);
 }
 
-.dn:hover .dn-doc-badge,
+:where(.react-flow:not([data-frame-capture])) .dn:hover .dn-doc-badge,
 .react-flow__node.selected .dn-doc-badge {
   opacity: 1;
   color: var(--text-2);
 }
 
-.dn-doc-badge:hover {
+:where(.react-flow:not([data-frame-capture])) .dn-doc-badge:hover {
   color: var(--accent);
   background: color-mix(in oklab, var(--accent) 14%, var(--node-bg));
 }

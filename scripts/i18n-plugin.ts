@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseAst, type Plugin, type ViteDevServer } from "vite";
+import { parseAst, type ViteDevServer } from "vite";
+import type { Plugin } from "vitest/config";
 import en from "../src/i18n/en";
 import { compile, parse } from "../src/i18n/icu";
 import { pseudoLocalize, PSEUDO_LOCALE } from "../src/i18n/pseudo";
@@ -647,6 +649,8 @@ export function i18n(options: I18nOptions = {}): Plugin {
   /** VITE_LOCALES (scripts/deployment-env.ts): the languages this copy offers; "" for all. */
   let limit = "";
   let numbered = new Set<Key>();
+  let numberedHash = "";
+  let refreshed = false;
   let server: ViteDevServer | undefined;
   let building = false;
   const offered = () => {
@@ -661,6 +665,10 @@ export function i18n(options: I18nOptions = {}): Plugin {
         .filter((c) => c !== PSEUDO_LOCALE)
         .map((c) => readCatalog(c)),
     );
+    numberedHash = createHash("sha1")
+      .update([...numbered].sort().join(","))
+      .digest("hex");
+    refreshed = true;
   };
   return {
     name: "i18n",
@@ -677,6 +685,16 @@ export function i18n(options: I18nOptions = {}): Plugin {
     },
     configureServer(s) {
       server = s;
+    },
+    configureVitest({ defineCacheKeyGenerator }) {
+      if (!refreshed) refresh();
+      // Whether t() compiles to a text key or a numeric id depends on every offered catalog (numberedKeys).
+      // Include that digest in Vitest's fsModuleCache key so stale transforms never survive a locale edit.
+      defineCacheKeyGenerator(({ id, sourceCode }) => {
+        if (id.startsWith("\0") || id.includes("node_modules") || !/\.[cm]?[jt]sx?(?:\?|$)/.test(id)) return;
+        if (!/i18n|\.\/(?:index|core|rich)/.test(sourceCode)) return;
+        return options.catalogs === false ? "i18n:en" : `i18n:${numberedHash}`;
+      });
     },
     buildStart() {
       lintCatalogBuckets();

@@ -411,6 +411,46 @@ describe("the build step (scripts/i18n-plugin.ts)", () => {
     }
   });
 
+  it("includes the offered catalogs' numbered keys in Vitest's module cache key", () => {
+    const key = "fileDialog.loadFailed";
+    const source = `${uses}${call("t", key)};`;
+    const cacheKeyFor = (locales: string, mutate?: (german: Record<string, string>) => Record<string, unknown>) => {
+      vi.stubEnv("VITE_LOCALES", locales);
+      const read = mutate ? vi.spyOn(fs, "readFileSync") : undefined;
+      try {
+        if (read && mutate) {
+          const german = readCatalog("de") as Record<string, string>;
+          read.mockReturnValueOnce(JSON.stringify(mutate(german)));
+        }
+        const plugin = i18n() as unknown as {
+          config(options: object, env: { command: string; mode: string }): void;
+          configureVitest(ctx: {
+            defineCacheKeyGenerator(
+              fn: (ctx: { id: string; sourceCode: string }) => string | undefined | null | false,
+            ): void;
+          }): void;
+        };
+        plugin.config({}, { command: "serve", mode: "test" });
+        let generator!: (ctx: { id: string; sourceCode: string }) => string | undefined | null | false;
+        plugin.configureVitest({ defineCacheKeyGenerator: (fn) => (generator = fn) });
+        return {
+          i18nModule: generator({ id: "/repo/src/i18n/index.test.ts", sourceCode: source }),
+          unrelated: generator({ id: "/repo/src/model/ids.ts", sourceCode: "export const id = 1;" }),
+        };
+      } finally {
+        read?.mockRestore();
+        vi.unstubAllEnvs();
+      }
+    };
+    const withGerman = cacheKeyFor("en,de");
+    const editedSameForm = cacheKeyFor("en,de", (german) => ({ ...german, [key]: "Geändert" }));
+    const withoutKey = cacheKeyFor("en,de", (german) => ({ ...german, [key]: undefined }));
+    expect(withGerman.unrelated).toBeUndefined();
+    expect(withGerman.i18nModule).toBeTruthy();
+    expect(editedSameForm.i18nModule).toBe(withGerman.i18nModule);
+    expect(withoutKey.i18nModule).not.toBe(withGerman.i18nModule);
+  });
+
   it("keeps cache and Checks words compact without changing their translations", () => {
     const numbered = numberedKeys([]);
     const keys = [

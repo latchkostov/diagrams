@@ -174,6 +174,17 @@ function sandbox(
   const docs = new Set<() => void>();
   const modes = new Set<(m: EditorModeState, p: EditorModeState) => void>();
   const sessions = new Set<() => void>();
+  const pending = new Set<Promise<void>>();
+  const track = <T>(p: Promise<T>): Promise<T> => {
+    const settled = p.then(
+      () => {},
+      () => {},
+    );
+    pending.add(settled);
+    void settled.finally(() => pending.delete(settled));
+    return p;
+  };
+  const microtask = (f: () => void) => void track(Promise.resolve().then(f));
   const notify = () => docs.forEach((f) => f());
   const toMode = (event: EditorModeEvent) => {
     const previous = mode;
@@ -192,7 +203,7 @@ function sandbox(
     version++;
     notify();
     if (tutorial.id === "checks-and-fixes")
-      queueMicrotask(() =>
+      microtask(() =>
         observationPorts.checks.publish({
           ...source,
           status: "done",
@@ -206,7 +217,7 @@ function sandbox(
     if (controller && diagram.simulations !== simulationsBefore) renderUi();
   };
   /** A node-adding write: now, or once the editor's call has returned. */
-  const commit = (make: () => DiagramFile) => (lateAdds ? queueMicrotask(() => write(make())) : write(make()));
+  const commit = (make: () => DiagramFile) => (lateAdds ? microtask(() => write(make())) : write(make()));
   let controller: LiveController | undefined;
   let offController: (() => void) | undefined;
   let offActions: (() => void) | undefined;
@@ -271,7 +282,7 @@ function sandbox(
     },
   };
   /** Live's panels publish as LiveSession renders: after the call that changed them, never inside it. */
-  const renderUi = () => queueMicrotask(publishUi);
+  const renderUi = () => microtask(publishUi);
   const publishUi = () => {
     const c = controller;
     if (!c) return;
@@ -447,7 +458,18 @@ function sandbox(
     const editorApi = hostState.canvas.editor;
     if (mounting) hostState.canvas.editor = undefined as unknown as EditorApi;
     publishLive();
-    const later = (f: () => void) => setTimeout(f, 0);
+    const later = (f: () => void) =>
+      track(
+        new Promise<void>((resolve) =>
+          setTimeout(() => {
+            try {
+              f();
+            } finally {
+              resolve();
+            }
+          }, 0),
+        ),
+      );
     later(() => {
       hostState.canvas.editor = editorApi;
       publishLive();
@@ -579,7 +601,7 @@ function sandbox(
       }
       const edge = { ...newEdge(from, to), ...sides };
       const publish = () => write({ ...diagram, edges: [...diagram.edges, edge] });
-      if (lateConnects) queueMicrotask(publish);
+      if (lateConnects) microtask(publish);
       else publish();
       return edge.id;
     },
@@ -624,11 +646,15 @@ function sandbox(
       });
       return true;
     },
-    async moveIntoBoundary(ids: readonly string[], groupId: string) {
-      const h = editorHarness(diagram);
-      const changed = await h.api.moveIntoBoundary(ids, groupId);
-      if (changed) write(h.api.getDiagram());
-      return changed;
+    moveIntoBoundary(ids: readonly string[], groupId: string) {
+      return track(
+        (async () => {
+          const h = editorHarness(diagram);
+          const changed = await h.api.moveIntoBoundary(ids, groupId);
+          if (changed) write(h.api.getDiagram());
+          return changed;
+        })(),
+      );
     },
     groupNodes(ids: string[]) {
       const id = `box-${++made}`;
@@ -750,60 +776,72 @@ function sandbox(
   );
   const app = { presenting: false, sharing: false };
   let agentCheckpoint: DiagramFile | undefined;
-  const externalExport = async (format: "svg" | "png" | "html") => {
-    observationPorts.exports.publish({ ...source, format, bytes: 100 });
-  };
-  const externalPeer = async (action: "join" | "edit" | "watch" | "leave") => {
-    observationPorts.collaboration.publish({
-      ...source,
-      status: action === "leave" ? "left" : "joined",
-      role: "creator",
-      practice: { phase: action, viewerRefused: true, converged: true, run: "local-run", recovery: true },
-    });
-  };
-  const externalAgent = async (action: "add" | "rename" | "undo" | "revert") => {
-    if (action === "undo" || action === "revert") {
-      const ids = new Set(agentCheckpoint?.nodes.filter((n) => n.stencil === "service.go").map((n) => n.id));
-      const next =
-        action === "undo"
-          ? {
-              ...diagram,
-              nodes: diagram.nodes.filter((n) => !ids.has(n.id)),
-              edges: diagram.edges.filter((e) => !ids.has(e.from) && !ids.has(e.to)),
-            }
-          : agentCheckpoint;
-      if (!next) throw new Error("Missing checkpoint");
-      const changed = diagram.nodes.filter((n) => n.stencil === "service.go").map((n) => n.id);
-      write(structuredClone(next));
-      observationPorts.ai.publish({ ...source, kind: action, changed });
-      return;
-    }
-    const existing = diagram.nodes.find((n) => n.stencil === "service.go");
-    const reply =
-      action === "add" && existing
-        ? JSON.stringify({
-            layout: "none",
-            ops: [
-              { op: "update", target: existing.id, label: "Status worker" },
-              { op: "connect", from: "api", to: existing.id, kind: "async" },
-            ],
-          })
-        : action === "add"
-          ? workerReply
-          : renameReply;
-    const plan = planTurn(diagram, parseReply(reply));
-    if (!plan.ok || !plan.hasChanges) throw new Error("Fixture refused");
-    write(plan.next);
-    if (action === "add") agentCheckpoint = structuredClone(plan.next);
-    observationPorts.ai.publish({ ...source, kind: "change", changed: plan.changed });
-  };
+  const externalExport = (format: "svg" | "png" | "html") =>
+    track(
+      Promise.resolve().then(() => {
+        observationPorts.exports.publish({ ...source, format, bytes: 100 });
+      }),
+    );
+  const externalPeer = (action: "join" | "edit" | "watch" | "leave") =>
+    track(
+      Promise.resolve().then(() => {
+        observationPorts.collaboration.publish({
+          ...source,
+          status: action === "leave" ? "left" : "joined",
+          role: "creator",
+          practice: { phase: action, viewerRefused: true, converged: true, run: "local-run", recovery: true },
+        });
+      }),
+    );
+  const externalAgent = (action: "add" | "rename" | "undo" | "revert") =>
+    track(
+      (async () => {
+        if (action === "undo" || action === "revert") {
+          const ids = new Set(agentCheckpoint?.nodes.filter((n) => n.stencil === "service.go").map((n) => n.id));
+          const next =
+            action === "undo"
+              ? {
+                  ...diagram,
+                  nodes: diagram.nodes.filter((n) => !ids.has(n.id)),
+                  edges: diagram.edges.filter((e) => !ids.has(e.from) && !ids.has(e.to)),
+                }
+              : agentCheckpoint;
+          if (!next) throw new Error("Missing checkpoint");
+          const changed = diagram.nodes.filter((n) => n.stencil === "service.go").map((n) => n.id);
+          write(structuredClone(next));
+          observationPorts.ai.publish({ ...source, kind: action, changed });
+          return;
+        }
+        const existing = diagram.nodes.find((n) => n.stencil === "service.go");
+        const reply =
+          action === "add" && existing
+            ? JSON.stringify({
+                layout: "none",
+                ops: [
+                  { op: "update", target: existing.id, label: "Status worker" },
+                  { op: "connect", from: "api", to: existing.id, kind: "async" },
+                ],
+              })
+            : action === "add"
+              ? workerReply
+              : renameReply;
+        const plan = planTurn(diagram, parseReply(reply));
+        if (!plan.ok || !plan.hasChanges) throw new Error("Fixture refused");
+        write(plan.next);
+        if (action === "add") agentCheckpoint = structuredClone(plan.next);
+        observationPorts.ai.publish({ ...source, kind: "change", changed: plan.changed });
+      })(),
+    );
   const runner = createTutorialRunner(tutorial, {
     exportArtifact: externalExport,
     localPeer: externalPeer,
     agentFixture: externalAgent,
-    copyAiContext: async () => {
-      observationPorts.ai.publish({ ...source, kind: "context", changed: ["api"], copiedBytes: 100 });
-    },
+    copyAiContext: () =>
+      track(
+        Promise.resolve().then(() => {
+          observationPorts.ai.publish({ ...source, kind: "context", changed: ["api"], copiedBytes: 100 });
+        }),
+      ),
     openAi: () => {
       observationPorts.dock.publish({ ...source, tab: "ai", snap: "half", live: false, presenting: false });
     },
@@ -814,15 +852,22 @@ function sandbox(
     close: vi.fn(),
     host,
     initial: savedDocument ?? startOf(tutorial),
-    importPractice: async (signal) => {
-      const outcome = await importFiles([
-        { name: "tutorial-status-compose.yaml", text: readFileSync("public/tutorial-status-compose.yaml", "utf8") },
-      ]);
-      signal.throwIfAborted();
-      if (outcome.ok !== true) throw new Error("Fixture import failed");
-      write(outcome.diagram);
-      observationPorts.imports.publish({ ...source, format: outcome.format, source: "tutorial-status-compose.yaml" });
-    },
+    importPractice: (signal) =>
+      track(
+        (async () => {
+          const outcome = await importFiles([
+            { name: "tutorial-status-compose.yaml", text: readFileSync("public/tutorial-status-compose.yaml", "utf8") },
+          ]);
+          signal.throwIfAborted();
+          if (outcome.ok !== true) throw new Error("Fixture import failed");
+          write(outcome.diagram);
+          observationPorts.imports.publish({
+            ...source,
+            format: outcome.format,
+            source: "tutorial-status-compose.yaml",
+          });
+        })(),
+      ),
     present: (on) => {
       app.presenting = on;
       runner.appChanged({ ...app });
@@ -877,6 +922,7 @@ function sandbox(
     toMode,
     subject,
     app,
+    pending,
     /** The sandbox's Live run, while it's live. */
     get live() {
       return controller;
@@ -1112,22 +1158,111 @@ const checkNeedsTime = (check: Check): boolean =>
 const needsRunTime = (step: TutorialStep): boolean =>
   checkNeedsTime(step.check) || step.demo.some((d) => d.kind === "inject");
 
+/** Simulated advances allowed per wait (240 × 250 ms = 60 s; longest tutorial replay is 20 s). */
+const MAX_SIM_STEPS = 240;
+/** Idle turns with no pending sandbox work and no observable state change before failing a stuck wait. */
+const MAX_IDLE_TURNS = 16;
+
+function advanceLive(s: Sandbox): boolean {
+  const before = s.live?.getState();
+  if (!before?.playing) return false;
+  s.live!.advance(250);
+  s.live!.publish();
+  const after = s.live?.getState();
+  return (
+    after?.snapshot.time !== before.snapshot.time ||
+    after?.run?.time !== before.run?.time ||
+    after?.generation !== before.generation
+  );
+}
+
+/**
+ * Wait until `check()` holds, advancing Live by hand when `advance()` is given.
+ * Bounded by progress (pending sandbox work, simulated-time steps, and idle turns with no state change)
+ * rather than wall-clock time, so slow CI never flakes a valid run while a real hang still fails promptly.
+ */
+async function waitUntil(
+  s: Sandbox,
+  check: () => void,
+  {
+    advance,
+    maxSimSteps = MAX_SIM_STEPS,
+    maxIdleTurns = MAX_IDLE_TURNS,
+  }: { advance?: () => boolean; maxSimSteps?: number; maxIdleTurns?: number } = {},
+) {
+  const progress = () => {
+    const st = state(s);
+    const live = s.live?.getState();
+    return [
+      s.version,
+      st.value,
+      st.index,
+      st.observed.join(),
+      st.settled.join(),
+      st.latched.join(),
+      s.runner.journal().length,
+      s.hostState.canvas.live,
+      !!s.hostState.canvas.editor,
+      s.app.presenting,
+      s.app.sharing,
+      live?.generation,
+      live?.playing,
+      live?.traffic,
+      live?.running?.id,
+      live?.run?.time,
+      live?.run?.waiting,
+      live?.snapshot.time,
+    ].join("|");
+  };
+  let lastError: unknown;
+  let simSteps = 0;
+  let idleTurns = 0;
+  let prev = progress();
+  for (;;) {
+    try {
+      check();
+      return;
+    } catch (error) {
+      lastError = error;
+    }
+    if (state(s).value === "failed") throw lastError;
+    if (s.pending.size > 0) {
+      await Promise.race(s.pending);
+      await Promise.resolve();
+      prev = progress();
+      idleTurns = 0;
+      continue;
+    }
+    if (advance?.()) {
+      simSteps++;
+      if (simSteps > maxSimSteps) throw lastError;
+      await Promise.resolve();
+      prev = progress();
+      idleTurns = 0;
+      continue;
+    }
+    await Promise.resolve();
+    const now = progress();
+    if (now === prev) {
+      idleTurns++;
+      if (idleTurns > maxIdleTurns) throw lastError;
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    } else {
+      prev = now;
+      idleTurns = 0;
+    }
+  }
+}
+
 async function skip(s: Sandbox, tutorial: Tutorial) {
   const before = state(s);
   const step = tutorial.steps[before.index];
   s.runner.send({ type: "skip", stepId: step.id });
-  await vi.waitFor(
-    () => {
-      // Live keeps playing while Skip's edits land, as on the canvas; only a step that needs run time sees it move,
-      // so no other step's moment passes early.
-      if (needsRunTime(step) && s.live?.getState().playing) {
-        s.live.advance(250);
-        s.live.publish();
-      }
-      expect(beyond(s, before.index), `Skip on ${step.id}`).toBe(true);
-    },
-    { timeout: 2000, interval: 1 },
-  );
+  await waitUntil(s, () => expect(beyond(s, before.index), `Skip on ${step.id}`).toBe(true), {
+    // Live keeps playing while Skip's edits land, as on the canvas; only a step that needs run time sees it move,
+    // so no other step's moment passes early.
+    advance: () => needsRunTime(step) && advanceLive(s),
+  });
 }
 
 /** Start, then Skip until step i is current or passed over. Returns whether i is current. */
@@ -1598,7 +1733,7 @@ it("effective property fixture observes inspector edits without a document prope
   effectiveCallerPolicy(s.editor, "payments-psp", { controller: s.live!, slowmo: { active: false } })!.set({
     deadlineMs: 250,
   });
-  await vi.waitFor(() => expect(state(s).value).toBe("finished"));
+  await waitUntil(s, () => expect(state(s).value).toBe("finished"));
   expect(s.diagram.edges.find((e) => e.id === "payments-psp")!.props!.caller).not.toHaveProperty("deadlineMs");
 });
 
@@ -1988,16 +2123,9 @@ describe("every tutorial's completion contract", () => {
             if (i > 0) saveProgress(reloaded, i, false);
             const s = sandbox(reloaded);
             s.runner.send({ type: i > 0 ? "resume" : "start" });
-            await vi.waitFor(
-              () => {
-                if (state(s).value === "reconstructing" && s.live?.getState().playing) {
-                  s.live.advance(250);
-                  s.live.publish();
-                }
-                expect(state(s).value).not.toBe("reconstructing");
-              },
-              { timeout: 2000, interval: 1 },
-            );
+            await waitUntil(s, () => expect(state(s).value).not.toBe("reconstructing"), {
+              advance: () => state(s).value === "reconstructing" && advanceLive(s),
+            });
             if (inStep(state(s)) && state(s).index === i) await skip(s, tutorial);
             expect(beyond(s, i)).toBe(true);
             expectRepaired(
@@ -2017,16 +2145,13 @@ describe("every tutorial's completion contract", () => {
           s.runner.send({ type: i > 0 ? "resume" : "start" });
           // Live plays on while Continue replays a step that needs run time, as on the canvas.
           const replaysRunTime = tutorial.steps.slice(0, i).some((st) => needsRunTime(st));
-          await vi.waitFor(
+          await waitUntil(
+            s,
             () => {
-              if (replaysRunTime && state(s).value === "reconstructing" && s.live?.getState().playing) {
-                s.live.advance(250);
-                s.live.publish();
-              }
               if (landing === tutorial.steps.length) expect(state(s).value).toBe("finished");
               else expect(state(s)).toMatchObject({ index: landing, value: "active" });
             },
-            { timeout: 2000, interval: 1 },
+            { advance: () => replaysRunTime && state(s).value === "reconstructing" && advanceLive(s) },
           );
           if (tutorial.study) {
             expectAuthoredMultipliers(tutorial, s.diagram.simulations!);
@@ -2099,12 +2224,8 @@ describe("study reference multiplier sweep", () => {
               await skip(s, lesson);
             } else {
               s.runner.send({ type: "resume" });
-              await vi.waitFor(() => {
-                if (s.live?.getState().playing) {
-                  s.live.advance(250);
-                  s.live.publish();
-                }
-                expect(state(s)).toMatchObject({ value: "active", index: 1 });
+              await waitUntil(s, () => expect(state(s)).toMatchObject({ value: "active", index: 1 }), {
+                advance: () => advanceLive(s),
               });
             }
             expect(s.diagram.simulations!.find((sim) => sim.id === run.id)!.multipliers).toEqual(authored);
@@ -2510,16 +2631,9 @@ describe("completion regressions", () => {
             await skip(s, tutorial);
           } else {
             s.runner.send({ type: "resume" });
-            await vi.waitFor(
-              () => {
-                if (state(s).value === "reconstructing" && s.live?.getState().playing) {
-                  s.live.advance(250);
-                  s.live.publish();
-                }
-                expect(state(s).value).toBe("active");
-              },
-              { timeout: 2000, interval: 1 },
-            );
+            await waitUntil(s, () => expect(state(s).value).toBe("active"), {
+              advance: () => state(s).value === "reconstructing" && advanceLive(s),
+            });
           }
           expect(s.hostState.canvas.live).toBe(true);
           expect(state(s).index).toBe(i + 2);
@@ -2727,7 +2841,7 @@ describe("completion regressions", () => {
       const s = sandbox(dependencies2);
       s.runner.send({ type: path === "Continue" ? "resume" : "start" });
       if (path === "Skip") await skip(s, dependencies2);
-      await vi.waitFor(() => expect(state(s)).toMatchObject({ index: 1, value: "active" }));
+      await waitUntil(s, () => expect(state(s)).toMatchObject({ index: 1, value: "active" }));
       expect(dependencyVisibility.get()).toBe(true);
     });
 
@@ -2850,7 +2964,7 @@ describe("completion regressions", () => {
     cleanup.length = 0;
     const s = sandbox(sharePresent);
     s.runner.send({ type: "resume" });
-    await vi.waitFor(() => expect(state(s)).toMatchObject({ index: 1, value: "active" }), { interval: 1 });
+    await waitUntil(s, () => expect(state(s)).toMatchObject({ index: 1, value: "active" }));
     expect(s.app.presenting).toBe(true);
     expect(savedProgress(sharePresent)).toMatchObject({ step: 1 });
   });
@@ -3223,7 +3337,7 @@ describe("completion regressions", () => {
       if (Object.keys(st.baseline).length) seen.push(`${st.value}:${st.index}`);
     });
     s.runner.send({ type: "resume" });
-    await vi.waitFor(() => expect(state(s)).toMatchObject({ index: 3, value: "active" }), { interval: 1 });
+    await waitUntil(s, () => expect(state(s)).toMatchObject({ index: 3, value: "active" }));
     expect(
       seen.every((at) => at === "active:3"),
       "a baseline only ever belongs to the current step",
@@ -3300,7 +3414,7 @@ describe("completion regressions", () => {
     saveProgress(tutorial, 2, false);
     const s = sandbox(tutorial);
     s.runner.send({ type: "resume" });
-    await vi.waitFor(() => expect(state(s)).toMatchObject({ index: 2, value: "active" }), { interval: 1 });
+    await waitUntil(s, () => expect(state(s)).toMatchObject({ index: 2, value: "active" }));
     // Replayed: the Fault is on again, and nothing waited for ten more messages.
     expect(s.live!.getState().snapshot.faults).toContainEqual(expect.objectContaining({ kind: "slow" }));
   });
@@ -3526,4 +3640,38 @@ it.each(["Right arrow", "Skip"])("trace-slowmo: %s completes a hop after playbac
   if (route === "Skip") await skip(s, traceSlowmo);
   else s.slow.step(1);
   expect(state(s).index).toBe(pause + 2);
+});
+
+it("skip fails promptly when a step never completes, both stalled and while Live keeps playing", async () => {
+  const stalled: Tutorial = {
+    ...addNameFixture,
+    id: "stalled-skip-fixture",
+    steps: [
+      {
+        ...addNameFixture.steps[0],
+        id: "stuck",
+        check: { kind: "label", subject: "topic", is: () => "Never written" },
+        demo: [{ kind: "add", subject: "topic", stencil: "kafka.topic" }],
+      },
+    ],
+  };
+  const s1 = sandbox(stalled);
+  s1.runner.send({ type: "start" });
+  await expect(skip(s1, stalled)).rejects.toThrow("Skip on stuck");
+
+  const playing: Tutorial = {
+    ...metricsFixture,
+    id: "playing-skip-fixture",
+    steps: [
+      {
+        ...metricsFixture.steps[0],
+        id: "stuck-live",
+        check: { kind: "processed", subject: "first", atLeast: 1_000_000 },
+        demo: [{ kind: "live" }],
+      },
+    ],
+  };
+  const s2 = sandbox(playing);
+  s2.runner.send({ type: "start" });
+  await expect(skip(s2, playing)).rejects.toThrow("Skip on stuck-live");
 });

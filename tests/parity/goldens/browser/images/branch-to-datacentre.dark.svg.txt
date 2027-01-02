@@ -134,10 +134,9 @@ svg width=1116 height=1639 viewBox=0 0 1116 1639
         div #edge-label-web-1-payments .fe-label.fe-label-sync.is-full.nodrag.nopan width:57.375px height:22px transform:matrix(1, 0, 0, 1, 791.312, 1113.5) color:rgb(154, 161, 174) background-color:rgb(24, 32, 48) font-size:11.9px font-weight:560 border-top-color:rgb(38, 43, 53) border-top-width:1px border-radius:8px "Charge"
 == edge-leaf-adc
             g #edge-leaf-adc .fe.fe-sync
-              path #connection-halo-leaf-adc .fe-halo d=M674.5,912 L674.5,953.8 Q674.5,956 672.3,956 L672.3,956 Q670,956 670,958.3 L670,1000 fill:none stroke:oklab(0.71018 -0.0017722 -0.150351 / 0.14) stroke-width:8px
+              path #connection-halo-leaf-adc .fe-halo d=M674.5,912 L674.5,953.8 Q674.5,956 672.3,956 L672.3,956 Q670,956 670,958.3 L670,1000 fill:none stroke:rgba(0, 0, 0, 0) stroke-width:8px
               path #connection-stroke-leaf-adc .fe-path.react-flow__edge-path d=M674.5,912 L674.5,953.8 Q674.5,956 672.3,956 L672.3,956 Q670,956 670,958.3 L670,1000 fill:none stroke:rgb(154, 165, 188) stroke-width:1.6px
               path #connection-hit-leaf-adc .react-flow__edge-interaction d=M674.5,912 L674.5,953.8 Q674.5,956 672.3,956 L672.3,956 Q670,956 670,958.3 L670,1000 fill:none stroke-width:22px
-              title "Message types: Checkout, BackOffice"
 == edge-spine-1-leaf
             g #edge-spine-1-leaf .fe.fe-sync
               path #connection-halo-spine-1-leaf .fe-halo d=M490,752 L490,786 Q490,796 500,796 L657.5,796 Q667.5,796 667.5,806 L667.5,840 fill:none stroke:rgba(0, 0, 0, 0) stroke-width:8px
