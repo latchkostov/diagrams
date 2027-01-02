@@ -17,6 +17,8 @@ Stencil roles are listed in [stencils.md](stencils.md):
 - `props.hotKeyShare` (0 to 1, from `p4-w3`) on a Kafka-like topic: one key gets that part of the messages, all in
   partition 1, which one reader reads. The others spread over every partition, so at 0.4 with 6 partitions, partition 1
   gets 50%. More readers help only until that partition has its own.
+- `props.querySlots` (from `p4-w5`) on a SQL or NoSQL database: the most queries it works on at once, all callers
+  together. The next ones wait there, and still run after their caller timed out. More caller replicas don't add to it.
 
 Broker-delivered processing failures retry up to `maxDeliveryCount` (default 3), then follow a
 broker edge with `props.dlq: true` (or a DLQ/dead-letter target label), or drop without one.
@@ -69,7 +71,7 @@ failed: an error, throttling, a timeout or an open breaker, after any retries. I
 Attempts still count as failed and feed the breaker, and time spent waiting stays spent, so pair it with a timeout
 and a breaker. Right for optional data (reviews, recommendations), wrong for taking a payment: never add one unasked.
 Metric `degraded` counts requests a node completed that way; they also count in `processed` and `goodput`.
-`check_diagram` with `drills: true` returns `drills`: per fault window, lost, callers hit, `fallback` requests,
+`check_diagram` with `drills: true` returns `drills`: per fault window, failedAttempts, callers hit, `fallback` requests,
 p95 and recovery. Compare them across saved simulations with the same seed and window.
 `rank_outages` (browser tool, read-only, up to a minute) answers "what breaks first?": each component down for 10 s, then
 whole boundaries, then cut connections, worst first; `target` tries one. `complete: false` is never the whole ranking.

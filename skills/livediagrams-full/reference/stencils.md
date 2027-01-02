@@ -8,7 +8,7 @@ If nothing fits, use a `generic.*` stencil and say what it is in the label or su
 
 ## Most used in the examples
 
-`service.go`, `kafka.topic`, `service.java`, `client.browser`, `redis.cache`, `aws.sqs`, `aws.lambda`, `generic.service`, `postgres`, `service.node`, `aws.dynamodb`, `service.python`, `client.mobile`, `generic.webhook`, `aws.s3`, `azure.service-bus.queue`, `generic.external-api`, `kafka.connect`, `service.dotnet`, `client.team`, `generic.batch-job`, `aws.ecs`, `cisco.isr`, `stripe`, `azure.functions`, `client.user`, `flink`, `generic.database`, `grafana`, `snowflake`
+`service.go`, `kafka.topic`, `service.java`, `client.browser`, `redis.cache`, `aws.sqs`, `aws.lambda`, `postgres`, `service.node`, `generic.service`, `aws.dynamodb`, `service.python`, `client.mobile`, `generic.webhook`, `aws.s3`, `azure.service-bus.queue`, `generic.external-api`, `kafka.connect`, `service.dotnet`, `client.team`, `generic.batch-job`, `aws.ecs`, `cisco.isr`, `stripe`, `azure.functions`, `client.user`, `flink`, `generic.database`, `grafana`, `snowflake`
 
 ## Azure
 

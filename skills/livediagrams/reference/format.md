@@ -1,6 +1,6 @@
 # Diagram file format
 
-Planning uses `diagrams/v2` and `planning.revision` (`p1`, `p2`, `p3`, `p3-a1`, `p3-w1`, `p3-w2`, `p3-w3`, `p4`, `p4-w2`).
+Planning uses `diagrams/v2` and `planning.revision` (`p1`, `p2`, `p3`, `p3-a1`, `p3-w1`, `p3-w2`, `p3-w3`, `p4`, `p4-w2`, `p4-w3`, `p4-w4`, `p4-w5`).
 Preserve existing revisions: the app's upgrade pins effective values and previews compatibility.
 Unknown revisions are refused. Files are `<name>.diagram.json`.
 
@@ -8,7 +8,7 @@ P2 logs (Kafka, Event Hubs, Kinesis) cap each consumer group's active readers by
 Subscription brokers (SNS, EventBridge, Service Bus Topic, Pub/Sub, exchanges) use all instances:
 each `group` gets a copy and its readers compete. Queue readers always compete; `dlq` never subscribes.
 The Kafka cluster stencil is infrastructure. Producer sizes and ingest units impose no vendor ingest limits.
-`networkDelayMs` is physical call travel in W1; store `connections`/`querySlots` remain metadata.
+`networkDelayMs` is physical call travel in W1; store `connections` remain metadata (`querySlots` too, before `p4-w5`).
 
 W1 Request callers execute `poolConnections` in both modes: blocking holds a thread while queued;
 non-blocking frees it. Queued deadlines are never sent. HPA/KEDA metrics accept
@@ -140,8 +140,8 @@ Every setting is optional, and live view works without any. Node `props`:
 - `maxConcurrency` (number 0..10000): serverless allocated concurrent work, independent from source RPS; account allocation remains an additional cap
 - `preset` ("processor-lesson" | "device-size" | "lambda-account" | "stripe-live" | "stripe-sandbox" | "api-gateway-account" | "managed-measured"): immutable preset id: processor-lesson (assumption) or device-size (existing approximate size preset); resolved values are pinned alongside
 - `presetRevision` ("1" | "2026-10-14"): pinned preset revision (1 for P1); unsupported revisions are refused
-- `connections` (integer 1..10000): store connection ceiling, distinct from active query slots; planning metadata, not enforced in P1
-- `querySlots` (integer 1..10000): measured concurrent active queries; planning metadata, stores remain parallel in P1 playback
+- `connections` (integer 1..10000): store connection ceiling, distinct from active query slots; planning metadata, never enforced in playback
+- `querySlots` (integer 1..10000): p4-w5 SQL and NoSQL databases: the most queries worked on at once (1..10000), all callers together, whatever their replicas; the next ones wait there first come, first served, also after their caller timed out. Unset: no limit. Other stores and earlier revisions ignore it.
 - `ingestUnits` (integer 1..10000): broker provisioned ingest units, in the profile's native unit; metadata only, no vendor hard ingest ceiling in P2
 - `ratePerSec` (number 0..10000000): messages per second a source sends in free play (default 2)
 - `latencyMs` (number 0..600000): time to handle one message (processor 250, gateway 60, store 40 by default)
