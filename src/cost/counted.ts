@@ -55,7 +55,8 @@ const props: Record<string, Answer> = {
   presetRevision: "no effect",
   // Known, and billed where a vendor does, but playback doesn't hold anything to them.
   connections: "no effect",
-  querySlots: "no effect",
+  // A database's, from p4-w5.
+  querySlots: LIMIT,
   ingestUnits: "no effect",
   ratePerSec: "counted",
   latencyMs: "counted",

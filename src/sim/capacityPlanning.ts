@@ -31,13 +31,14 @@ const roleOf = (n: DiagramNode): SimRole => stencilRole(n.stencil);
 const planProps = (node: DiagramNode, sim: Simulation, d: DiagramFile) =>
   resolveProps(roleOf(node), node.label, { ...node.props, ...sim.setup?.props?.[node.id] }, node.stencil, d.planning);
 
-/** Analysis copy where gateways and stores are unlimited, as they are in playback. */
+/** Analysis copy where gateways and stores are unlimited, as they are in playback, unless they have a limit. */
 export function planningSimulation(d: DiagramFile, sim: Simulation): Simulation {
   const props = structuredClone(sim.setup?.props ?? {});
   for (const n of d.nodes) {
     const role = roleOf(n);
-    if ((role === "gateway" || role === "store") && !planProps(n, sim, d).admission)
-      props[n.id] = { ...props[n.id], latencyMs: 0 };
+    if (role !== "gateway" && role !== "store") continue;
+    const { admission, concurrency } = planProps(n, sim, d);
+    if (!admission && concurrency === Infinity) props[n.id] = { ...props[n.id], latencyMs: 0 };
   }
   return { ...sim, setup: { ...sim.setup, props } };
 }

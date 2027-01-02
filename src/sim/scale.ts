@@ -6,7 +6,7 @@ import { resolveProps } from "./defaults";
 import type { DiagramFile, Simulation, TrafficShape } from "../model/types";
 import { stencilRole } from "../stencils/roles";
 import { resolveMultiplier } from "./units";
-import { mixTotal } from "./defaults";
+import { mixTotal, takesQueryLimit } from "./defaults";
 
 const positive = (n: number | undefined) => (n !== undefined && Number.isFinite(n) ? Math.max(0, n) : 0);
 /** Sustained peak for capacity planning; instantaneous batches use a one-second window. */
@@ -84,6 +84,9 @@ export function autoScale(
             : Math.max(1, Math.round(props.replicas * multiplier));
         const slots = props.admission?.slots ?? replicas * props.concurrency;
         scale = Math.min(scale, Math.max(1, slots / 4));
+      } else if (takesQueryLimit(node.stencil, diagram.planning)) {
+        const limit = { ...node.props, ...simulation.setup?.props?.[node.id] }.querySlots;
+        if (limit) scale = Math.min(scale, Math.max(1, (limit as number) / 4));
       }
   }
   // Circuit breakers never lower the scale: their windows and test calls count real requests, and a

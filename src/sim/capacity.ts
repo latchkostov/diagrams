@@ -188,6 +188,9 @@ const uncappedServiceRate = (entry: Entry, replicas: number, endpointId?: string
     const threadHoldMs = timing.threadHoldMs;
     return !slots ? 0 : threadHoldMs ? (slots * 1000) / threadHoldMs : Infinity;
   }
+  // A database's queries at once.
+  if (entry.props.concurrency < Infinity)
+    return entry.props.latencyMs ? (entry.props.concurrency * 1000) / entry.props.latencyMs : Infinity;
   // A network device's ceiling: per unit, times the units carrying traffic (one in an active-standby pair).
   const device = entry.role === "gateway" ? entry.props.device : undefined;
   if (device) return device.perUnit * activeUnits(device.ha, replicas);

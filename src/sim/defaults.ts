@@ -53,6 +53,12 @@ export const hasServiceTime = (role: SimRole): boolean =>
 const metadataNumber = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 
+/** A database whose queries at once (`querySlots`) playback holds to a limit: from p4-w5. */
+export const takesQueryLimit = (stencil: string | undefined, planning: PlanningModel | undefined): boolean =>
+  revisionAtLeast(planning?.revision, "p4-w5") && isDatabase(stencil);
+export const isDatabase = (stencil: string | undefined): boolean =>
+  ["sql", "nosql"].includes(profileOf(stencil)?.family ?? "");
+
 type DeviceKey = "size" | "gbps" | "messageKB" | "ha" | "failoverMs" | "healthChecks";
 
 /** A network device's settings, its size preset's values under the node's own. */
@@ -304,7 +310,11 @@ export function resolveProps(
                       : 0,
           )
         : 0,
-    concurrency: role === "processor" ? Math.floor(concurrency) : Infinity,
+    // A database's queries at once (docs/research/database-limits.md); nothing else but a service has a limit here.
+    concurrency:
+      role === "processor"
+        ? Math.floor(concurrency)
+        : (takesQueryLimit(stencil, planning) && Math.floor(metadata("querySlots") ?? 0)) || Infinity,
     // An HA pair or cluster starts at two units.
     replicas: Math.max(1, Math.floor(number("replicas", ha === "standalone" ? 1 : 2, 1))),
     jitter: number("jitter", 0.2, 0, 1),

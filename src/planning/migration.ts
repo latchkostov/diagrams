@@ -31,6 +31,8 @@ function materialized(d: DiagramFile, node: DiagramFile["nodes"][number], props:
           key !== "deadLetter" &&
           key !== "redeliveryMs" &&
           key !== "lambdaDeliveries" &&
+          // A database's comes from its own setting, querySlots.
+          !(key === "concurrency" && stencilRole(node.stencil) === "store") &&
           v !== undefined &&
           (typeof v !== "number" || Number.isFinite(v)),
       ),
@@ -150,7 +152,7 @@ export function upgradeCaching(d: DiagramFile): DiagramFile {
 /** P4 adopts each broker's vendor delivery defaults (model/deliveryPolicy), p4-w3's kept refusals (keepsRefusedDeliveries) and p4-w4's logs (Kinesis, Event Hubs, Lambda); authored values are kept. */
 export function upgradeDelivery(d: DiagramFile): DiagramFile {
   const next = revisionAtLeast(d.planning?.revision, "p3-w3") ? structuredClone(d) : upgradeCaching(d);
-  next.planning = { ...next.planning!, revision: "p4-w4" };
+  next.planning = { ...next.planning!, revision: "p4-w5" };
   // Earlier upgrades pin the lesson's 3 deliveries; a vendor broker that never authored a limit takes its own.
   const authored = new Map(d.nodes.map((n) => [n.id, n.props?.maxDeliveryCount !== undefined]));
   for (const node of next.nodes)

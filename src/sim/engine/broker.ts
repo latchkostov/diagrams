@@ -146,7 +146,7 @@ export function createBroker(
     if (!(units > 0)) return 0;
     // p4-w3: a managed component is held to its limit like a processor to its threads, whatever its role.
     const held = !!target.props.admission?.holds;
-    const processor = target.role === "processor" || held;
+    const processor = held || target.props.concurrency < Infinity;
     // Only processors, stores and gateways work on what arrives; the rest (sinks, brokers, decorative nodes) finish
     // on arrival whatever latency they have saved, so they never limit a delivery.
     const works = held || hasServiceTime(target.role);
@@ -321,7 +321,7 @@ export function createBroker(
     adopt(group, node, work);
     const reader = work.delivery!.reader!;
     const holds = node.props.admission?.holds;
-    const real = holds || node.role === "processor";
+    const real = holds || node.props.concurrency < Infinity;
     const size = real ? sizeOf(work.message) : 1;
     const least = Math.min(1, size);
     const room = Math.max(least, laneWidth(node.role, node.props) - reader.held);

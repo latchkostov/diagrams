@@ -276,9 +276,9 @@ export interface NodeSimProps {
   /** Immutable lesson/device preset and its revision; behaviour-critical values are pinned alongside. */
   preset?: string;
   presetRevision?: string;
-  /** Store connection ceiling, separate from concurrent queries. Reserved contract; not enforced in P1. */
+  /** Connections a store accepts. Saved and not used: docs/research/database-limits.md says why. */
   connections?: number;
-  /** Measured active-query slots. Reserved contract; stores remain parallel in P1 playback. */
+  /** Databases: queries worked on at once, all callers together; the next ones wait. Used from p4-w5; unset: no limit. */
   querySlots?: number;
   /** Broker provisioning metadata, in its profile's ingest unit; no hard ingest ceiling in P2. */
   ingestUnits?: number;

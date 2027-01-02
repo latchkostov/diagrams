@@ -961,6 +961,9 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         (isBroker(node) && node.props.partitions !== previous.partitions)
       )
         changed.add(id);
+      // Queries that run when a database gets a limit keep running, and count.
+      if (node.role === "store" && previous.concurrency === Infinity)
+        for (const work of node.working) reacquireCapacity(node, work, Infinity);
       if (node.props.concurrency !== previous.concurrency || node.props.latencyMs !== previous.latencyMs)
         for (const group of groupsByConsumer.get(id) ?? []) limits.add(group);
     }
@@ -4447,7 +4450,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           status: node.status,
           backlog,
           lag,
-          inFlight: threadOccupancy(node),
+          inFlight:
+            node.role === "store" && usesLedger(node) ? node.threadWeight.work / scale : threadOccupancy(node),
           ...(node.waits && node.role === "processor"
             ? {
                 threads: {
