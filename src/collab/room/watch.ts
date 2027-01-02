@@ -1169,8 +1169,11 @@ export class WatchTogether {
     if (signed) {
       // The driver changed: the last one's messages for its run still count for a moment (its handoff is on its way).
       const key = this.keyOf(r.driver);
-      if (this.driverKey && key !== this.driverKey)
-        this.grace = { key: this.driverKey, run: this.state.show?.run, until: performance.now() + HANDOFF_MS };
+      // One named before the run reached them never showed it: it's the run this person follows.
+      if (this.driverKey && key !== this.driverKey) {
+        const run = this.state.show?.run ?? this.follower?.runId;
+        this.grace = { key: this.driverKey, run, until: performance.now() + HANDOFF_MS };
+      }
       this.driverKey = key;
       // A handoff that came before the roster named its driver: asked again.
       this.control.release();

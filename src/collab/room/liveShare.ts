@@ -682,7 +682,7 @@ export class LiveFollower {
     let waited = false;
     this.stops.push(
       channel.onMessage((sender, _from, message) => {
-        if (sender !== this.host && !this.takesOver(sender, message)) return;
+        if (sender !== this.host) return;
         if (this.started) this.receive(message);
         // Whoever has the run by the time this can start is who it asks.
         else if (message.t === "handoff") this.host = message.to;
@@ -724,16 +724,9 @@ export class LiveFollower {
     return this.host;
   }
 
-  /**
-   * Who drives while the one this follows is silent has the run now: their handoff got lost, or an older one came a
-   * second time. (In a signed room only the driver's messages come this far.)
-   */
-  private takesOver(sender: string, m: LiveMessage): boolean {
-    if (m.t !== "beacon") return false;
-    if (this.beacon && this.timers.now() - this.beacon.at < HOST_SILENT_MS) return false;
-    this.host = sender;
-    this.resyncs = 0;
-    return true;
+  /** The run it's on, whole or still arriving. */
+  get runId(): string | undefined {
+    return this.run?.id;
   }
 
   /** It has this run whole (what a handoff of it needs to go on from). */

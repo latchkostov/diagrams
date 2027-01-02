@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import kafka from "../../examples/kafka-order-pipeline.json";
 import type { EditorApi } from "../../editor/types";
 import { LiveController } from "../../live/controller";
-import { publishWatched, type WatchedSession } from "../../live/watchBridge";
+import { publishWatched, type Follower, type WatchedSession } from "../../live/watchBridge";
 import type { DiagramFile, Simulation } from "../../model/types";
 import { publish } from "../../palette/host";
 import { FakeClock } from "../clock";
@@ -10,7 +10,7 @@ import type { RoomLink } from "../link";
 import { newIdentity } from "../signing";
 import { canaryDiagram, openClient, roomFor, type TestClient } from "../transport/conformance";
 import { MemoryNetwork } from "../transport/memory";
-import { HANDOFF_MS, LiveDriver, type LiveChannel, type LiveMessage } from "./liveShare";
+import { HANDOFF_MS, type LiveChannel, type LiveMessage } from "./liveShare";
 import { RoomRoster } from "./roomRoster";
 import { sessionChannel, WatchTogether, type WatchNotices, type WatchRoom } from "./watch";
 
@@ -212,41 +212,55 @@ describe("a signed room's shared Live", () => {
     expect(watch.getState().roster.host).toBe(a.session.senderId);
   });
 
-  it("somebody else is granted the run before it has reached this person: it goes on to them", async () => {
-    const { a, c, d, watch, settle } = await setUp(48);
-    const mine = inLive();
-    // The host's run, standing still: this person is level with it at once.
-    const controller = new LiveController(mine.getDiagram());
-    controller.selectSimulation(mine.controller.getState().simulation);
-    controller.seek(1000);
-    const driver = new LiveDriver(sessionChannel(a.session), { ...mine, controller }, (live) =>
-      a.session.setPresence({ live: live ?? undefined }),
-    );
-    onTestFinished(() => driver.dispose());
-    const { runId } = driver;
-    const { watchBridge } = await import("../../live/watchBridge");
-    await settle();
-    watch.watch();
-    await vi.waitFor(async () => {
-      await settle();
-      expect(watch.getState().following?.phase).toBe("following");
+  it("granted on before the run has reached the one before: everybody here stays on that run", async () => {
+    const { a, b, c, d, watch, settle } = await setUp(49);
+    const first = inLive();
+    first.controller.seek(1000);
+    /** One person's own live view: this page has only one. */
+    const people = [a, b, c, d].map((client, i) => {
+      const own = new LiveController(first.getDiagram());
+      const session = client === a ? first : { ...first, controller: own };
+      const bridge: { follower: Follower | null } & Record<string, unknown> = {
+        session: () => session,
+        subscribe: () => () => {},
+        follower: null,
+        setFollower: (next: Follower | null) => void (bridge.follower = next),
+      };
+      const roster = new RoomRoster({ member: `${i}`.repeat(16), hosting: false, cohosts: [] }, () => {});
+      const w = client === c ? watch : new WatchTogether(client.session, roster, room, notices);
+      onTestFinished(() => w.dispose());
+      (w as unknown as { bridge: unknown }).bridge = { watchBridge: bridge };
+      w.watch();
+      return { client, w, bridge, c: session.controller };
     });
-    const handed: LiveMessage[] = [];
-    sessionChannel(d.session).onMessage((sender, _from, m) => {
-      if (m.t === "handoff" && sender === c.session.senderId) handed.push(m);
-    });
-    const grant = async (who: TestClient) => {
-      expect(await a.session.appendRoster("drive", { who: who.session.signed!.key })).toBe(true);
+    const [host, next, last, other] = people;
+    const until = (done: () => boolean) =>
+      vi.waitFor(async () => {
+        await settle();
+        expect(done()).toBe(true);
+      }, 5000);
+    const follows = (...who: typeof people) => who.every((p) => p.w.getState().following?.phase === "following");
+    await until(() => host.w.getState().driving && follows(next, last, other));
+    const run = host.w.probe()!.run;
+    expect(run).toBeDefined();
+    for (const { client } of [next, last]) {
+      expect(await a.session.appendRoster("drive", { who: client.session.signed!.key })).toBe(true);
       await settle();
-    };
-    await grant(c);
-    driver.handoff(c.session.senderId);
-    await settle();
-    await grant(d);
-    watchBridge.follower!.pace(16);
-    await settle();
-    expect(watch.getState().driving).toBe(false);
-    expect(handed).toMatchObject([{ run: runId, to: d.session.senderId, tick: 100 }]);
+    }
+    // The one before comes level with the handoff only now.
+    for (const p of [next, last]) {
+      p.bridge.follower!.pace(16);
+      await settle();
+    }
+    expect(people.map((p) => p.w.getState().driving)).toEqual([false, false, true, false]);
+    last.c.seek(2000);
+    await until(() => {
+      for (const p of people) p.c.advance(p.bridge.follower?.pace(16) ?? 16);
+      return people.every((p) => p.c.tick === 200);
+    });
+    expect(follows(host, next, other)).toBe(true);
+    expect(people.map((p) => p.w.probe()!.run)).toEqual([run, run, run, run]);
+    expect(new Set(people.map((p) => p.w.probe()!.digest)).size).toBe(1);
   });
 
   it("roster changes overtaking handoffs: a follower left on a superseded driver follows the roster's driver", async () => {
