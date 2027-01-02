@@ -9718,9 +9718,10 @@ const en = {
   "compareRuns.under": "under {value}",
   // How many waited, and at which component.
   "compareRuns.at": "{count} at {name}",
-  // In place of Better or Worse, under a response time.
-  "compareRuns.held":
-    "No verdict: a call that fails at once counts as a quick one, and the versions may differ in how many got through.",
+  // In place of Better or Worse, under a response time. The next message, under the table, says why.
+  "compareRuns.held": "No verdict",
+  "compareRuns.heldWhy":
+    "Response times have no verdict where the versions differ, or may differ, in how many messages got through: a call that fails at once counts as a quick one.",
   "compareRuns.use": "Used in a month of this traffic",
   // {what}: a kind of component, "AWS Lambda". {unit}: what it's billed by, "Requests".
   "compareRuns.useOf": "{what}: {unit}",
@@ -9758,7 +9759,7 @@ const en = {
     "Response times: in the {side, select, older {older} other {newer}} version no source got an answer that it waited for.",
   "compareRuns.atOnce": "Messages finished per second: all of them are sent at once.",
   "compareRuns.useSame": "Monthly use: the same in both versions, as far as it can be told.",
-  // {reason}: a sentence from Monthly use, or the next message.
+  // {what}: kinds of component. {reason}: a few words from Monthly use, "Memory not set", or the next message.
   "compareRuns.useGap": "Monthly use of {what}: {reason}",
   "compareRuns.useLimit":
     "More arrives than it can handle, a circuit breaker would open, or it starts out down, so the numbers wouldn't be right.",

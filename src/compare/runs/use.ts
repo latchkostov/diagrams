@@ -22,7 +22,7 @@ export interface MonthlyUse {
   cost?: Record<Side, number> & { currency: string; asOf: string };
   /** The newer version has prices, but not for all of it. */
   unpriced?: true;
-  /** Components without a rule, in either version. */
+  /** Components without a rule, in either version. What people use themselves is nobody's bill. */
   notCounted: string[];
   /** Spikes, ramps and batches count at their steady rate, and what happens on the timeline doesn't. */
   steady: boolean;
@@ -89,6 +89,9 @@ export function monthlyUse(versions: Versions, simulation: Simulation): MonthlyU
   }));
   const differ = rows.filter((row) => !alike(row.older, row.newer));
   const full = (r: CostReport) => r.total !== undefined && !r.missing && !r.foreign && !warns(r);
+  const people = new Set(
+    SIDES.flatMap((side) => versions[side].nodes.flatMap((n) => (n.stencil.startsWith("client.") ? [n.id] : []))),
+  );
   const { older: then, newer: now } = reports;
   const currency = now.currency;
   const priced = full(then) && full(now) && !!currency && then.currency === currency;
@@ -97,7 +100,11 @@ export function monthlyUse(versions: Versions, simulation: Simulation): MonthlyU
     same: rows.length - differ.length,
     ...(priced && { cost: { older: then.total!, newer: now.total!, currency, asOf: now.asOf! } }),
     ...(!priced && now.total !== undefined && { unpriced: true as const }),
-    notCounted: [...new Set(SIDES.flatMap((side) => reports[side].notCounted.map((n) => n.label || n.id)))],
+    notCounted: [
+      ...new Set(
+        SIDES.flatMap((side) => reports[side].notCounted.flatMap((n) => (people.has(n.id) ? [] : [n.label || n.id]))),
+      ),
+    ],
     steady: now.shaped || now.events,
   };
 }

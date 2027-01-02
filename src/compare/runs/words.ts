@@ -102,12 +102,12 @@ function cell(row: RunRow, side: Side, sent: number, name: (id: string) => strin
 }
 
 export const linesOf = ({ rows, sent }: Judged, name: (id: string) => string): Line[] =>
-  rows.map((row, i) => ({
+  rows.map((row) => ({
     key:
       row.kind === "time"
         ? `${row.percentile}-${row.node}`
         : row.kind === "expectation"
-          ? `expectation-${i}`
+          ? `expectation-${rows.filter((r) => r.kind === "expectation").indexOf(row)}`
           : row.kind,
     label: rowLabel(row, name),
     older: cell(row, "older", sent, name),
@@ -153,23 +153,20 @@ export function monthlyLines(use: MonthlyUse): Line[] {
   ];
 }
 
-/** What kept monthly use from being told, once for each kind of component and reason. */
+/** What kept monthly use from being told: each reason once, with the kinds of component it's about. */
 function monthlyGaps(use: MonthlyUse): string[] {
-  const gaps = use.rows.flatMap((row) => {
+  const gaps = new Map<string, Set<string>>();
+  for (const row of use.rows) {
     const reasons = SIDES.map((side) => reasonOf(row[side]));
     // Nothing gets there in either version, or it isn't there in one: that is no gap.
-    if (reasons.every((why, i) => why === "noTraffic" || (why === undefined && "none" in row[SIDES[i]]))) return [];
+    if (reasons.every((why, i) => why === "noTraffic" || (why === undefined && "none" in row[SIDES[i]]))) continue;
     const why = reasons.find((r) => r !== undefined);
-    if (why === undefined) return [];
-    return [
-      t("compareRuns.useGap", {
-        what: isolate(stencilLabel(getStencil(row.stencil))),
-        reason: why === "limit" ? t("compareRuns.useLimit") : unknownText(why),
-      }),
-    ];
-  });
+    if (why === undefined) continue;
+    const reason = why === "limit" ? t("compareRuns.useLimit") : unknownText(why);
+    gaps.set(reason, (gaps.get(reason) ?? new Set()).add(isolate(stencilLabel(getStencil(row.stencil)))));
+  }
   return [
-    ...new Set(gaps),
+    ...[...gaps].map(([reason, what]) => t("compareRuns.useGap", { what: listed([...what]), reason })),
     ...(use.unpriced ? [t("compareRuns.unpriced")] : []),
     ...(use.notCounted.length ? [t("compareRuns.noRule", { names: listed(use.notCounted.map(isolate)) })] : []),
   ];
@@ -281,6 +278,7 @@ export function reportOf(
       ...(judged.cut ? [t("compareRuns.cut")] : []),
       ...say(traffic.remarks.filter(aboutTraffic)),
       ...(scale > 1 ? [t("compareRuns.scale", { count: number(scale, scale < 10 ? 1 : 0) })] : []),
+      ...(judged.rows.some((r) => r.kind === "time" && r.held) ? [t("compareRuns.heldWhy")] : []),
       ...(guessed ? [t("compareRuns.guessed")] : []),
     ],
     missing: [

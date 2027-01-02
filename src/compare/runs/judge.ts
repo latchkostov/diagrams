@@ -32,10 +32,10 @@ export type RunRow =
       kind: "time";
       node: string;
       percentile: Percentile;
-      /** The verdict is held back: more didn't get through where it was quicker, or that can't be told. */
+      /** No verdict: how many got through says something else, and a failed call has a time too. */
       held?: true;
     })
-  | ({ kind: "expectation"; label: string; verdict: Verdict } & Record<Side, boolean>);
+  | ({ kind: "expectation"; label: string; verdict?: Verdict } & Record<Side, boolean>);
 
 /** Why something has no row. */
 export type Missing =
@@ -168,8 +168,7 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
           "less",
         );
         // A call that fails at once is a quick one, and one that is still waiting isn't counted at all.
-        const claims = verdict === "better" || verdict === "worse";
-        const held = claims && [short, open].some((v) => v !== "same" && v !== verdict);
+        const held = [short, open].some((v) => v !== "same" && v !== verdict);
         rows.push({ kind: "time", node, percentile, older, newer, ...(held ? { held } : { verdict }) });
       }
     }
@@ -193,7 +192,7 @@ export function judge(pairs: readonly Pair[], expectations: readonly Expectation
       label,
       older,
       newer,
-      verdict: older === newer ? "same" : newer ? "better" : "worse",
+      ...(older !== newer && { verdict: newer ? "better" : "worse" }),
     });
   });
 

@@ -75,7 +75,7 @@ Nothing changes. The comparison is never saved.
 
 - Merging, or taking single changes from one version into the other.
 - A saved history of versions; three-way comparison.
-- Live results side by side (Compare runs does that).
+- Live results side by side: [Compare how they run](compare-runs.md) plays both versions with the same traffic.
 - Exporting the comparison as SVG or interactive HTML.
 
 What may come next is in `docs/backlog/2026-12-24-compare-versions-followups.md`.
