@@ -964,7 +964,9 @@ export class WatchTogether {
     if (!watched) return;
     this.stopFollowing(true);
     this.startDriving(watched, snapshot);
-    this.notices.told("driving", "");
+    // Somebody else was named meanwhile: the run goes on to them.
+    this.attach();
+    if (this.driver) this.notices.told("driving", "");
   }
 
   private detachDriver(): void {

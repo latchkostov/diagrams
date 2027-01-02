@@ -93,9 +93,11 @@ export type LiveMessage =
   | { t: "start"; v: number; run: string; start: RunStart }
   /** A start on another protocol version (./liveWire.ts says so before reading the rest). */
   | { t: "incompatible"; run: string }
-  | { t: "log"; run: string; entries: WireEntry[]; done: boolean; clock?: HostClock }
+  /** `count`, with the last slice: the entries of all of them, so that a lost slice is noticed (not from older copies). */
+  | { t: "log"; run: string; entries: WireEntry[]; done: boolean; clock?: HostClock; count?: number }
   | { t: "op"; run: string; entry: WireEntry }
-  | ({ t: "beacon"; run: string } & HostClock)
+  /** `seq`: the run's last op, so that a lost one is noticed while the run stands still (not from older copies). */
+  | ({ t: "beacon"; run: string; seq?: number } & HostClock)
   | { t: "digest"; run: string; tick: number; seq: number; hash: number }
   | { t: "stop"; run: string }
   | { t: "hello" }
@@ -370,7 +372,7 @@ export class LiveDriver {
       const clock = clockOf(this.watched.controller);
       // Finishing turns Play off without a Pause op. After a rewind the next driver needs
       // that clock before the handoff switches followers away from this sender.
-      if (!clock.on) this.channel.send({ t: "beacon", run: run.id, ...clock });
+      if (!clock.on) this.channel.send({ t: "beacon", run: run.id, seq: run.seq, ...clock });
       this.channel.send({ t: "handoff", run: run.id, to, tick: clock.tick, seq: run.seq });
     }
     this.show();
@@ -533,7 +535,8 @@ export class LiveDriver {
       slice.push(e);
       bytes += size;
     }
-    send({ t: "log", run: run.id, entries: slice, done: true, clock: clockOf(this.watched.controller) });
+    const clock = clockOf(this.watched.controller);
+    send({ t: "log", run: run.id, entries: slice, done: true, count: run.entries.length, clock });
   }
 
   /** A run that can't be described isn't shared (the next one is): followers are told it stopped. */
@@ -568,7 +571,7 @@ export class LiveDriver {
     const last = run.entries.at(-1);
     if (c.busy || (last && c.tick < last.tick)) return;
     const clock = clockOf(c);
-    this.channel.send({ t: "beacon", run: run.id, ...clock });
+    this.channel.send({ t: "beacon", run: run.id, seq: run.seq, ...clock });
     if (clock.tick >= this.nextDigest) {
       const seq = last?.seq ?? 0;
       this.channel.send({ t: "digest", run: run.id, tick: clock.tick, seq, hash: digestOf(c) });
@@ -679,7 +682,7 @@ export class LiveFollower {
     let waited = false;
     this.stops.push(
       channel.onMessage((sender, _from, message) => {
-        if (sender !== this.host) return;
+        if (sender !== this.host && !this.takesOver(sender, message)) return;
         if (this.started) this.receive(message);
         // Whoever has the run by the time this can start is who it asks.
         else if (message.t === "handoff") this.host = message.to;
@@ -719,6 +722,18 @@ export class LiveFollower {
   /** Who this follows now (a handoff moves it to the next driver). */
   get driver(): string {
     return this.host;
+  }
+
+  /**
+   * Who drives while the one this follows is silent has the run now: their handoff got lost, or an older one came a
+   * second time. (In a signed room only the driver's messages come this far.)
+   */
+  private takesOver(sender: string, m: LiveMessage): boolean {
+    if (m.t !== "beacon") return false;
+    if (this.beacon && this.timers.now() - this.beacon.at < HOST_SILENT_MS) return false;
+    this.host = sender;
+    this.resyncs = 0;
+    return true;
   }
 
   /** It has this run whole (what a handoff of it needs to go on from). */
@@ -828,6 +843,8 @@ export class LiveFollower {
           this.seen = e.seq;
         }
         if (m.done && m.clock) {
+          // A slice got lost: still asking, so it's asked for again (check).
+          if (m.count !== undefined && m.count !== run.entries.length) return;
           run.complete = true;
           this.asking = false;
           // The host's clock as the log ends: the catch-up heads for it.
@@ -844,17 +861,22 @@ export class LiveFollower {
       case "beacon":
         if (m.run !== this.run?.id) return this.unfamiliar();
         if (!this.run.complete) return;
+        // From before an op that's here already: late, or a second time. What it says of Play is over.
+        if (m.seq !== undefined && m.seq < this.seen) return;
         this.handoffUntil = -Infinity;
+        if (m.seq !== undefined && m.seq > this.seen) {
+          this.missing = true;
+          return this.resync();
+        }
         this.setClock(m);
         // Finishing a run turns Play off without logging a Pause. A rewind before the
         // next beacon can leave a guest showing Play even after it reaches the right tick.
+        // A late beacon can have stopped one whose host plays on.
         if (
-          !m.on &&
           this.status.phase === "following" &&
           !this.c.busy &&
-          this.c.tick === m.tick &&
           this.next === this.run.entries.length &&
-          this.c.isPlaying
+          (m.playing ? !this.c.isPlaying : !m.on && this.c.isPlaying && this.c.tick === m.tick)
         )
           this.restorePlayback();
         return;
