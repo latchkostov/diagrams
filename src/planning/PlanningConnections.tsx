@@ -26,6 +26,7 @@ export const PlanningConnections = memo(function PlanningConnections({
         </p>
       ) : (
         !admission &&
+        !analysis.nodes[id].queryLimit &&
         Number.isFinite(analysis.resolved[id].concurrency) && (
           <p className="insp-note" data-testid="planning-pool">
             {t("planning.pool", { replicas: analysis.nodes[id].replicas, slots: analysis.resolved[id].concurrency })}

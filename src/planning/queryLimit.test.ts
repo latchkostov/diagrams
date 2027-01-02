@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DiagramFile, DiagramNode, PlanningModel } from "../model/types";
 import { createSimulationRun } from "../sim/simulation";
 import { randomTraffic } from "../test/randomTraffic";
-import { offersQueryLimit, withQueryLimit, wokenQueryLimits } from "./queryLimit";
+import { offersQueryLimit, wokenQueryLimits } from "./queryLimit";
 
 const node = (id: string, stencil: string, props: Record<string, unknown> = {}): DiagramNode => ({
   id,
@@ -43,11 +43,7 @@ describe("where a database's queries at once can be set", () => {
     old.nodes.push(node("d", "aws.dynamodb"));
     old.simulations = [{ id: "s", title: "s", traffic: [], setup: { props: { d: { querySlots: 3 } } } }];
     expect(wokenQueryLimits(old, "db")).toEqual(["B", "D"]);
-    const now = withQueryLimit(old, "db", 8);
-    expect(now.planning!.revision).toBe("p4-w5");
-    expect(now.nodes[0].props).toEqual({ querySlots: 8 });
-    expect(now.nodes.slice(1)).toEqual(old.nodes.slice(1));
-    expect(wokenQueryLimits(now, "db")).toEqual([]);
+    expect(wokenQueryLimits({ ...old, planning: { revision: "p4-w5" } }, "db")).toEqual([]);
   });
 });
 

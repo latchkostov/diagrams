@@ -1,7 +1,7 @@
 import { managedKind } from "../model/admissionPresets";
 import { brokerRole } from "../model/brokerRoutes";
 import { revisionAtLeast } from "../model/revisions";
-import type { DiagramFile, PlanningModel } from "../model/types";
+import type { DiagramFile } from "../model/types";
 import { isDatabase, takesQueryLimit } from "../sim/defaults";
 import { stencilRole } from "../stencils/roles";
 
@@ -35,14 +35,4 @@ export function wokenQueryLimits(d: DiagramFile, id: string): string[] {
   return d.nodes
     .filter((n) => n.id !== id && isDatabase(n.stencil) && (n.props?.querySlots !== undefined || saved(n.id)))
     .map((n) => n.label);
-}
-
-/** The limit set, on a diagram that plays it. */
-export function withQueryLimit(d: DiagramFile, id: string, querySlots: number): DiagramFile {
-  const planning: PlanningModel = { ...d.planning, revision: "p4-w5" };
-  return {
-    ...d,
-    planning,
-    nodes: d.nodes.map((n) => (n.id === id ? { ...n, props: { ...n.props, querySlots } } : n)),
-  };
 }

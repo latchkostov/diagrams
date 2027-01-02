@@ -3,7 +3,7 @@ import { t } from "../../i18n";
 import { formatList } from "../../i18n/format";
 import { formatRate } from "../../live/format";
 import type { DiagramFile } from "../../model/types";
-import { offersQueryLimit, wokenQueryLimits, withQueryLimit } from "../../planning/queryLimit";
+import { offersQueryLimit, wokenQueryLimits } from "../../planning/queryLimit";
 import { resolveProps, takesQueryLimit } from "../../sim/defaults";
 import { Disclosure } from "./Disclosure";
 import { SimInput } from "./SimulationFields";
@@ -34,10 +34,9 @@ export function QueryLimitField({
   const set = (next: number | undefined) => {
     const merge = { merge: `inspector:node:${nodeId}:querySlots` };
     // What is saved without counting is no reason to change how the diagram plays.
-    if (counts || next === undefined) return editor.setNodeProps(nodeId, { querySlots: next }, merge);
-    const selection = editor.getSelection();
-    editor.applyDiagram(withQueryLimit(editor.getDiagram(), nodeId, next), merge);
-    editor.select(selection);
+    if (!counts && next !== undefined)
+      editor.updateMeta({ planning: { ...editor.getDiagram().planning, revision: "p4-w5" } }, merge);
+    editor.setNodeProps(nodeId, { querySlots: next }, merge);
   };
   return (
     <Disclosure
