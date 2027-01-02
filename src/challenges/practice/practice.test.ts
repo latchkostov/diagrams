@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { DiagramFile } from "../../model/types";
+import type { DiagramFile, DiagramNode } from "../../model/types";
 import { findOffers } from "./client";
 import { causes, hurts, type Picture, type Tried } from "./choose";
 import { changesIn, offersIn, type Offer } from "./offer";
@@ -8,7 +8,7 @@ import { allFaults, causeOf, type PracticeFault } from "./run";
 import type { StoryMoment } from "../../live/storyFacts";
 import { createPractice, pickOffer } from "./session";
 
-const node = (id: string, stencil = "service") => ({ id, stencil, label: id });
+const node = (id: string, stencil = "service") => ({ id, stencil, label: id }) as DiagramNode;
 /** web → api → db, and api → mail as messages. */
 const diagram = {
   version: 1,

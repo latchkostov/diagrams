@@ -179,7 +179,7 @@ it("tells what followed in order, without what was going on before", async () =>
   for (const { fault } of offers) {
     const times = storyOf(fault, read(fault), without).map((m) => m.atMs);
     expect(times[0]).toBe(FAULT_AT);
-    expect(times).toEqual(times.toSorted((a, b) => a - b));
+    expect(times).toEqual([...times].sort((a, b) => a - b));
   }
 }, 120_000);
 
