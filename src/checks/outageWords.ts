@@ -139,7 +139,10 @@ export function outageWords(o: OutageOutcome, name: (id: string) => string): { k
     ...(o.missing !== 0 || o.lost || waiting || o.deadLettered || o.refused
       ? [{ key: "missing", text: outageShare(o) }]
       : []),
-    { key: "lost", text: t("whatBreaks.lost", { count: o.lost }) },
+    {
+      key: "lost",
+      text: o.tries ? t("whatBreaks.attemptsFailed", { count: o.lost }) : t("whatBreaks.lost", { count: o.lost }),
+    },
     ...(o.deadLettered ? [{ key: "dead", text: t("whatBreaks.deadLettered", { count: o.deadLettered }) }] : []),
     ...(o.refused ? [{ key: "refused", text: t("whatBreaks.refused", { count: o.refused }) }] : []),
     ...(waiting ? [{ key: "waiting", text: t("whatBreaks.waiting", { count: waiting }) }] : []),

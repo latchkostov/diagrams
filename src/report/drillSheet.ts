@@ -224,7 +224,8 @@ export function buildDrillSheet(s: DrillSource): ReportDocument {
         o.missing !== null &&
           (clean ? outageShareShort(o) : t("drillSheet.shareOfNormal", { share: outageShareShort(o) })),
       ],
-      [t("drillSheet.lost"), more(o.lost, usual.lost)],
+      // As in the ranking: attempts, where fewer messages were lost in the end.
+      [o.tries || usual.tries ? t("drillSheet.attemptsFailed") : t("drillSheet.lost"), more(o.lost, usual.lost)],
       [t("drillSheet.deadLettered"), !!o.deadLettered && more(o.deadLettered, usual.deadLettered)],
       [t("drillSheet.refused"), !!o.refused && more(o.refused, usual.refused)],
       // Counted, where the ranking says how many of each kind are held up. Some always are, when it's back to normal.

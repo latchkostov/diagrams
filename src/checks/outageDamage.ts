@@ -580,3 +580,32 @@ export function damage(
     waiting,
   };
 }
+
+/**
+ * How many messages one run lost for good, where `Account.lost` has every attempt that failed: each message once per
+ * component that lost it and didn't handle it after that (so also once per caller left without an answer), with nothing of
+ * it on its way any more. Where arrivals count (`counts`; undefined: leave that component out), only if fewer of them
+ * than in the `other` run. So a delivery that worked the second time isn't a lost message.
+ */
+export function lostForGood(
+  account: Account,
+  other?: Account,
+  counts: (node: string) => boolean | undefined = () => true,
+): number {
+  let all = 0;
+  for (const [origin, events] of account.lost.entries()) {
+    if (!events || account.done[origin] === undefined) continue;
+    const [now, then] = [account.arrived[origin], other?.arrived[origin]];
+    const short = !other || sum(answered(then, now)) > sum(answered(now, then)) + SOME;
+    const gone = new Map<string, number>();
+    for (const { at, node, dots } of events) {
+      const counted = counts(node);
+      if (counted === undefined || (counted && !short)) continue;
+      // A broker has handled what it took in, and can give up on it later.
+      if ((account.handled.get(node)?.[origin] ?? -1) >= at) continue;
+      gone.set(node, Math.min(1, (gone.get(node) ?? 0) + dots));
+    }
+    all += [...gone.values()].reduce((some, dots) => some + dots, 0);
+  }
+  return all;
+}
