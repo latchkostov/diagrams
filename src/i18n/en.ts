@@ -9733,6 +9733,87 @@ const en = {
   "compare.focus": "Highlighted",
   "compare.expectationNamed": "Expectation “{name}”",
   "compare.expectationNumber": "Expectation {number, number}",
+  // Under the counts of differences: plays both versions with the same traffic and shows their numbers.
+  "compare.runs": "Compare how they run",
+  "compare.runsHint": "Play both with the same traffic and see the numbers side by side",
+  // Back from there to the list of differences.
+  "compare.runsBack": "Show the list of differences",
+  // Compare how they run: the numbers of both versions side by side, never which one is better.
+  // Above the table when it's copied. {older}, {newer}: file names, or titles.
+  "compareRuns.title": "How {older} and {newer} run",
+  "compareRuns.measured": "Measured",
+  // Beside what was played: one of the next two messages, or a simulation's name.
+  "compareRuns.traffic": "Traffic",
+  "compareRuns.freePlay": "Free play, as in the older version",
+  "compareRuns.trafficIn": "{title} ({side, select, older {older version} other {newer version}})",
+  "compareRuns.running": "Playing run {done, number} of {total, number}…",
+  "compareRuns.cancelled": "Cancelled. Both versions have to be played to compare them.",
+  // {time}: "75 s". How long the longest run lasted, in simulated time.
+  "compareRuns.lead":
+    "{count, plural, one {# message} other {# messages}}, up to {time} of simulated time, played {runs, plural, one {# time} other {# times}} with each version.",
+  "compareRuns.nothing": "There is no traffic that can be the same in both versions.",
+  "compareRuns.tooMuch": "This traffic makes too many messages, or takes too long, to be played here.",
+  "compareRuns.failed": "Something went wrong, so there are no numbers to compare.",
+  // The rows. {name}: a component that sends requests and waits for answers.
+  "compareRuns.requests": "Requests from {name}",
+  // What became of them, one after the other. {count}: a number, or "40 to 52". {share}: a percentage, or two.
+  "compareRuns.answered": "{count} answered ({share})",
+  "compareRuns.byFallback": "{count} answered by a fallback",
+  "compareRuns.failedToo": "{count} failed",
+  "compareRuns.lost": "{count} lost",
+  "compareRuns.waiting": "{count} still waiting",
+  // What a component did with messages, with "failed" and "lost" from above.
+  "compareRuns.processed": "{count} processed",
+  "compareRuns.rejected": "{count} turned away",
+  "compareRuns.blocked": "{count} blocked",
+  "compareRuns.p50": "Response time at {name}, half within",
+  "compareRuns.p95": "Response time at {name}, 95% within",
+  // {time}: "324 ms". {count}: how many requests it was measured on.
+  "compareRuns.measuredFrom": "{time} (requests: {count})",
+  "compareRuns.backlog": "Largest backlog",
+  // How many waited, and at which component.
+  "compareRuns.at": "{count} at {name}",
+  // About an expectation of a simulation.
+  "compareRuns.metIn": "Met in {count, number} of {runs, number} runs",
+  // From the lowest to the highest of one version's runs: "40 to 52".
+  "compareRuns.range": "{low} to {high}",
+  // Heading of the lower table.
+  "compareRuns.use": "Used in a month of this traffic",
+  // {date}: the day the prices were typed.
+  "compareRuns.cost": "Cost, at the newer version's prices of {date}",
+  // Heading of the list under the tables: the messages from here to "How it was measured".
+  "compareRuns.notes": "Good to know",
+  "compareRuns.quick":
+    "Response times include requests that failed or were blocked, often quickly. So a shorter time can also mean that more went wrong.",
+  "compareRuns.cut": "A run was stopped before the simulation was over.",
+  "compareRuns.scale":
+    "A dot stands for up to {count, plural, one {# message} other {# messages}} here. So small limits count less exactly, and what became of requests can't be told.",
+  "compareRuns.rate": "{name} sends {older}/s, as in the older version. In the newer version it is set to {newer}/s.",
+  // {names}: components, here and below.
+  "compareRuns.settings":
+    "The simulation has settings of its own for {names}. They replace those of both versions, so a difference there doesn't show.",
+  "compareRuns.model":
+    "The versions play by different revisions of the simulation model. That alone can make a difference.",
+  "compareRuns.silent": "Nothing is sent from {names}: only in one version, or asking for other things in each.",
+  "compareRuns.unchecked":
+    "Expectation “{label}” couldn't be checked in {side, select, older {the older version} other {the newer version}}.",
+  "compareRuns.waits": "Requests from {names} aren't counted, because not everything sent there waits for an answer.",
+  "compareRuns.moreRows":
+    "{count, plural, one {# more source or component has} other {# more sources or components have}} no row here.",
+  "compareRuns.useSteady":
+    "Monthly use needs traffic at one steady rate from start to end, without other changes on the timeline.",
+  "compareRuns.useUnknown": "Monthly use isn't known, or not fully, for {names}.",
+  // {title}: a simulation, with its version where it matters. {name}: a component, boundary or connection.
+  "compareRuns.refusedUneven":
+    "{title} can't be played on both: {name} isn't in both versions, or doesn't send the same.",
+  // {reason}: a sentence of its own.
+  "compareRuns.refusedInvalid": "{title} can't be played on both. {reason}",
+  "compareRuns.about": "How it was measured",
+  "compareRuns.aboutRuns":
+    "{runs, plural, one {# run} other {# runs}} of each version: in each pair, both got the same messages with the same luck, and the next pair had other luck. Where the runs gave different numbers, the lowest and the highest are shown: the further apart, the more is chance.",
+  "compareRuns.aboutCounts":
+    "These are the simulation's own counters, as in Live, not numbers of a real system. A message that is delivered twice is processed twice. A backlog can also be short because less got there. Monthly use is calculated from the rate of this traffic.",
+  "compareRuns.copied": "Table copied as Markdown",
   // Review comments: short conversations on a component, a connection or a place on the canvas. They're saved in the
   // diagram's file. "Resolved" means dealt with; "open" means not yet.
   "comments.title": "Comments",

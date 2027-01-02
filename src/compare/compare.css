@@ -330,6 +330,10 @@
   gap: 6px;
 }
 
+.cmp-runs-open {
+  align-self: flex-start;
+}
+
 .cmp-same h3 {
   margin: 0 0 4px;
   font-size: 14px;
@@ -522,6 +526,11 @@
 
 .cmp-feedback .ix-toast {
   margin: 8px 12px;
+}
+
+/* A panel in place of the list brings its own foot, which comes before the messages in the page. */
+.cmp-side > .cmp-foot {
+  order: 1;
 }
 
 .cmp-foot {
