@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import "../sim/cache/cacheRuntime";
 import type { DiagramFile } from "../model/types";
-import { messagesAt, outages, play, played, together } from "../test/helpMeasures";
+import { messagesIn, outages, play, played, together } from "../test/helpMeasures";
 import { edge, node, seeded, sweep } from "../test/outages";
 import { randomSystem } from "../test/randomSystems";
 import { arrivalsOf } from "./arrivals";
@@ -243,6 +243,15 @@ describe("several consumers are one place", () => {
   it("only when any of them can take every message, and nothing else gets there", { timeout: 60_000 }, () => {
     expect(placesIn(shared(pair()))).toEqual(["orders"]);
     expect(placesIn(shared(stores))).toEqual(["w1"]);
+    // Each calls a service of its own, which keeps a record: the job can be lost, and the record there.
+    const recorded = {
+      nodes: [...stores.nodes.slice(0, 2), ...["call1", "call2", "log1", "log2"].map((id) => service(id))],
+      edges: [
+        ...stores.edges.slice(0, 2),
+        ...[1, 2].flatMap((i) => [edge(`w${i}`, `call${i}`), edge(`call${i}`, `log${i}`, "async")]),
+      ],
+    };
+    expect(placesIn(shared(recorded))).toEqual(["log1", "log2", "w1", "w2"]);
     const apart = ["orders", "payments"];
     expect(placesIn(shared(pair({ filter: ["order"] })))).toEqual(apart);
     expect(placesIn(shared(pair({ requestFilter: { methods: ["GET"] } })))).toContain("payments");
@@ -306,7 +315,7 @@ describe("several consumers are one place", () => {
     const ctx = buildContext(d);
     const { simulation } = baseline(d, "s")!;
     const normal = played(ctx, arrivalsOf(ctx, simulation), simulation);
-    const { normally: places } = placesOf(normal, normal, (id) => id);
+    const { normally: places } = placesOf(normal, normal, (id) => id, arrivalsOf(ctx, simulation).leads);
     expect(normal.totals.get("audit")!.processed).toBeGreaterThan(210);
     expect(places.get("audit")).toBeLessThanOrEqual(200);
     expect(places.get("audit")).toBeGreaterThan(190);
@@ -351,15 +360,10 @@ describe("an order and its shipment in one queue", () => {
       },
       { web: { ratePerSec: 10, durationMs: 30_000 } },
     );
-  /** By run: how many more orders and shipments there are with the change, by the engine's account. */
-  const more = (d: DiagramFile, { pairs, change }: ReturnType<typeof play>, at: string[]) =>
-    messagesAt(
-      d,
-      { node: "svc", slow: true },
-      change!,
-      at,
-      pairs.map((_, run) => run),
-    ).map(({ before, after }) => after[1] - before[1]);
+  const SLOW = { node: "svc", slow: true } as const;
+  /** By run: how many more there are with the change, by the engine's account. */
+  const more = (d: DiagramFile, { change }: ReturnType<typeof play>, at: string[]) =>
+    messagesIn(d, SLOW, change!, RUNS).map(({ before, after }) => after(at)[1] - before(at)[1]);
 
   it("a retry storm that costs orders doesn't help", { timeout: 60_000 }, () => {
     const d = design({ latencyMs: 180, concurrency: 8 }, { deadlineMs: 600 });
@@ -396,16 +400,78 @@ describe("an order and its shipment in one queue", () => {
     expect(of.places.email).toBeLessThan(0);
     const played = play(d, "slow", "svc", "breaker", RUNS);
     const [{ before }] = played.pairs;
-    const [usually, now] = [
-      normally(d),
-      messagesAt(d, { node: "svc", slow: true }, played.change!, ["shipments"], [0]),
-    ];
+    const [engine] = messagesIn(d, SLOW, played.change!, [0]);
     // Every shipment that is missing is missed, whatever else came twice.
-    expect(before.places.email).toBeLessThanOrEqual(now[0].before[1] - usually + 2);
+    expect(before.places.email).toBeLessThanOrEqual(
+      engine.before(["shipments"])[1] - engine.normal(["shipments"])[1] + 2,
+    );
   });
-  const normally = (d: DiagramFile) => {
-    const ctx = buildContext(d);
-    const { simulation } = baseline(d, "s")!;
-    return played(ctx, arrivalsOf(ctx, simulation), simulation).totals.get("shipments")!.processed;
-  };
+});
+
+// One that gives up leaves what its call did, and another one gets the message and does it all.
+describe("consumers that time out and try again", () => {
+  const RUNS = [0, 1];
+  const SLOW = { node: "svc", slow: true } as const;
+  const caller = { deadlineMs: 500 };
+  const workers = (shipments: boolean, dead = false) =>
+    file(
+      {
+        nodes: [
+          node("web", "client.browser"),
+          ...(shipments ? [service("shop"), service("shipments")] : []),
+          node("q1", "aws.sqs", { redeliveryMs: 100, maxDeliveryCount: 3 }),
+          service("w1"),
+          service("w2"),
+          service("svc", { latencyMs: 180, concurrency: 50 }),
+          service("audit"),
+          ...(dead ? [node("dead", "aws.sqs")] : []),
+        ],
+        edges: [
+          ...(shipments
+            ? [
+                edge("web", "shop", "async"),
+                edge("shop", "q1", "async"),
+                edge("shop", "shipments", "async"),
+                edge("shipments", "audit", "async"),
+              ]
+            : [edge("web", "q1", "async")]),
+          edge("q1", "w1", "async"),
+          edge("q1", "w2", "async"),
+          edge("w1", "svc", "sync", { caller }),
+          edge("w2", "svc", "sync", { caller }),
+          edge("svc", "audit", "async"),
+          ...(dead ? [edge("q1", "dead", "async", { dlq: true })] : []),
+        ],
+      },
+      { web: { ratePerSec: 10, durationMs: 30_000 } },
+    );
+  const all = [["w1", "w2"]];
+  it.each([
+    ["breaker", false],
+    ["fallback", false],
+    ["breaker", true],
+    ["fallback", true],
+  ] as const)("lose nothing that another one does: %s, with shipments: %s", { timeout: 60_000 }, (kind, shipments) => {
+    const d = workers(shipments);
+    const { pairs, did, change } = play(d, "slow", "svc", kind, RUNS);
+    for (const { normal, before, after } of messagesIn(d, SLOW, change!, RUNS)) {
+      expect(before(all)[1]).toBe(normal(all)[1]);
+      expect(after(all)[1]).toBe(normal(all)[1]);
+    }
+    for (const { places } of pairs.flatMap(({ before, after }) => [before, after])) {
+      expect(places.w1).toBe(0);
+      expect(places.audit).toBe(0);
+    }
+    expect(did).toMatchObject({ share: 0, arrives: undefined, mixed: false });
+  });
+  it("have lost what none of them does, though the record of it arrived", { timeout: 60_000 }, () => {
+    const d = workers(false, true);
+    const { pairs, change } = play(d, "slow", "svc", "breaker", [0]);
+    const [{ normal, before }] = messagesIn(d, SLOW, change!, [0]);
+    const lost = before(all)[1] - normal(all)[1];
+    expect(lost).toBeLessThan(-50);
+    expect(before(["svc"])[1]).toBe(normal(["svc"])[1]);
+    expect(pairs[0].before.places.w1).toBe(lost);
+    expect(pairs[0].before.places.audit).toBe(0);
+  });
 });

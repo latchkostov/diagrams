@@ -95,29 +95,43 @@ export function outages(d: DiagramFile, downs: string[], simulation: string | nu
 }
 
 /**
- * How many messages of its own each of these components handled in an outage, by run, before and with a change: by the
- * engine's account of who handled what, whatever What would help? makes of it. The first number leaves out the last second,
- * in which some can still be on their way from there.
+ * How many messages these components handled, once each, and where several are named together, how many any of them did:
+ * by the engine's account of who handled what, whatever What would help? makes of it. The first number leaves out the last
+ * second, in which some can still be on their way from there.
  */
-export function messagesAt(
+type Handled = (at: readonly (string | readonly string[])[]) => [least: number, most: number];
+
+/** That for each of these runs: with nothing wrong, in the outage, and in the outage with a change. */
+export function messagesIn(
   d: DiagramFile,
   down: Down,
   change: HelpChange,
-  at: readonly string[],
   runs: readonly number[],
-): { before: [least: number, most: number]; after: [least: number, most: number] }[] {
+): { normal: Handled; before: Handled; after: Handled }[] {
   const plan0 = baseline(d, "s")!;
   return runs.map((run) => {
     const plan = { ...plan0, simulation: { ...plan0.simulation, seed: runSeed(plan0.simulation, run) } };
-    const [before, after] = [d, withChange(d, change)].map((diagram) => {
+    const end = plan.simulation.durationMs!;
+    const handledIn = (diagram: DiagramFile, simulation: Simulation): Handled => {
       const ctx = buildContext(diagram);
-      const { handled } = played(ctx, arrivalsOf(ctx, plan.simulation), outageSimulation(plan, down));
-      const until = (ms: number) =>
-        at.reduce((sum, id) => sum + handled.get(id)!.filter((time) => time !== undefined && time <= ms).length, 0);
-      const end = plan.simulation.durationMs!;
-      return [until(end - 1000), until(end)] as [number, number];
-    });
-    return { before, after };
+      const { handled } = played(ctx, arrivalsOf(ctx, plan.simulation), simulation);
+      return (at) => {
+        const until = (ms: number) =>
+          at.reduce((sum, ids) => {
+            const did = new Set<number>();
+            for (const id of typeof ids === "string" ? [ids] : ids)
+              handled.get(id)!.forEach((time, origin) => time !== undefined && time <= ms && did.add(origin));
+            return sum + did.size;
+          }, 0);
+        return [until(end - 1000), until(end)];
+      };
+    };
+    const trouble = outageSimulation(plan, down);
+    return {
+      normal: handledIn(d, plan.simulation),
+      before: handledIn(d, trouble),
+      after: handledIn(withChange(d, change), trouble),
+    };
   });
 }
 

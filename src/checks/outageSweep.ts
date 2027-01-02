@@ -347,11 +347,14 @@ function placesAs(ctx: CheckContext, ends: Arrivals, fed: ReadonlySet<string>): 
     /** What a consumer does with a message: where it passes it on, and so on along the one way that only some have. */
     const does = (id: string) => {
       const steps: unknown[] = [];
+      let waits = false;
       for (let at: string | undefined = id; at;) {
         const on = ctx.topology.edges.filter((e) => e.from === at && !e.deny);
         const own = on.filter((e) => some.has(e.to));
-        if (own.length > 1 || steps.length > some.size) return undefined;
+        // What a call passes on is there besides the job that made it: two places, and one can be lost without the other.
+        if (own.length > 1 || (waits && on.length) || steps.length > some.size) return undefined;
         steps.push(on.map((e) => JSON.stringify([e.sync, e.share, e.filter, own.includes(e) ? "" : e.to])).sort());
+        waits = !!own[0]?.sync;
         at = own[0]?.to;
       }
       return JSON.stringify(steps);
@@ -381,6 +384,7 @@ function placesIn(
     normal,
     now,
     (id) => (waits(id) ? id : as(id)),
+    ends.leads,
     (id) => !waits(id),
   );
   const count = (of: Account, arrived: ReadonlyMap<string, number>, id: string) =>

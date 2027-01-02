@@ -63,12 +63,14 @@ Try it changes the diagram, and the change is there for the whole run.
   - any other place, by how many messages got there, **once for each way one came**. An order and its shipment put their
     notifications on the same queue two ways, so those are two. What is asked again or delivered again comes the same way as
     before, so it's a copy, and doesn't stand in for the other. The engine tells the way of each message it handles: the
-    connections it took, whichever consumer of a queue or target of a gateway had it. Where two of those had the same
-    message, only one of them counts.
+    connections it took, whichever consumer of a queue or target of a gateway had it. Where two of those
+    finish the same message, only one of them counts. One that gives up finishes nothing, but what its calls did by then stays
+    done, and counts once however often it's done again.
 
   Consumers of one queue that take each other's messages, and what only some of them lead to, are one place: what one
   misses, another got. Only where each of them takes every message (no filter, no share of 0) and does the same with it, and
-  nothing gets there but through that queue. In doubt they stay apart.
+  nothing gets there but through that queue. Nor where a call of theirs passes something on by itself: the job can be lost and
+  its record there. In doubt they stay apart.
 
   Less is missing only when one of them clearly gets more by the rule above, and none gets less on average by as much: 2 in 100
   of the messages that met the trouble, and at least 3. The
@@ -179,11 +181,12 @@ difference" over "Back to normal: not within 15 s → after 1 s" would contradic
 ### Measured (1 January 2027)
 
 - **The same design twice.** Random designs with retries, timeouts, breakers, fallbacks, queues and limits, each against itself by
-  other names, which gives it other luck: 0 of 355 comparisons (outage, slowdown, cut) claimed a difference, 263 of them with harm
+  other names, which gives it other luck: 0 of 465 comparisons (outage, slowdown, cut) claimed a difference, 336 of them with harm
   done. The rule of two runs that outages had before claimed 13 in 269.
 - **One message that makes two or three**, which meet again in one queue or store, after deadlines, retries and redelivery: in
   120 random designs (`helpBranches.heavy.test.ts`) each place's number is what the engine handled in each branch, and no claim
-  goes against it.
+  goes against it. In 60 more, consumers of one queue time out at a service that writes a record of each request: what
+  they finished and the records are again the engine's numbers, also where a message is lost though its record arrived.
 - **"Arrived" against the engine.** In the same designs, 0% never hid more than two answers that a source was short of by
   the engine's own count. In 40 of them every answer was also compared with that count, and they were equal
   (`helpTrouble.heavy.test.ts`).

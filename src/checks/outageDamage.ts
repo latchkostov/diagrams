@@ -74,8 +74,8 @@ export interface Account {
   /** By message number, as `lost`, `done` and `still`. */
   arrived: Lists<Arrived>;
   lost: Lists;
-  /** By way: the one it goes on from, and the component that sent it on. */
-  lanes: ReadonlyMap<number, { way: number; by: string }>;
+  /** By way: the one it goes on from, the component that sent it on, and whether that waits for the answer. */
+  lanes: ReadonlyMap<number, { way: number; by: string; waits: boolean }>;
   /** By component: how often something went wrong there and when, but for what was lost. */
   harm: ReadonlyMap<string, readonly Readonly<Moment>[]>;
   losses: readonly Loss[];
@@ -142,8 +142,8 @@ export function watch(
     return of;
   };
   const seed = seedOf(simulation);
-  const lanes = new Map<number, { way: number; by: string }>();
-  const senders = new Map(ctx.topology.edges.map((e) => [e.id, e.from]));
+  const lanes = new Map<number, { way: number; by: string; waits: boolean }>();
+  const senders = new Map(ctx.topology.edges.map((e) => [e.id, e]));
   const own = createLuck(seed, {
     arrived({ family: { origin } }, node, at, via) {
       if (origin === undefined || startMs === undefined) return;
@@ -164,7 +164,11 @@ export function watch(
     lane(from = 0, name) {
       const lane = own.lane(from, name);
       // By a connection's id, or a list that starts with the component: a broker, or a cache.
-      if (!lanes.has(lane)) lanes.set(lane, { way: from, by: senders.get(name) ?? JSON.parse(name)[0] });
+      if (!lanes.has(lane)) {
+        const sent = senders.get(name);
+        const by: string = sent?.from ?? JSON.parse(name)[0];
+        lanes.set(lane, { way: from, by, waits: sent?.sync ?? !isBroker(ctx, by) });
+      }
       return lane;
     },
   };
@@ -307,19 +311,21 @@ function answered(events: readonly Event[] = [], other: readonly Event[] = []): 
 
 /** One message's arrivals that came the same way, and where that way goes on, by the component that handled it. */
 type Way = Map<string, { at: number; own: Arrived[]; next: Set<number> }>;
+type Arrival = Pick<Event, "node" | "dots">;
 
 /**
  * One message's arrivals without the copies. Each way it takes counts once: an order and its shipment come to the same
  * queue two ways, and what is asked or delivered again comes the same way as before. Where one of several components
- * handles it (consumers of a queue, targets of a gateway) a second one only gets what the first ones left: a copy, or the
- * other part of a dot. First comes the one that had it in `usually`, then whichever was first.
+ * handles it (consumers of a queue, targets of a gateway) a second one that gets it done only gets what the first ones
+ * left: a copy, or the other part of a dot. First comes the one that had it in `usually`, then whichever was first.
  */
 function withoutCopies(
   { arrived, lanes }: Account,
   other: Account,
   origin: number,
+  leads: Leads,
   usually?: Account,
-): { node: string; dots: number }[] {
+): Arrival[] {
   const events = arrived[origin];
   if (!events) return [];
   if (events.length === 1 && !events[0].degraded) return [...events];
@@ -343,24 +349,31 @@ function withoutCopies(
     for (let from = usually!.lanes.get(way); from; from = usually!.lanes.get(from.way))
       before.add(`${from.way} ${from.by}`);
   }
-  const all: { node: string; dots: number }[] = [];
   /** How much of the message came this way: a dot can be split. */
   const size = (way: number): number =>
     Math.min(
       1,
       [...tree.get(way)!.values()].reduce((sum, { own, next }) => sum + Math.max(once(own), ...[...next].map(size)), 0),
     );
-  const count = (way: number, part: number) => {
+  const count = (way: number): Arrival[] => {
+    const all: Arrival[] = [];
+    const by = [...tree.get(way)!]
+      .map(([node, { at, own, next }]) => {
+        const [calls, on] = [true, false].map((waits) => [...next].filter((to) => lanes.get(to)!.waits === waits));
+        return { node, at, own, calls, on, done: Math.max(once(own), ...on.map(size)) };
+      })
+      .sort(
+        (a, b) =>
+          Number(b.done > SOME) - Number(a.done > SOME) ||
+          Number(before.has(`${way} ${b.node}`)) - Number(before.has(`${way} ${a.node}`)) ||
+          a.at - b.at,
+      );
+    // Done once: where it ends, and what goes on from there.
     let left = 1;
-    const by = [...tree.get(way)!].sort(
-      ([a, x], [b, y]) => Number(before.has(`${way} ${b}`)) - Number(before.has(`${way} ${a}`)) || x.at - y.at,
-    );
-    for (const [node, { own, next }] of by) {
-      const had = Math.max(once(own), ...[...next].map(size));
-      const gets = Math.min(left, had);
+    for (const { node, own, on, done } of by) {
+      const gets = Math.min(left, done);
       left -= gets;
       if (gets <= SOME) continue;
-      const of = (part * gets) / had;
       let dots = best(own);
       // A fallback counts for what it answered, as in the percentage.
       const degraded = Math.max(0, ...own.map((e) => e.degraded ?? 0));
@@ -368,12 +381,35 @@ function withoutCopies(
         const same = other.arrived[origin]?.filter((e) => e.way === way && e.node === node) ?? [];
         dots += Math.max(0, best(same) - dots) * degraded;
       }
-      if (dots) all.push({ node, dots: dots * of });
-      for (const on of next) count(on, of);
+      for (const e of [...(dots ? [{ node, dots }] : []), ...on.flatMap(count)])
+        all.push({ node: e.node, dots: (e.dots * gets) / done });
     }
+    // What the calls on the way did stays done, also where the one that made them never got to the end. Another one's calls
+    // to the same place do it again.
+    const did = new Map<string, { dots: number; most: number }>();
+    const earlier: string[] = [];
+    left = 1;
+    for (const { node, calls } of by) {
+      const made = Math.max(0, ...calls.map(size));
+      if (made <= SOME) continue;
+      const gets = Math.min(left, made);
+      left -= gets;
+      const places = new Map<string, number>();
+      for (const e of calls.flatMap(count)) places.set(e.node, (places.get(e.node) ?? 0) + e.dots);
+      for (const [place, dots] of places) {
+        const of = did.get(place) ?? { dots: 0, most: 0 };
+        of.most = Math.max(of.most, dots / made);
+        of.dots = earlier.some((id) => leads(id, place))
+          ? Math.min(of.most, of.dots + dots)
+          : of.dots + (dots * gets) / made;
+        did.set(place, of);
+      }
+      earlier.push(node);
+    }
+    for (const [node, { dots }] of did) all.push({ node, dots });
+    return all;
   };
-  count(0, 1);
-  return all;
+  return count(0);
 }
 const once = (events: readonly Arrived[]) =>
   Math.min(
@@ -401,6 +437,7 @@ export function placesOf(
   normal: Account,
   now: Account,
   as: (node: string) => string,
+  leads: Leads,
   counts: (node: string) => boolean = () => true,
 ): { normally: Map<string, number>; now: Map<string, number>; copies: number } {
   const places = [new Map<string, number>(), new Map<string, number>()] as const;
@@ -409,7 +446,7 @@ export function placesOf(
     const [extra, extraNow] = [[normal, now, undefined] as const, [now, normal, normal] as const].map(
       ([of, other, usually], run) => {
         let more = sum(answered(of.arrived[origin], other.arrived[origin]).filter((e) => counts(e.node)));
-        for (const { node, dots } of withoutCopies(of, other, origin, usually)) {
+        for (const { node, dots } of withoutCopies(of, other, origin, leads, usually)) {
           places[run].set(as(node), (places[run].get(as(node)) ?? 0) + dots);
           if (counts(node)) more -= dots;
         }
