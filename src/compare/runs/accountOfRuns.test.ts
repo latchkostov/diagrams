@@ -4,9 +4,9 @@ import type { DiagramEdge, DiagramFile, DiagramNode, Expectation, Simulation } f
 import { createSimulationRun } from "../../sim/simulation";
 import { STEP } from "../../sim/timing";
 import { realSnapshot } from "../../sim/units";
-import { judge, type Judged } from "./judge";
+import { COUNTED, OUTCOMES, RUNS, type Outcome } from "./plan";
 import { playVersions, simulationFor } from "./play";
-import { linesOf } from "./words";
+import { tableOf } from "./table";
 
 // Every number in the table against what Live reads at the end of the same run: the engine's frame in real messages
 // (src/sim/units.ts). On random designs, so that no number comes from an account of our own. Requests that succeeded are
@@ -53,7 +53,7 @@ function design(seed: number): { diagram: DiagramFile; simulation: Simulation } 
     ...(next() < 0.5 && {
       retry: { maxAttempts: 3, backoffMs: 30, strategy: "fixed", retryOn: ["transient", "timeout"] },
     }),
-    ...(next() < 0.3 && { fallback: { latencyMs: 5 } }),
+    ...(next() < 0.5 && { fallback: { latencyMs: 5 } }),
     ...(next() < 0.3 && { breaker: { minimumCalls: 10, failurePercent: 50, windowMs: 2000, openMs: 1000 } }),
   });
   const call = (from: string, to: string, more: object = {}) => {
@@ -155,6 +155,7 @@ function design(seed: number): { diagram: DiagramFile; simulation: Simulation } 
       seed,
       durationMs: DURATION_MS,
       expectations,
+      ...(next() < 0.2 && { timeline: outage("web") }),
       traffic: [...sources, ...(busy ? ["busy"] : [])].map((node) => ({
         id: node,
         node,
@@ -163,6 +164,10 @@ function design(seed: number): { diagram: DiagramFile; simulation: Simulation } 
     },
   };
 }
+
+/** Away for a second while it sends. */
+const outage = (node: string): Simulation["timeline"] =>
+  (["down", "up"] as const).map((status, i) => ({ atMs: 1000 * (i + 1), action: { do: "status", node, status } }));
 
 /** One run as Live plays it, read after every step: the last frame, and the most that waited anywhere in any. */
 function live(diagram: DiagramFile, simulation: Simulation) {
@@ -193,84 +198,77 @@ describe("every number in the table is the one that Live shows", { timeout: 30_0
     let step = all.next();
     while (!step.done) step = all.next();
     if (step.value.end !== "complete") throw new Error(step.value.end);
-    const { rows } = judge(step.value.pairs, simulation.expectations)!;
-    const lines = linesOf({ rows } as Judged, (id) => id);
-    const shares = new Map<string, number[]>();
-    // The even and the odd runs have dots of different sizes.
+    const { rows } = tableOf(step.value.pairs, simulation.expectations)!;
     for (const i of [0, 1]) {
-      const same = simulationFor(versions, simulation, i);
-      const { nodes, edges, backlog, met, sent } = live(diagram, same);
+      const { nodes, edges, backlog, met, sent } = live(diagram, simulationFor(versions, simulation, i));
       for (const row of rows) {
         saw(row.kind);
         if (row.kind === "expectation") {
-          expect(met[simulation.expectations!.findIndex((e) => e.label === row.label)]).toBe(
-            row.older ? "pass" : "fail",
-          );
+          if (row.older === 0 || row.older === RUNS)
+            expect(met[simulation.expectations!.findIndex((e) => e.label === row.label)]).toBe(
+              row.older ? "pass" : "fail",
+            );
           continue;
         }
-        const shown = row.older[i];
         if (row.kind === "backlog") {
-          expect(shown, "backlog").toBeCloseTo(backlog, 5);
+          expect(row.older.most[i], "backlog").toBeCloseTo(backlog, 5);
           continue;
         }
         const node = nodes[row.node];
-        if (row.kind === "time") expect(shown).toBe(node.latency![row.percentile]);
-        else {
-          expect(shown, `processed at ${row.node}`).toBeCloseTo(node.processed, 5);
-          // What a source waits for is told at its connections: under way, for a place in the pool, or for another try.
-          const open = diagram.edges.flatMap((e) => {
-            const call = e.from === row.node && edges[e.id].calls;
-            return call ? [call.inFlight + call.held + (call.backingOff ?? 0)] : [];
-          });
-          const counters = { ...node, fallback: node.degraded, waiting: open[0] };
-          for (const [kind, values] of Object.entries(row.parts.older)) {
-            saw(kind);
-            // Of several connections, one or more can be open for the same request, and for one that has failed on another.
-            if (kind === "waiting" && open.length > 1) {
-              expect(values[i]).toBeGreaterThanOrEqual(Math.max(...open) - node.failed - 1e-5);
-              expect(values[i]).toBeLessThanOrEqual(open.reduce((a, b) => a + b) + 1e-5);
-              continue;
-            }
-            expect(values[i], `${kind} at ${row.node}`).toBeCloseTo(
-              (counters[kind as keyof typeof counters] as number | undefined) ?? 0,
-              5,
-            );
+        if (row.kind === "component") {
+          const counters = { rejected: 0, blocked: 0, ...node, lost: node.dropped };
+          for (const kind of COUNTED) {
+            if (counters[kind]) saw(kind);
+            expect(row.older![kind][i], `${kind} at ${row.node}`).toBeCloseTo(counters[kind], 5);
           }
+          continue;
         }
-        if (row.kind !== "requests") continue;
+        if (row.kind === "time") {
+          expect(row.older.samples[i]).toBeCloseTo(node.latency?.samples ?? 0, 5);
+          if (row.older.ms.length === RUNS) expect(row.older.ms[i]).toBe(node.latency![row.percentile]);
+          continue;
+        }
+        // Every request once, and each as the engine counts it.
+        const of = (kind: Outcome) => row.older[kind][i];
+        for (const kind of OUTCOMES) if (of(kind)) saw(kind);
         const all = sent(row.node);
-        shares.set(row.node, [...(shares.get(row.node) ?? []), Math.round((100 * shown) / all)]);
-        for (const edge of diagram.edges.filter((e) => e.from === row.node)) {
-          saw("checked at the connection");
+        expect(row.older.sent[i]).toBeCloseTo(all, 5);
+        expect(
+          OUTCOMES.reduce((sum, kind) => sum + of(kind), 0),
+          `all of ${row.node}`,
+        ).toBeCloseTo(all, 5);
+        expect(of("answered") + of("fallback")).toBeCloseTo(node.processed, 5);
+        expect(of("fallback")).toBeCloseTo(node.degraded ?? 0, 5);
+        expect(of("failed")).toBeCloseTo(node.failed, 5);
+        // What fails at a source is dropped there, too.
+        expect(of("failed") + of("lost")).toBeCloseTo(node.dropped, 5);
+        expect(of("lost")).toBeLessThanOrEqual((node.outageDropped ?? 0) + 1e-5);
+        const over = diagram.edges.filter((e) => e.from === row.node);
+        // What a source waits for is told at its connections: under way, for a place in the pool, or for another try. Of
+        // several, one or more can be open for the same request, and for one that has failed on another.
+        const open = over.map((e) => {
+          const call = edges[e.id].calls!;
+          return call.inFlight + call.held + (call.backingOff ?? 0);
+        });
+        if (open.length === 1) expect(of("waiting"), `waiting at ${row.node}`).toBeCloseTo(open[0], 5);
+        else {
+          expect(of("waiting")).toBeGreaterThanOrEqual(Math.max(...open) - node.failed - 1e-5);
+          expect(of("waiting")).toBeLessThanOrEqual(open.reduce((a, b) => a + b) + 1e-5);
+        }
+        for (const edge of over) {
           const calls = edges[edge.id].calls!;
           // Succeeded is counted there when the source has rules for its calls. Else each failure is for good.
           const got = calls.succeeded === undefined ? all - calls.failed : calls.succeeded + (calls.fallback ?? 0);
-          expect(shown, `got over ${edge.id}`).toBeLessThanOrEqual(got + 1e-5);
+          expect(node.processed, `got over ${edge.id}`).toBeLessThanOrEqual(got + 1e-5);
           // No more than the other end did, but for a fallback's.
-          expect(shown - (node.degraded ?? 0), `done at ${edge.to}`).toBeLessThanOrEqual(
-            nodes[edge.to].processed + 1e-5,
-          );
+          expect(of("answered"), `done at ${edge.to}`).toBeLessThanOrEqual(nodes[edge.to].processed + 1e-5);
         }
       }
-    }
-    // Each share is one that a run had.
-    for (const [id, had] of shares) {
-      const { pairs } = step.value;
-      const text = lines.find((l) => l.key === `requests-${id}`)!.older;
-      const [low = NaN, high = low] = [...text.matchAll(/([\d.]+)%/g)].map((m) => Number(m[1]));
-      expect(pairs).toHaveLength(8);
-      for (const share of had) {
-        expect(share, text).toBeGreaterThanOrEqual(Math.floor(low));
-        expect(share, text).toBeLessThanOrEqual(Math.ceil(high));
-      }
-      if (pairs.every(({ older }) => older.requests.every((r) => r.node !== id || r.succeeded === r.sent)))
-        expect(low, text).toBe(100);
     }
   });
 
   it("and the designs have all there is to show", () => {
-    for (const what of ["requests", "time", "work", "backlog", "expectation", "checked at the connection"])
-      expect(SEEN.get(what), what).toBeGreaterThan(5);
-    for (const what of ["failed", "waiting", "fallback", "rejected"]) expect(SEEN.get(what), what).toBeGreaterThan(2);
+    for (const what of ["requests", "time", "component", "backlog", "expectation", ...COUNTED, ...OUTCOMES])
+      expect(SEEN.get(what), what).toBeGreaterThan(2);
   });
 });

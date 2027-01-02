@@ -19,7 +19,6 @@ describe("monthly use of two versions", () => {
   it("leaves out what is the same", () => {
     const use = monthlyUse({ older: shopBefore, newer: shopBefore }, friday)!;
     expect(use.rows.filter((row) => !("why" in row.older))).toEqual([]);
-    expect(use.same).toBeGreaterThan(0);
   });
 
   it("says none for what a version doesn't have", () => {
@@ -35,7 +34,6 @@ describe("monthly use of two versions", () => {
   it("gives no cost without prices", () => {
     const use = monthlyUse({ older: shopBefore, newer: shopAfter }, friday)!;
     expect(use.cost).toBeUndefined();
-    expect(use.unpriced).toBeUndefined();
   });
 
   it("needs one steady rate from start to end", () => {

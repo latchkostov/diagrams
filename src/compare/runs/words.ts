@@ -1,5 +1,4 @@
-import { driverName, formatDay, formatMoney, formatQuantity, unknownText } from "../../cost/format";
-import type { Unknown } from "../../cost/usage";
+import { driverName, formatDay, formatMoney, formatQuantity } from "../../cost/format";
 import { t } from "../../i18n";
 import { formatDuration, formatList, formatNumber } from "../../i18n/format";
 import { stencilLabel } from "../../i18n/stencils";
@@ -7,19 +6,20 @@ import { isolate } from "../../live/bidi";
 import { getStencil } from "../../stencils/registry";
 import { literal } from "../exportText";
 import { fromTo } from "../fromTo";
-import type { Judged, Missing, RunRow, Values, Verdict } from "./judge";
 import {
+  COUNTED,
   isRefused,
-  RUN_LIMITS,
-  RUNS,
+  OUTCOMES,
   SIDES,
+  type Counted,
+  type Outcome,
   type Refused,
   type Remark,
   type Side,
   type Traffic,
   type Versions,
 } from "./plan";
-import type { RunsEnd } from "./play";
+import type { Missing, Row, Table, Values } from "./table";
 import type { Amount, MonthlyUse, UseRow } from "./use";
 
 // The comparison of two versions' runs in words: the table on screen and the copied one say the same.
@@ -28,17 +28,11 @@ import type { Amount, MonthlyUse, UseRow } from "./use";
 export interface Line extends Record<Side, string> {
   key: string;
   label: string;
-  verdict?: string;
-  tone?: Verdict;
-  /** Why there's no verdict. */
-  note?: string;
 }
 
-/** What can be counted beside a number. */
-type Part = "fallback" | "failed" | "waiting" | "rejected" | "blocked" | "dropped";
-
-const number = (n: number, digits = 0) => isolate(formatNumber(n, { maximumFractionDigits: digits }));
-
+const once = (texts: readonly string[]) => [...new Set(texts)];
+/** What a version doesn't have. */
+const NOT_THERE = "—";
 /** What something is called: the newer version's name, or the older one's for what only that has. */
 export function namesIn({ older, newer }: Versions): (id: string) => string {
   const names = new Map<string, string>();
@@ -52,8 +46,11 @@ export function namesIn({ older, newer }: Versions): (id: string) => string {
   return (id) => isolate(names.get(id) ?? id);
 }
 
+const number = (n: number, digits = 0) => isolate(formatNumber(n, { maximumFractionDigits: digits }));
+
 /** "240 ms", or "240 ms to 310 ms" where the runs read differently. */
 function range(values: Values, text: (value: number) => string): string {
+  if (!values.length) return NOT_THERE;
   const [low, high] = [Math.min(...values), Math.max(...values)].map(text);
   return low === high ? low : t("compareRuns.range", { low, high });
 }
@@ -68,83 +65,101 @@ const share = (part: number) =>
   );
 const duration = (ms: number) => isolate(formatDuration(Math.round(ms)));
 
-const verdictText = (verdict: Verdict): string =>
+const countText = (kind: Outcome | Counted, count: string, share: string): string =>
   ({
-    better: () => t("compareRuns.better"),
-    worse: () => t("compareRuns.worse"),
-    same: () => t("compareRuns.same"),
-    unclear: () => t("compareRuns.unclear"),
-  })[verdict]();
-
-function rowLabel(row: RunRow, name: (id: string) => string): string {
-  switch (row.kind) {
-    case "requests":
-      return t("compareRuns.requests", { name: name(row.node) });
-    case "work":
-      return t("compareRuns.work", { name: name(row.node) });
-    case "backlog":
-      return t("compareRuns.backlog");
-    case "time":
-      return timeLabel(row.percentile, name(row.node));
-    case "expectation":
-      return t("compare.expectationNamed", { name: isolate(row.label) });
-  }
-}
-const timeLabel = (percentile: "p50" | "p95", name: string) =>
-  percentile === "p50" ? t("compareRuns.p50", { name }) : t("compareRuns.p95", { name });
-
-const partText = (kind: Part, count: string): string =>
-  ({
+    answered: () => t("compareRuns.answered", { count, share }),
     fallback: () => t("compareRuns.byFallback", { count }),
     failed: () => t("compareRuns.failedToo", { count }),
+    lost: () => t("compareRuns.lost", { count }),
     waiting: () => t("compareRuns.waiting", { count }),
+    processed: () => t("compareRuns.processed", { count }),
     rejected: () => t("compareRuns.rejected", { count }),
     blocked: () => t("compareRuns.blocked", { count }),
-    dropped: () => t("compareRuns.dropped", { count }),
   })[kind]();
-
-function cell(row: RunRow, side: Side, name: (id: string) => string): string {
-  if (row.kind === "expectation") return row[side] ? t("compareRuns.met") : t("compareRuns.notMet");
-  const values = row[side];
-  if (row.kind === "time") return range(values, duration);
-  const text = range(values, count);
-  if (row.kind === "backlog") {
-    const at = Math.max(...values) >= 0.5 ? row.at[side] : undefined;
-    return at === undefined ? text : t("compareRuns.at", { count: text, name: name(at) });
-  }
-  const own =
-    row.kind === "requests" ? t("compareRuns.ofAll", { count: text, share: range(row.share[side], share) }) : text;
-  const parts = Object.entries(row.parts[side]) as [Part, Values][];
-  return formatList([own, ...parts.map(([kind, all]) => partText(kind, range(all, count)))]);
+/** The first number always, and what else there was any of. */
+function countsText<K extends Outcome | Counted>(
+  kinds: readonly K[],
+  of: Record<K, Values>,
+  sent: Values = [],
+): string {
+  const shown = kinds.filter((kind, i) => !i || of[kind].some((n) => n > 1e-6));
+  const shares = (kind: K) =>
+    sent.length
+      ? range(
+          of[kind].map((n, run) => n / sent[run]),
+          share,
+        )
+      : "";
+  return formatList(shown.map((kind, i) => countText(kind, range(of[kind], count), i ? "" : shares(kind))));
 }
 
-export const linesOf = ({ rows }: Judged, name: (id: string) => string): Line[] =>
-  rows.map((row) => ({
-    key:
-      row.kind === "time"
-        ? `${row.percentile}-${row.node}`
-        : row.kind === "expectation"
-          ? `expectation-${rows.filter((r) => r.kind === "expectation").indexOf(row)}`
-          : row.kind === "backlog"
-            ? row.kind
-            : `${row.kind}-${row.node}`,
-    label: rowLabel(row, name),
-    older: cell(row, "older", name),
-    newer: cell(row, "newer", name),
-    ...(row.verdict && { verdict: verdictText(row.verdict), tone: row.verdict }),
-    ...("held" in row && row.held && { note: t("compareRuns.held") }),
-  }));
+function lineOf(row: Row, i: number, runs: number, name: (id: string) => string): Line {
+  const sides = (text: (side: Side) => string) => ({ older: text("older"), newer: text("newer") });
+  switch (row.kind) {
+    case "requests":
+      return {
+        key: `requests-${row.node}`,
+        label: t("compareRuns.requests", { name: name(row.node) }),
+        ...sides((side) => countsText(OUTCOMES, row[side], row[side].sent)),
+      };
+    case "time":
+      return {
+        key: `${row.percentile}-${row.node}`,
+        label:
+          row.percentile === "p50"
+            ? t("compareRuns.p50", { name: name(row.node) })
+            : t("compareRuns.p95", { name: name(row.node) }),
+        ...sides((side) =>
+          t("compareRuns.measuredFrom", {
+            time: range(row[side].ms, duration),
+            count: range(row[side].samples, count),
+          }),
+        ),
+      };
+    case "component":
+      return {
+        key: `component-${row.node}`,
+        label: name(row.node),
+        ...sides((side) => {
+          const own = row[side];
+          return own ? countsText(COUNTED, own) : NOT_THERE;
+        }),
+      };
+    case "backlog":
+      return {
+        key: "backlog",
+        label: t("compareRuns.backlog"),
+        ...sides((side) => {
+          const { most, at } = row[side];
+          const text = range(most, count);
+          return at === undefined || Math.max(...most) < 0.5
+            ? text
+            : t("compareRuns.at", { count: text, name: name(at) });
+        }),
+      };
+    case "expectation":
+      return {
+        key: `expectation-${i}`,
+        label: t("compare.expectationNamed", { name: isolate(row.label) }),
+        ...sides((side) => t("compareRuns.metIn", { count: row[side], runs })),
+      };
+  }
+}
+export const linesOf = ({ rows, runs }: Pick<Table, "rows" | "runs">, name: (id: string) => string): Line[] => {
+  const first = rows.findIndex((row) => row.kind === "expectation");
+  return rows.map((row, i) => lineOf(row, i - first, runs, name));
+};
 
 const reasonOf = (amount: Amount) => ("why" in amount ? amount.why : undefined);
 const amountLabel = (row: UseRow) =>
-  t("compareRuns.useOf", {
-    what: isolate(stencilLabel(getStencil(row.stencil))),
-    unit: driverName(row.driver, row.kind),
+  t("compare.line", {
+    setting: isolate(stencilLabel(getStencil(row.stencil))),
+    change: driverName(row.driver, row.kind),
   });
 
 /** Monthly use: what differs and is known in both versions, the cost first. */
 export function monthlyLines(use: MonthlyUse): Line[] {
-  const amount = (a: Amount) => ("quantity" in a ? isolate(formatQuantity(a.quantity)) : t("compareRuns.none"));
+  const amount = (a: Amount) => ("quantity" in a ? isolate(formatQuantity(a.quantity)) : NOT_THERE);
   const money = (value: number) => isolate(formatMoney(value, use.cost!.currency));
   return [
     ...(use.cost
@@ -172,37 +187,17 @@ export function monthlyLines(use: MonthlyUse): Line[] {
   ];
 }
 
-/** What kept monthly use from being told: each reason once, with the kinds of component it's about. */
-function monthlyGaps(use: MonthlyUse): string[] {
-  const gaps = new Map<Unknown | "limit", Set<string>>();
-  for (const row of use.rows) {
+/** What monthly use isn't known of: kinds of component, and components without a rule. */
+function unknownUse({ rows, notCounted }: MonthlyUse): string[] {
+  const unknown = rows.flatMap((row) => {
     const reasons = SIDES.map((side) => reasonOf(row[side]));
     // Nothing gets there in either version, or it isn't there in one: that is no gap.
-    if (reasons.every((why, i) => why === "noTraffic" || (why === undefined && "none" in row[SIDES[i]]))) continue;
-    const why = reasons.find((r) => r !== undefined);
-    if (why === undefined) continue;
-    gaps.set(why, (gaps.get(why) ?? new Set()).add(isolate(stencilLabel(getStencil(row.stencil)))));
-  }
-  return [
-    ...[...gaps].map(([why, kinds]) => {
-      const what = listed([...kinds]);
-      return why === "limit"
-        ? t("compareRuns.useLimit", { what })
-        : t("compareRuns.useGap", { what, reason: unknownText(why) });
-    }),
-    ...(use.unpriced ? [t("compareRuns.unpriced")] : []),
-    ...(use.notCounted.length ? [t("compareRuns.noRule", { names: listed(use.notCounted.map(isolate)) })] : []),
-  ];
+    const idle = reasons.every((why, i) => why === "noTraffic" || (why === undefined && "none" in row[SIDES[i]]));
+    return idle || reasons.every((why) => why === undefined) ? [] : [stencilLabel(getStencil(row.stencil))];
+  });
+  const names = once([...unknown, ...notCounted].map(isolate));
+  return names.length ? [t("compareRuns.useUnknown", { names: formatList(names) })] : [];
 }
-
-/** Names before "and 4 more". */
-const NAMES = 6;
-const listed = (names: string[]) =>
-  formatList(
-    names.length > NAMES + 1
-      ? [...names.slice(0, NAMES), t("compareRuns.more", { count: names.length - NAMES })]
-      : names,
-  );
 
 export function trafficName(saved: Traffic["saved"]): string {
   if (!saved) return t("compareRuns.freePlay");
@@ -211,65 +206,41 @@ export function trafficName(saved: Traffic["saved"]): string {
     : t("compareRuns.trafficIn", { title: isolate(saved.title), side: saved.from });
 }
 
-export function refusalText({ saved, refusal }: Refused, name: (id: string) => string): string {
+/** Nothing to say of one that sends nothing. */
+function refusalText({ saved, refusal }: Refused, name: (id: string) => string): string[] {
   const title = isolate(trafficName(saved));
   switch (refusal.why) {
-    case "sender":
-      return t("compareRuns.refusedSender", { title, name: name(refusal.id), side: refusal.in });
-    case "changed":
-      return t("compareRuns.refusedChange", { title, name: name(refusal.id), side: refusal.in });
+    case "only":
     case "mix":
-      return t("compareRuns.refusedMix", { title, name: name(refusal.id) });
+      return [t("compareRuns.refusedUneven", { title, name: name(refusal.id) })];
     case "invalid":
-      return t("compareRuns.refusedInvalid", { title, side: refusal.in, reason: refusal.text });
+      return [t("compareRuns.refusedInvalid", { title, reason: refusal.text })];
     case "none":
-      return saved ? t("compareRuns.refusedEmpty", { title }) : t("compareRuns.refusedNone");
+      return [];
   }
 }
 
-/** What to know about the traffic that was played. */
-function remarkText(remark: Remark, name: (id: string) => string): string {
-  switch (remark.kind) {
+function noteText(note: Remark | Missing, name: (id: string) => string): string {
+  const names = (ids: string[]) => formatList(once(ids.map(name)));
+  switch (note.kind) {
     case "silent":
-      return remark.why === "only"
-        ? t("compareRuns.silentOnly", { name: name(remark.id), side: remark.in })
-        : t("compareRuns.silentMix", { name: name(remark.id) });
+      return t("compareRuns.silent", { names: names(note.ids) });
     case "rate":
       return t("compareRuns.rate", {
-        name: name(remark.id),
-        older: number(remark.older, 2),
-        newer: number(remark.newer, 2),
+        name: name(note.id),
+        older: number(note.older, 2),
+        newer: number(note.newer, 2),
       });
     case "settings":
-      return t("compareRuns.settings", { names: listed([...new Set(remark.ids.map(name))]) });
-    case "expectation":
-      return t("compareRuns.expectationOnly", { label: isolate(remark.label), side: remark.in });
+      return t("compareRuns.settings", { names: names(note.ids) });
     case "model":
       return t("compareRuns.model");
-  }
-}
-
-function missingText(missing: Missing, name: (id: string) => string): string {
-  switch (missing.kind) {
-    case "time":
-      return missing.why === "few"
-        ? t("compareRuns.timeFew", { name: name(missing.node) })
-        : t("compareRuns.timeSince", { name: name(missing.node) });
-    case "requests":
-      return t("compareRuns.noRequests");
     case "waits":
-      return t("compareRuns.waits", { names: listed(missing.nodes.map(name)), side: missing.in });
-    case "dots":
-      return t("compareRuns.noDots");
+      return t("compareRuns.waits", { names: names(note.nodes) });
     case "more":
-      return t("compareRuns.moreRows", { count: missing.count });
-    case "expectation": {
-      const label = isolate(missing.label);
-      if (missing.why === "disagree") return t("compareRuns.expectationDisagree", { label, side: missing.in });
-      return missing.why === "pending"
-        ? t("compareRuns.expectationPending", { label, side: missing.in })
-        : t("compareRuns.expectationUnmeasured", { label, side: missing.in });
-    }
+      return t("compareRuns.moreRows", { count: note.count });
+    case "expectation":
+      return t("compareRuns.unchecked", { label: isolate(note.label), side: note.in });
   }
 }
 
@@ -278,92 +249,53 @@ export interface Report {
   lead: string;
   lines: Line[];
   use: Line[];
-  /** What to know to read the table. */
-  remarks: string[];
-  /** What wasn't compared, and why. */
-  missing: string[];
+  /** What to know to read the table, and what isn't in it. */
+  notes: string[];
   about: string[];
 }
 
-const aboutTraffic = (r: Remark) => r.kind === "rate" || r.kind === "settings" || r.kind === "model";
-const once = (texts: readonly string[]) => [...new Set(texts)];
-
 /** What can't be played on both. */
 export const refusalsIn = (all: readonly (Traffic | Refused)[], name: (id: string) => string): string[] =>
-  once(all.filter(isRefused).map((one) => refusalText(one, name)));
+  once(all.filter(isRefused).flatMap((one) => refusalText(one, name)));
 
 export function reportOf(
-  judged: Judged,
+  table: Table,
   use: MonthlyUse | "unsteady" | undefined,
   traffic: Traffic,
   all: readonly (Traffic | Refused)[],
   name: (id: string) => string,
-  guessed: boolean,
 ): Report {
-  const scale = Math.ceil(Math.max(...judged.scales));
-  const say = (remarks: Remark[]) => remarks.map((r) => remarkText(r, name));
+  const { runs, rows, scale } = table;
   const month = use === "unsteady" ? undefined : use;
-  const lines = month ? monthlyLines(month) : [];
-  const runs = RUNS;
-  const time = (ms: number) => isolate(formatDuration(ms));
   return {
-    lead:
-      !traffic.saved && judged.sendingMs !== undefined && judged.sendingMs < RUN_LIMITS.freePlayMs
-        ? t("compareRuns.leadFree", {
-            count: judged.sent,
-            sent: time(judged.sendingMs),
-            time: time(judged.playedMs),
-            runs,
-          })
-        : t("compareRuns.lead", { count: judged.sent, time: time(judged.playedMs), runs }),
-    lines: linesOf(judged, name),
-    use: lines,
-    remarks: once([
-      ...(judged.cut ? [t("compareRuns.cut")] : []),
-      ...say(traffic.remarks.filter(aboutTraffic)),
-      ...SIDES.flatMap((side) => {
-        const names = judged.endsOnly[side].map(name);
-        return names.length ? [t("compareRuns.ends", { names: listed(names), side })] : [];
-      }),
-      ...(scale > 1 ? [t("compareRuns.scale", { count: scale })] : []),
-      ...(judged.rows.some((r) => "held" in r && r.held) ? [t("compareRuns.heldWhy")] : []),
-      ...(guessed ? [t("compareRuns.guessed")] : []),
-    ]),
-    missing: once([
-      ...say(traffic.remarks.filter((r) => !aboutTraffic(r))),
-      ...judged.missing.map((m) => missingText(m, name)),
+    lead: t("compareRuns.lead", { count: table.sent, time: isolate(formatDuration(table.playedMs)), runs }),
+    lines: linesOf(table, name),
+    use: month ? monthlyLines(month) : [],
+    notes: once([
+      ...(table.trouble && rows.some((row) => row.kind === "time") ? [t("compareRuns.quick")] : []),
+      ...(table.cut ? [t("compareRuns.cut")] : []),
+      ...(scale > 1 ? [t("compareRuns.scale", { count: Math.ceil(scale) })] : []),
+      ...[...traffic.remarks, ...table.missing].map((note) => noteText(note, name)),
       ...(use === "unsteady" ? [t("compareRuns.useSteady")] : []),
-      ...(month ? [...(!lines.length && month.same ? [t("compareRuns.useSame")] : []), ...monthlyGaps(month)] : []),
+      ...(month ? unknownUse(month) : []),
       ...refusalsIn(all, name),
     ]),
-    about: [
-      t("compareRuns.aboutSame", { runs }),
-      t("compareRuns.aboutCounts"),
-      ...(judged.rows.some((r) => r.kind === "time") ? [t("compareRuns.aboutTimes")] : []),
-      ...(lines.length ? [t("compareRuns.aboutUse")] : []),
-      t("compareRuns.aboutNotReal"),
-    ],
+    about: [t("compareRuns.aboutRuns", { runs }), t("compareRuns.aboutCounts")],
   };
 }
 
 /** Why there's no table. */
-export const endText = (end: Exclude<RunsEnd, { end: "complete" }> | { end: "failed" | "unsupported" | "uneven" }) =>
-  ({
-    time: () => t("compareRuns.outOfTime"),
-    tooBig: () => t("compareRuns.tooBig", { side: "side" in end ? end.side : "newer" }),
-    failed: () => t("compareRuns.failed"),
-    unsupported: () => t("compareRuns.unsupported"),
-    uneven: () => t("compareRuns.uneven"),
-  })[end.end]();
+export const endText = ({ end }: { end: string }) =>
+  end === "time" || end === "tooBig" ? t("compareRuns.tooMuch") : t("compareRuns.failed");
 
 /** For a pull request. Names are taken literally, whatever they hold. */
 export function runsMarkdown(report: Report, names: Record<Side, string>, traffic: Traffic): string {
   const row = (cells: string[]) => `| ${cells.join(" | ")} |`;
   const heading = (text: string) => `**${literal(text)}**`;
   const table = (lines: readonly Line[]) => [
-    row([t("compareRuns.measured"), t("compare.older"), t("compare.newer"), ""].map(literal)),
-    row(["---", "---", "---", "---"]),
-    ...lines.map((l) => row([l.label, l.older, l.newer, l.verdict ?? l.note ?? ""].map(literal))),
+    row([t("compareRuns.measured"), t("compare.older"), t("compare.newer")].map(literal)),
+    row(["---", "---", "---"]),
+    ...lines.map((l) => row([l.label, l.older, l.newer].map(literal))),
   ];
   const list = (title: string, items: readonly string[]) =>
     items.length ? ["", heading(title), "", ...items.map((item) => `- ${literal(item)}`)] : [];
@@ -376,8 +308,7 @@ export function runsMarkdown(report: Report, names: Record<Side, string>, traffi
     "",
     ...table(report.lines),
     ...(report.use.length ? ["", heading(t("compareRuns.use")), "", ...table(report.use)] : []),
-    ...list(t("compareRuns.remarks"), report.remarks),
-    ...list(t("compareRuns.missing"), report.missing),
+    ...list(t("compareRuns.notes"), report.notes),
     ...list(t("compareRuns.about"), report.about),
   ].join("\n")}\n`;
 }

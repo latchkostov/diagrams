@@ -8,8 +8,8 @@ import type { RunsEnd } from "./play";
 
 export interface RunsEvents {
   playing(done: number, total: number): void;
-  /** Once, last. `failed` and `unsupported` are about the worker, not the versions. */
-  end(end: RunsEnd | { end: "failed" | "unsupported" }): void;
+  /** Once, last. `failed` is about the worker, not the versions. */
+  end(end: RunsEnd | { end: "failed" }): void;
 }
 
 export interface RunsOptions {
@@ -26,7 +26,6 @@ export function runVersions(
   { wallMs = RUN_LIMITS.wallMs, create = createWorker }: RunsOptions = {},
 ): () => void {
   let over = false;
-  let answered = false;
   let worker: Worker | undefined;
   const stop = () => {
     over = true;
@@ -44,18 +43,17 @@ export function runVersions(
     worker = create();
     worker.onmessage = ({ data }: MessageEvent<RunsMessage>) => {
       if (over) return;
-      answered = true;
       if (data.kind === "playing") on.playing(data.done, data.total);
       else finish(data.kind === "end" ? data.end : { end: "failed" });
     };
     worker.onerror = (e) => {
       e.preventDefault();
-      finish({ end: answered ? "failed" : "unsupported" });
+      finish({ end: "failed" });
     };
     const request: RunsRequest = { versions, simulation, wallMs };
     worker.postMessage(request);
   } catch {
-    queueMicrotask(() => finish({ end: "unsupported" }));
+    queueMicrotask(() => finish({ end: "failed" }));
   }
   return stop;
 }

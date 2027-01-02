@@ -51,7 +51,7 @@ describe("the traffic two versions share", () => {
       edges: [...shopAfter.edges, { id: "e-app", from: "app", to: "orders", kind: "sync" as const }],
     };
     const [free] = trafficsOf({ older: shopBefore, newer }) as Traffic[];
-    expect(free.remarks).toContainEqual({ kind: "silent", id: "app", why: "only", in: "newer" });
+    expect(free.remarks).toContainEqual({ kind: "silent", ids: ["app"] });
     expect(free.simulation.traffic.map((p) => p.node)).toEqual(["web"]);
   });
 
@@ -67,17 +67,9 @@ describe("the traffic two versions share", () => {
     const from = sim({
       traffic: [{ id: "t", node: "cache", shape: { kind: "constant", ratePerSec: 1, durationMs: 1000 } }],
     });
-    expect(refusal(only(withSims(shopBefore, from), withSims(shopAfter)))).toEqual({
-      why: "sender",
-      id: "cache",
-      in: "older",
-    });
+    expect(refusal(only(withSims(shopBefore, from), withSims(shopAfter)))).toEqual({ why: "only", id: "cache" });
     const down = sim({ timeline: [{ atMs: 1, action: { do: "status", node: "invoices", status: "down" } }] });
-    expect(refusal(only(withSims(shopBefore), withSims(shopAfter, down)))).toEqual({
-      why: "changed",
-      id: "invoices",
-      in: "newer",
-    });
+    expect(refusal(only(withSims(shopBefore), withSims(shopAfter, down)))).toEqual({ why: "only", id: "invoices" });
   });
 
   it("leaves out an expectation about what only one version has, and says so", () => {
@@ -87,7 +79,7 @@ describe("the traffic two versions share", () => {
     ] as Simulation["expectations"];
     const one = only(withSims(shopBefore, sim({ expectations })), withSims(shopAfter)) as Traffic;
     expect(one.simulation.expectations?.map((e) => e.label)).toEqual(["Queue"]);
-    expect(one.remarks).toContainEqual({ kind: "expectation", label: "Cache", in: "older" });
+    expect(one.remarks).toContainEqual({ kind: "expectation", label: "Cache", in: "newer" });
   });
 
   it("says which components the simulation sets for both versions", () => {
@@ -112,6 +104,6 @@ describe("the traffic two versions share", () => {
       older: shopBefore,
       newer: { ...shopAfter, planning: { revision: "p4-w3" } },
     }) as Traffic[];
-    expect(free.remarks.some((r) => r.kind === "model")).toBe(true);
+    expect(free.remarks).toContainEqual({ kind: "model" });
   });
 });

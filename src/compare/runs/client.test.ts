@@ -55,14 +55,9 @@ describe("playing two versions in the worker", () => {
     expect(worker.ended).toBe(true);
   });
 
-  it("tells a worker that can't start from one that broke", () => {
-    const e = { preventDefault() {} };
-    const never = start();
-    never.worker.onerror!(e);
-    expect(never.on.end).toHaveBeenCalledWith({ end: "unsupported" });
-    const broke = start();
-    broke.worker.onmessage!({ data: { kind: "playing", done: 0, total: 4 } });
-    broke.worker.onerror!(e);
-    expect(broke.on.end).toHaveBeenCalledWith({ end: "failed" });
+  it("says so when the worker breaks", () => {
+    const { worker, on } = start();
+    worker.onerror!({ preventDefault() {} });
+    expect(on.end).toHaveBeenCalledExactlyOnceWith({ end: "failed" });
   });
 });

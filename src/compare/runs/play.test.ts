@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { shopAfter, shopBefore } from "../../lab/compareFixture";
 import type { DiagramFile, Simulation } from "../../model/types";
-import { judge } from "./judge";
-import { FREE_PLAY, type Versions } from "./plan";
+import { FREE_PLAY, RUNS, type Versions } from "./plan";
 import { inSingles, playVersions, simulationFor, type RunsEnd, type RunsStep } from "./play";
 
 function play(versions: Versions, simulation: Simulation, options?: Parameters<typeof playVersions>[2]) {
@@ -32,7 +31,7 @@ const withProps = (d: DiagramFile, id: string, props: Record<string, unknown>): 
 describe("playing two versions", () => {
   it("sends both the same messages, and gives the same numbers every time", () => {
     const first = complete(play(shops, web(20)).end);
-    expect(first.pairs).toHaveLength(8);
+    expect(first.pairs).toHaveLength(RUNS);
     for (const { older, newer } of first.pairs) {
       expect(older.sent).toBeGreaterThan(100);
       expect(newer.sent).toBe(older.sent);
@@ -46,8 +45,6 @@ describe("playing two versions", () => {
     const { pairs } = complete(play({ older: flaky, newer: structuredClone(flaky) }, web(20)).end);
     for (const { older, newer } of pairs) expect(newer).toEqual(older);
     expect(pairs[0].older).not.toEqual(pairs[1].older);
-    const verdicts = judge(pairs)!.rows.map((row) => row.verdict);
-    expect(verdicts.every((v) => v === undefined || v === "same")).toBe(true);
   });
 
   it("shows more messages processed when the newer version delivers them again more often", () => {
@@ -55,12 +52,14 @@ describe("playing two versions", () => {
       withProps(withProps(d, "email", { failureRate: 0.5 }), "queue", { maxDeliveryCount });
     const { pairs } = complete(play({ older: flaky(shopBefore, 1), newer: flaky(shopBefore, 8) }, web(5, 40_000)).end);
     for (const { older, newer } of pairs)
-      expect(newer.work.email.processed).toBeGreaterThan(1.5 * older.work.email.processed);
+      expect(newer.components.email.processed).toBeGreaterThan(1.5 * older.components.email.processed);
   });
 
   it("tells how far it is, one run of one version at a time", () => {
     const playing = play(shops, web(5, 2000)).steps.filter((s) => s.kind === "playing");
-    expect(playing).toEqual(Array.from({ length: 16 }, (_, done) => ({ kind: "playing", done, total: 16 })));
+    expect(playing).toEqual(
+      Array.from({ length: 2 * RUNS }, (_, done) => ({ kind: "playing", done, total: 2 * RUNS })),
+    );
   });
 
   it("gives up when the time is over, without half a result", () => {
@@ -72,7 +71,7 @@ describe("playing two versions", () => {
     const [a, b] = [0, 1].map((run) => simulationFor(shops, web(20_000, 60_000), run));
     expect(a.seed).not.toBe(b.seed);
     expect(a.scale).toBeGreaterThan(1);
-    expect(b.scale!).toBeGreaterThan(a.scale!);
+    expect(b.scale).toBe(a.scale);
   });
 
   it("plays Free play for a shorter time, down to 10 s, rather than with more messages to a dot", () => {

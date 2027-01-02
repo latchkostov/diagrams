@@ -27,7 +27,7 @@ const play = (versions: Versions, simulation: { id: string }, on: RunsEvents) =>
 const show = (comparison: ReturnType<typeof compareVersions>) =>
   act(async () => root.render(<RunsPanel comparison={comparison} names={names} play={play} />));
 const finish = (run = runs.at(-1)!) => {
-  const { state } = compareRunsStates.better;
+  const { state } = compareRunsStates.done;
   return act(async () => run.on.end((state as Extract<typeof state, { status: "ended" }>).end));
 };
 
@@ -49,12 +49,12 @@ afterEach(async () => {
 it("plays Free play at once, and shows and copies what came of it", async () => {
   await show(compareVersions(shopBefore, shopAfter));
   expect(runs.map((r) => r.id)).toEqual(["compare-free-play"]);
-  await act(async () => runs[0].on.playing(2, 16));
-  expect(find("-status")!.textContent).toContain("run 3 of 16");
+  await act(async () => runs[0].on.playing(2, 8));
+  expect(find("-status")!.textContent).toContain("run 3 of 8");
   expect(find("-table")).toBeNull();
   await finish();
-  expect(find("-row-requests-web")!.dataset.verdict).toBe("better");
-  expect(find("-missing")).not.toBeNull();
+  expect(find("-row-requests-web")!.textContent).toContain("answered");
+  expect(find("-notes")).not.toBeNull();
   await click("-copy");
   expect(copied.mock.calls[0][0]).toContain("How Before and After run");
 });
@@ -101,7 +101,6 @@ it("says so when no traffic can be the same", async () => {
   await show(compareVersions({ ...shopBefore, simulations: [] }, other, false));
   expect(runs).toHaveLength(0);
   expect(find("-status")!.textContent).toMatch(/no traffic/);
-  expect(find("-missing")!.textContent).toContain("no source that is in both versions");
   expect(find("-cancel")).toBeNull();
   expect(find("-again")).toBeNull();
 });

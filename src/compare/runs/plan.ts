@@ -18,39 +18,34 @@ export type Versions = Readonly<Record<Side, DiagramFile>>;
 
 /** How long a run lasts at most, simulated; Free play's traffic; how long a run goes on without any; and all runs, for real. */
 export const RUN_LIMITS = { simulatedMs: 120_000, freePlayMs: 60_000, drainMs: 30_000, wallMs: 60_000 } as const;
-/**
- * How often each version is played. For one row: if each pair of runs is as likely to differ one way as the other, whatever
- * the other pairs do, all eight differ in one direction by chance in at most 2 of 2^8 comparisons (0.8%), however much
- * the messages of one run depend on each other. A table has several rows, so one of them errs a little more often.
- */
-export const RUNS = 8;
+/** How often each version is played, each time with other luck: enough to see how much of a number is chance. */
+export const RUNS = 4;
 /** The id of Free play's simulation. */
 export const FREE_PLAY = "compare-free-play";
 
 /** Why some traffic can't be the same in both versions. */
 export type Refusal =
-  /** Only `in` has it: where the traffic starts, or what the simulation takes down or changes. */
-  | { why: "sender" | "changed"; id: string; in: Side }
+  /** Only one version has it: where the traffic starts, or what the simulation takes down or changes. */
+  | { why: "only"; id: string }
   /** This source asks for other things in each version, or comes to while the simulation runs. */
   | { why: "mix"; id: string }
   /** No source that both have sends anything. */
   | { why: "none" }
   /** The simulation can't be played in one of them, in the player's own words. */
-  | { why: "invalid"; in: Side; text: string };
+  | { why: "invalid"; text: string };
 
 /** Something a person has to know to read the results. */
 export type Remark =
-  /** Free play: a source that sends nothing, in either version. */
-  | { kind: "silent"; id: string; why: "only"; in: Side }
-  | { kind: "silent"; id: string; why: "mix" }
+  /** Free play: sources that send nothing, in either version. */
+  | { kind: "silent"; ids: string[] }
   /** Free play: a source that sends more or less in the newer version, and here as in the older one. */
   | { kind: "rate"; id: string; older: number; newer: number }
   /** The simulation has settings of its own for these, which replace those of both versions. */
   | { kind: "settings"; ids: string[] }
-  /** An expectation about something that only one has. */
+  /** An expectation about something that `in` doesn't have. */
   | { kind: "expectation"; label: string; in: Side }
   /** They are played by different revisions of the simulation model. */
-  | { kind: "model"; older: string; newer: string };
+  | { kind: "model" };
 
 export interface Traffic {
   /** Free play has none. */
@@ -64,6 +59,16 @@ export interface Refused {
 }
 export const isRefused = (t: Traffic | Refused): t is Refused => "refusal" in t;
 export const trafficKey = ({ saved }: Pick<Traffic, "saved">) => (saved ? `${saved.from}:${saved.id}` : "free");
+
+/**
+ * What became of a request in the end, after other tries: each is counted once. Answered, or by a fallback (its own or one
+ * further down), failed, lost at the source, or neither by the end.
+ */
+export const OUTCOMES = ["answered", "fallback", "failed", "lost", "waiting"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+/** What a component did. One message can be in several: every delivery counts. */
+export const COUNTED = ["processed", "failed", "rejected", "blocked", "lost"] as const;
+export type Counted = (typeof COUNTED)[number];
 
 const other = (side: Side): Side => (side === "older" ? "newer" : "older");
 const nodesOf = (d: DiagramFile) => new Map(d.nodes.map((n) => [n.id, n]));
@@ -101,7 +106,7 @@ function typeFrom({ versions, nodes }: Both, from: Side, id: string, setup?: Rec
 
 const modelRemark = ({ older, newer }: Versions): Remark[] => {
   const [a, b] = [older, newer].map((d) => d.planning?.revision ?? "");
-  return a === b ? [] : [{ kind: "model", older: a, newer: b }];
+  return a === b ? [] : [{ kind: "model" }];
 };
 
 function freePlay(both: Both): Traffic | Refused {
@@ -115,13 +120,12 @@ function freePlay(both: Both): Traffic | Refused {
     return shape?.kind === "constant" ? shape.ratePerSec : 0;
   };
   const remarks: Remark[] = [];
+  const silent: string[] = [];
   const traffic: Simulation["traffic"] = [];
   for (const id of new Set(SIDES.flatMap((side) => rates[side].map((p) => p.node)))) {
     const [older, newer] = SIDES.map((side) => rateIn(side, id));
     if (!older && !newer) continue;
-    const only = onlyIn((side) => isSource(nodes[side].get(id)));
-    if (only) remarks.push({ kind: "silent", id, why: "only", in: only });
-    else if (!sameMix(both, id)) remarks.push({ kind: "silent", id, why: "mix" });
+    if (onlyIn((side) => isSource(nodes[side].get(id))) || !sameMix(both, id)) silent.push(id);
     else {
       if (older !== newer) remarks.push({ kind: "rate", id, older, newer });
       if (older)
@@ -133,6 +137,7 @@ function freePlay(both: Both): Traffic | Refused {
     }
   }
   if (!traffic.length) return { refusal: { why: "none" } };
+  if (silent.length) remarks.push({ kind: "silent", ids: silent });
   return {
     // Without a length of its own, so that what is under way when the traffic stops can finish.
     simulation: { id: FREE_PLAY, title: "", seed: DEFAULT_SEED, traffic },
@@ -152,8 +157,7 @@ function refusalOf(both: Both, sim: Simulation): Refusal | undefined {
     ...(sim.timeline ?? []).flatMap(({ action }) => (action.do === "inject" ? [action.node] : [])),
   ];
   for (const id of sends) {
-    const only = onlyIn(has("node", id));
-    if (only) return { why: "sender", id, in: only };
+    if (onlyIn(has("node", id))) return { why: "only", id };
     if (!nodes.older.has(id)) continue;
     const setup = sim.setup?.props?.[id];
     const sources = SIDES.every((side) => isSource(nodes[side].get(id)));
@@ -178,14 +182,11 @@ function refusalOf(both: Both, sim: Simulation): Refusal | undefined {
       return [[kind === "boundary" || kind === "link" ? kind : "node", faultTarget(action.fault)]];
     }),
   ];
-  for (const [kind, id] of changes) {
-    const only = onlyIn(has(kind, id));
-    if (only) return { why: "changed", id, in: only };
-  }
+  for (const [kind, id] of changes) if (onlyIn(has(kind, id))) return { why: "only", id };
   if (!sends.some((id) => nodes.newer.has(id))) return { why: "none" };
   for (const side of SIDES) {
     const text = faultTimelineProblem(versions[side], sim);
-    if (text) return { why: "invalid", in: side, text };
+    if (text) return { why: "invalid", text };
   }
   return undefined;
 }
@@ -214,7 +215,7 @@ function saved(both: Both, sim: Simulation, from: Side | "both"): Traffic | Refu
   if (ids.length) remarks.push({ kind: "settings", ids });
   const expectations = sim.expectations?.filter(({ label, metric }) => {
     const only = "node" in metric ? onlyIn((s) => nodes[s].has(metric.node)) : undefined;
-    if (only) remarks.push({ kind: "expectation", label, in: only });
+    if (only) remarks.push({ kind: "expectation", label, in: other(only) });
     return !only;
   });
   return {

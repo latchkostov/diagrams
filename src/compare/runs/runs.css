@@ -67,7 +67,7 @@
   font-weight: 600;
 }
 .cmp-runs-table thead th:first-child {
-  inline-size: 44%;
+  inline-size: 36%;
 }
 .cmp-runs-table tbody th {
   font-weight: 550;
@@ -78,28 +78,6 @@
   font-size: 12px;
   font-weight: 600;
 }
-.cmp-runs-table small {
-  display: block;
-  margin-block-start: 2px;
-  color: var(--text-2);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.cmp-runs-verdict {
-  display: block;
-  margin-block-start: 2px;
-  color: var(--text-2);
-  font-size: 12px;
-  font-weight: 600;
-}
-[data-verdict="better"] .cmp-runs-verdict {
-  color: var(--success);
-}
-[data-verdict="worse"] .cmp-runs-verdict {
-  color: var(--danger);
-}
-
 .cmp-runs-items h3 {
   margin: 16px 0 4px;
   font-size: 12px;

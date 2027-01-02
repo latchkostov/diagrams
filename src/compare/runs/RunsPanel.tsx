@@ -5,8 +5,8 @@ import { copyText } from "../../interop/ui/copyText";
 import { toast } from "../../interop/ui/toast";
 import type { Comparison } from "../compare";
 import { runVersions, type RunsEvents } from "./client";
-import { judge } from "./judge";
 import { isRefused, RUNS, SIDES, trafficKey, trafficsOf, type Side, type Traffic, type Versions } from "./plan";
+import { tableOf } from "./table";
 import { endText, namesIn, refusalsIn, reportOf, runsMarkdown, trafficName, type Line, type Report } from "./words";
 
 // Compare how they run, in place of the list of differences (docs/research/compare-runs.md). Loaded when it's asked for.
@@ -51,7 +51,6 @@ export function RunsPanel({ comparison, names, play = runVersions }: RunsPanelPr
       all={all}
       traffic={traffic}
       state={state}
-      guessed={comparison.guessed > 0}
       onTraffic={(key) => {
         setState(RUNNING);
         setChosen(key);
@@ -75,23 +74,22 @@ export interface RunsViewProps {
   /** None: nothing can be played on both. */
   traffic?: Traffic;
   state: RunsState;
-  guessed: boolean;
   onTraffic(key: string): void;
   onCancel(): void;
   onRun(): void;
 }
 
-export function RunsView({ versions, names, all, traffic, state, guessed, onTraffic, onCancel, onRun }: RunsViewProps) {
+export function RunsView({ versions, names, all, traffic, state, onTraffic, onCancel, onRun }: RunsViewProps) {
   useLocale();
   const name = useMemo(() => namesIn(versions), [versions]);
-  const result = useMemo(() => {
+  const report = useMemo(() => {
     if (!traffic || state.status !== "ended" || state.end.end !== "complete") return undefined;
-    return { judged: judge(state.end.pairs, traffic.simulation.expectations), use: state.end.use };
-  }, [traffic, state]);
-  const report = traffic && result?.judged && reportOf(result.judged, result.use, traffic, all, name, guessed);
+    const table = tableOf(state.end.pairs, traffic.simulation.expectations);
+    return table && reportOf(table, state.end.use, traffic, all, name);
+  }, [traffic, state, all, name]);
   const playable = all.filter((one): one is Traffic => !isRefused(one));
   const isRunning = !!traffic && state.status === "running";
-  const missing = report ? report.missing : isRunning ? [] : refusalsIn(all, name);
+  const notes = report ? report.notes : isRunning ? [] : refusalsIn(all, name);
 
   // Cancel gives way to Run again, in the same place, so the keyboard stays on the button.
   const again = !!traffic && !isRunning && !report;
@@ -103,7 +101,7 @@ export function RunsView({ versions, names, all, traffic, state, guessed, onTraf
         ? t("compareRuns.cancelled")
         : report
           ? report.lead
-          : endText(state.end.end === "complete" ? { end: "uneven" } : state.end);
+          : endText(state.end);
 
   // The button goes when the results come. The keyboard moves on to them, and stays in the dialog.
   const statusLine = useRef<HTMLParagraphElement>(null);
@@ -116,7 +114,7 @@ export function RunsView({ versions, names, all, traffic, state, guessed, onTraf
 
   const copy = async (made: Report, of: Traffic) => {
     if (await copyText(runsMarkdown(made, names, of))) toast.success(t("compareRuns.copied"));
-    else toast.error(t("compareRuns.copyFailed"));
+    else toast.error(t("cost.copyFailed"));
   };
   return (
     <>
@@ -160,12 +158,12 @@ export function RunsView({ versions, names, all, traffic, state, guessed, onTraf
               onClick={isRunning ? onCancel : onRun}
               data-testid={isRunning ? "compare-runs-cancel" : "compare-runs-again"}
             >
-              {isRunning ? t("common.cancel") : t("compareRuns.again")}
+              {isRunning ? t("common.cancel") : t("common.tryAgain")}
             </button>
           )}
         </div>
         {report && <Results report={report} />}
-        <Items heading={t("compareRuns.missing")} items={missing} testId="compare-runs-missing" />
+        <Notes notes={notes} />
         {report && (
           <details className="cmp-runs-about">
             <summary data-testid="compare-runs-about">{t("compareRuns.about")}</summary>
@@ -175,7 +173,7 @@ export function RunsView({ versions, names, all, traffic, state, guessed, onTraf
           </details>
         )}
       </div>
-      {report && (
+      {report && traffic && (
         <footer className="cmp-foot">
           <div className="cmp-out">
             <button
@@ -195,67 +193,51 @@ export function RunsView({ versions, names, all, traffic, state, guessed, onTraf
 
 function Results({ report }: { report: Report }) {
   return (
-    <>
-      <table className="cmp-runs-table" data-testid="compare-runs-table">
-        <caption className="sr-only">{t("compareRuns.caption")}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t("compareRuns.measured")}</th>
-            <th scope="col">{t("compare.older")}</th>
-            <th scope="col">{t("compare.newer")}</th>
-          </tr>
-        </thead>
+    <table className="cmp-runs-table" aria-label={t("compare.runs")} data-testid="compare-runs-table">
+      <thead>
+        <tr>
+          <th scope="col">{t("compareRuns.measured")}</th>
+          <th scope="col">{t("compare.older")}</th>
+          <th scope="col">{t("compare.newer")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {report.lines.map((line) => (
+          <Row key={line.key} line={line} />
+        ))}
+      </tbody>
+      {report.use.length > 0 && (
         <tbody>
-          {report.lines.map((line) => (
+          <tr>
+            <th scope="rowgroup" colSpan={3} className="cmp-runs-part">
+              {t("compareRuns.use")}
+            </th>
+          </tr>
+          {report.use.map((line) => (
             <Row key={line.key} line={line} />
           ))}
         </tbody>
-        {report.use.length > 0 && (
-          <tbody>
-            <tr>
-              <th scope="rowgroup" colSpan={3} className="cmp-runs-part">
-                {t("compareRuns.use")}
-              </th>
-            </tr>
-            {report.use.map((line) => (
-              <Row key={line.key} line={line} />
-            ))}
-          </tbody>
-        )}
-      </table>
-      <Items heading={t("compareRuns.remarks")} items={report.remarks} testId="compare-runs-remarks" />
-    </>
+      )}
+    </table>
   );
 }
 
-const SIGNS = { better: "✓", worse: "!", same: "=", unclear: "?" } as const;
+const Row = ({ line }: { line: Line }) => (
+  <tr data-testid={`compare-runs-row-${line.key}`}>
+    <th scope="row">{line.label}</th>
+    <td>{line.older}</td>
+    <td>{line.newer}</td>
+  </tr>
+);
 
-function Row({ line }: { line: Line }) {
+function Notes({ notes }: { notes: readonly string[] }) {
+  if (!notes.length) return null;
   return (
-    <tr data-testid={`compare-runs-row-${line.key}`} data-verdict={line.tone}>
-      <th scope="row">
-        {line.label}
-        {line.verdict && (
-          <span className="cmp-runs-verdict">
-            <span aria-hidden="true">{SIGNS[line.tone!]}</span> {line.verdict}
-          </span>
-        )}
-        {line.note && <small>{line.note}</small>}
-      </th>
-      <td>{line.older}</td>
-      <td>{line.newer}</td>
-    </tr>
-  );
-}
-
-function Items({ heading, items, testId }: { heading: string; items: readonly string[]; testId: string }) {
-  if (!items.length) return null;
-  return (
-    <section className="cmp-runs-items" data-testid={testId}>
-      <h3>{heading}</h3>
+    <section className="cmp-runs-items" data-testid="compare-runs-notes">
+      <h3>{t("compareRuns.notes")}</h3>
       <ul>
-        {items.map((item) => (
-          <li key={item}>{item}</li>
+        {notes.map((note) => (
+          <li key={note}>{note}</li>
         ))}
       </ul>
     </section>

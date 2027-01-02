@@ -17,12 +17,8 @@ export interface UseRow extends Record<Side, Amount> {
 export interface MonthlyUse {
   /** Only what differs, or can't be told in one of them. */
   rows: UseRow[];
-  /** What both use, and as much of it. */
-  same: number;
   /** Both priced in full, with the same prices. */
   cost?: Record<Side, number> & { currency: string; asOf: string };
-  /** The newer version has prices, but not for all of it. */
-  unpriced?: true;
   /** Components without a rule, in either version. What people use themselves is nobody's bill. */
   notCounted: string[];
 }
@@ -104,9 +100,7 @@ export function monthlyUse(versions: Versions, simulation: Simulation): MonthlyU
   const priced = full(then) && full(now) && !!currency && then.currency === currency;
   return {
     rows: differ,
-    same: rows.length - differ.length,
     ...(priced && { cost: { older: then.total!, newer: now.total!, currency, asOf: now.asOf! } }),
-    ...(!priced && now.total !== undefined && { unpriced: true as const }),
     notCounted: [
       ...new Set(
         SIDES.flatMap((side) => reports[side].notCounted.flatMap((n) => (people.has(n.id) ? [] : [n.label || n.id]))),

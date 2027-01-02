@@ -3,7 +3,7 @@ import "../../sim/scalingRuntime";
 import { createLuck, type Sent } from "../../checks/commonLuck";
 import { buildContext, isBroker, type CheckContext } from "../../checks/context";
 import { runSeed, seedOf } from "../../checks/runSeed";
-import type { DiagramFile, Expectation, MetricField, Simulation, TrafficShape } from "../../model/types";
+import type { DiagramFile, Expectation, MetricField, Simulation } from "../../model/types";
 import { SOURCE_VOLUME_CAP, WorkBudgetError } from "../../sim/engine";
 import { startWork } from "../../sim/headless";
 import { createSimulationRun, sentBy, trafficWindow } from "../../sim/simulation";
@@ -11,50 +11,31 @@ import { STEP } from "../../sim/timing";
 import { takesAll } from "../../sim/topology";
 import type { ExpectationStatus, SimSnapshot, SimulationRun } from "../../sim/types";
 import { resolveMultiplier } from "../../sim/units";
-import { FREE_PLAY, RUN_LIMITS, RUNS, SIDES, type Side, type Versions } from "./plan";
+import { FREE_PLAY, RUN_LIMITS, RUNS, SIDES, type Counted, type Outcome, type Side, type Versions } from "./plan";
 import { monthlyUse, type MonthlyUse } from "./use";
 
 // Plays two versions with the same traffic (./plan.ts) and reads what the engine counted, in the worker of What breaks
 // first? (src/checks/outageWorker.ts), with the same luck for both (src/checks/commonLuck.ts). Every number is a counter
-// that Live shows, never an account of our own of what became of a message. Nothing is judged here (./judge.ts). Pure and
+// that Live shows, never an account of our own of what became of a message (./table.ts puts them side by side). Pure and
 // deterministic: the clock only decides whether it finishes.
 
 /** How often it's seen whether the time is up, simulated. */
 const SLICE_MS = 500;
 /** As many messages as a run may have, with their copies, for a dot to be one of them. */
 const SINGLE = 20_000;
-/**
- * What the runs aim for beyond that. Every other run has half the dots, so what only the size of a dot decides shows as a
- * disagreement.
- */
-const AIM = [SINGLE, SINGLE / 2];
 /** Free play with more messages is played for a shorter time, but for no less than this. */
 const LEAST_FREE_PLAY_MS = 10_000;
 /** The most messages one run may make, loops and retries included. */
 const MOST = 200_000;
-/** A time with traffic that is shorter isn't told. */
-const LEAST_WINDOW_MS = 1000;
-
-/** What a source that waits for answers got, by its own counters. All in dots. */
-export interface Requests {
+/** What a source that waits for answers got, by its own counters. */
+export interface Requests extends Readonly<Record<Outcome, number>> {
   node: string;
   sent: number;
-  /** In the end, after other tries and with fallbacks: when it was `processed` there, and when it `failed`. */
-  succeeded: number;
-  failed: number;
-  /** Neither, by the end. */
-  waiting: number;
-  /** Of those that succeeded: as much as a fallback answered. */
-  fallback: number;
-  /** The engine's recorder has these of every request that ended. Counted from a fault on: `sinceMs`. */
+  /** The engine's recorder has these of every request that ended, counted afresh from a fault on. */
   p50: number;
   p95: number;
   samples: number;
-  sinceMs?: number;
 }
-/** What a component where messages end did with them. One can be in several: every delivery counts. */
-export const WORK = ["processed", "failed", "rejected", "blocked", "dropped"] as const;
-export type Work = Readonly<Record<(typeof WORK)[number], number>>;
 export type Met = ExpectationStatus | "unmeasured";
 
 /** What one run of one version did with its messages. In dots, each `scale` messages. */
@@ -66,14 +47,13 @@ export interface Played {
   sent: number;
   /** What each message was and when it was sent, as one number: the same in both versions, or nothing is compared. */
   stream: number;
-  /** From the first message to the last, if they were sent without a break. */
-  sendingMs?: number;
   /** By source: what it asked for. None for one that doesn't wait for an answer to everything it is to send, */
   requests: Requests[];
   /** and those of them that wait for some. */
   partly: string[];
-  /** By component where messages end. */
-  work: Readonly<Record<string, Work>>;
+  components: Readonly<Record<string, Readonly<Record<Counted, number>>>>;
+  /** Those where messages end. */
+  ends: string[];
   /** The most that waited in one place. */
   backlog: { dots: number; node?: string };
   /** In the simulation's order. */
@@ -85,8 +65,8 @@ export type RunsStep = { kind: "playing"; done: number; total: number } | { kind
 export type RunsEnd =
   | { end: "complete"; pairs: Pair[]; use?: MonthlyUse | "unsteady" }
   | { end: "time" }
-  /** This version makes more messages than fit. */
-  | { end: "tooBig"; side: Side };
+  /** A version makes more messages than fit. */
+  | { end: "tooBig" };
 
 /** When the traffic is over, and whatever else the timeline does. */
 function trafficEnd({ traffic, timeline = [] }: Simulation): number {
@@ -126,30 +106,8 @@ export function simulationFor(versions: Versions, simulation: Simulation, run: n
   return {
     ...simulation,
     seed: runSeed(simulation, run),
-    scale: Math.max(1, messages / SOURCE_VOLUME_CAP, work > SINGLE ? work / AIM[run % AIM.length] : 1),
+    scale: Math.max(1, messages / SOURCE_VOLUME_CAP, work / SINGLE),
   };
-}
-
-/** From when to when messages are sent, when that is without a break. Neither notes nor idle time count. */
-export function sendingWindow({ traffic, timeline = [] }: Simulation): { startMs: number; endMs: number } | undefined {
-  const sends = ({ shape }: { shape: TrafficShape }) =>
-    shape.kind === "constant"
-      ? shape.ratePerSec > 0
-      : shape.kind === "spike"
-        ? shape.baseRate > 0
-        : shape.kind === "ramp" &&
-          shape.stages.every(
-            (stage, i) => stage.targetRate > 0 || (i ? shape.stages[i - 1].targetRate : shape.startRate),
-          );
-  if (!traffic.length || !traffic.every(sends) || timeline.some(({ action }) => action.do === "inject"))
-    return undefined;
-  const [first, ...rest] = traffic.map(({ shape }) => trafficWindow(shape)).sort((a, b) => a.startMs - b.startMs);
-  let { endMs } = first;
-  for (const next of rest) {
-    if (next.startMs > endMs) return undefined;
-    endMs = Math.max(endMs, next.endMs);
-  }
-  return { startMs: first.startMs, endMs };
 }
 
 /** The same messages in the same order and at the same time give the same number (FNV-1a). */
@@ -214,28 +172,22 @@ function requestsOf(ctx: CheckContext, nodes: Nodes, edges: Edges, sentBySource:
       continue;
     }
     const { processed, failed, dropped, degraded = 0, latency } = nodes[id];
+    // A request that fails at its source is also dropped there. What is dropped beyond that never went out.
+    const lost = Math.max(0, dropped - failed);
     requests.push({
       node: id,
       sent,
-      succeeded: processed,
-      failed,
-      waiting: Math.max(0, sent - processed - Math.max(failed, dropped)),
+      answered: processed - degraded,
       fallback: degraded,
+      failed,
+      lost,
+      waiting: Math.max(0, sent - processed - failed - lost),
       p50: latency?.p50 ?? 0,
       p95: latency?.p95 ?? 0,
       samples: latency?.samples ?? 0,
-      // Times are counted afresh from a fault on.
-      ...(latency?.sinceFault && { sinceMs: latency.sinceFault.atMs }),
     });
   }
   return { requests, partly };
-}
-
-/** For how long messages are sent before the end, when that is without a break. */
-function sendingMs(simulation: Simulation, lastMs: number): { sendingMs?: number } {
-  const sending = sendingWindow(simulation);
-  const ms = sending ? Math.min(sending.endMs, lastMs) - sending.startMs : 0;
-  return ms >= LEAST_WINDOW_MS ? { sendingMs: ms } : {};
 }
 
 /** Where messages end: in a store, and in a component that sends nothing on. */
@@ -293,13 +245,6 @@ function* playOne(
     const [node] = JSON.parse(kind) as [string];
     sentBySource.set(node, (sentBySource.get(node) ?? 0) + 1);
   }
-  const did = ({ processed, failed, rejected = 0, blocked = 0, dropped }: Nodes[string]): Work => ({
-    processed,
-    failed,
-    rejected,
-    blocked,
-    dropped,
-  });
   const ids = diagram.nodes.flatMap(({ id }) => (nodes[id] && ctx.role(id) !== "none" ? [id] : []));
   return {
     scale,
@@ -307,9 +252,14 @@ function* playOne(
     cut: !state.done,
     sent: luck.messages.length,
     stream: streamOf(luck.messages),
-    ...sendingMs(simulation, lastMs),
     ...requestsOf(ctx, nodes, edges, sentBySource),
-    work: Object.fromEntries(ids.filter((id) => isEnd(ctx, id)).map((id) => [id, did(nodes[id])])),
+    components: Object.fromEntries(
+      ids.map((id) => {
+        const { processed, failed, rejected = 0, blocked = 0, dropped } = nodes[id];
+        return [id, { processed, failed, rejected, blocked, lost: dropped }];
+      }),
+    ),
+    ends: ids.filter((id) => isEnd(ctx, id)),
     backlog,
     expectations: expected.map((e, i) => {
       const { status } = state.expectations[i];
@@ -337,7 +287,7 @@ export function* playVersions(
       try {
         pair[side] = yield* playOne(versions[side], same, outOfTime);
       } catch (error) {
-        if (error instanceof WorkBudgetError) return { end: "tooBig", side };
+        if (error instanceof WorkBudgetError) return { end: "tooBig" };
         throw error;
       }
       if (!pair[side]) return { end: "time" };
