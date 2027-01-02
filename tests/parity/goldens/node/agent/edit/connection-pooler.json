@@ -1,0 +1,431 @@
+{
+  "steps": [
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 node, +1 connection",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "topic-1",
+            "label": "parity.events",
+            "stencil": { "id": "kafka.topic", "label": "Kafka Topic", "confidence": "high", "alternatives": ["pulsar.topic", "confluent.cloud", "aws.msk"] }
+          },
+          { "i": 1, "op": "connect", "id": "e-1", "from": "top-shop", "to": "topic-1" }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+2 nodes, +2 connections",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "dotnet-1",
+            "label": "Parity reader",
+            "stencil": { "id": "service.dotnet", "label": ".NET Service", "confidence": "medium", "alternatives": ["bunny.cdn", "azure.functions", "azure.app-service"] }
+          },
+          { "i": 1, "op": "connect", "id": "e-2", "from": "topic-1", "to": "dotnet-1" },
+          {
+            "i": 2,
+            "op": "add_node",
+            "id": "key-vault-1",
+            "label": "Parity secrets",
+            "stencil": { "id": "azure.key-vault", "label": "Key Vault", "confidence": "high", "alternatives": [] }
+          },
+          { "i": 3, "op": "connect", "id": "e-3", "from": "dotnet-1", "to": "key-vault-1" }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 node, +2 connections, −1 connection",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "insert_between",
+            "id": "queue-1",
+            "label": "buffer",
+            "stencil": { "id": "rabbitmq.queue", "label": "RabbitMQ Queue", "confidence": "high", "alternatives": ["aws.mq"] },
+            "from": "top-shop",
+            "to": "top-orders"
+          }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "1 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "update", "id": "top-orders" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "1 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [
+          {
+            "i": 0,
+            "op": "update",
+            "id": "top-db",
+            "stencil": { "id": "aws.lambda", "label": "AWS Lambda", "confidence": "high", "alternatives": [] }
+          }
+        ]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 boundary, 2 changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "add_boundary", "id": "boundary-1", "label": "Parity zone" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "+1 note",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "add_note", "id": "note-1" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "title or direction changed",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "set_meta" }]
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "summary": "−1 node, −2 connections",
+        "undo": "One undo step reverts this call.",
+        "results": [{ "i": 0, "op": "remove", "ids": ["dotnet-1", "e-2", "e-3"] }]
+      }
+    },
+    {
+      "isError": true,
+      "output": {
+        "ok": false,
+        "i": 0,
+        "error": "Unknown reference \"no-such-node\".",
+        "ref": "no-such-node",
+        "candidates": [
+          { "id": "top-shop", "label": "Web shop", "stencil": "client.browser" },
+          { "id": "top-orders", "label": "Renamed by parity", "stencil": "service.node" },
+          { "id": "top-db", "label": "Orders database", "stencil": "aws.lambda" },
+          { "id": "bottom-shop", "label": "Web shop", "stencil": "client.browser" },
+          { "id": "bottom-orders", "label": "Orders", "stencil": "service.node" },
+          { "id": "pooler", "label": "Connection pooler", "stencil": "generic.service" },
+          { "id": "bottom-db", "label": "Orders database", "stencil": "postgres" },
+          { "id": "topic-1", "label": "parity.events", "stencil": "kafka.topic" },
+          { "id": "key-vault-1", "label": "Parity secrets", "stencil": "azure.key-vault" },
+          { "id": "queue-1", "label": "buffer", "stencil": "rabbitmq.queue" },
+          { "id": "note-1", "label": "Pinned by the parity harness" }
+        ],
+        "hint": "Use an id from candidates, or call describe_diagram.",
+        "applied": false
+      }
+    },
+    {
+      "isError": false,
+      "output": {
+        "ok": true,
+        "dryRun": true,
+        "summary": "+1 node",
+        "results": [
+          {
+            "i": 0,
+            "op": "add_node",
+            "id": "postgres-1",
+            "label": "Dry run only",
+            "stencil": { "id": "postgres", "label": "PostgreSQL", "confidence": "high", "alternatives": ["gcp.cloud-sql", "aws.aurora", "supabase"] }
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "isError": false,
+      "output": { "ok": true, "id": "sim-1", "title": "Parity rush", "summary": "Added simulation \"Parity rush\": 4 traffic, 2 events, 1 expectations.", "undo": "One undo step reverts this call.", "play": "The user plays it in live view (L), or from the command palette." }
+    },
+    {
+      "isError": true,
+      "output": { "ok": false, "error": "constant traffic needs ratePerSec.", "hint": "Check the input against the tool's schema and try again." }
+    }
+  ],
+  "applied": [
+    { "tool": "edit_diagram", "summary": "+1 node, +1 connection", "changed": ["topic-1", "e-1"] },
+    {
+      "tool": "edit_diagram",
+      "summary": "+2 nodes, +2 connections",
+      "changed": ["dotnet-1", "key-vault-1", "e-2", "e-3"],
+      "choices": [
+        {
+          "nodeId": "dotnet-1",
+          "kind": ".NET consumer",
+          "stencil": { "id": "service.dotnet", "label": ".NET Service", "confidence": "medium", "alternatives": ["bunny.cdn", "azure.functions", "azure.app-service"] },
+          "node": {
+            "id": "dotnet-1",
+            "stencil": "service.dotnet",
+            "label": "Parity reader",
+            "x": 600,
+            "y": 112,
+            "props": { "replicas": 3 }
+          }
+        }
+      ]
+    },
+    { "tool": "edit_diagram", "summary": "+1 node, +2 connections, −1 connection", "changed": ["queue-1", "e-4", "e-5"] },
+    { "tool": "edit_diagram", "summary": "1 changed", "changed": ["top-orders"] },
+    { "tool": "edit_diagram", "summary": "1 changed", "changed": ["top-db"] },
+    { "tool": "edit_diagram", "summary": "+1 boundary, 2 changed", "changed": ["boundary-1", "top-shop", "top-orders"] },
+    { "tool": "edit_diagram", "summary": "+1 note", "changed": ["note-1"] },
+    { "tool": "edit_diagram", "summary": "title or direction changed", "changed": [] },
+    { "tool": "edit_diagram", "summary": "−1 node, −2 connections", "changed": [] },
+    { "tool": "set_simulation", "summary": "Added simulation “Parity rush”", "changed": ["top-shop"] }
+  ],
+  "diagram": {
+    "format": "diagrams/v2",
+    "planning": { "revision": "p4-w5" },
+    "title": "Parity edit",
+    "description": "Two shops with the same services and the same database, which works on 20 queries at once. In a rush, more orders come in than it can take. At the top they all wait in the database. At the bottom a connection pooler lets through what the database can take, and turns away what has waited for a second.",
+    "nodes": [
+      {
+        "id": "top-shop",
+        "stencil": "client.browser",
+        "label": "Web shop",
+        "sublabel": "60 orders a second",
+        "x": 0,
+        "y": 0,
+        "props": { "ratePerSec": 60 },
+        "group": "boundary-1"
+      },
+      {
+        "id": "top-orders",
+        "stencil": "service.node",
+        "label": "Renamed by parity",
+        "sublabel": "10 copies, 100 threads each",
+        "x": 360,
+        "y": 0,
+        "props": { "replicas": 10, "concurrency": 100, "latencyMs": 120, "jitter": 0 },
+        "group": "boundary-1"
+      },
+      {
+        "id": "top-db",
+        "stencil": "aws.lambda",
+        "label": "Orders database",
+        "sublabel": "20 queries at once",
+        "x": 1080,
+        "y": 0,
+        "props": { "querySlots": 20, "latencyMs": 200, "jitter": 0 }
+      },
+      {
+        "id": "bottom-shop",
+        "stencil": "client.browser",
+        "label": "Web shop",
+        "sublabel": "60 orders a second",
+        "x": 0,
+        "y": 240,
+        "props": { "ratePerSec": 60 }
+      },
+      {
+        "id": "bottom-orders",
+        "stencil": "service.node",
+        "label": "Orders",
+        "sublabel": "10 copies, 100 threads each",
+        "x": 360,
+        "y": 240,
+        "props": { "replicas": 10, "concurrency": 100, "latencyMs": 10, "jitter": 0 }
+      },
+      {
+        "id": "pooler",
+        "stencil": "generic.service",
+        "label": "Connection pooler",
+        "sublabel": "25 connections, 1 s in line",
+        "x": 720,
+        "y": 240,
+        "props": { "replicas": 1, "concurrency": 25, "latencyMs": 0, "jitter": 0, "queue": { "maxWaitMs": 1000 } }
+      },
+      {
+        "id": "bottom-db",
+        "stencil": "postgres",
+        "label": "Orders database",
+        "sublabel": "20 queries at once",
+        "x": 1080,
+        "y": 240,
+        "props": { "querySlots": 20, "latencyMs": 200, "jitter": 0 }
+      },
+      { "id": "topic-1", "stencil": "kafka.topic", "label": "parity.events", "x": 300, "y": 112 },
+      { "id": "key-vault-1", "stencil": "azure.key-vault", "label": "Parity secrets", "x": 40, "y": 104 },
+      { "id": "queue-1", "stencil": "rabbitmq.queue", "label": "buffer", "x": 300, "y": 336 }
+    ],
+    "edges": [
+      {
+        "id": "top-query",
+        "from": "top-orders",
+        "to": "top-db",
+        "kind": "sync",
+        "props": { "travelMs": 20, "caller": { "deadlineMs": 2000 } }
+      },
+      { "id": "bottom-in", "from": "bottom-shop", "to": "bottom-orders", "kind": "sync", "props": { "travelMs": 200 } },
+      {
+        "id": "bottom-query",
+        "from": "bottom-orders",
+        "to": "pooler",
+        "kind": "sync",
+        "props": { "travelMs": 10, "caller": { "deadlineMs": 2000 } }
+      },
+      { "id": "pooled", "from": "pooler", "to": "bottom-db", "kind": "sync", "props": { "travelMs": 10 } },
+      { "id": "e-1", "from": "top-shop", "to": "topic-1", "kind": "async" },
+      { "id": "e-4", "from": "top-shop", "to": "queue-1", "kind": "sync", "props": { "travelMs": 200 } },
+      { "id": "e-5", "from": "queue-1", "to": "top-orders", "kind": "sync", "props": { "travelMs": 200 } }
+    ],
+    "simulations": [
+      {
+        "id": "rush",
+        "title": "A rush of 12 seconds",
+        "description": "160 orders a second, where each database can take 100. Watch where they wait, and how long it takes after the rush.",
+        "seed": 7,
+        "scale": 1,
+        "durationMs": 45000,
+        "traffic": [
+          {
+            "id": "top-orders",
+            "node": "top-shop",
+            "shape": { "kind": "spike", "baseRate": 60, "peakRate": 160, "atMs": 8000, "peakMs": 12000, "durationMs": 45000 }
+          },
+          {
+            "id": "bottom-orders",
+            "node": "bottom-shop",
+            "shape": { "kind": "spike", "baseRate": 60, "peakRate": 160, "atMs": 8000, "peakMs": 12000, "durationMs": 45000 }
+          }
+        ],
+        "timeline": [
+          {
+            "atMs": 1000,
+            "action": { "do": "note", "text": "Two shops, each with 60 orders a second. Each database works on 20 queries at once, and a query takes 200 ms. So it can take 100 a second.", "focus": ["top-db", "bottom-db"] }
+          },
+          {
+            "atMs": 8500,
+            "action": { "do": "note", "text": "A rush: 160 orders a second. Both databases are full, so orders have to wait.", "focus": ["top-shop", "bottom-shop"] }
+          },
+          {
+            "atMs": 14500,
+            "action": { "do": "note", "text": "At the top they wait in the database. After 2 seconds a caller gives up, but its query stays in line and still runs.", "focus": ["top-orders", "top-db"] }
+          },
+          {
+            "atMs": 18000,
+            "action": { "do": "note", "text": "Now every answer at the top comes too late. At the bottom about 100 orders a second still go through, and the pooler turns the others away.", "focus": ["top-db", "pooler"] }
+          },
+          {
+            "atMs": 23000,
+            "action": { "do": "note", "text": "The rush is over. At the bottom every order goes through again.", "focus": ["pooler", "bottom-db"] }
+          },
+          {
+            "atMs": 28000,
+            "action": { "do": "note", "text": "At the top the database still works on queries that nobody waits for. New orders wait behind them, and time out too.", "focus": ["top-db"] }
+          },
+          {
+            "atMs": 41000,
+            "action": { "do": "note", "text": "About 15 seconds after the rush, the top answered in time again. The pooler didn't make the database faster. It kept the line short.", "focus": ["top-db", "bottom-db"] }
+          }
+        ],
+        "expectations": [
+          {
+            "id": "top-line",
+            "label": "Top: at most 10 queries wait in the database",
+            "metric": { "node": "top-db", "field": "backlog" },
+            "op": "<=",
+            "value": 10,
+            "when": "always"
+          },
+          {
+            "id": "bottom-line",
+            "label": "Bottom: at most 10 queries wait in the database",
+            "metric": { "node": "bottom-db", "field": "backlog" },
+            "op": "<=",
+            "value": 10,
+            "when": "always"
+          }
+        ]
+      },
+      {
+        "id": "sim-1",
+        "title": "Parity rush",
+        "durationMs": 20000,
+        "traffic": [
+          {
+            "id": "traffic-1",
+            "node": "top-shop",
+            "shape": { "kind": "constant", "ratePerSec": 20, "fromMs": 0, "durationMs": 10000 }
+          },
+          {
+            "id": "traffic-2",
+            "node": "top-shop",
+            "shape": { "kind": "burst", "count": 50, "atMs": 5000, "spreadMs": 2000 },
+            "messageType": "ParityBurst"
+          },
+          {
+            "id": "traffic-3",
+            "node": "top-shop",
+            "shape": {
+              "kind": "ramp",
+              "fromMs": 0,
+              "startRate": 1,
+              "stages": [{ "durationMs": 8000, "targetRate": 30 }]
+            }
+          },
+          {
+            "id": "traffic-4",
+            "node": "top-shop",
+            "shape": { "kind": "spike", "baseRate": 5, "peakRate": 40, "atMs": 12000, "peakMs": 1000, "durationMs": 4000 }
+          }
+        ],
+        "timeline": [
+          { "atMs": 6000, "action": { "do": "status", "node": "top-db", "status": "down" } },
+          { "atMs": 6000, "action": { "do": "note", "text": "It goes down", "focus": ["top-db"] } }
+        ],
+        "expectations": [
+          {
+            "id": "expectation-1",
+            "label": "Nothing dropped",
+            "metric": { "node": "top-db", "field": "dropped" },
+            "op": "==",
+            "value": 0,
+            "when": "end"
+          }
+        ],
+        "scale": 2
+      }
+    ],
+    "groups": [
+      { "id": "boundary-1", "label": "Parity zone", "tone": "neutral", "x": -40, "y": -64, "width": 693, "height": 176 }
+    ],
+    "annotations": [
+      { "id": "note-1", "kind": "note", "text": "Pinned by the parity harness", "x": 1380, "y": 120, "width": 240, "height": 160 }
+    ],
+    "direction": "TB"
+  }
+}

@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import type { DiagramFile } from "../../src/model/types";
 import {
   STORAGE_KEYS,
@@ -6,13 +7,18 @@ import {
   gotoCanvas,
   gotoLive,
   openCheckFinding,
-  openEditProperties,
   openLiveNodeDetails,
   pauseClock,
   savedDiagram,
   test,
   waitForStableViewport,
 } from "./fixtures";
+
+const open = (page: Page, d: DiagramFile) =>
+  page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
+    key: STORAGE_KEYS.autosavePrefix + "blocking-call",
+    value: JSON.stringify(d),
+  });
 
 /** 300 orders a second, from more threads than the database has places. */
 const shop: DiagramFile = {
@@ -37,17 +43,20 @@ const shop: DiagramFile = {
   ],
 };
 
+/** The same with 8 places: 200 a second. */
+const limited: DiagramFile = {
+  ...shop,
+  planning: { revision: "p4-w5" },
+  nodes: shop.nodes.map((n) => (n.id === "db" ? { ...n, props: { ...n.props, querySlots: 8 } } : n)),
+};
+
 test("a database's queries at once are set in Properties, undone in one step, and Live says who waits", async ({
   page,
   consoleErrors,
 }) => {
-  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
-    key: STORAGE_KEYS.autosavePrefix + "blocking-call",
-    value: JSON.stringify(shop),
-  });
+  await open(page, shop);
   await gotoCanvas(page, "blocking-call");
   await page.getByTestId("node-db").click();
-  await openEditProperties(page);
   const simulation = page.getByTestId("inspector-section-node-simulation");
   if ((await simulation.getAttribute("aria-expanded")) !== "true") await simulation.click();
   await expect(page.getByTestId("inspector-summary-query-limit")).toHaveText("No limit");
@@ -72,16 +81,8 @@ test("a database's queries at once are set in Properties, undone in one step, an
   expectNoErrors(consoleErrors);
 });
 
-test("Live and Checks say that a database is at its limit", async ({ page, consoleErrors }) => {
-  const limited: DiagramFile = {
-    ...shop,
-    planning: { revision: "p4-w5" },
-    nodes: shop.nodes.map((n) => (n.id === "db" ? { ...n, props: { ...n.props, querySlots: 8 } } : n)),
-  };
-  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
-    key: STORAGE_KEYS.autosavePrefix + "blocking-call",
-    value: JSON.stringify(limited),
-  });
+test("Live says that a database is at its limit", async ({ page, consoleErrors }) => {
+  await open(page, limited);
   await page.clock.install();
   await gotoLive(page, "./?view=canvas&example=blocking-call&live=1&traffic=1");
   await waitForStableViewport(page);
@@ -95,7 +96,11 @@ test("Live and Checks say that a database is at its limit", async ({ page, conso
   await expect(card.getByTestId("node-queries-detail-db")).toHaveText(
     /Works on 8 of at most 8 queries at once\. \d+ waiting, first come, first served\./,
   );
+  expectNoErrors(consoleErrors);
+});
 
+test("Checks say that a database can't keep up, without a fix", async ({ page, consoleErrors }) => {
+  await open(page, limited);
   await gotoCanvas(page, "blocking-call");
   await page.getByTestId("checks-count").click();
   await openCheckFinding(page, "capacity:db");

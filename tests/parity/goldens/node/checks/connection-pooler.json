@@ -1,0 +1,54 @@
+{
+  "ran": [
+    "dead-letter",
+    "no-reader",
+    "sync-cycle",
+    "message-loop",
+    "sync-chain",
+    "shared-database",
+    "entry-gateway",
+    "capacity",
+    "hot-partition",
+    "blocked-threads",
+    "scaling-blind",
+    "call-timeout",
+    "retry-backoff",
+    "retry-budget",
+    "retry-idempotency",
+    "retry-layers",
+    "call-breaker",
+    "queue-limit",
+    "retry-storm",
+    "cache-stampede",
+    "cache-cold-start",
+    "cache-ttl-short",
+    "cache-method",
+    "single-point",
+    "secret-identity",
+    "schema-registry"
+  ],
+  "off": [],
+  "findings": [
+    {
+      "id": "single-point:pooler",
+      "rule": "single-point",
+      "severity": "suggestion",
+      "target": "pooler",
+      "elements": ["pooler", "bottom-shop"],
+      "fix": { "ops": [{ "op": "update", "target": "pooler", "props": { "replicas": 2 } }], "needsChoice": false }
+    }
+  ],
+  "ignored": [],
+  "fixes": {
+    "single-point:pooler (default)": {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "summary": "1 changed",
+      "results": [{ "i": 0, "op": "update", "id": "pooler" }],
+      "nodes": 7,
+      "edges": 5,
+      "findingsAfter": []
+    }
+  }
+}
