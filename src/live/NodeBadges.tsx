@@ -45,7 +45,7 @@ import type { CapacityView, NodeHeat } from "./capacityModel";
 import { CapacityChip, CapacityRing, IdleChip } from "./capacityMarks";
 import { latencyLabel, latencySampling } from "./latencyFormat";
 import { readoutDiagram } from "./readoutDiagram";
-import { currentHealth } from "./healthWindow";
+import { currentHealth, threadsFull } from "./healthWindow";
 import { retrying } from "./problems";
 import { callPolicy } from "../sim/callPolicy";
 import type { EdgeSimProps } from "../sim/types";
@@ -533,7 +533,7 @@ const NodeBadge = memo(function NodeBadge(
               ⏳ {t("resilience.queueOf", { count: s.queueDepth ?? 0, limit: s.queueLimit })}
             </span>
           )}
-          {!!s.queryLimit && s.backlog > 0 && !down && (
+          {!!s.queryLimit && threadsFull(s) && !down && (
             <span className="lv-metric" data-testid={`node-queries-${node.id}`}>
               ⌛{" "}
               {t("hover.queriesNow", {

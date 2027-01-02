@@ -16,6 +16,6 @@ would let any caller do it.
 
 ## Older diagrams with queues or functions
 
-Below `p4-w4`, a diagram with a broker or a managed component gets the field only after the "How failed deliveries work"
-upgrade, and that isn't offered when it changes nothing. Such a diagram, one with only a generic queue for example, has no
+Below `p4-w4`, a diagram with a broker or a managed component gets the field only after "Use vendor delivery defaults…",
+and that isn't offered when it changes nothing. Such a diagram, one with only a generic queue for example, has no
 way to the field. The hot key has the same gap.

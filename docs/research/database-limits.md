@@ -26,7 +26,7 @@ One limit, `querySlots`, on databases (the SQL and NoSQL families; not caches, f
 | A limit changed in a run?  | Queries that run go on. A lower limit starts nothing new until there is room.                                                      |
 | One dot for many messages? | A dot takes a place for each of its messages, or those that are free and keeps them longer, as a service's threads do.             |
 | Expected                   | The database can take `limit × 1000 ÷ latency` a second. A replica fix is never offered for it.                                    |
-| Monthly use                | The limit doesn't change what is counted. Over it, the row says it's over its limit, as a full service's does.                     |
+| Monthly use                | The limit doesn't change what is counted. Over it, the row says that more arrives than it can handle, as a full service's does.    |
 
 Scale: with a limit, a dot stands for at most a quarter of it, the rule a calling service's threads already have.
 

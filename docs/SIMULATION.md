@@ -444,7 +444,7 @@ no limit on connections: [database limits](research/database-limits.md).
   limit. Callers say they wait on it, as before.
 - **Show capacity** and the `capacity` check use limit × 1000 ÷ latency, with no one-click fix: more replicas of its
   callers don't add to it. The check says that queries wait, in the database or in what calls it, and no more.
-- **Monthly use** counts the same traffic and notes that the database is over its limit.
+- **Monthly use** counts the same traffic, and says on the row that more arrives than it can handle.
 
 ## A hot key
 

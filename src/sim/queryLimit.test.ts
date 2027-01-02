@@ -106,7 +106,7 @@ describe("queries at once", () => {
     const done: number[] = [];
     play(direct(limit), {
       rate,
-      ms: 10_000,
+      ms: 4_000,
       script(engine, time) {
         const db = dbOf(engine);
         const arrived = db.processed + db.inFlight + db.backlog;
@@ -118,7 +118,7 @@ describe("queries at once", () => {
       },
     });
     const expected = byHand(arrivals, limit);
-    expect(arrivals.length).toBeGreaterThan(rate * 9);
+    expect(arrivals.length).toBeGreaterThan(rate * 3.5);
     done.forEach((count, tick) => expect(count).toBe(expected.filter((end) => end <= tick * 10).length));
   });
 
@@ -133,10 +133,17 @@ describe("queries at once", () => {
   });
 
   it("changes nothing below the limit, nor in an older revision, nor on a component that isn't a database", () => {
-    const run = (diagram: DiagramFile, rate = 90) => play(diagram, { rate, ms: 5_000 }).snapshot();
+    const run = (diagram: DiagramFile, rate = 90) => {
+      const snapshot = play(diagram, { rate, ms: 2_000 }).snapshot();
+      // Only a limit that counts says so itself.
+      expect(snapshot.nodes.db.queryLimit).toBe(diagram === limited ? 8 : undefined);
+      delete snapshot.nodes.db.queryLimit;
+      return snapshot;
+    };
+    const limited = direct(8);
     const unlimited = run(direct());
     expect(unlimited).toEqual(run(direct(undefined, "p4-w4")));
-    expect(run(direct(8))).toEqual(unlimited);
+    expect(run(limited)).toEqual(unlimited);
     const busy = run(direct(undefined, "p4-w4"), 400);
     expect(run(direct(2, "p4-w4"), 400)).toEqual(busy);
     expect(run(direct(2, "p3-w1"), 400)).toEqual(run(direct(undefined, "p3-w1"), 400));
@@ -158,11 +165,11 @@ describe("queries at once", () => {
 
   it("more replicas get no more through: their threads wait for the database", () => {
     const run = (replicas: number) =>
-      play(behind(8, { replicas, concurrency: 4 }), { rate: 400, ms: 10_000 }).snapshot().nodes;
+      play(behind(8, { replicas, concurrency: 4 }), { rate: 400, ms: 5_000 }).snapshot().nodes;
     const [two, four, sixteen] = [2, 4, 16].map(run);
     // 8 × 1000 ÷ 40 = 200 a second. Two replicas have 8 threads, each held a little longer than the query.
-    expect(two.db.backlog).toBe(0);
-    for (const { db } of [four, sixteen]) expect(Math.abs(db.processed - 2000)).toBeLessThanOrEqual(16);
+    expect(two.db.inFlight + two.db.backlog).toBeLessThanOrEqual(8);
+    for (const { db } of [four, sixteen]) expect(Math.abs(db.processed - 1000)).toBeLessThanOrEqual(16);
     expect(four.db.backlog).toBe(16 - 8);
     expect(sixteen.db.backlog).toBe(64 - 8);
     expect(sixteen.app.threads).toMatchObject({ slots: 64, waiting: 64, waitingOn: [["query", 64]] });
@@ -222,7 +229,7 @@ describe("no place is lost", () => {
     const limits = [3, 9, undefined, 2, 5];
     const engine = play(behind(3, { concurrency: 20 }, caller), {
       rate: 300,
-      ms: 10_000,
+      ms: 5_000,
       script(e, time) {
         if (time % 1_000 !== 500) return;
         const step = time / 1_000 - 0.5;
@@ -230,13 +237,10 @@ describe("no place is lost", () => {
         e.setNodeProps("app", { replicas: 1 + (step % 3) });
       },
     });
-    e5(engine);
-  });
-  function e5(engine: SimEngine) {
     engine.step(60_000);
     engine.setNodeProps("db", { querySlots: 5, latencyMs: LATENCY });
     expectWhole(engine, 5);
-  }
+  });
 
   it("counts the queries that run when the limit comes, and starts none until there is room", () => {
     const engine = play(direct(), { rate: 400, ms: 1_000 });

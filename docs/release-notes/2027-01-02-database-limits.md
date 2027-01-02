@@ -10,7 +10,7 @@ sends them. Now you can set that number, and see who waits.
 - In Live, "20/20 queries · 58 waiting" stands under the database, and its card says that it's at its limit. Its callers say
   that they wait on it.
 - Show capacity and the "Can't keep up" check count with the limit. They don't offer more replicas for it. Monthly use says
-  on the row that the database is overloaded.
+  on the row that more arrives than the database can handle.
 - New example, **A rush, with and without a connection pooler**: the same rush on two databases. One keeps working on
   queries that nobody waits for any more, and the other, behind a pooler, doesn't.
 - Saved diagrams and shared runs play as before. Setting a limit moves the diagram to planning `p4-w5`, and one undo takes
