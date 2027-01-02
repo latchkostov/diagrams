@@ -70,8 +70,12 @@ first version and the risks for each.
 7. **Open a Mermaid sequence diagram.** **Done** (#595) ([what is left](backlog/2027-01-01-mermaid-sequence.md)).
 8. **Hot keys.** **Done** (#596, #599, #602): one busy key fills one partition, and more readers don't help
    ([how it works](research/hot-keys.md)).
-9. **Add a consumer without restarting the run.** **Done** in Free play (#601). Saved simulations are being built, shared runs
-   come after them ([what is left](backlog/2026-12-31-add-consumer-restarts.md)).
+9. **Add a consumer without restarting the run.** **Done** in Free play (#601) and in saved simulations (#605). A shared run
+   keeps restarting, on purpose: two reviews of #607 found ways for somebody watching to see a different run
+   ([what is left](backlog/2026-12-31-add-consumer-restarts.md)).
+
+All nine are done. The [ideas for the round after this](research/next-round-2027-2.md) wait for the owner's order;
+comparing how two versions run comes first and is being built.
 
 Beside it: Live says the same about health everywhere, and a proven fix says what it costs, **done** (#590)
 ([what is left](backlog/2027-01-01-live-health-leftovers.md)); and visitor analytics without cookies, which waits for the owner's approval.
