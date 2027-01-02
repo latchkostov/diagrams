@@ -1,21 +1,27 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import { basename, join } from "node:path";
 import process from "node:process";
 import console from "node:console";
 import { command, required } from "./commands.mjs";
 import { imageName } from "./doctor.mjs";
+import { defaultLinuxMemory, workerCount } from "./logic.mjs";
 import { workspaceModuleMounts } from "../workspace-mounts.mjs";
 
 export async function linuxRun(root, config, changed, directory, sha, execute = { command, required }) {
   const image = imageName(root);
-  const platform = await execute.command("docker", ["info", "--format", "{{.OSType}}-{{.Architecture}}"]);
-  if (platform.code) throw new Error("Docker is unavailable");
+  const info = await execute.command("docker", ["info", "--format", "{{.OSType}}-{{.Architecture}} {{.MemTotal}}"]);
+  if (info.code) throw new Error("Docker is unavailable");
+  const [platform, memTotal] = (info.stdout ?? info.text).trim().split(/\s+/);
+  const dockerMemory = Number(memTotal);
+  const workers = config.workers ?? workerCount(os.availableParallelism(), os.totalmem(), config);
+  const memory = config.memory ?? defaultLinuxMemory(workers, dockerMemory);
   const hash = createHash("sha256")
     .update(readFileSync(join(root, "pnpm-lock.yaml")))
     .digest("hex")
     .slice(0, 16);
-  const modules = `livediagrams-gate-modules-${(platform.stdout ?? platform.text).trim()}-${hash}`;
+  const modules = `livediagrams-gate-modules-${platform}-${hash}`;
   // A run directory is unique even after a hard kill and eventual PID reuse.
   const name = `ld-gate-${process.pid}-${basename(directory)}`;
   const source = `${name}-source`;
@@ -26,7 +32,7 @@ export async function linuxRun(root, config, changed, directory, sha, execute = 
   const archive = config.command === "full" && process.env.GATE_LINUX_SOURCE !== "bind";
   const innerDir = `/work/tests/.output/g/${basename(directory)}`;
   console.log(
-    `Linux source: ${archive ? "git archive HEAD → Linux volume" : "bind mount"}; container: ${name}; dependencies: ${modules}`,
+    `Linux source: ${archive ? "git archive HEAD → Linux volume" : "bind mount"}; container: ${name}; dependencies: ${modules}; memory: ${memory}`,
   );
   try {
     if (archive) {
@@ -63,8 +69,9 @@ export async function linuxRun(root, config, changed, directory, sha, execute = 
       name,
       "--ipc=host",
       "--cpus",
-      String(config.cpus ?? config.workers),
-      ...(config.memory === undefined ? [] : ["--memory", config.memory]),
+      String(config.cpus ?? workers),
+      "--memory",
+      memory,
       "-v",
       archive ? `${source}:/work` : `${root}:/work`,
       "-v",

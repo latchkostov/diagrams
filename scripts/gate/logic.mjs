@@ -16,6 +16,7 @@ export const CATEGORIES = [
   "docker",
 ];
 export const GIB = 1024 ** 3;
+const MIB = 1024 ** 2;
 export const gitFiles = (output) => output.split("\0").filter(Boolean);
 
 export function positive(value, name) {
@@ -94,6 +95,15 @@ export function workerCount(cpus, memory, caps = {}) {
   const size = caps.memory?.match(/^(\d+)([bkmg])?$/);
   if (size) memory = Math.min(memory, Number(size[1]) * ({ b: 1, k: 1024, m: 1024 ** 2, g: GIB }[size[2] ?? "b"] ?? 1));
   return Math.max(1, Math.min(12, Math.floor(cpus * 0.75), Math.floor((memory / GIB - 4) / 2.5)));
+}
+
+// Default Docker memory limit for --linux when --memory is omitted: match the
+// workerCount() budget (4 GiB base + 2.5 GiB per chosen worker), capped at what
+// Docker's VM reports so a container never asks for more than the VM has.
+export function defaultLinuxMemory(workers, dockerMemory) {
+  const needed = (4 + 2.5 * workers) * GIB;
+  const limit = Number.isFinite(dockerMemory) && dockerMemory > 0 ? Math.min(needed, dockerMemory) : needed;
+  return `${Math.max(1, Math.floor(limit / MIB))}m`;
 }
 
 export function resourceRequest(config, capacity) {

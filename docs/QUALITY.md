@@ -79,6 +79,26 @@ v11), not an assumed v10 location. Change Node in `.nvmrc`, `engines` and Docker
 parity without rewriting goldens and check bundle size. Leave `skills/` alone if `skill:check` warns: the coordinator
 releases it separately. Measurements and migration decisions: [toolchain modernization](TOOLCHAIN-MODERNIZATION.md).
 
+## Shared Mac mini limits
+
+Several projects share a Mac mini host (10 cores, 24 GB RAM; Docker VM ~12 GB). Concurrent heavy jobs can
+exhaust host memory, and WebKit on macOS leaks graphics surfaces (`IOSurface`) until the login session ends.
+When `~/mac-mini/run` exists on the machine, follow its rules (`~/mac-mini/README.md`):
+
+- **Use the wrapper for heavy commands:** run test suites, Playwright runs, whole-package type checks,
+  builds, gates and Docker container runs through `~/mac-mini/run diagrams <command>`. It queues heavy
+  jobs, enforces a memory ceiling and forwards the exit code. Ordinary git commands, file reads, lint or
+  formatting on a few files and a single small unit test do not need it.
+- **At most 3 workers, no WebKit, no nesting:** cap Vitest, Playwright, parity and gate runs at 3 workers
+  (`--workers 3`, `--maxWorkers=3`, `PARITY_WORKERS=3`). Never run WebKit on this Mac (`--project=webkit`,
+  `playwright.webkit`); run WebKit on CI or another machine. Never nest `~/mac-mini/run` inside a command
+  that is already running through it.
+- **Wait on `"busy"` and run in the background:** messages such as `"busy, waiting"` or
+  `"busy or short of memory, waiting"` mean another heavy job holds the slot or host memory is tight—wait
+  for your turn instead of bypassing the wrapper or stopping other processes. Because queuing plus execution
+  can exceed a short command timeout, start wrapped commands in the background when your tool enforces a
+  time limit.
+
 ## E2E projects and ports
 
 ### Portable local gate
@@ -108,8 +128,10 @@ at most 12; reserve 4 GiB, then allow 2.5 GiB per worker, with a minimum capacit
 Full defaults request the entire capacity; quick defaults request up to two workers. `--workers N`
 declares test workers for Playwright, Vitest and parity. Linux containers default `--cpus` to that
 count; `--cpus N` can set a different positive CPU quota, and `--memory M` caps Docker memory.
-Automatic workers respect both container caps before admission; explicit `--workers N` overrides
-automatic sizing. Admission charges the greater of workers and rounded-up container CPUs.
+When `--memory` is omitted with `--linux`, the container defaults to what the chosen workers need
+(`4 GiB + 2.5 GiB` per worker), capped at the memory Docker's VM reports.
+Explicit `--memory` and `--cpus` caps still constrain automatic workers before admission; explicit
+`--workers N` overrides automatic sizing. Admission charges the greater of workers and rounded-up container CPUs.
 Without `--cpus`, it charges the worker count. Requests above capacity fail with guidance to reduce them.
 The first live participant establishes the shared host capacity until the live queue drains. A later
 process's smaller affinity limit constrains its own request without reducing that shared capacity.
