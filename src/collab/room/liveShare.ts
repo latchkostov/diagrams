@@ -8,6 +8,8 @@ import type { WatchedSession } from "../../live/watchBridge";
 import { whenRuntimes } from "../../live/runtimeWait";
 import { snapshotDigest } from "../../sim/digest";
 import { ENGINE_VERSION } from "../../sim/version";
+import { withAddition, type Addition } from "../../sim/additions";
+import { validateDiagram } from "../../interop/native";
 
 // Only types and small modules nothing in the live view's chunk imports come from src/live and src/sim here: the
 // room's chunk stays apart from the live view's (it reaches the running session through src/live/watchBridge.ts).
@@ -440,7 +442,8 @@ export class LiveDriver {
     }
     let index = Math.max(0, offset);
     let skip = -offset;
-    const baseline = index === edits.length ? this.startNow() : { ...start, props: propsOf(origin.diagram) };
+    // Without what joined on the way: the controls have that.
+    const baseline = { ...(index === edits.length ? this.startNow() : start), props: propsOf(origin.diagram) };
     baseline.traffic = origin.initialTraffic;
     for (const { op } of index === edits.length ? [] : edits.slice(0, index)) {
       if (op.kind === "inputs") baseline.inputs = op.inputs;
@@ -475,7 +478,8 @@ export class LiveDriver {
     if (!run || run.broken) return;
     // A seek back cut the controller's log there: so does this copy.
     if (entry.op.kind === "seek") {
-      let persistent = false;
+      // So is a component that joined after the target: it's there from the start of the run now.
+      let persistent = !this.watched.controller.hasJoins && run.entries.some((e) => e.op.kind === "extend");
       run.entries = run.entries.filter((e) => {
         // An edit clears checkpoints. Rebuilding from zero applies its values from the
         // start, even if the rewind landed after the edit and kept it in the log.
@@ -620,7 +624,21 @@ interface FollowedRun {
 /** The diagram with the run's starting node props in place of its own (its structure, and what it costs, is the room's). */
 function withBaseline(d: DiagramFile, props: Record<string, Record<string, unknown>>): DiagramFile {
   const own = (n: DiagramFile["nodes"][number]) => ({ ...props[n.id], costInputs: n.props?.costInputs });
-  return { ...d, nodes: d.nodes.map((n) => (props[n.id] ? { ...n, props: own(n) } : n)) };
+  // What the run didn't start with is in its log, if it joined. The document may have it already, or not yet.
+  const there = (id: string) => Object.hasOwn(props, id);
+  return {
+    ...d,
+    nodes: d.nodes.filter((n) => there(n.id)).map((n) => ({ ...n, props: own(n) })),
+    edges: d.edges.filter((e) => there(e.from) && there(e.to)),
+  };
+}
+
+/** Whether a diagram can have this addition, with nothing of it put right or left out. */
+function fits(d: DiagramFile, { nodes, edges }: Addition): boolean {
+  const next = withAddition(d, { nodes, edges });
+  const checked = validateDiagram({ ...next, simulations: undefined });
+  const added = (of: DiagramFile) => JSON.stringify([of.nodes.slice(d.nodes.length), of.edges.slice(d.edges.length)]);
+  return checked.ok && added(checked.diagram) === added(next) && next.nodes.length === d.nodes.length + nodes.length;
 }
 
 /** Ops that rewrite the run's history: the controller replays it; that replay runs now, not after its pause. */
@@ -1056,7 +1074,7 @@ export class LiveFollower {
           return false;
         }
       }
-      this.applyEntry(e);
+      if (!this.applyEntry(e)) return false;
       if (e.op.kind === "seek") {
         // A later stopped clock may already have arrived. A paused guest cannot reach
         // that tick through normal playback if the seek cut the intervening Play.
@@ -1070,18 +1088,29 @@ export class LiveFollower {
     }
   }
 
-  /** One of the host's ops, through the controller's remote-op API (logged as the host's). */
-  private applyEntry(e: WireEntry): void {
+  /** One of the host's ops, through the controller's remote-op API (logged as the host's). False: not the same run any more. */
+  private applyEntry(e: WireEntry): boolean {
+    const { op } = e;
+    const joined = () =>
+      op.kind !== "extend" ||
+      op.nodes.every(({ id }) => {
+        const join = this.c.joinOf(id);
+        return join && !join.waits && join.atMs === tickTime(e.tick);
+      });
     this.next++;
     this.appliedSeq = e.seq;
     try {
-      this.c.applyRemote({ tick: e.tick, op: fromWire(e.op) });
-      if (e.op.kind === "play") this.lastPlaySeq = e.seq;
-      if (e.op.kind === "speed") this.lastSpeedSeq = e.seq;
-      if (REWRITES.has(e.op.kind)) this.c.flush();
+      // A replay that stopped at a note of that moment let it join again by itself, as at the host.
+      if (op.kind === "extend" && (joined() || !fits(this.c.currentDiagram, op))) return joined() || this.drifted();
+      this.c.applyRemote({ tick: e.tick, op: fromWire(op) });
+      if (op.kind === "play") this.lastPlaySeq = e.seq;
+      if (op.kind === "speed") this.lastSpeedSeq = e.seq;
+      if (REWRITES.has(op.kind)) this.c.flush();
     } catch {
       // Refused here as it can't have been there (a budget, a removed node): the digest will say if it matters.
     }
+    // A component that the host's run has and this one hasn't matters at once.
+    return joined() || this.drifted();
   }
 
   /** The digest at this tick, once the ops it covers are applied; a mismatch rebuilds, a second one gives up. */
@@ -1095,14 +1124,16 @@ export class LiveFollower {
       if (d.tick > this.c.tick || this.appliedSeq < d.seq || this.c.busy) return true;
       this.digests.shift();
       if (digestOf(this.c) === d.hash) continue;
-      if (++this.mismatches >= 2) {
-        this.fail();
-        return false;
-      }
-      this.rebuild();
-      return false;
+      return this.drifted();
     }
     return true;
+  }
+
+  /** This isn't the host's run any more: once it's built again, the second time this person watches on their own. */
+  private drifted(): false {
+    if (++this.mismatches >= 2) this.fail();
+    else this.rebuild();
+    return false;
   }
 
   // -------------------------------------------------------------- the run from its start
@@ -1121,10 +1152,18 @@ export class LiveFollower {
     if (!restoring && ++this.rebuilds > MAX_RESYNCS) return this.fail();
     const c = this.c;
     const s = run.start;
+    const doc = this.watched.getDiagram();
+    const has = new Set(doc.nodes.map((n) => n.id));
+    // The run started with something that the document here doesn't have yet: soon it will, and it asks again.
+    if (Object.keys(s.props).some((id) => !has.has(id))) {
+      this.asking = true;
+      this.lastAsk = this.timers.now();
+      return this.publish({ phase: "joining" });
+    }
     try {
       c.as("remote", () => {
         // The room's diagram, with its node props as they were when the run started: the log's edits follow.
-        c.updateDiagram(withBaseline(this.watched.getDiagram(), s.props));
+        c.updateDiagram(withBaseline(doc, s.props));
         c.setTraffic(s.traffic);
         c.selectSimulation(s.simulation);
         if (hasInputs(s.inputs)) c.setInputs(s.inputs);
@@ -1184,14 +1223,14 @@ export class LiveFollower {
       const e = run.entries[this.next];
       if (e?.op.kind === "seek") {
         if (this.near(e)) {
-          this.applyEntry(e);
+          if (!this.applyEntry(e)) return;
           if (due()) return later();
           continue;
         }
         if (e.tick < c.tick) return this.rebuild();
       } else if (e && e.tick <= c.tick) {
         if (e.tick < c.tick) return this.rebuild();
-        this.applyEntry(e);
+        if (!this.applyEntry(e)) return;
         if (due()) return later();
         continue;
       }

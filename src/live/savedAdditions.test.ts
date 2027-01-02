@@ -259,7 +259,7 @@ describe("a saved simulation that a consumer joined", () => {
     const { generation, scale } = c.getState();
     const kept = c.realSnapshot().nodes.bus.backlog;
     expect(c.updateDiagram(all)).toBe("joined");
-    expect(c.joinRefusal).toBeUndefined();
+    expect(c.joinRefused).toBe(false);
     expect(c.getState()).toMatchObject({ generation, scale, playing: true });
     play(c, 20_000);
     expect(c.realSnapshot().nodes.worker.processed).toBeGreaterThan(100);
@@ -927,7 +927,7 @@ describe("a saved simulation that a consumer joined", () => {
     const c = live(shop, sim);
     before(c);
     expect(c.updateDiagram(next)).toBe("reloaded");
-    expect(c.joinRefusal).toBeUndefined();
+    expect(c.joinRefused).toBe(false);
     expect(now(c)).toBe(0);
     expect(c.hasJoins).toBe(false);
   });

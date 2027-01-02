@@ -4,6 +4,7 @@ import {
   expect,
   expectNoErrors,
   pageLoadTimeout,
+  STORAGE_KEYS,
   viewportTransform,
   waitForStableViewport,
 } from "./fixtures";
@@ -158,6 +159,66 @@ test.describe("Watch together", () => {
       await expect(page.getByTestId("call-pill-pay")).toContainText("timed out");
       await sameStateAfterPause(page, guest);
       await expect(guest.getByTestId("call-pill-pay")).toHaveText(await page.getByTestId("call-pill-pay").innerText());
+    } finally {
+      await other.close();
+    }
+  });
+  test("a consumer the host adds joins the run on both pages, and neither starts again", async ({
+    browser,
+    context,
+    page,
+    consoleErrors,
+  }) => {
+    test.slow();
+    const other = await browser.newContext();
+    try {
+      // Orders, which nobody reads.
+      const start = {
+        format: "diagrams/v1",
+        title: "Orders",
+        nodes: [
+          { id: "gateway", stencil: "client.user", label: "Shops", x: 0, y: 200, props: { ratePerSec: 40 } },
+          { id: "orders", stencil: "kafka.topic", label: "Orders", x: 300, y: 200 },
+        ],
+        edges: [{ id: "e1", from: "gateway", to: "orders", props: { travelMs: 50 } }],
+      };
+      await page.addInitScript(
+        ([key, value]) => {
+          if (sessionStorage.getItem("seeded")) return;
+          localStorage.setItem(key, value);
+          sessionStorage.setItem("seeded", "1");
+        },
+        [`${STORAGE_KEYS.autosavePrefix}kafka-order-pipeline`, JSON.stringify(start)] as const,
+      );
+      const guest = await twoInARoom(page, context, other);
+      await page.getByTestId("view-button").click();
+      await page.getByTestId("capacity-overlay-toggle").click();
+      await page.keyboard.press("Escape");
+      await hostPlays(page, null);
+      await guestWatches(guest, "toast");
+      await expect.poll(async () => (await run(guest)).tick, { timeout: 30_000 }).toBeGreaterThan(300);
+      const before = (await run(page)).tick;
+      await page.getByTestId("trouble-add-consumer").click({ timeout: 15_000 });
+      await expect(page.getByTestId("add-consumer-undo")).toBeVisible();
+      for (const each of [page, guest]) {
+        await expect
+          .poll(
+            () =>
+              each
+                .locator('[data-testid^="node-badge-"]')
+                .evaluateAll(
+                  (all) =>
+                    all
+                      .filter((b) => !/-(gateway|orders)$/.test(b.dataset.testid ?? ""))
+                      .map((b) => Number(b.dataset.processed))[0],
+                ),
+            { timeout: 20_000 },
+          )
+          .toBeGreaterThan(20);
+        expect((await run(each)).tick).toBeGreaterThan(before);
+      }
+      await sameStateAfterPause(page, guest);
+      expectNoErrors(consoleErrors);
     } finally {
       await other.close();
     }

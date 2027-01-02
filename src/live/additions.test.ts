@@ -98,7 +98,7 @@ describe("a consumer added in Free play", () => {
         fresh = live(plus(d));
       play(c, 2000);
       expect(c.updateDiagram(plus(d))).toBe("reloaded");
-      expect(c.joinRefusal).toBe("reader");
+      expect(c.joinRefused).toBe(true);
       play(c, 4000);
       play(fresh, 4000);
       expect(c.realSnapshot().nodes.worker.processed).toBeGreaterThan(0);
@@ -175,7 +175,7 @@ describe("a consumer added in Free play", () => {
     });
     expect(full.updateDiagram(plus(shop()))).toBe("joined");
     expect(full.updateDiagram(shop())).toBe("reloaded");
-    expect(full.joinRefusal).toBeUndefined();
+    expect(full.joinRefused).toBe(false);
   });
 
   it("takes its Inputs with it when it's added again", () => {
@@ -211,7 +211,7 @@ describe("a consumer added in Free play", () => {
     expect(c.getState().diagramBasis).toContain("Order mailer");
     // Another component's name still starts the run again, as its messages are called after it.
     expect(c.updateDiagram(renamed(named, "api", "Checkout"))).toBe("reloaded");
-    expect(c.joinRefusal).toBeUndefined();
+    expect(c.joinRefused).toBe(false);
 
     const audit = { nodes: [node("audit", "aws.sqs")], edges: [line("bus", "audit")] };
     const q = live();
@@ -299,15 +299,16 @@ describe("what starts the run again, and why", () => {
     );
     play(c, 3000);
     expect(c.updateDiagram(next)).toBe("reloaded");
-    expect(c.joinRefusal).toBe(why);
+    expect(c.joinRefused).toBe(!!why);
     expect(c.snapshot().time).toBe(0);
   });
 
-  it("a run that is shared", () => {
+  it("taken out of a shared run", () => {
     const shared = live();
     play(shared, 3000);
     shared.onOp(() => {});
-    expect(shared.updateDiagram(plus(shop()))).toBe("reloaded");
-    expect(shared.joinRefusal).toBe("shared");
+    expect(shared.updateDiagram(plus(shop()))).toBe("joined");
+    play(shared, 4000);
+    expect(shared.updateDiagram(shop())).toBe("reloaded");
   });
 });

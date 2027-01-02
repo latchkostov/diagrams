@@ -3087,11 +3087,11 @@ describe("completion regressions", () => {
     play(s, 10_000);
     const { processed, backlog } = s.live!.realSnapshot().nodes[s.subject("queue")];
     expect(backlog).toBeGreaterThanOrEqual(50);
-    // A shared run takes no additions.
-    const off = how === "starts again" ? s.live!.onOp(() => {}) : undefined;
+    // A run that something holds takes no additions.
+    if (how === "starts again") s.live!.hold(true);
     const update = vi.spyOn(s.live!, "updateDiagram");
     addConsumer(s.editor as unknown as EditorApi, s.subject("queue"));
-    off?.();
+    s.live!.hold(false);
     expect(backlogLag.steps[state(s).index].id).toBe("consumer-progress");
     const said = [backlogLag.steps[2].done, backlogLag.steps[3].goal, backlogLag.steps[3].done, backlogLag.finish.text]
       .map((words) => (words as () => string)())

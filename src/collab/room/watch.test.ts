@@ -923,6 +923,25 @@ describe("Hosts and requests: the handoff coordinator", () => {
     expect(guest.getState().following?.phase).toBe("following");
   });
 
+  it("a consumer that joins ends a follower's slow motion first, as it does anybody's", async () => {
+    const { hostC, guest, g, until } = await linked();
+    await until(() => guest.getState().following?.phase === "following" && hostC.tick >= 200);
+    const grow = (nodes: object[], edges: object[]) => {
+      const d = g.currentDiagram;
+      return g.as("sync", () =>
+        g.updateDiagram({ ...d, nodes: [...d.nodes, ...nodes], edges: [...d.edges, ...edges] } as DiagramFile),
+      );
+    };
+    grow([{ id: "news", stencil: "kafka.topic", label: "News", x: 0, y: 0 }], [{ id: "e-news", from: "orders", to: "news" }]); // prettier-ignore
+    const end = vi.fn(() => g.hold(false));
+    g.setPlaying(false);
+    g.hold(true, end);
+    const reader = { id: "reader", stencil: "generic.service", label: "Reader", x: 0, y: 0 };
+    expect(grow([reader], [{ id: "e-reader", from: "news", to: "reader" }])).toBe("joined");
+    expect(end).toHaveBeenCalledOnce();
+    expect(g.isHeld).toBe(false);
+  });
+
   it("a follower's own change (Space) is turned away before it reaches the run: no rebuild, who drives is said", async () => {
     const { hostC, guest, g, until } = await linked();
     await until(() => guest.getState().following?.phase === "following" && hostC.tick >= 200);

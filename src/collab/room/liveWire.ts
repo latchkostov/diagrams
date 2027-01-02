@@ -1,6 +1,7 @@
 import { bytesToText, textToBytes } from "../../interop/codec";
 import { simulationProblem } from "../../interop/native";
 import { COLLAB_LIMITS } from "../limits";
+import { FALLBACK_STENCIL, getStencil } from "../../stencils/registry";
 import { faultProblem } from "../../model/faults";
 import type { Simulation } from "../../model/types";
 import type { LiveOp } from "../../live/controlLog";
@@ -31,6 +32,8 @@ export const LIMITS = {
   /** Nesting in a node's props: scaling settings take 7 (a policy's steps, a metric's source). */
   depth: 8,
   entriesPerMessage: 500,
+  /** What joins a run at once: components, and connections. */
+  added: 100,
   id: 256,
 };
 
@@ -163,6 +166,19 @@ function inputs(v: unknown): v is LiveInputs {
   return Object.keys(v).every((k) => ["props", "rates", "traffic", "capacity", "scale"].includes(k));
 }
 
+/** Components and their connections. Whether the diagram can have them is asked with it (./liveShare.ts `fits`). */
+function addition({ nodes, edges }: Record<string, unknown>): boolean {
+  const list = (of: unknown, check: (x: Record<string, unknown>) => boolean) =>
+    Array.isArray(of) &&
+    of.length > 0 &&
+    of.length <= LIMITS.added &&
+    of.every((x) => isRecord(x) && str(x.id) && plain(x, LIMITS.depth + 1) && check(x));
+  return (
+    list(nodes, (n) => typeof n.stencil === "string" && getStencil(n.stencil) !== FALLBACK_STENCIL) &&
+    list(edges, (e) => str(e.from) && str(e.to))
+  );
+}
+
 const simulation = (v: unknown): v is Simulation => isRecord(v) && simulationProblem(v) === undefined;
 const STATUSES = new Set(["up", "paused", "down"]);
 
@@ -215,6 +231,8 @@ export function parseOp(v: unknown): LiveOp | undefined {
         return int(v.count, 1, LIMITS.injectCount);
       case "sendOne":
         return str(v.node) && (v.type === undefined || str(v.type));
+      case "extend":
+        return addition(v);
       case "fault":
         return faultProblem(v.fault) === undefined;
       case "status":

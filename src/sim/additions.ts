@@ -8,6 +8,13 @@ import { compileTopology, firstGroups } from "./topology";
 /** What joins a run while it goes on: first readers of a topic or queue, with their connections. */
 export type Addition = Pick<DiagramFile, "nodes" | "edges">;
 
+/** `was` with what someone else's run was given. What it has already stays as it is. */
+export function withAddition(was: DiagramFile, { nodes, edges }: Addition): DiagramFile {
+  const has = new Set([...was.nodes, ...was.edges].map((x) => x.id));
+  const fresh = <T extends { id: string }>(of: T[]) => of.filter((x) => !has.has(x.id));
+  return { ...was, nodes: [...was.nodes, ...fresh(nodes)], edges: [...was.edges, ...fresh(edges)] };
+}
+
 const key = (d: DiagramFile) => JSON.stringify(simulationProjection(d, true));
 
 /**

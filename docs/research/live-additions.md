@@ -144,7 +144,9 @@ Free play has no seeking. In a saved simulation:
 
 ## Shared runs
 
-- In steps 1 and 2 an addition in a shared run **restarts, as now** (`reload`), for everybody, and Live says so.
+Built: [what is different from the plan](#step-3-as-built).
+
+- In steps 1 and 2 an addition in a shared run **restarted** (`reload`), for everybody, and Live said so.
 - Step 3 sends `extend`, checked in `parseOp` (`src/collab/room/liveWire.ts`) like a diagram: ids, known stencils, sizes.
 - **The trap:** a follower builds the run from the room's document (`rebuild` in `src/collab/room/liveShare.ts`), which has the
   new component already. So it must leave out what the log adds later. Otherwise the two runs differ from the first second,
@@ -153,6 +155,19 @@ Free play has no seeking. In a saved simulation:
 - **Older copies of the app** never see the op. The engine's version is a hash of `src/sim`, so it changes, and they're told to
   load the page again when the run starts, as with every engine change. No new protocol number.
 - Undo in a shared run restarts it.
+
+### Step 3 as built
+
+- **The trap needed no new field.** The run's start already has the props of every node it began with. What isn't named there is
+  left out.
+- **Before the addition nothing waits.** In a run of your own it waits for its moment and joins again. Keeping that equal for
+  people who seek, change settings and come late at the same time wasn't shown to be right. So it's in the run from the start then,
+  by the way that settings have gone so far.
+- **The document can be late for a new run, too.** That was so before, and made people lose the run. They wait now.
+- **Shown by** about 1,800 random runs with two to three people: the same digest at every tick that both showed, the same end,
+  and nobody had to build the run again because of a difference.
+- **Size:** Live +0.1 kB. About 120 lines.
+- **A connection drawn later** isn't part of it. It restarts.
 
 ## What still restarts
 

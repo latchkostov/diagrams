@@ -4,7 +4,7 @@ import type { Fault } from "../model/faults";
 import { faultTimelineProblem } from "../model/faultRuntime";
 import { draftProblem } from "./draftProblem";
 import { simulationProjection } from "../sim/simulationContent";
-import { additionOf, onlyRenames, type Addition } from "../sim/additions";
+import { additionOf, onlyRenames, withAddition, type Addition } from "../sim/additions";
 import { JOINS } from "../sim/joins";
 // The live view's model: one engine (free play) or one simulation run (a saved simulation), plus
 // the playback state around it. Pure TypeScript with no DOM or React, so it is unit-tested directly.
@@ -152,8 +152,6 @@ type TraceIntent = { kind: "idle" } | { kind: "root"; rootId: number } | { kind:
 
 /** `joined`: what was added is in the run, which goes on. `back`: it was taken out again, and the run is where it was then. */
 export type DiagramUpdate = "none" | "patched" | "joined" | "back" | "reloaded" | "refused";
-/** Why a component that was added didn't join the run: it isn't the first reader of a topic or queue, or this run takes none. */
-export type JoinRefusal = "reader" | "shared";
 export type SimulationSelection = "rejected" | "selected" | "selected-refused";
 
 /** Shared simulation content, excluding props/scripts that the controller patches separately. */
@@ -278,8 +276,8 @@ export class LiveController {
   #checkpointAt = 0;
   /** What joined this run, oldest first. After a seek back the last ones wait for their moment again (#waiting). */
   #joins: Join[] = [];
-  /** Set by updateDiagram: why what was added made the run start again, when a word about it helps. */
-  joinRefusal: JoinRefusal | undefined;
+  /** Set by updateDiagram: what was added made the run start again, as it isn't the first reader of a topic or queue. */
+  joinRefused = false;
   #log: LogEntry[] = [];
   #seq = 0;
   /** The last logged op the engine's state reflects: `seq` live, behind it while a replay catches up. */
@@ -484,8 +482,10 @@ export class LiveController {
         case "restart":
         case "select":
         case "reload":
+          return;
         case "extend":
-          // A shared run takes no additions: it starts again (updateDiagram).
+          // By the same way as at the host. LiveFollower looks whether it joined.
+          if (JOINS) this.updateDiagram(withAddition(this.#diagram, op), true);
           return;
         default:
           return unreachable(op);
@@ -820,6 +820,11 @@ export class LiveController {
   joinOf(nodeId: string): { atMs: number; waits: boolean } | undefined {
     const join = this.#joins.find(({ op }) => op.nodes.some((n) => n.id === nodeId));
     return join && { atMs: join.time, waits: this.#waiting(false).includes(join) };
+  }
+
+  /** Others follow this run, or this is someone else's. */
+  get #shared(): boolean {
+    return this.#opListeners.size > 0;
   }
 
   /** What waits for this moment of a saved simulation joins it: after the same notes as the first time. */
@@ -1322,7 +1327,16 @@ export class LiveController {
     const restored = this.#replaySeek?.restored;
     this.#cancelReplay(fromTick === undefined ? "cancel" : "redirect");
     let replayFrom: ReplayStart | undefined;
-    if (rebuild || undo || target < this.snapshot().time - 1) {
+    // In a shared run nothing waits to join again, as not everybody would know of it. Before that moment what joined is
+    // there from the start, like every other edit of the diagram, and the others get that run (LiveDriver).
+    const fold =
+      JOINS && this.#shared && this.#origin !== "remote" && this.#joins.some(({ time }) => time >= target - 5);
+    if (fold) {
+      this.#joins = [];
+      this.#log = this.#log.filter((e) => !isExtend(e));
+      this.checkpoints = [];
+    }
+    if (rebuild || undo || fold || target < this.snapshot().time - 1) {
       const rootId = this.engine.tracer.followed(),
         pending = this.engine.tracer.pending();
       const intent: TraceIntent =
@@ -1825,10 +1839,11 @@ export class LiveController {
     return { ...lag, waiting, others: Math.round((lag.waiting + lag.others) * scale) - waiting };
   }
 
-  updateDiagram(next: DiagramFile): DiagramUpdate {
+  /** `joinOnly`: what was added joins the run, or nothing changes. */
+  updateDiagram(next: DiagramFile, joinOnly = false): DiagramUpdate {
     assertRuntimes(next);
     const key = structuralKey(next);
-    this.joinRefusal = undefined;
+    this.joinRefused = false;
     const changed = key !== this.#structKey;
     if (changed || next.nodes.some((n) => this.#nodeProps.get(n.id) !== propsKey(n.props))) this.#settle();
     const undone = changed && this.#goBack(next, key);
@@ -1836,6 +1851,7 @@ export class LiveController {
     // The name of what joined is only words: its messages keep the type they had.
     if (JOINS && changed && this.#joins.length && onlyRenames(this.#diagram, next, this.#joined)) this.#structKey = key;
     const joined = key !== this.#structKey && !this.#needsRestart && this.#join(next, key);
+    if (joinOnly && !joined) return "none";
     const previousNodes = new Map(this.#diagram.nodes.map((n) => [n.id, n]));
     const resourceChanged = next.nodes.some((n) => {
       const before = previousNodes.get(n.id);
@@ -1897,8 +1913,8 @@ export class LiveController {
   #join(next: DiagramFile, key: string): boolean {
     const added = JOINS && additionOf(this.#diagram, next, this.#opts.roleOf);
     if (!JOINS || !added) return false;
-    this.joinRefusal = this.#opListeners.size ? "shared" : added.reads ? undefined : "reader";
-    if (this.joinRefusal || !added.joins || this.busy) return false;
+    this.joinRefused = !added.reads;
+    if (!added.joins || this.busy) return false;
     this.#release?.();
     if (this.#held) return false;
     const run = this.runner;
@@ -1906,7 +1922,7 @@ export class LiveController {
     if (run && (run.state().done || this.#waiting().length || names(this.#sim!, added.joins))) return false;
     // What the simulation sets for an autoscaled one may hold its autoscaler: that has to be so from the start.
     const set = this.#sim?.setup?.props;
-    if (added.joins.nodes.some(({ id, props }) => set?.[id] && props?.autoscaling)) return false;
+    if (added.joins.nodes.some(({ id, props }) => set?.[id] && (props?.autoscaling || this.#shared))) return false;
     // Added again by Redo, with what the Inputs say of it: a new run starts with that.
     if (added.joins.nodes.some(({ id }) => id in this.#inputs.props || id in this.#inputs.rates)) return false;
     const op = { kind: "extend" as const, ...added.joins };
@@ -1973,7 +1989,7 @@ export class LiveController {
    * Not when a setting or an input is another one by now, which stays: then the run starts again.
    */
   #goBack(next: DiagramFile, key: string): "back" | "none" | undefined {
-    if (!JOINS || !this.#joins.length || this.#needsRestart || this.busy) return;
+    if (!JOINS || !this.#joins.length || this.#needsRestart || this.busy || this.#shared) return;
     const at = this.#joins.map((join) => join.key).lastIndexOf(this.#runKey(next));
     if (at < 0) return;
     this.#release?.();

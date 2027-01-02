@@ -1320,8 +1320,8 @@ function guardController(controller: LiveController, refused: () => void): () =>
   // Slow motion gives the run back (hold off) and puts its playback as it was, in one go: that's its own too.
   let releasing = false;
   const hold = own.hold.bind(controller);
-  own.hold = (on: unknown) => {
-    hold(on);
+  own.hold = (on: unknown, release: unknown) => {
+    hold(on, release);
     if (on) return;
     releasing = true;
     queueMicrotask(() => (releasing = false));

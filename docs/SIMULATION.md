@@ -414,8 +414,8 @@ reaches it (`park` in the trace) and its frame says so (`noConsumer: true`). Wha
   nothing consumes it. Partitions can't change that: add a consumer." (a queue: "Messages wait in it until a consumer
   takes them."), and one action, **Add a consumer**: a service one gap downstream, reading it (the stencil of a
   service that publishes to it, else a generic service), named "Kafka Topic consumer", one undoable step, in live
-  view or editing. The run goes on, and the consumer works off what the topic kept ([below](#a-component-joins-a-run)). A shared run
-  restarts with it.
+  view or editing. The run goes on, and the consumer works off what the topic kept ([below](#a-component-joins-a-run)), also in a
+  shared run.
 - **Paused and down** keep their own words ("Kafka Topic is paused"), separate from nobody reading it. "Can't keep up
   at all" is left for a broker whose consumers can't take any of its messages.
 - **Partitions** only cap how many consumers in one group work at once: they don't speed up publishing, and with no
@@ -960,14 +960,30 @@ connections. It may call or send to what is there. `additionOf` (`src/sim/additi
   expectations, what it sets for connections) names the component, because then it has to be there from the start. So does
   an autoscaled one that the simulation sets something for: that may hold its autoscaler from the start.
 
+**In a shared run** it joins for everybody (`src/collab/room/liveShare.ts`):
+
+- **The driver's `extend` carries the whole component**, as the document's change can arrive before or after it. Who follows
+  builds the run from the room's document without what the run didn't start with (`withBaseline`, by the node props in the
+  run's start). Who comes late, comes back or lost a message gets the run's log, which has the addition at its moment.
+- **The timeline before that moment**: nothing waits there. What joined is in the run from its start then, for everybody, as
+  a setting that was changed is. The driver shares the run again that way.
+- **Undo restarts it**, and so does a component that the simulation sets something for. A run with an addition that wasn't
+  shared yet starts over at the same moment when its person begins to share or drive.
+- **A received component is checked**: ids, known stencils, sizes and at most 100 of each (`parseOp`), and then the
+  diagram with it as a whole (`fits`). One that can't be had, or doesn't join at its tick, counts as a difference: the run is
+  built again, and the second time that person watches on their own. It's never put right or left out silently.
+- **A run that starts with something the document here doesn't have yet** isn't built: this copy waits and asks again, about
+  15 seconds long.
+
 Everything else that is added, removed or reconnected restarts the run: a source, a second reader, a component that only
-an existing service would call, one with a cache, and a connection drawn later. So does any addition in a
-shared run. Live says why when it is a shared run, or a component that isn't a first reader. The viewers have none of this code (`src/sim/joins.ts`).
+an existing service would call, one with a cache, and a connection drawn later. Live says why when it is a
+component that isn't a first reader. The viewers have none of this code (`src/sim/joins.ts`).
 
 `src/sim/additions.test.ts` compares a reader that joins with the same reader in the diagram from the start, down until
 that moment: every 10 ms, over random designs. `src/live/savedAdditions.test.ts` does it for saved simulations with load
 steps, faults, deployments, autoscaling, notes, messages injected by hand, settings from the simulation and settings that
-change while the timeline is before the addition, and goes back and forth in them. `src/live/savedReplays.test.ts` does
+change while the timeline is before the addition, and goes back and forth in them. `src/collab/room/liveAdditions.test.ts` has
+two to three people in a shared run, with messages and documents late, twice, out of order or lost. `src/live/savedReplays.test.ts` does
 things by hand around that moment (traffic, faults, settings, messages, slow motion) and goes back and forth, and compares with
 a run that did them once; also without an addition.
 
