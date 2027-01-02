@@ -377,7 +377,7 @@ describe("bigger dots", () => {
     d.nodes[0].props = { ratePerSec: 1200 };
     const sim: Simulation = { id: "s", title: "s", durationMs: 1000, traffic: [] };
     for (const querySlots of [-5, 0, 0.5, "4", null, undefined])
-      expect(autoScale({ ...sim, setup: { props: { db: { querySlots } as NodeSimProps } } }, d)).toBe(20);
+      expect(autoScale({ ...sim, setup: { props: { db: { querySlots } } } }, d)).toBe(20);
   });
 
   it("are large enough for a minute of a lot of traffic", () => {
