@@ -439,9 +439,12 @@ no limit on connections: [database limits](research/database-limits.md).
 - **Messages** from a queue or a log stay there until the database has room. A down database fails what runs and waits.
 - **Changed in a run:** what runs goes on and counts. A lower limit starts nothing new until there is room.
 - **Dots:** they take places by the ledger that a service's threads use, so a dot for several queries takes one for each,
-  or those that are free and keeps them longer. An automatic scale is at most a quarter of the limit.
+  or those that are free and keeps them longer. An automatic scale is at most a quarter of the limit,
+  or larger where a lot of traffic would make more than 600 dots a second.
 - **Live** shows `8/8 queries · 56 waiting` under the database while some wait, and says in its card that it's at its
   limit. Callers say they wait on it, as before.
+- **The time it takes** holds a caller's threads in Expected too, from `p4-w5`, with a limit or without one. So it does for
+  other stores and gateways. Earlier revisions take those to answer at once.
 - **Show capacity** and the `capacity` check use limit × 1000 ÷ latency, with no one-click fix: more replicas of its
   callers don't add to it. The check says that queries wait, in the database or in what calls it, and no more.
 - **Monthly use** counts the same traffic, and says on the row that more arrives than it can handle.

@@ -7,7 +7,7 @@ import { propsIn, trafficOf, type Delivery } from "./traffic";
 // What a diagram would use in a month, in the quantities cloud bills are made of. Everything counted (rates, attempts,
 // deliveries, dead letters, billed time) comes from one analysis with real reply times (./traffic.ts); this file only
 // multiplies. Instance counts and "more than it can handle" come from the one behind Show capacity instead, because
-// those are what the panel shows beside them. It takes plain gateways and stores to answer at once.
+// those are what the panel shows beside them. Before p4-w5 it takes plain gateways and stores to answer at once.
 // Pure: the panel, the inspector and describe_diagram read the same report.
 
 /** How cloud price lists turn an hourly price into a month's. */
@@ -273,6 +273,8 @@ export function costReport(diagram: DiagramFile, simulation?: Simulation | null)
       if (!read && full.has(node.id)) notes.add("overloaded");
       if (read?.some((d) => full.has(d.to))) notes.add("readersBehind");
     }
+    // Except a database that has a limit on its queries at once.
+    else if (n.queryLimit && full.has(node.id)) notes.add("overloaded");
     // Everything else playback does that isn't counted (./counted.ts). A machine's hours don't depend on any of it.
     if (rule.kind !== "service" && rule.kind !== "balancer" && offered) {
       if (unsure.full.has(node.id) && !notes.has("overloaded") && !notes.has("readersBehind")) notes.add("behind");

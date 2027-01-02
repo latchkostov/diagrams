@@ -1,6 +1,7 @@
 import { effectiveCacheTable } from "./cache/cacheAnalysis";
 import { withSizing, type SizingChange } from "./capacityInputs";
 export { sourceTraffic, withSizing, type SizingChange } from "./capacityInputs";
+import { revisionAtLeast } from "../model/revisions";
 import type { DiagramFile, DiagramNode, SimRole, Simulation } from "../model/types";
 import { stencilRole } from "../stencils/roles";
 import { analyzeCapacity, type CapacityOptions, type NodeCapacity } from "./capacity";
@@ -31,14 +32,17 @@ const roleOf = (n: DiagramNode): SimRole => stencilRole(n.stencil);
 const planProps = (node: DiagramNode, sim: Simulation, d: DiagramFile) =>
   resolveProps(roleOf(node), node.label, { ...node.props, ...sim.setup?.props?.[node.id] }, node.stencil, d.planning);
 
-/** Analysis copy where gateways and stores are unlimited, as they are in playback, unless they have a limit. */
+/**
+ * Analysis copy where gateways and stores answer at once. From p4-w5 they take their time, as they do in playback: a
+ * caller that waits for one holds its thread. Earlier revisions keep the numbers they have always shown.
+ */
 export function planningSimulation(d: DiagramFile, sim: Simulation): Simulation {
+  if (revisionAtLeast(d.planning?.revision, "p4-w5")) return sim;
   const props = structuredClone(sim.setup?.props ?? {});
   for (const n of d.nodes) {
     const role = roleOf(n);
-    if (role !== "gateway" && role !== "store") continue;
-    const { admission, concurrency } = planProps(n, sim, d);
-    if (!admission && concurrency === Infinity) props[n.id] = { ...props[n.id], latencyMs: 0 };
+    if ((role === "gateway" || role === "store") && !planProps(n, sim, d).admission)
+      props[n.id] = { ...props[n.id], latencyMs: 0 };
   }
   return { ...sim, setup: { ...sim.setup, props } };
 }

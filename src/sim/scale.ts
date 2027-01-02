@@ -85,8 +85,16 @@ export function autoScale(
         const slots = props.admission?.slots ?? replicas * props.concurrency;
         scale = Math.min(scale, Math.max(1, slots / 4));
       } else if (takesQueryLimit(node.stencil, diagram.planning)) {
-        const limit = { ...node.props, ...simulation.setup?.props?.[node.id] }.querySlots;
-        if (limit) scale = Math.min(scale, Math.max(1, (limit as number) / 4));
+        const limit = resolveProps(
+          "store",
+          node.label,
+          { ...node.props, ...simulation.setup?.props?.[node.id] },
+          node.stencil,
+          diagram.planning,
+        ).concurrency;
+        // A dot of several times the limit keeps to it too, so a busy run stays at 600 dots a second or fewer: a minute of
+        // it is not too much to play (THREAD_FIX_LIMITS.messages).
+        scale = Math.min(scale, Math.max(1, limit / 4, required / 10));
       }
   }
   // Circuit breakers never lower the scale: their windows and test calls count real requests, and a

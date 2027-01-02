@@ -11,6 +11,9 @@ sends them. Now you can set that number, and see who waits.
   that they wait on it.
 - Show capacity and the "Can't keep up" check count with the limit. They don't offer more replicas for it. Monthly use says
   on the row that more arrives than the database can handle.
+- Expected counts the time a service waits for a database or another store, as playback does, with a limit or without one.
+  It took them to answer at once, so a service that waits for a slow query looked far too fast. This is for planning
+  `p4-w5`, which new diagrams use. Older diagrams keep their numbers until they move to it.
 - New example, **A rush, with and without a connection pooler**: the same rush on two databases. One keeps working on
   queries that nobody waits for any more, and the other, behind a pooler, doesn't.
 - Saved diagrams and shared runs play as before. Setting a limit moves the diagram to planning `p4-w5`, and one undo takes

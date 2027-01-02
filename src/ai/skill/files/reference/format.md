@@ -1,6 +1,6 @@
 # The diagrams/v1 file format
 
-Planning uses `diagrams/v2` and `planning.revision` (`p1`, `p2`, `p3`, `p3-a1`, `p3-w1`, `p3-w2`, `p3-w3`, `p4`, `p4-w2`).
+Planning uses `diagrams/v2` and `planning.revision` (`p1`, `p2`, `p3`, `p3-a1`, `p3-w1`, `p3-w2`, `p3-w3`, `p4`, `p4-w2`, `p4-w3`, `p4-w4`, `p4-w5`).
 Preserve existing revisions: the app's upgrade pins effective values and previews compatibility.
 Unknown revisions are refused. Files are `<name>.diagram.json`; schemas are at
 `https://www.livediagrams.dev/schema/diagram.v1.json`, `diagram.v2.json` and `stencils.json`.
@@ -9,7 +9,7 @@ P2 logs (Kafka, Event Hubs, Kinesis) cap each consumer group's active readers by
 Subscription brokers (SNS, EventBridge, Service Bus Topic, Pub/Sub, exchanges) use all instances:
 each `group` gets a copy and its readers compete. Queue readers always compete; `dlq` never subscribes.
 `kafka.cluster` is infrastructure. Producer sizes and ingest units impose no vendor ingest limits.
-`networkDelayMs` is physical call travel in W1; store `connections`/`querySlots` remain metadata.
+`networkDelayMs` is physical call travel in W1; store `connections` remain metadata (`querySlots` too, before `p4-w5`).
 
 W1 Request callers execute `poolConnections` in both modes: blocking holds a thread while queued;
 non-blocking frees it. Queued deadlines are never sent. HPA/KEDA metrics accept

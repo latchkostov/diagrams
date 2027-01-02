@@ -4,6 +4,8 @@ import type { DiagramFile, DiagramNode, Simulation } from "../model/types";
 import { cohortArrivals, drive, expectScaleEquivalent, sameArrivals } from "../test/scaleEquivalence";
 import { createEngine } from "./engine";
 import { assertLedgerInvariants, assertOutcomeInvariants, assertResourceInvariants } from "./resourceInvariants";
+import { THREAD_FIX_LIMITS } from "../live/threadFixPlan";
+import { createHeadlessRun } from "./headless";
 import { autoScale } from "./scale";
 import type { EdgeSimProps, NodeSimProps, SimEngine } from "./types";
 
@@ -258,6 +260,25 @@ describe("no place is lost", () => {
     expect(before).toBe(2);
   });
 
+  it.each([0, 100])("when the limit comes while the database is down, for %i ms more", (downMs) => {
+    const engine = play(direct(), { rate: 400, ms: 1_000 });
+    expect(dbOf(engine).inFlight).toBeGreaterThan(8);
+    engine.setFault({ kind: "node", node: "db", down: true });
+    engine.setNodeProps("db", { querySlots: 2 });
+    engine.step(downMs);
+    engine.setFault({ kind: "node", node: "db", down: false });
+    engine.step(1_000);
+    expect(dbOf(engine)).toMatchObject({ inFlight: 0, backlog: 0 });
+    const before = dbOf(engine).processed;
+    for (let i = 0; i < 100; i++) {
+      engine.inject("source", 1);
+      engine.step(10);
+    }
+    engine.step(5_000);
+    expect(dbOf(engine).processed - before).toBe(100);
+    expectEmpty(engine);
+  });
+
   it("goes on from a checkpoint as the run itself does", () => {
     const engine = play(behind(3, { concurrency: 40 }, caller), { rate: 300, ms: 3_000 });
     const saved = engine.checkpoint();
@@ -314,6 +335,64 @@ describe("bigger dots", () => {
     }
   });
 
+  it.each([1, 2, 4])("keep to a limit that is smaller than they are: %i", (limit) => {
+    for (const diagram of [direct(limit), behind(limit, { concurrency: 40 })])
+      for (const scale of [2, 5, 10]) {
+        const cohorts = cohortArrivals(scale, 400, 1_500);
+        const one = drive(diagram, 1, sameArrivals(cohorts, scale));
+        const sampled = drive(diagram, scale, cohorts);
+        expectScaleEquivalent(one, sampled, limit);
+        expect(Math.abs(sampled.nodes.db.processed * scale - limit * 37)).toBeLessThanOrEqual(scale + limit);
+        expect(sampled.nodes.db.inFlight * scale).toBeCloseTo(limit, 6);
+      }
+  });
+
+  it("read the same in a goal as in Live: at most the limit, from callers and from a queue", () => {
+    const queued = (): DiagramFile => {
+      const d = direct(2);
+      d.nodes.push(node("queue", "generic.queue"));
+      d.edges = [
+        { id: "send", from: "source", to: "queue", kind: "async", props: { travelMs: 10 } },
+        { id: "take", from: "queue", to: "db", kind: "async", props: { travelMs: 10 } },
+      ];
+      return d;
+    };
+    for (const diagram of [direct(2), queued()]) {
+      const engine = createEngine({ scale: 5, seed: 7, maxParticles: 0, verifyLedger: assertLedgerInvariants });
+      engine.load(diagram);
+      let most = 0;
+      for (let i = 0; i < 200; i++) {
+        if (i < 50) engine.inject("source", 1);
+        engine.step(10);
+        const inFlight = engine.measure({ node: "db", field: "inFlight" })!;
+        expect(inFlight).toBeCloseTo(dbOf(engine).inFlight, 9);
+        most = Math.max(most, inFlight * 5);
+      }
+      expect(most).toBeCloseTo(2, 6);
+    }
+  });
+
+  it("aren't made small by a value that is no limit", () => {
+    const d = direct();
+    d.nodes[0].props = { ratePerSec: 1200 };
+    const sim: Simulation = { id: "s", title: "s", durationMs: 1000, traffic: [] };
+    for (const querySlots of [-5, 0, 0.5, "4", null, undefined])
+      expect(autoScale({ ...sim, setup: { props: { db: { querySlots } as NodeSimProps } } }, d)).toBe(20);
+  });
+
+  it("are large enough for a minute of a lot of traffic", () => {
+    const d = behind(1, { replicas: 4, concurrency: 20 });
+    const traffic: Simulation["traffic"] = [
+      { id: "t", node: "source", shape: { kind: "constant", ratePerSec: 3_000, durationMs: 60_000 } },
+    ];
+    const sim: Simulation = { id: "s", title: "s", durationMs: 60_000, traffic };
+    sim.scale = autoScale(sim, d);
+    expect(sim.scale).toBe(5);
+    const budget = { remaining: THREAD_FIX_LIMITS.messages };
+    createHeadlessRun(d, sim, budget).step(60_000);
+    expect(budget.remaining).toBeGreaterThan(0);
+  });
+
   it("are at most a quarter of the limit", () => {
     const d = direct(8);
     d.nodes[0].props = { ratePerSec: 1200 };
@@ -340,5 +419,33 @@ describe("Expected", () => {
     expect(sizingFix(d, sim(150), [db])).toBeNull();
     expect(analyzePlanningCapacity(direct(), sim(150)).nodes.db.capacity).toBe(Infinity);
     expect(analyzePlanningCapacity(direct(4, "p4-w4"), sim(150)).nodes.db.capacity).toBe(Infinity);
+  });
+
+  it("of a caller counts the time its queries take, as playback does, with a limit nobody reaches or without one", () => {
+    const d = (querySlots?: number, revision: Revision = "p4-w5"): DiagramFile => {
+      const file = behind(querySlots, { concurrency: 40, latencyMs: 50 });
+      file.planning = { revision };
+      file.nodes[2].props!.latencyMs = 400;
+      return file;
+    };
+    const expected = (file: DiagramFile) => analyzePlanningCapacity(file, sim(300)).nodes.app.capacity;
+    // 40 threads, each held for 50 + 400 ms.
+    expect(expected(d())).toBeCloseTo(40 / 0.45, 6);
+    expect(expected(d(1_000))).toBe(expected(d()));
+    // What earlier revisions show stays (docs/backlog/2027-01-02-database-limits.md).
+    expect(expected(d(undefined, "p4-w4"))).toBe(800);
+    for (const file of [d(), d(1_000)]) {
+      const engine = createEngine({ scale: 1, seed: 7, maxParticles: 0 });
+      play(file, { rate: 200, ms: 5_000, engine });
+      const before = engine.frame().nodes.app.processed;
+      for (let i = 0; i < 500; i++) {
+        engine.inject("source", 2);
+        engine.step(10);
+      }
+      const played = (engine.frame().nodes.app.processed - before) / 5;
+      // Playback goes in steps of 10 ms, and each way takes one.
+      expect(played / expected(file)).toBeGreaterThan(0.93);
+      expect(played / expected(file)).toBeLessThan(1.03);
+    }
   });
 });

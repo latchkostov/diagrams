@@ -28,7 +28,14 @@ One limit, `querySlots`, on databases (the SQL and NoSQL families; not caches, f
 | Expected                   | The database can take `limit × 1000 ÷ latency` a second. A replica fix is never offered for it.                                    |
 | Monthly use                | The limit doesn't change what is counted. Over it, the row says that more arrives than it can handle, as a full service's does.    |
 
-Scale: with a limit, a dot stands for at most a quarter of it, the rule a calling service's threads already have.
+Scale: with a limit, a dot stands for at most a quarter of it, the rule a calling service's threads already have. But the
+rule never asks for more than 600 dots a second: at 3,000 messages a second a minute's run would be too much to play.
+Dots of 2, 5 and 10 messages agree with single ones at limits of 1, 2 and 4.
+
+Expected for the callers: before `p4-w5` it took a database to answer at once, so a service that waits for one looked far
+too fast. 40 threads, 50 ms of their own and a 400 ms query: it said 800 a second, and playback does 86. From `p4-w5` it says
+89, with a limit or without one. Playback goes in steps of 10 ms, and each way takes one, so short calls play slower: 8
+threads, 5 ms and a 40 ms query are 178 a second by the sum and 114 in playback.
 
 ## Why not the connections a database accepts
 

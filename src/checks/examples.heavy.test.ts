@@ -42,6 +42,8 @@ const EXPECTED: Record<string, string[]> = {
     "suggestion call-timeout:call",
   ],
   "slow-payment-provider": ["suggestion call-timeout:pay"],
+  // One pooler in front of the database, and nothing else, is what the example compares.
+  "connection-pooler": ["suggestion single-point:pooler"],
   "blocking-call": ["warning blocked-threads:caller", "warning scaling-blind:caller", "suggestion call-timeout:call"],
   "where-the-time-goes": [],
   "zone-outage-drill": [],
@@ -269,6 +271,17 @@ describe("simulation evidence on the public examples", () => {
         ["dropped:page", evidence],
       ]);
       expect(shown.counted).toBe(2);
+    } else if (slug === "connection-pooler") {
+      // The rush fails orders on both sides: timed out at the top, refused by the pooler at the bottom.
+      const lost = (count: number) => [{ simulation: "A rush of 12 seconds", what: "dropped", count }];
+      expect(shown.result.findings.map((f) => [f.id, f.evidence])).toEqual([
+        ["single-point:pooler", undefined],
+        ["dropped:top-shop", lost(2249)],
+        ["dropped:top-orders", lost(2249)],
+        ["dropped:bottom-shop", lost(617)],
+        ["dropped:bottom-orders", lost(617)],
+      ]);
+      expect(shown.counted).toBe(4);
     } else if (slug === "bad-release") {
       // What Checkout loses is the deployment's doing (PLANNED); its shoppers are still told.
       expect(shown.result.findings.map((f) => [f.id, f.evidence])).toEqual([
