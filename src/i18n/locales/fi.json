@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Tämä hidastus kestää {duration}: → hyppää seuraavaan siirtymään.",
   "liveSession.restarted": "Kaavio muuttui, joten simulaatio alkoi alusta.",
   "liveSession.restartedReader": "Kaavio muuttui, joten simulaatio alkoi alusta. Ilman uudelleenkäynnistystä voidaan lisätä vain aiheen tai jonon ensimmäinen lukija.",
+  "liveSession.restartedShared": "Kaavio muuttui, joten simulaatio alkoi alusta. Jaetussa ajossa uusi komponentti tarkoittaa uudelleenkäynnistystä.",
   "liveSession.wentBack": "Ajo on palannut kohtaan, jossa se oli juuri ennen lisäystä.",
   "liveSession.addedDeadLetter": "Lisättiin DLQ-jono: toimitusten loppuessa viestit menevät sinne (kumoa: Ctrl+Z).",
   "liveSession.askedChanged": "Ei valmis: kaavio, simulaatio tai sen syötteet muuttuivat tai Live suljettiin latauksen aikana. Pyydä uudelleen, jos sitä tarvitaan yhä.",

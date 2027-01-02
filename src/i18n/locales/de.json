@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Diese Zeitlupe läuft {duration}: → springt zum nächsten Schritt.",
   "liveSession.restarted": "Das Diagramm wurde geändert; die Simulation wurde neu gestartet.",
   "liveSession.restartedReader": "Das Diagramm wurde geändert; die Simulation wurde neu gestartet. Nur der erste Leser eines Topics oder einer Queue kann ohne Neustart hinzugefügt werden.",
+  "liveSession.restartedShared": "Das Diagramm wurde geändert; die Simulation wurde neu gestartet. In einem geteilten Lauf bedeutet eine neue Komponente einen Neustart.",
   "liveSession.wentBack": "Der Lauf ist wieder an der Stelle kurz vor dem Hinzufügen.",
   "liveSession.addedDeadLetter": "Dead-Letter-Queue hinzugefügt: Nachrichten ohne weitere Zustellungen landen dort (Rückgängig mit Strg+Z).",
   "liveSession.askedChanged": "Nicht ausgeführt: Das Diagramm, die Simulation oder ihre Eingaben haben sich geändert, oder Live wurde geschlossen, während dies heruntergeladen wurde. Fragen Sie erneut an, wenn Sie es noch brauchen.",

@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Toto zpomalení trvá {duration}: → přeskočí na další krok.",
   "liveSession.restarted": "Diagram se změnil, simulace se proto restartovala.",
   "liveSession.restartedReader": "Diagram se změnil, simulace se proto restartovala. Bez restartu lze přidat jen prvního čtenáře tématu nebo fronty.",
+  "liveSession.restartedShared": "Diagram se změnil, simulace se proto restartovala. Ve sdíleném běhu znamená nová komponenta restart.",
   "liveSession.wentBack": "Běh je zpět přesně tam, kde byl těsně před přidáním.",
   "liveSession.addedDeadLetter": "Přidána fronta nedoručených zpráv (DLQ): míří sem neúspěšné zprávy (zpět: Ctrl+Z).",
   "liveSession.askedChanged": "Nedokončeno: během stahování se změnil diagram, simulace nebo její vstupy, případně se zavřel živý režim. Pokud to stále potřebujete, požádejte znovu.",

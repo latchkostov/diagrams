@@ -365,6 +365,7 @@
   "liveSession.longReplay": "此慢動作共 {duration}：按 → 跳至下一跳。",
   "liveSession.restarted": "圖表已變更，模擬已重新啟動。",
   "liveSession.restartedReader": "圖表已變更，模擬已重新啟動。只有主題或佇列的第一個讀取者可以在不重新啟動的情況下新增。",
+  "liveSession.restartedShared": "圖表已變更，模擬已重新啟動。在共用執行中，新元件代表重新啟動。",
   "liveSession.wentBack": "執行已回到新增前的那一刻。",
   "liveSession.addedDeadLetter": "已新增死信佇列：傳遞次數耗盡的訊息會送往此處（按 Ctrl+Z 復原）。",
   "liveSession.askedChanged": "未完成：下載期間圖表、模擬或其輸入已變更，或即時檢視已關閉。如果仍需要，請重新請求。",

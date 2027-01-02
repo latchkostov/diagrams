@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Esta câmera lenta dura {duration}: → avança ao próximo salto.",
   "liveSession.restarted": "O diagrama mudou, então a simulação reiniciou.",
   "liveSession.restartedReader": "O diagrama mudou, então a simulação reiniciou. Só é possível adicionar o primeiro leitor de um tópico ou de uma fila sem reiniciar.",
+  "liveSession.restartedShared": "O diagrama mudou, então a simulação reiniciou. Em uma execução compartilhada, um novo componente significa um reinício.",
   "liveSession.wentBack": "A execução voltou ao ponto logo antes da adição.",
   "liveSession.addedDeadLetter": "Fila de mensagens mortas adicionada: mensagens sem entregas vão para lá (desfazer com Ctrl+Z).",
   "liveSession.askedChanged": "Não concluído: o diagrama, a simulação ou suas entradas mudaram, ou o modo ao vivo foi fechado, enquanto isso era baixado. Peça novamente se ainda quiser.",

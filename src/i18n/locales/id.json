@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Gerak lambat ini berdurasi {duration}: → lompat ke hop berikutnya.",
   "liveSession.restarted": "Diagram berubah, sehingga simulasi dimulai ulang.",
   "liveSession.restartedReader": "Diagram berubah, sehingga simulasi dimulai ulang. Hanya pembaca pertama dari topik atau antrean yang dapat ditambahkan tanpa memulai ulang.",
+  "liveSession.restartedShared": "Diagram berubah, sehingga simulasi dimulai ulang. Dalam sesi bersama, komponen baru berarti mulai ulang.",
   "liveSession.wentBack": "Pemutaran kembali ke posisi tepat sebelum penambahan.",
   "liveSession.addedDeadLetter": "Menambahkan dead-letter queue: pesan yang kehabisan pengiriman masuk ke sana (urungkan dengan Ctrl+Z).",
   "liveSession.askedChanged": "Tidak selesai: diagram, simulasi, atau inputnya berubah, atau Live ditutup saat ini diunduh. Minta lagi jika Anda masih memerlukannya.",

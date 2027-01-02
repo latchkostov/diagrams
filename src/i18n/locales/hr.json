@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Ovo usporeno prikazivanje traje {duration}: → skače na sljedeći korak.",
   "liveSession.restarted": "Dijagram se promijenio pa se simulacija ponovno pokrenula.",
   "liveSession.restartedReader": "Dijagram se promijenio pa se simulacija ponovno pokrenula. Bez ponovnog pokretanja može se dodati samo prvi čitač teme ili reda.",
+  "liveSession.restartedShared": "Dijagram se promijenio pa se simulacija ponovno pokrenula. U dijeljenom tijeku nova komponenta znači ponovno pokretanje.",
   "liveSession.wentBack": "Izvođenje se vratilo tamo gdje je bilo neposredno prije dodavanja.",
   "liveSession.addedDeadLetter": "Dodan red neisporučivih poruka (DLQ): tamo idu neuspjele poruke (poništi: Ctrl+Z).",
   "liveSession.askedChanged": "Nije dovršeno: tijekom preuzimanja promijenili su se dijagram, simulacija ili njezini ulazi ili se zatvorio prikaz uživo. Zatražite ponovno ako to još želite.",

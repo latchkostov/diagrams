@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Ta počasni posnetek traja {duration}: → skoči na naslednji korak.",
   "liveSession.restarted": "Diagram se je spremenil, zato se je simulacija znova zagnala.",
   "liveSession.restartedReader": "Diagram se je spremenil, zato se je simulacija znova zagnala. Brez ponovnega zagona je mogoče dodati samo prvega bralca teme ali čakalne vrste.",
+  "liveSession.restartedShared": "Diagram se je spremenil, zato se je simulacija znova zagnala. V deljenem poteku nova komponenta pomeni ponovni zagon.",
   "liveSession.wentBack": "Zagon je spet tam, kjer je bil tik pred dodajanjem.",
   "liveSession.addedDeadLetter": "Dodana čakalna vrsta neuspelih sporočil (DLQ): tja gredo neuspela sporočila (razveljavi: Ctrl+Z).",
   "liveSession.askedChanged": "Ni dokončano: med prenosom so se spremenili diagram, simulacija ali njeni vhodi ali pa se je zaprl pogled v živo. Če to še želite, zahtevajte znova.",

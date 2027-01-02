@@ -365,6 +365,7 @@
   "liveSession.longReplay": "此慢动作时长 {duration}：按 → 跳至下一跳。",
   "liveSession.restarted": "图表已更改，模拟已重启。",
   "liveSession.restartedReader": "图表已更改，模拟已重启。只有主题或队列的第一个读取方可以在不重启的情况下添加。",
+  "liveSession.restartedShared": "图表已更改，模拟已重启。在共享运行中，新组件意味着重启。",
   "liveSession.wentBack": "运行已回到添加前的那一刻。",
   "liveSession.addedDeadLetter": "已添加死信队列：投递耗尽的消息将转至此处（按 Ctrl+Z 撤销）。",
   "liveSession.askedChanged": "未完成：下载期间图表、模拟或其输入已更改，或实时视图已关闭。如果仍需要，请重新请求。",

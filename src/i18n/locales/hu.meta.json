@@ -367,6 +367,7 @@
     "liveSession.longReplay": "b3d42148",
     "liveSession.restarted": "8dd7897d",
     "liveSession.restartedReader": "61199033",
+    "liveSession.restartedShared": "30334347",
     "liveSession.wentBack": "06bb4c23",
     "liveSession.addedDeadLetter": "589dbbba",
     "liveSession.askedChanged": "7e8a5ee9",

@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Această redare lentă durează {duration}: → sare la pasul următor.",
   "liveSession.restarted": "Diagrama s-a schimbat, deci simularea a repornit.",
   "liveSession.restartedReader": "Diagrama s-a schimbat, deci simularea a repornit. Doar primul cititor al unui topic sau al unei cozi poate fi adăugat fără repornire.",
+  "liveSession.restartedShared": "Diagrama s-a schimbat, deci simularea a repornit. Într-o rulare partajată, o componentă nouă înseamnă repornire.",
   "liveSession.wentBack": "Rularea a revenit unde era chiar înainte de adăugare.",
   "liveSession.addedDeadLetter": "S-a adăugat o coadă de mesaje nelivrate: mesajele epuizate ajung acolo (anulați cu Ctrl+Z).",
   "liveSession.askedChanged": "Neefectuat: diagrama, simularea sau intrările ei s-au schimbat, ori modul live s-a închis, în timp ce se descărca. Solicitați din nou dacă încă doriți.",

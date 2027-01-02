@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Šis palēninājums ilgst {duration}: → pārlec uz nākamo soli.",
   "liveSession.restarted": "Diagramma mainījās, tāpēc simulācija tika restartēta.",
   "liveSession.restartedReader": "Diagramma mainījās, tāpēc simulācija tika restartēta. Bez restartēšanas var pievienot tikai tēmas vai rindas pirmo lasītāju.",
+  "liveSession.restartedShared": "Diagramma mainījās, tāpēc simulācija tika restartēta. Koplietotā palaidumā jauna sastāvdaļa nozīmē restartēšanu.",
   "liveSession.wentBack": "Izpilde ir atpakaļ vietā, kur tā bija tieši pirms pievienošanas.",
   "liveSession.addedDeadLetter": "Pievienota DLQ rinda: ziņojumi bez atlikušām piegādēm nonāk tur (atsaukt: Ctrl+Z).",
   "liveSession.askedChanged": "Netika pabeigts: lejupielādes laikā mainījās diagramma, simulācija vai tās ievade, vai Live tika aizvērts. Jautājiet vēlreiz, ja vēl vajag.",

@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Chế độ quay chậm này dài {duration}: nhấn → để nhảy tới bước tiếp theo.",
   "liveSession.restarted": "Sơ đồ đã thay đổi nên mô phỏng đã khởi động lại.",
   "liveSession.restartedReader": "Sơ đồ đã thay đổi nên mô phỏng đã khởi động lại. Chỉ có thể thêm người đọc đầu tiên của một topic hoặc hàng đợi mà không cần khởi động lại.",
+  "liveSession.restartedShared": "Sơ đồ đã thay đổi nên mô phỏng đã khởi động lại. Trong lần chạy chia sẻ, thành phần mới đồng nghĩa với khởi động lại.",
   "liveSession.wentBack": "Lượt chạy đã quay lại đúng thời điểm ngay trước khi thêm.",
   "liveSession.addedDeadLetter": "Đã thêm hàng đợi thư lỗi: thông điệp hết lượt gửi sẽ đi vào đó (hoàn tác bằng Ctrl+Z).",
   "liveSession.askedChanged": "Chưa xong: sơ đồ, mô phỏng hoặc đầu vào đã đổi, hoặc chế độ trực tiếp đã đóng khi đang tải. Hãy yêu cầu lại nếu vẫn cần.",

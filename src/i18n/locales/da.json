@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Denne slowmotion varer {duration}: → hopper til næste hop.",
   "liveSession.restarted": "Diagrammet blev ændret, så simuleringen genstartede.",
   "liveSession.restartedReader": "Diagrammet blev ændret, så simuleringen genstartede. Kun den første læser af et topic eller en kø kan tilføjes uden genstart.",
+  "liveSession.restartedShared": "Diagrammet blev ændret, så simuleringen genstartede. I en delt kørsel betyder en ny komponent en genstart.",
   "liveSession.wentBack": "Kørslen er tilbage, hvor den var lige før tilføjelsen.",
   "liveSession.addedDeadLetter": "Tilføjede en kø for døde meddelelser: beskeder uden flere leveringer går derhen (fortryd med Ctrl+Z).",
   "liveSession.askedChanged": "Ikke udført: diagrammet, simuleringen eller dets input ændrede sig, eller Live lukkede, mens dette blev hentet. Spørg igen, hvis du stadig vil have det.",

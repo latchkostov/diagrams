@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Denna slowmotion varar {duration}: → hoppar till nästa hopp.",
   "liveSession.restarted": "Diagrammet ändrades, så simuleringen startade om.",
   "liveSession.restartedReader": "Diagrammet ändrades, så simuleringen startade om. Bara den första läsaren av ett topic eller en kö kan läggas till utan omstart.",
+  "liveSession.restartedShared": "Diagrammet ändrades, så simuleringen startade om. I en delad körning innebär en ny komponent en omstart.",
   "liveSession.wentBack": "Körningen är tillbaka där den var strax före tillägget.",
   "liveSession.addedDeadLetter": "Lade till en kö för obeställbara meddelanden: meddelanden utan fler leveranser går dit (ångra med Ctrl+Z).",
   "liveSession.askedChanged": "Inte slutfört: diagrammet, simuleringen eller dess indata ändrades, eller Live stängdes medan detta laddades ned. Begär igen om du fortfarande vill ha det.",

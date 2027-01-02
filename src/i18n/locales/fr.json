@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Ce ralenti dure {duration} : → passe au saut suivant.",
   "liveSession.restarted": "Le diagramme a changé, la simulation a donc redémarré.",
   "liveSession.restartedReader": "Le diagramme a changé, la simulation a donc redémarré. Seul le premier lecteur d’un topic ou d’une file d’attente peut être ajouté sans redémarrage.",
+  "liveSession.restartedShared": "Le diagramme a changé, la simulation a donc redémarré. Dans une exécution partagée, un nouveau composant entraîne un redémarrage.",
   "liveSession.wentBack": "L’exécution est revenue là où elle était juste avant l’ajout.",
   "liveSession.addedDeadLetter": "File d’attente de lettres mortes ajoutée : les messages épuisés y vont (Ctrl+Z pour annuler).",
   "liveSession.askedChanged": "Non terminé : le diagramme, la simulation ou ses entrées ont changé, ou la vue en direct s’est fermée, pendant le téléchargement. Redemandez si vous le souhaitez encore.",

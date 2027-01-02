@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Denne sakte avspillingen varer {duration}: → hopper til neste hopp.",
   "liveSession.restarted": "Diagrammet ble endret, så simuleringen startet på nytt.",
   "liveSession.restartedReader": "Diagrammet ble endret, så simuleringen startet på nytt. Bare den første leseren av et topic eller en kø kan legges til uten omstart.",
+  "liveSession.restartedShared": "Diagrammet ble endret, så simuleringen startet på nytt. I en delt kjøring betyr en ny komponent en omstart.",
   "liveSession.wentBack": "Kjøringen er tilbake der den var rett før tilføyelsen.",
   "liveSession.addedDeadLetter": "La til en blindkø: meldinger som går tom for leveringer går dit (angre med Ctrl+Z).",
   "liveSession.askedChanged": "Ikke fullført: diagrammet, simuleringen eller inndataene ble endret, eller Live ble lukket mens dette lastet ned. Be om det igjen hvis du fortsatt vil ha det.",

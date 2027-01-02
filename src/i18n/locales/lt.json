@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Šis sulėtinimas trunka {duration}: → peršoka į kitą žingsnį.",
   "liveSession.restarted": "Diagrama pasikeitė, todėl simuliacija paleista iš naujo.",
   "liveSession.restartedReader": "Diagrama pasikeitė, todėl simuliacija paleista iš naujo. Be paleidimo iš naujo galima pridėti tik pirmąjį temos ar eilės skaitytoją.",
+  "liveSession.restartedShared": "Diagrama pasikeitė, todėl simuliacija paleista iš naujo. Bendrinamame paleidime naujas komponentas reiškia paleidimą iš naujo.",
   "liveSession.wentBack": "Paleidimas grįžo į tą vietą, kur buvo prieš pat pridėjimą.",
   "liveSession.addedDeadLetter": "Pridėta DLQ eilė: pranešimai be likusių pristatymų keliauja ten (atšaukti: Ctrl+Z).",
   "liveSession.askedChanged": "Neatlikta: kol tai siuntėsi, pasikeitė diagrama, simuliacija ar jos įvestys, arba uždarėte Live. Paklauskite dar kartą, jei dar reikia.",

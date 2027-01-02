@@ -365,6 +365,7 @@
   "liveSession.longReplay": "To zwolnione tempo trwa {duration}: → przechodzi do kolejnego kroku.",
   "liveSession.restarted": "Diagram się zmienił, więc symulacja uruchomiła się ponownie.",
   "liveSession.restartedReader": "Diagram się zmienił, więc symulacja uruchomiła się ponownie. Bez ponownego uruchomienia można dodać tylko pierwszego czytelnika topicu lub kolejki.",
+  "liveSession.restartedShared": "Diagram się zmienił, więc symulacja uruchomiła się ponownie. W udostępnionym przebiegu nowy komponent oznacza ponowne uruchomienie.",
   "liveSession.wentBack": "Przebieg wrócił do momentu tuż przed dodaniem.",
   "liveSession.addedDeadLetter": "Dodano kolejkę wiadomości niedostarczonych (DLQ): trafiają tam nieudane wiadomości (cofnij: Ctrl+Z).",
   "liveSession.askedChanged": "Nie ukończono: podczas pobierania zmienił się diagram, symulacja albo jej dane wejściowe lub zamknięto tryb na żywo. Poproś ponownie, jeśli nadal tego potrzebujesz.",

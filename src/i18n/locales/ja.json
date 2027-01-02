@@ -365,6 +365,7 @@
   "liveSession.longReplay": "このスローモーションは {duration} です：→ で次のホップへ進みます。",
   "liveSession.restarted": "ダイアグラムが変更されたため、シミュレーションを再起動しました。",
   "liveSession.restartedReader": "ダイアグラムが変更されたため、シミュレーションを再起動しました。再起動せずに追加できるのは、トピックまたはキューの最初の読み手だけです。",
+  "liveSession.restartedShared": "ダイアグラムが変更されたため、シミュレーションを再起動しました。共有実行では、新しいコンポーネントで再起動になります。",
   "liveSession.wentBack": "実行は追加直前の状態に戻りました。",
   "liveSession.addedDeadLetter": "デッドレターキューを追加しました：配信回数を使い切ったメッセージがここへ送られます（Ctrl+Z で元に戻す）。",
   "liveSession.askedChanged": "実行されませんでした：ダウンロード中にダイアグラム、シミュレーション、または入力が変更されたか、ライブが閉じられました。必要であればもう一度実行してください。",

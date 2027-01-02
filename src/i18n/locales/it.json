@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Questo rallentatore dura {duration}: → salta al passaggio successivo.",
   "liveSession.restarted": "Il diagramma è cambiato, quindi la simulazione è ripartita.",
   "liveSession.restartedReader": "Il diagramma è cambiato, quindi la simulazione è ripartita. Solo il primo lettore di un topic o di una coda può essere aggiunto senza riavvio.",
+  "liveSession.restartedShared": "Il diagramma è cambiato, quindi la simulazione è ripartita. In un’esecuzione condivisa, un nuovo componente comporta un riavvio.",
   "liveSession.wentBack": "L’esecuzione è tornata dov’era appena prima dell’aggiunta.",
   "liveSession.addedDeadLetter": "Aggiunta coda di messaggi non recapitabili: i messaggi esauriti finiscono lì (Ctrl+Z per annullare).",
   "liveSession.askedChanged": "Non completato: il diagramma, la simulazione o i suoi ingressi sono cambiati, oppure Live è stato chiuso durante il download. Chiedilo di nuovo se ti serve ancora.",

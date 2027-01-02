@@ -365,6 +365,7 @@
   "liveSession.longReplay": "See aegluup kestab {duration}: → hüppab järgmisele sammule.",
   "liveSession.restarted": "Diagramm muutus, seega simulatsioon käivitus uuesti.",
   "liveSession.restartedReader": "Diagramm muutus, seega simulatsioon käivitus uuesti. Ilma taaskäivitamiseta saab lisada ainult teema või järjekorra esimese lugeja.",
+  "liveSession.restartedShared": "Diagramm muutus, seega simulatsioon käivitus uuesti. Jagatud käituses tähendab uus komponent taaskäivitamist.",
   "liveSession.wentBack": "Käitus on tagasi kohas, kus see oli vahetult enne lisamist.",
   "liveSession.addedDeadLetter": "Lisati DLQ-järjekord: tarnete lõppemisel lähevad sõnumid sinna (võta tagasi: Ctrl+Z).",
   "liveSession.askedChanged": "Pooleli: diagramm, simulatsioon või selle sisendid muutusid või Live suleti allalaadimise ajal. Küsige uuesti, kui seda endiselt soovite.",

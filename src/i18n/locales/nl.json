@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Deze slowmotion duurt {duration}: → springt naar de volgende stap.",
   "liveSession.restarted": "Het diagram is gewijzigd, dus de simulatie is herstart.",
   "liveSession.restartedReader": "Het diagram is gewijzigd, dus de simulatie is herstart. Alleen de eerste lezer van een topic of wachtrij kan zonder herstart worden toegevoegd.",
+  "liveSession.restartedShared": "Het diagram is gewijzigd, dus de simulatie is herstart. In een gedeelde run betekent een nieuwe component een herstart.",
   "liveSession.wentBack": "De uitvoering is terug waar die was vlak voor de toevoeging.",
   "liveSession.addedDeadLetter": "Dead-letter-wachtrij toegevoegd: onbezorgbare berichten gaan daarheen (ongedaan maken met Ctrl+Z).",
   "liveSession.askedChanged": "Niet uitgevoerd: het diagram, de simulatie of de invoer is veranderd, of Live is gesloten terwijl dit werd gedownload. Vraag opnieuw als je het nog wilt.",

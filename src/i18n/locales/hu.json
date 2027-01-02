@@ -365,6 +365,7 @@
   "liveSession.longReplay": "Ez a lassítás {duration} hosszú: → a következő ugrásra lép.",
   "liveSession.restarted": "A diagram megváltozott, a szimuláció újraindult.",
   "liveSession.restartedReader": "A diagram megváltozott, a szimuláció újraindult. Újraindítás nélkül csak egy témakör vagy üzenetsor első olvasója adható hozzá.",
+  "liveSession.restartedShared": "A diagram megváltozott, a szimuláció újraindult. Megosztott futásban egy új komponens újraindítást jelent.",
   "liveSession.wentBack": "A futtatás visszatért oda, ahol közvetlenül a hozzáadás előtt volt.",
   "liveSession.addedDeadLetter": "DLQ üzenetsor hozzáadva: a kézbesítésből kifutó üzenetek oda kerülnek (visszavonás: Ctrl+Z).",
   "liveSession.askedChanged": "Nem készült el: letöltés közben megváltozott a diagram, a szimuláció vagy a bemenetei, vagy bezárult a Live nézet. Ha még szeretné, kérje újra.",
