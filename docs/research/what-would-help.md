@@ -60,11 +60,16 @@ Try it changes the diagram, and the change is there for the whole run.
 - **Somebody has to get more, and nobody less.** A percentage adds up places, and one can hide another. So each place where
   traffic ends is looked at by itself, over the same run with nothing wrong:
   - a source that waits for answers, by **the engine's own final count** of them, after retries and fallbacks;
-  - any other place, by how many messages got there, **each counted once**, however often it was delivered.
+  - any other place, by how many messages got there, **each counted once**, however often it was delivered. Where consumers of one queue take each other's messages, they and
+    what only some of them lead to are one place: what one misses, another got.
 
   Less is missing only when one of them clearly gets more by the rule above, and none gets less on average by as much: 2 in 100
   of the messages that met the trouble, and at least 3. The
   other way round for worse. Where one clearly gains and another loses, the line says so and gives no percentage.
+
+- **"Less arrives", "more arrives".** The percentage is about what ten seconds of traffic bring, and can't get worse than all of it. A breaker
+  that stays open afterwards costs more answers all the same. Where only the places show that, by the same rule, the line says it in
+  words, without a percentage.
 
 - **Back to normal** moved when it does so by at least 1 s in the same way. Never back to normal counts as later than any.
   When a run can't tell ([the three answers](drill-sheet.md#whose-trouble-since-when-and-until-when)), no difference is claimed
@@ -73,16 +78,18 @@ Try it changes the diagram, and the change is there for the whole run.
   nothing down misses it already.
 - Otherwise: "no clear difference". If the runs' percentages are 2 points or more apart, the lowest and highest are shown.
 - **In a sampled run**, every second pair has dots twice as big. What only the size of the dots decides then shows as disagreement.
-- **It stops as soon as a run rules a difference out.** Most changes are done after one run.
+- **It stops as soon as a run rules a difference out**: no place clearly up or down, and nothing else. What one run rules out, more runs
+  can't bring back, so two workers that stop at different runs agree. Most changes are done after one run.
 - **Stand-ins** are always a line of their own: the answers from a fallback by the callers that gave more of them with the change,
   and how many those gave without it. A net number over all callers was wrong: a new fallback's 102 answers, less the 100
   that another caller no longer needed, read as 2. A fallback counts as an answer, so without that line "33% → 0%" would hide
   what people got.
 
-**What arrives twice arrived once.** The percentage itself (also in What breaks first?) counts a message at a place no more often
-than it normally gets there. And answers that sources wait for and deliveries further on are counted apart: 60 more copies in an
-audit log don't make up for 30 answers that never came. Only what is missing of both is added, up to all
-that this kind of message delivers: a worker that stays stuck after the cut is short of more than its own ten seconds, and that counts.
+**Answers and the rest are counted apart**, in the percentage too, also in What breaks first?: 60 more copies in an audit log don't
+make up for 30 answers that never came. Only what is missing of both is added, up to all that this kind of message delivers: a
+worker that stays stuck after the cut is short of more than its own ten seconds, and that counts. Nothing else of the percentage
+changed. It doesn't try to tell a second delivery from a second message: an order that makes two notifications can rightly have both
+sent by one sender while the other is down, and that is 0% missing.
 
 ## Budget
 
@@ -162,18 +169,20 @@ difference" over "Back to normal: not within 15 s → after 1 s" would contradic
 ### Measured (1 January 2027)
 
 - **The same design twice.** Random designs with retries, timeouts, breakers, fallbacks, queues and limits, each against itself by
-  other names, which gives it other luck: 0 of 614 comparisons (outage, slowdown, cut) claimed a difference, 426 of them with harm
+  other names, which gives it other luck: 0 of 623 comparisons (outage, slowdown, cut) claimed a difference, 437 of them with harm
   done. The rule of two runs that outages had before claimed 13 in 269.
 - **"Arrived" against the engine.** In the same designs, 0% never hid more than two answers that a source was short of by
-  the engine's own count. In 24 of them every arrival was also compared with that count, and they were equal (`helpTrouble.test.ts`).
+  the engine's own count. In 40 of them every answer was also compared with that count, and they were equal
+  (`helpTrouble.heavy.test.ts`).
 - **Built-in examples** with up to 25 components: of 18 cuts that did harm, a change helped in 16; of 14 slowdowns, in 7; of 52 outages,
-  in 16. With two runs it was 18 outages. The two that went are both in Cache stampede, where later runs said otherwise.
-- **What breaks first?** In 43 examples, the percentages changed in two. Black Friday commerce has Push, Email and APNs down at
-  4% instead of 0% and SendGrid at 3%: what one channel got twice had made up for what the other never got. Less than half a point changed in the other.
-- **Time.** More runs, and most of them not needed: all outages of these examples together took 467 runs instead of 306, and as
-  long in all (44 s, before 45 s). The longest took 9 s, in one worker on a busy Mac. The price is in the
-  largest example (60 components), at 1 to 1.5 s a run: a change that helps there needs all eight. Checkout API down took 48 s in one worker,
-  and on a busier Mac it ran out of its 60 s. The app shares those runs between two workers, which was not timed.
+  in 17. With two runs it was 18 outages. Both in Cache stampede went, where later runs said otherwise, and one more replica in
+  Serverless burst buffer came: 43 jobs are done instead of 36. In 12 lines only the words "less arrives" say what a breaker costs
+  once the trouble is over, mostly at 100%.
+- **What breaks first?** All 701 percentages of 43 examples are what they were before.
+- **Time.** All outages of these examples together took 483 runs instead of 306, and 44 to 52 s instead of 45 s. The longest took 7 to
+  13 s, in one worker on a busy Mac. The price is in the largest example (60 components), at 1 to 1.5 s a run: a change that helps
+  there needs all eight. Checkout API down took 48 s in one worker, and on a busier Mac it ran out of its 60 s. In the app, which
+  shares the runs between two workers, it took 11.4 s.
 
 ### Limits
 

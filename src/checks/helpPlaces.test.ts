@@ -1,39 +1,13 @@
 import { describe, expect, it } from "vitest";
 import "../sim/cache/cacheRuntime";
 import type { DiagramFile } from "../model/types";
+import { outages, play, together } from "../test/helpMeasures";
 import { edge, node, seeded, sweep } from "../test/outages";
 import { randomSystem } from "../test/randomSystems";
-import { arrivalsOf } from "./arrivals";
-import { buildContext } from "./context";
-import {
-  HELP_KINDS,
-  helpDifference,
-  pairsOf,
-  type HelpBefore,
-  type HelpKind,
-  type HelpTried,
-  type HelpTrouble,
-} from "./helpPlan";
-import { playHelp } from "./helpPlay";
-import type { OutageMeasure } from "./outagePlan";
-import { baseline, playNormal, playOutage } from "./outageSweep";
 
 // What would help? says that something helps only where somebody gets more, and nobody less: an answer that never came
 // isn't made up for by what arrives somewhere else.
 
-function play(d: DiagramFile, trouble: HelpTrouble, of: string, kind: HelpKind) {
-  const tried = { trouble, callers: new Map(), watchedMs: 0, before: [], after: {} } as unknown as Omit<
-    HelpTried,
-    "before" | "after"
-  > & { before: HelpBefore[]; after: Partial<Record<HelpKind, (OutageMeasure | null)[]>> };
-  const done = HELP_KINDS.filter((other) => other !== kind);
-  for (const step of playHelp(d, { node: of, trouble, simulation: "s", wallMs: Infinity, done })) {
-    if (step.kind === "before") tried.before[step.run] = step.outcome;
-    if (step.kind === "after") (tried.after[step.change] ??= [])[step.run] = step.outcome;
-  }
-  const pairs = pairsOf(tried, kind)!;
-  return { pairs, did: helpDifference(pairs) };
-}
 const file = (over: Partial<DiagramFile> & Pick<DiagramFile, "nodes" | "edges">, rates: Record<string, object>) =>
   ({
     format: "diagrams/v2",
@@ -154,24 +128,8 @@ it("the ranking doesn't call it nothing missing when retries fill the log", () =
 describe("a worker that stays stuck", () => {
   // Every answer comes. Behind a queue, a worker whose call was cut waits for ever, and with all its places taken it does
   // nothing more: it's short of 25 s of work, where the cut lasted 10.
-  const finish = <T>(work: Generator<unknown, T, void>): T => {
-    for (;;) {
-      const next = work.next();
-      if (next.done) return next.value;
-    }
-  };
-  const sharesOf = (system: number, cuts: string[]) => {
-    const d = seeded(randomSystem(system), 1);
-    const ctx = buildContext(d);
-    const plan = baseline(d, "s")!;
-    const ends = arrivalsOf(ctx, plan.simulation);
-    const ways = cuts.map((id) => ctx.topology.edges.find((e) => e.id === id)!);
-    const normal = finish(playNormal(ctx, ends, plan, ways, () => false))!;
-    return ways.map(({ id, from, to }) => {
-      const down = { node: id, connection: { from, to } };
-      return finish(playOutage(ctx, ends, plan, normal, down, () => false))!.measure.share;
-    });
-  };
+  const sharesOf = (system: number, cuts: string[]) =>
+    outages(seeded(randomSystem(system), 1), cuts).map(({ share }) => share);
   it("counts for more than its own ten seconds, and together for no more than all", () => {
     // 200 answers, and 200 jobs at each of two workers. One of them is short of about 500 of those 600: 83%, and not 67%.
     // Cut behind both, it's about 1,000 of 600.
@@ -181,5 +139,44 @@ describe("a worker that stays stuck", () => {
     expect(both).toBe(100);
     // The only worker, short of about 500 of 400.
     expect(sharesOf(304, ["s20-db"])).toEqual([100]);
+  });
+});
+
+describe("consumers of one queue", () => {
+  it("show 0% whenever they do as much as before", { timeout: 60_000 }, () => {
+    let same = 0;
+    for (let seed = 1; seed <= 16; seed++) {
+      const workers = Array.from({ length: 2 + (seed % 3) }, (_, i) => `w${i}`);
+      const d = file(
+        {
+          nodes: [
+            node("web", "client.browser", { ratePerSec: 5 + (seed % 9) }),
+            service("shop"),
+            service("mail"),
+            service("post"),
+            node("jobs", "aws.sqs"),
+            ...workers.map((id, i) =>
+              service(id, { latencyMs: 20 + ((seed * (i + 3)) % 7) * 40, concurrency: 4 + seed }),
+            ),
+          ],
+          edges: [
+            edge("web", "shop"),
+            edge("shop", "mail", "async"),
+            edge("shop", "post", "async"),
+            edge("mail", "jobs", "async"),
+            edge("post", "jobs", "async"),
+            ...workers.map((id) => edge("jobs", id, "async")),
+          ],
+        },
+        {},
+      );
+      const [of] = outages(seeded(d, seed), ["w0"]);
+      const [usually, now] = together(of, workers);
+      const { lost, deadLettered, waiting } = of.outcome;
+      if (Math.abs(now - usually) > 1e-6 || lost || deadLettered || waiting) continue;
+      same++;
+      expect(of.share, `${seed}`).toBe(0);
+    }
+    expect(same).toBeGreaterThan(3);
   });
 });

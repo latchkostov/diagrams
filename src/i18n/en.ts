@@ -5359,6 +5359,9 @@ const en = {
   "whatHelps.noShare": "the share couldn't be measured",
   // The same place: it helps some of those who send or get the traffic, and costs others.
   "whatHelps.mixed": "more arrives in one place, less in another",
+  // The same place, when the percentages don't show it: somebody who sends or gets the traffic gets less, and nobody more; or the other way round.
+  "whatHelps.lessArrives": "less arrives",
+  "whatHelps.moreArrives": "more arrives",
   // The changes, as titles in the list. {time}: "20 ms", "1.5 s".
   "whatHelps.timeout": "Timeout of {time}",
   "whatHelps.retry": "Retries with a limit",
@@ -5428,7 +5431,7 @@ const en = {
   "whatHelps.aboutOutage":
     "This is about a component that is down. Timeouts, more replicas and queue limits are for one that is slow or has too much to do, so they seldom show a difference here.",
   "whatHelps.aboutManyRuns":
-    "The same {seconds, number} s of trouble are played up to {runs, number} times with each change, with different luck. A difference counts only when every run with the change lies beyond every run without it: by 2 percentage points of the traffic, or more where few messages pass, or by 1 second in getting back to normal. As soon as a run rules that out, the rest aren't played. The numbers beside a change are the first run's.",
+    "The same {seconds, number} s of trouble are played up to {runs, number} times with each change, with different luck. A difference counts only when every run with the change lies beyond every run without it: by 2 percentage points of the traffic, or more where few messages pass, or by 1 second in getting back to normal. Everybody who waits for an answer and every place where traffic ends is compared too: less can arrive there though the percentage stays. As soon as a run rules a difference out, the rest aren't played. The numbers beside a change are the first run's.",
   // In place of the one about an outage, for a slowdown or a cut connection.
   "whatHelps.aboutNoTimes":
     "How long answers take isn't compared. Giving up sooner isn't an answer, and an answer can be late and still count as arrived.",

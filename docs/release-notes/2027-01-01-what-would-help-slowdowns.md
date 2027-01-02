@@ -11,11 +11,13 @@ what they are for. Now it also plays the two troubles in which they matter.
   with it lies beyond every run without it. Where the runs differ, the lowest and highest of them are shown.
 - **Somebody gets more, and nobody less.** Each source that waits for answers is judged by how many it got in the end, and every other
   place by the messages that got there, each counted once. Where one gains and another loses, the line says so, without a percentage.
+- **"Less arrives".** A breaker that stays open after the trouble can cost more answers than the percentage has room for. The line
+  then says that less arrives, or more, in words.
 - **Every stand-in counts.** The number of answers from a fallback is that of the callers that gave more of them.
 - **What made it worse is shown too.** A timeout can turn late answers into none.
 - **Not said:** that answers got faster. Giving up sooner isn't an answer, so response times aren't compared.
 
-**What breaks first?** has the same repair: copies that retries or a queue deliver again no longer make up for answers that never came,
-so a few percentages change.
+**What breaks first?** has one repair of the same kind: what arrives further on, such as more copies in a log, no longer makes up for
+answers that never came.
 
 Whole boundaries have no such list.

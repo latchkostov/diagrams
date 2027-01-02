@@ -118,6 +118,26 @@ it("says in a slowdown that it hadn't arrived yet, and no range of a single run"
   expect(slow([few], [{ ...o(40), places: { web: -12 } }]).details.map((d) => d.key)).toEqual(["gives"]);
 });
 
+it("says that less or more arrives where the percentage has no room for it", () => {
+  const change: HelpChange = { kind: "breaker", edits: [] };
+  const words = (web: number, after: number) => {
+    const choice = { changes: [change], skipped: [] };
+    const tried = { callers: new Map(), choice, watchedMs: 15_000 };
+    const line = helpLine(
+      {
+        ...tried,
+        before: runs({ ...o(33), places: { web } }),
+        after: { breaker: runs({ ...o(34, 4800), places: { web: after } }) },
+      },
+      change,
+    )!;
+    expect(JSON.stringify(line.details)).not.toContain("%");
+    return [line.result, line.spoken];
+  };
+  expect(words(-249, -359)).toEqual(["less arrives", "less arrives"]);
+  expect(words(-359, -249)).toEqual(["more arrives", "more arrives"]);
+});
+
 it("says nothing of a percentage when one place gains what another loses", () => {
   const change: HelpChange = { kind: "fallback", edits: [] };
   const at = (share: number, web: number, app: number) => ({ ...o(share), places: { web, app } });

@@ -316,9 +316,40 @@ function busiest(ids: readonly string[], busy: (id: string) => number, rank: (id
   return { ids: sorted.slice(0, MOST), beyond: Math.max(0, sorted.length - MOST) };
 }
 
+/**
+ * Which place each component counts for: itself, or where consumers of one queue take each other's messages, all that only
+ * some of them lead to, as one. What one of them misses, another got.
+ */
+function placesAs(ctx: CheckContext, ends: Arrivals): (id: string) => string {
+  const as = new Map<string, string>();
+  const of = (id: string): string => {
+    const other = as.get(id);
+    return other === undefined ? id : of(other);
+  };
+  const ids = [...ctx.nodes.keys()];
+  for (const { edges } of [...ctx.topology.groups.values()].flat()) {
+    const members = [...new Set(edges.flatMap((e) => (e.deny || e.dlq ? [] : [e.to])))];
+    if (members.length < 2) continue;
+    const some = ids.filter((id) => {
+      const by = members.filter((member) => member === id || ends.leads(member, id)).length;
+      return by > 0 && by < members.length;
+    });
+    for (const id of some) if (of(id) !== of(some[0])) as.set(of(id), of(some[0]));
+  }
+  return of;
+}
+
 /** See OutageMeasure.places. */
-function placesIn(normal: Account, now: Account, waits: (id: string) => boolean): Record<string, number> {
-  const [usually, today] = [placesOf(normal), placesOf(now)];
+function placesIn(
+  ctx: CheckContext,
+  ends: Arrivals,
+  normal: Account,
+  now: Account,
+  waits: (id: string) => boolean,
+): Record<string, number> {
+  const as = placesAs(ctx, ends);
+  const place = (id: string) => (waits(id) ? id : as(id));
+  const [usually, today] = [placesOf(normal, now, place), placesOf(now, normal, place)];
   const count = (of: Account, arrived: ReadonlyMap<string, number>, id: string) =>
     waits(id) ? of.totals.get(id)!.processed : (arrived.get(id) ?? 0);
   return Object.fromEntries(
@@ -349,7 +380,7 @@ export function* playOutage(
   const account = watched.account();
   const usually = normal.account;
   const down = boundary?.down ?? (connection ? [] : [node]);
-  const waits = (id: string) => ctx.role(id) === "source" && ctx.requests(id).length > 0;
+  const waits = (id: string) => ctx.role(id) === "source" && ctx.requests(id).some((e) => !e.deny);
   const { missing, waiting } = damage(
     usually,
     account,
@@ -417,7 +448,7 @@ export function* playOutage(
     standIns: Object.fromEntries(
       [...account.totals].flatMap(([id, { fallback }]) => (fallback > SOME ? [[id, real(fallback)]] : [])),
     ),
-    places: placesIn(usually, account, waits),
+    places: placesIn(ctx, ends, usually, account, waits),
     expectations: expectations.flatMap(({ id, label, status }) =>
       status === "pass" || status === "fail" ? [{ id, label, met: status === "pass" }] : [],
     ),

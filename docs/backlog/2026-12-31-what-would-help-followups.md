@@ -14,9 +14,15 @@ Left out of the [first version](../research/what-would-help.md).
 - **Connections folded into "about the same as an outage".** In the ranking they are only names, so What would help? for them
   starts from the connection's own menu (**What breaks if this is cut?**).
 - **The largest diagrams may need Try the rest.** With eight runs, an outage in Black Friday commerce takes 48 s in one worker, of the
-  60 s there are.
-- **Worse at one source, by less than 2 points of all traffic.** That reads "no clear difference", though its own answers are clearly
-  fewer: a breaker for Checkout API in Black Friday commerce costs web visitors about 110 more.
+  60 s there are, and 11 s in two.
+- **How many more or fewer.** Where the percentage has no room for it, a line says only that less or more arrives. It could say where,
+  and how many.
+- **The percentage is worked out three times** when a source waits: for all arrivals, the answers, and the rest (`outageDamage.ts`). The
+  first is only needed for what still waits at the end.
+- **Bigger dots, fewer messages.** In a sampled run every second pair has dots twice as big, which can take the second run below the 20
+  messages it needs, after the first has shown a result. It then ends with "too few messages".
+- **Stand-ins of a change that isn't a fallback.** One more of them is enough for the line, as in "63 answers were stand-ins (53
+  before)" under a breaker.
 - **Agents.** `rank_outages` could answer the same question with the same words.
 - **Translate the new messages** of `whatHelps`. They show in English until then.
 - **The ranking's own count of fallback answers.** What breaks first? counts requests that completed with a stand-in, over the

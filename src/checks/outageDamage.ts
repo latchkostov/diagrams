@@ -279,28 +279,17 @@ function answered(events: readonly Event[] = [], other: readonly Event[] = []): 
 }
 
 /**
- * One message's arrivals, each place no more often than in the other run, or once: what is delivered twice, by a retry or
- * again by a queue, arrived once, and doesn't make up for what is missing somewhere else.
+ * How many messages arrived at each place, each counted once there, and where a stand-in came instead of an answer as in
+ * the percentage. `as` says which place a component counts for. Where a source waits, those are its answers.
  */
-function once(events: readonly Event[], other: readonly Event[]): readonly Event[] {
-  if (events.length < 2) return events;
-  const left = new Map<string, number>();
-  for (const { node } of events)
-    if (!left.has(node)) left.set(node, Math.max(1, sum(other.filter((e) => e.node === node))));
-  return events.flatMap((e) => {
-    const dots = Math.min(e.dots, left.get(e.node)!);
-    left.set(e.node, left.get(e.node)! - dots);
-    return dots > SOME ? [dots === e.dots ? e : { ...e, dots }] : [];
-  });
-}
-
-/** How many messages arrived at each place, each counted once there. Where a source waits, those are its answers. */
-export function placesOf({ arrived }: Account): Map<string, number> {
+export function placesOf({ arrived }: Account, other: Account, as: (node: string) => string): Map<string, number> {
   const all = new Map<string, number>();
-  for (const events of arrived) {
+  for (const [origin, events] of arrived.entries()) {
+    if (!events) continue;
     const at = new Map<string, number>();
-    for (const { node, dots } of events ?? []) at.set(node, Math.min(1, (at.get(node) ?? 0) + dots));
-    for (const [node, dots] of at) all.set(node, (all.get(node) ?? 0) + dots);
+    for (const { node, dots } of answered(events, other.arrived[origin]))
+      at.set(as(node), Math.min(1, (at.get(as(node)) ?? 0) + dots));
+    for (const [place, dots] of at) all.set(place, (all.get(place) ?? 0) + dots);
   }
   return all;
 }
@@ -561,8 +550,7 @@ function measured(
   for (const [origin, kind] of kindOf.entries()) {
     const { bornAt } = normal.messages[origin];
     const usually = trip(normal, now, origin);
-    const again = trip(now, normal, origin);
-    const today = { ...again, arrived: once(again.arrived, usually.arrived) };
+    const today = trip(now, normal, origin);
     const nowBehind = behind(usually, today, leads);
     const usuallyBehind = behind(today, usually, leads);
     const all = sum(usually.arrived);

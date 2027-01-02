@@ -140,9 +140,13 @@ export function helpLine(view: HelpTried, asked: HelpChange): HelpLine | undefin
       ? t("whatHelps.noShare")
       : d.mixed
         ? t("whatHelps.mixed")
-        : onlyElse
-          ? change(words.before, words.after)
-          : t("whatHelps.noDifference");
+        : d.arrives
+          ? d.arrives === "less"
+            ? t("whatHelps.lessArrives")
+            : t("whatHelps.moreArrives")
+          : onlyElse
+            ? change(words.before, words.after)
+            : t("whatHelps.noDifference");
   const slow = view.trouble === "slow";
   const moved = () =>
     d.share! < 0
@@ -154,7 +158,7 @@ export function helpLine(view: HelpTried, asked: HelpChange): HelpLine | undefin
         : t("whatHelps.more", words);
   return {
     result: d.share ? change(words.before, words.after) : same,
-    spoken: d.share ? moved() : d.share === 0 && !d.mixed && onlyElse ? t("whatHelps.sameShare", words) : same,
+    spoken: d.share ? moved() : d.share === 0 && !d.moves && onlyElse ? t("whatHelps.sameShare", words) : same,
     details: [
       ...(d.standIns
         ? [{ key: "stand-ins", text: t("whatHelps.standIns", { count: d.standIns, before: d.standInsBefore }) }]
@@ -168,9 +172,9 @@ export function helpLine(view: HelpTried, asked: HelpChange): HelpLine | undefin
         key: `broken-${i}`,
         text: t("whatBreaks.failedExpectation", { label: isolate(label) }),
       })),
-      // Without a clear difference the runs are what shows why, when they have different numbers to show. Where one place
-      // gains what another loses, a percentage of them together says neither.
-      ...(d.mixed || d.doubtful ? [] : between(pairs)),
+      // Without a clear difference the runs are what shows why, when they have different numbers to show. Where only the
+      // places say that less or more arrives, a percentage of them together says nothing of it.
+      ...((d.moves && !d.share) || d.doubtful ? [] : between(pairs)),
       ...notes,
     ],
   };

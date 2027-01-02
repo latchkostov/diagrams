@@ -144,8 +144,15 @@ const FEW = 3;
 export interface HelpDifference {
   /** Traffic that didn't arrive: -1 is less of it, 1 more, 0 no clear difference. Null: a run has no percentage. */
   share: -1 | 0 | 1 | null;
+  /**
+   * What the places say, each by itself, also where the share can't show it, as all that the trouble's own time brings is
+   * missing already: less arrives in one of them and nowhere more, or the other way round.
+   */
+  arrives: "less" | "more" | undefined;
   /** Clearly more gets through in one place, and less in another: then `share` is no better and no worse. */
   mixed: boolean;
+  /** Whether some place is clearly up or down. */
+  moves: boolean;
   /** Every run's percentages moved, and the places don't bear it out: nothing is to be said of those percentages. */
   doubtful: boolean;
   /** Back to normal: -1 is sooner, 1 later, 0 no clear difference. Null: a run can't tell. */
@@ -175,10 +182,13 @@ function apart(pairs: readonly [before: number, after: number][], least: number)
   return !pairs.length ? 0 : beyond(before, after) ? -1 : beyond(after, before) ? 1 : 0;
 }
 
-/** Whether these runs leave no room for any clear difference, whatever the next ones show. */
+/**
+ * Whether these runs leave no room for any clear difference, whatever the next ones show: once they do, they do with more
+ * runs too. So two workers that stop at different runs agree.
+ */
 export function ruledOut(pairs: readonly HelpPair[]): boolean {
-  const { share, mixed, recovery, met, broken } = helpDifference(pairs);
-  return !share && !mixed && !recovery && !met.length && !broken.length;
+  const { moves, recovery, met, broken } = helpDifference(pairs);
+  return !moves && !recovery && !met.length && !broken.length;
 }
 
 /** Every run's two shares. Null when one of them is missing: no number stands for that, least of all 0. */
@@ -222,11 +232,15 @@ export function helpDifference(pairs: readonly HelpPair[]): HelpDifference {
   const mean = (way: number) => moves.some((m) => m.mean === way);
   const moved = shares && apart(shares, CLEAR_POINTS);
   const share = moved && (clear(-moved) && !mean(moved) ? moved : 0);
+  const [up, down] = [clear(1), clear(-1)];
+  const mixed = (up && mean(-1)) || (down && mean(1));
   const [first] = pairs;
   const more = Object.entries(first?.after.standIns ?? {}).filter(([id, n]) => n > (first.before.standIns[id] ?? 0));
   return {
     share,
-    mixed: (clear(1) && mean(-1)) || (clear(-1) && mean(1)),
+    arrives: mixed || up === down ? undefined : up ? "more" : "less",
+    mixed,
+    moves: up || down,
     doubtful: moved !== share,
     recovery: recoveries.length < pairs.length ? null : apart(recoveries, CLEAR_MS),
     met: turned(true),

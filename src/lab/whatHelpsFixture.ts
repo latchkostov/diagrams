@@ -127,7 +127,7 @@ export const whatHelpsViews: Record<string, { title: string; view: HelpView; tro
           ...all,
           choice: { changes: [on("fallback"), on("replicas", { value: 2, setTo: 3 })], skipped: [] },
           after: {
-            fallback: [o(null, { standIns: { checkout: 240 } })],
+            fallback: [o(null, { standIns: { checkout: 240 }, places: { shoppers: -330 } })],
             replicas: [o(33.2)],
           },
         },
