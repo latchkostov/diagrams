@@ -4536,15 +4536,16 @@ const en = {
     "{count, plural, one {The new version was still going out: # request failed at {name}} other {The new version was still going out: # requests failed at {name}}}",
   "fault.deployUndoing":
     "{count, plural, one {The new version was still being rolled back: # request failed at {name}} other {The new version was still being rolled back: # requests failed at {name}}}",
-  "fault.reportLost": "{count, plural, =0 {No messages lost} one {# message lost} other {# messages lost}}",
+  // The simulation counts every attempt here, also of a message that was tried again and arrived.
+  "fault.reportLost": "{count, plural, =0 {No messages lost} one {# attempt failed} other {# attempts failed}}",
   "fault.reportCallers": "Callers hit: {names}",
   "fault.reportNoCallers": "No callers hit",
   "fault.reportFallback": "Answered from a fallback: {names}",
   "fault.reportFallbackCaller": "{name}, {count, plural, one {# request} other {# requests}}",
   "fault.reportLatency": "Slowest source p95: {before} ms before, {during} ms during",
-  "fault.reportRecovered": "Losses stopped {seconds} s after the restore",
-  "fault.reportRecoveredAtRestore": "Losses stopped at the restore",
-  "fault.reportStillLosing": "Still losing messages when the run ended",
+  "fault.reportRecovered": "Attempts stopped failing {seconds} s after the restore",
+  "fault.reportRecoveredAtRestore": "Attempts stopped failing at the restore",
+  "fault.reportStillLosing": "Attempts were still failing when the run ended",
   "fault.reportNotRestored": "Not restored before the run ended",
   "fault.reportWithoutHand":
     "What you broke or restored by hand isn't in the report: this run is too big to play again.",
@@ -5247,7 +5248,7 @@ const en = {
   "whatBreaks.shareNone": "no percentage",
   "whatBreaks.noShare": "No percentage: in this diagram, its messages aren't on the way to where traffic ends",
   "whatBreaks.lost": "{count, plural, =0 {No messages lost} one {# message lost} other {# messages lost}}",
-  // In the place of whatBreaks.lost, when failed messages were tried again, and fewer of them were lost in the end, or none.
+  // In the place of whatBreaks.lost, when attempts failed and no message was lost in the end, or nobody can tell.
   "whatBreaks.attemptsFailed": "{count, plural, one {# attempt failed} other {# attempts failed}}",
   "whatBreaks.deadLettered":
     "{count, plural, one {# message went to a dead-letter queue} other {# messages went to a dead-letter queue}}",
@@ -5311,7 +5312,7 @@ const en = {
   "whatBreaks.aboutRank":
     "Ordered by the share still missing when the run ended, then by messages lost, then by the slower recovery.",
   "whatBreaks.aboutLost":
-    "Every copy, every retry and every caller left without an answer counts, so more can be lost than were sent. Where failed attempts were tried again, a row says how many attempts failed.",
+    "Each lost message counts once, however many of its copies were lost and however many callers waited for it. Where attempts failed and no message was lost in the end, a row says how many attempts failed.",
   "whatBreaks.aboutBaseline":
     "Both runs send the same messages with the same luck, so each message is compared with itself, and only what the outage changed counts. While the run goes on, a message less than a second late counts as on time. When it ends, whatever is still on its way and normally had arrived counts as held up. This is one run, and Live plays another: near its limits, a system can rank differently each time.",
   "whatBreaks.aboutBaselineLoses":

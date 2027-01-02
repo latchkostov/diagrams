@@ -105,13 +105,10 @@ export interface OutageOutcome {
    * component isn't on the way to such an end, so there's no share to give.
    */
   missing: number | null;
-  /**
-   * How much more is lost in all than with nothing down: what one place loses instead of another isn't more. Every attempt
-   * that failed.
-   */
+  /** How many more messages are lost for good than with nothing down, each counted once (lostForGood). */
   lost: number;
-  /** Fewer messages than that, or none, were lost in the end (lostForGood): `lost` is to be called attempts. */
-  tries?: boolean;
+  /** Where none are: how many more attempts failed all the same. They were made again, or a dead-letter queue has them. */
+  attempts?: number;
   deadLettered: number;
   /** Turned away by a rate limit or a quota: not lost by the engine's count, and not arrived either. */
   refused: number;
@@ -155,7 +152,7 @@ export interface OutageMoments {
   /** When any of them last had trouble. Undefined: nobody had. */
   lastMs?: number;
   /** What the run with nothing down loses, sets aside and turns away all the same. */
-  usual: { lost: number; tries?: boolean; deadLettered: number; refused: number };
+  usual: { lost: number; attempts?: number; deadLettered: number; refused: number };
   /**
    * Where much more waited at its fullest than with nothing down, most first: the most that waits normally and in the outage,
    * when that was, and whether more than normally still waits when the run ends.
@@ -208,12 +205,13 @@ export function outagesTried(plan: OutagePlan, outcomes: readonly OutageOutcome[
 }
 
 /**
- * Lasting harm: messages lost, set aside, refused or still held up at the end, or an expectation that fails. Or nobody
- * can tell: the rest are said to have caught up by the end.
+ * Lasting harm: messages lost, attempts that failed, messages set aside, refused or still held up at the end, or an
+ * expectation that fails. Or nobody can tell: the rest are said to have caught up by the end.
  */
 export const harmful = (o: OutageOutcome) =>
   typeof o.recoveredMs !== "number" ||
   o.lost > 0 ||
+  !!o.attempts ||
   o.deadLettered > 0 ||
   o.refused > 0 ||
   o.failed.length > 0 ||

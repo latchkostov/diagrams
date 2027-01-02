@@ -185,7 +185,7 @@ The agent/WebMCP `set_simulation` tool accepts `faults: [{ atSec: 3, fault: { ..
 with node, boundary and connection references resolved like its other inputs. `describe_diagram` includes the saved
 fault timeline. **Zone outage drill** demonstrates loss-free health-check routing and the comparison without it.
 Callers of a node that is down get the `callee-down` outcome, so their timeouts, retries, breakers and health-checked
-routing react to a dependency outage; a `caller.fallback` keeps a caller answering through it. A run with timeline fault steps ends with a drill report (`src/sim/drillReport.ts`): per window, the messages lost from the fault until losses stopped, the callers whose calls into it were lost, timed out or short-circuited, the slowest source's p95 before and during, and how long after the restore losses kept going (losses quiet for 2 s count as stopped). It also names the callers that kept answering from a fallback and how many requests each completed degraded, counted until those answers pause for 2 s too, since a breaker can stay open after the restore. Work a fallback answered isn't lost. The runner samples the engine's counters every 500 ms of simulation time and checkpoints the recorder, so a seek replays the same report. Agents read the same windows as `drills` from `check_diagram` with `drills: true`: compare them across saved simulations that share a seed and an outage window.
+routing react to a dependency outage; a `caller.fallback` keeps a caller answering through it. A run with timeline fault steps ends with a drill report (`src/sim/drillReport.ts`): per window, the attempts that failed from the fault until they stopped failing (the engine's `dropped`), the callers whose calls into it were lost, timed out or short-circuited, the slowest source's p95 before and during, and how long after the restore losses kept going (losses quiet for 2 s count as stopped). It also names the callers that kept answering from a fallback and how many requests each completed degraded, counted until those answers pause for 2 s too, since a breaker can stay open after the restore. Work a fallback answered isn't lost. The runner samples the engine's counters every 500 ms of simulation time and checkpoints the recorder, so a seek replays the same report. Agents read the same windows as `drills` from `check_diagram` with `drills: true`: compare them across saved simulations that share a seed and an outage window.
 
 ## Inputs & capacity
 
@@ -330,8 +330,12 @@ when something in it keeps going) and cuts connections (`link` faults), at most 
 the outage starts, what counts as arrived, the order, the limits) are in the design notes of the
 [first](design-review/2026-12-24-what-breaks-first.md) and [second round](design-review/2026-12-25-what-breaks-second-round.md).
 Agents get the same ranking from `rank_outages` (`src/checks/outageReport.ts`).
-A row's count is every attempt that failed. It says "messages lost" only where that many never got there
-(`lostForGood` in `outageDamage.ts`), and "attempts failed" otherwise, such as where a queue delivered them again.
+A row counts each lost message once, however many of its copies or waiting callers lost it (`lostForGood` in
+`outageDamage.ts`): what nobody waited for and never got there, over the run with nothing down. A failed call is its
+caller's to answer for. What a dead-letter queue has isn't lost: it has a line of its own. `outageLost.heavy.test.ts`
+compares the rows of the examples with the engine's own losses. Where attempts failed and no message
+was lost in the end, such as where a queue delivered them again, it says "attempts failed". Live's drill report always
+does: its engine doesn't follow each message, so a message counts once per attempt and per caller that waited.
 
 **What would help?** (`src/checks/helpPlay.ts`, in the same worker) plays one component's outage again, first as the
 diagram is and then with one setting changed at a time, each with two seeds. The changes are chosen in

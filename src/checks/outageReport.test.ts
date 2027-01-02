@@ -64,6 +64,12 @@ describe("the ranking for agents", () => {
     expect(report.noHarm).toEqual(expect.arrayContaining(["saga", "stock", "reviews"]));
   });
 
+  it("notes both that messages pile up and that some are lost with nothing down", () => {
+    const { note } = outageReport(shop, viewOf("piles-up"), null);
+    expect(note).toContain("these percentages are rough");
+    expect(note).toContain("loses messages even with nothing down");
+  });
+
   it("says which of three things it knows of the recovery, and calls none harmless that it can't tell of", () => {
     const whole = viewOf("whole");
     const saga = (recoveredMs: OutageOutcome["recoveredMs"]) => {

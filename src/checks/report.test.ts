@@ -234,9 +234,9 @@ describe("agentReport's drills", () => {
     const { drills } = report(d);
     expect(drills).toMatchObject([
       { simulation: "No fallback", fault: "node", target: "reviews", fromSec: 2, toSec: 6, callers: ["page"] },
-      { simulation: "Reviews go down", fromSec: 2, toSec: 6, lost: 0, recoveredSec: 0, callers: ["page"] },
+      { simulation: "Reviews go down", fromSec: 2, toSec: 6, failedAttempts: 0, recoveredSec: 0, callers: ["page"] },
     ]);
-    expect(drills![0].lost).toBeGreaterThan(300);
+    expect(drills![0].failedAttempts).toBeGreaterThan(300);
     expect(drills![0]).not.toHaveProperty("fallback");
     expect(drills![1].fallback!.page).toBeGreaterThan(380);
   });

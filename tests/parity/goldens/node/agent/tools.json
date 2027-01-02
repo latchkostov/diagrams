@@ -3146,7 +3146,7 @@
           },
           "include": { "type": "string", "enum": ["warnings", "all"], "default": "all", "description": "warnings: likely real problems only; all: suggestions too." },
           "simulations": { "type": "boolean", "default": false, "description": "Also play the diagram's saved simulations (each at most 60 s of simulated time, all within about 15 s) and report the messages they lose: counts on findings, and dropped findings. Losses a simulation causes on purpose aren't findings." },
-          "drills": { "type": "boolean", "default": false, "description": "Play the saved simulations and also return `drills`: what each fault window cost (messages lost, callers hit, requests answered from a fallback, p95 before and during, recovery; for a deployment, what its new version handled and failed, and when and why it was undone), to compare runs." }
+          "drills": { "type": "boolean", "default": false, "description": "Play the saved simulations and also return `drills`: what each fault window cost (failedAttempts, callers hit, requests answered from a fallback, p95 before and during, recovery; for a deployment, what its new version handled and failed, and when and why it was undone), to compare runs." }
         },
         "$defs": {
           "Ref": { "type": "string", "minLength": 1, "maxLength": 200, "description": "An element: id from describe_diagram (preferred), a key set earlier in this call, an exact label, 'label (sublabel)', or for a connection 'From -> To'." },
@@ -6221,7 +6221,7 @@
     {
       "name": "rank_outages",
       "title": "What breaks first",
-      "description": "What breaks first: takes each component down for 10 s in turn, then whole boundaries, then cuts connections, on simulated traffic, and ranks them worst first. missingPercent is the share of the traffic each one normally meets that hadn't arrived 15 s after it came back (null: no share to give); lost, refused and heldUp are messages on top of what the same run loses with nothing down; failedAttempts takes the place of lost where fewer messages, or none, were lost in the end; recoveredSec is null when it wasn't back to normal by the end, \"unknown\" when the simulation ends too soon to tell. Takes seconds, at most a minute; complete is false when something wasn't tried, and summary says why: never present that as the whole ranking. It simulates the diagram, not the real system. Read-only. To show one to the person, save it with set_simulation (faults: node, boundary or link).",
+      "description": "What breaks first: takes each component down for 10 s in turn, then whole boundaries, then cuts connections, on simulated traffic, and ranks them worst first. missingPercent is the share of the traffic each one normally meets that hadn't arrived 15 s after it came back (null: no share to give); lost, refused and heldUp are messages on top of what the same run loses with nothing down; each lost message counts once; failedAttempts takes the place of lost where no message was lost in the end; recoveredSec is null when it wasn't back to normal by the end, \"unknown\" when the simulation ends too soon to tell. Takes seconds, at most a minute; complete is false when something wasn't tried, and summary says why: never present that as the whole ranking. It simulates the diagram, not the real system. Read-only. To show one to the person, save it with set_simulation (faults: node, boundary or link).",
       "annotations": { "readOnlyHint": true, "untrustedContentHint": true },
       "inputSchema": {
         "type": "object",

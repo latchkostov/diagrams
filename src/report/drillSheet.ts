@@ -84,6 +84,8 @@ export function buildDrillSheet(s: DrillSource): ReportDocument {
   const isOrdered = inOrder(s);
   const recoveredMs = isOrdered ? o.recoveredMs : "unknown";
   const { usual } = moments;
+  /** Attempts only where no message was lost, in the outage or anyway: never one beside the other. */
+  const onlyTries = !o.lost && !usual.lost && !!(o.attempts || usual.attempts);
   const called = outageNames(d);
   const component = (id: string) => called(id);
   const isCut = !!o.connection;
@@ -216,7 +218,7 @@ export function buildDrillSheet(s: DrillSource): ReportDocument {
           : t("drillSheet.noMoreThanUsual", { usual: count(usually) });
     /** More calls answered from a fallback, but no more requests: nothing to see. */
     const stoodIn = o.fallback.filter((f) => f.requests);
-    const clean = !usual.lost && !usual.deadLettered && !usual.refused;
+    const clean = !usual.lost && !usual.attempts && !usual.deadLettered && !usual.refused;
     const rows: [label: string, value: string | false][] = [
       // Without one, the lost messages below are what there is to go by.
       [
@@ -224,8 +226,10 @@ export function buildDrillSheet(s: DrillSource): ReportDocument {
         o.missing !== null &&
           (clean ? outageShareShort(o) : t("drillSheet.shareOfNormal", { share: outageShareShort(o) })),
       ],
-      // As in the ranking: attempts, where fewer messages were lost in the end.
-      [o.tries || usual.tries ? t("drillSheet.attemptsFailed") : t("drillSheet.lost"), more(o.lost, usual.lost)],
+      // As in the ranking: attempts, where no message was lost in the end.
+      onlyTries
+        ? [t("drillSheet.attemptsFailed"), more(o.attempts ?? 0, usual.attempts ?? 0)]
+        : [t("drillSheet.lost"), more(o.lost, usual.lost)],
       [t("drillSheet.deadLettered"), !!o.deadLettered && more(o.deadLettered, usual.deadLettered)],
       [t("drillSheet.refused"), !!o.refused && more(o.refused, usual.refused)],
       // Counted, where the ranking says how many of each kind are held up. Some always are, when it's back to normal.

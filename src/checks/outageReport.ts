@@ -36,7 +36,7 @@ export interface AgentOutage {
   /** Null: no share to give, as in this diagram its messages aren't on the way to where traffic ends. */
   missingPercent: number | null;
   lost?: number;
-  /** Instead of `lost`, where fewer messages than that were lost in the end, or none. */
+  /** Instead of `lost`, where no more messages were lost in the end. */
   failedAttempts?: number;
   deadLettered?: number;
   /** Turned away by a limit, and not answered from a fallback. */
@@ -123,7 +123,8 @@ function row(o: OutageOutcome, name: ReadonlyMap<string, string>): AgentOutage {
     ...(label && label !== o.node ? { name: clip(label, MAX_NAME) } : {}),
     ...o.connection,
     missingPercent: o.missing === null ? null : Number(o.missing.toFixed(1)),
-    ...(o.lost ? { [o.tries ? "failedAttempts" : "lost"]: o.lost } : {}),
+    ...(o.lost ? { lost: o.lost } : {}),
+    ...(o.attempts ? { failedAttempts: o.attempts } : {}),
     ...(o.deadLettered ? { deadLettered: o.deadLettered } : {}),
     ...(o.refused ? { refused: o.refused } : {}),
     ...(heldUp ? { heldUp } : {}),
@@ -163,12 +164,13 @@ export function outageReport(diagram: DiagramFile, view: Done, traffic: string |
   const beyond = early === "only" ? 0 : plan.beyond.boundaries + plan.beyond.connections;
   const [one] = outcomes;
   const notes = [
-    // One or the other, as in the card.
+    // As in the card.
     plan.baselinePilesUp
       ? "With nothing down, messages already come in faster than they're handled, so these percentages are rough."
-      : plan.baselineLoses
-        ? "This traffic loses messages even with nothing down. The outages below are on top of that."
-        : "",
+      : "",
+    plan.baselineLoses
+      ? "This traffic loses messages even with nothing down. The outages below are on top of that."
+      : "",
     beyond ? `Not tried: ${whole(beyond)} less busy boundaries or connections, past the ${MOST} busiest of each.` : "",
   ].filter(Boolean);
   const fixed = {

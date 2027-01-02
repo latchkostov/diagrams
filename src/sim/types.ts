@@ -25,9 +25,12 @@ export interface LossProvenance {
   intentional?: "down" | "fails";
   /** Sampled dots this loss counts in `dropped`: 1 for a whole dot, a partial dot's share of one. */
   dots: number;
-  /** With EngineOptions.luck: which message, and when (simulated ms). */
+  /** With EngineOptions.luck: which message, when (simulated ms), and the way it came (HandledMessage.lane). */
   origin?: number;
   at?: number;
+  lane?: number;
+  /** With it too: a caller waits for the answer. */
+  call?: boolean;
 }
 
 /** Why a particle is travelling along an edge. Drives its colour / style in the UI. */

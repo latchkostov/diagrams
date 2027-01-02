@@ -219,7 +219,13 @@ export function createAccounting(
               : reason === "processing failed" && (node.faultRate !== undefined || node.scriptedFailure || injected)
                 ? "fails"
                 : undefined,
-          ...(LUCK && opts.luck && { origin: message.family.origin, at: time() }),
+          ...(LUCK &&
+            opts.luck && {
+              origin: message.family.origin,
+              at: time(),
+              lane: message.lane,
+              call: message.returnCall !== undefined,
+            }),
         };
       }
       let loss: Loss | undefined;

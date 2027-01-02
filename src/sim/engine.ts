@@ -2775,7 +2775,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
         connection: work.via?.id,
         reason,
         dots,
-        ...(LUCK && opts.luck && { origin: work.message.family.origin, at: time }),
+        ...(LUCK && opts.luck && { origin: work.message.family.origin, at: time, lane: work.message.lane }),
       });
     }
     refuse(node, work, reason, "shed", 503);

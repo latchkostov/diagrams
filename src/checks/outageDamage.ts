@@ -29,6 +29,10 @@ interface Event {
   node: string;
   /** The share of the job a fallback answered: what didn't get to the stores on its way was answered all the same. */
   degraded?: number;
+  /** For a loss: the way it came, whether a caller waited for it, and whether all of it came that way again. */
+  lane?: number;
+  call?: boolean;
+  again?: true;
 }
 
 /** With how much of a message it was, and the way it came (HandledMessage.lane). */
@@ -177,6 +181,9 @@ export function watch(
       const { origin, node, at } = h;
       if (origin === undefined) return;
       handled.get(node)![origin] ??= at;
+      // Sent again the same way. A part of a split one says nothing of the other parts.
+      if (h.dots > 1 - SOME)
+        for (const e of lost[origin] ?? []) if (e.node === node && e.lane === h.lane) e.again = true;
       const { degraded } = h;
       if (times || (degraded && !h.answers))
         (arrived[origin] ??= []).push({
@@ -195,10 +202,10 @@ export function watch(
         if (way?.first[origin]) way.met[origin] ||= e.sync && h.answers && isDown(at) ? THERE : 2;
       }
     },
-    onLoss({ origin, at = 0, node, dots, connection, intentional }) {
+    onLoss({ origin, at = 0, node, dots, connection, intentional, lane, call }) {
       const out = intentional === "down";
       losses.push({ origin, at, told: (steps + 1) * STEP, node, dots, via: connection, out });
-      if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node });
+      if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node, lane, call });
       lostAt.set(node, (lostAt.get(node) ?? 0) + dots);
     },
   });
@@ -739,30 +746,18 @@ function measured(
 }
 
 /**
- * How many messages one run lost for good, where `Account.lost` has every attempt that failed: each message once per
- * component that lost it and didn't handle it after that (so also once per caller left without an answer), with nothing of
- * it on its way any more. Where arrivals count (`counts`; undefined: leave that component out), only if fewer of them
- * than in the `other` run. So a delivery that worked the second time isn't a lost message.
+ * How many messages one run lost for good, where `Account.lost` has every attempt that failed: each message once, however
+ * many of its copies were lost. A call that fails is its caller's to answer for: that one tries again, or is lost itself,
+ * or goes back to its broker, which hands it out again, keeps it in a dead-letter queue, or loses it. So only what nobody
+ * waited for counts, unless the same copy got there after all.
  */
-export function lostForGood(
-  account: Account,
-  other?: Account,
-  counts: (node: string) => boolean | undefined = () => true,
-): number {
+export function lostForGood({ lost }: Account, counts: (node: string) => boolean = () => true): number {
   let all = 0;
-  for (const [origin, events] of account.lost.entries()) {
-    if (!events || account.done[origin] === undefined) continue;
-    const [now, then] = [account.arrived[origin], other?.arrived[origin]];
-    const short = !other || sum(answered(then, now)) > sum(answered(now, then)) + SOME;
+  for (const events of lost) {
     const gone = new Map<string, number>();
-    for (const { at, node, dots } of events) {
-      const counted = counts(node);
-      if (counted === undefined || (counted && !short)) continue;
-      // A broker has handled what it took in, and can give up on it later.
-      if ((account.handled.get(node)?.[origin] ?? -1) >= at) continue;
-      gone.set(node, Math.min(1, (gone.get(node) ?? 0) + dots));
-    }
-    all += [...gone.values()].reduce((some, dots) => some + dots, 0);
+    for (const { node, dots, call, again } of events ?? [])
+      if (!call && !again && counts(node)) gone.set(node, Math.min(1, (gone.get(node) ?? 0) + dots));
+    all += Math.max(0, ...gone.values());
   }
   return all;
 }

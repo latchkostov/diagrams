@@ -69,7 +69,7 @@ failed: an error, throttling, a timeout or an open breaker, after any retries. I
 Attempts still count as failed and feed the breaker, and time spent waiting stays spent, so pair it with a timeout
 and a breaker. Right for optional data (reviews, recommendations), wrong for taking a payment: never add one unasked.
 Metric `degraded` counts requests a node completed that way; they also count in `processed` and `goodput`.
-`check_diagram` with `drills: true` returns `drills`: per fault window, lost, callers hit, `fallback` requests,
+`check_diagram` with `drills: true` returns `drills`: per fault window, failedAttempts, callers hit, `fallback` requests,
 p95 and recovery. Compare them across saved simulations with the same seed and window.
 `rank_outages` (browser tool, read-only, up to a minute) answers "what breaks first?": each component down for 10 s, then
 whole boundaries, then cut connections, worst first; `target` tries one. `complete: false` is never the whole ranking.

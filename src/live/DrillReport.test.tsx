@@ -24,19 +24,19 @@ describe("DrillReport", () => {
       Object.fromEntries(Object.entries(words).map(([k, v]) => [k, v?.replace(/[\u2066-\u2069]/g, "")]));
     const [outage, slow, held, spike] = drillReportWindows.map((w) => plain(drillWindowWords(w, diagram)));
     expect(outage.title).toMatch(/^Dependency outage.*2 s, for 10 s$/);
-    expect(outage.lost).toBe("184 messages lost");
+    expect(outage.lost).toBe("184 attempts failed");
     expect(outage.callers).toContain("Callers hit:");
     expect(outage.latency).toMatch(/42 ms before, 1,960 ms during/);
-    expect(outage.recovery).toBe("Losses stopped 1.5 s after the restore");
+    expect(outage.recovery).toBe("Attempts stopped failing 1.5 s after the restore");
     expect(slow.lost).toBe("No messages lost");
     expect(slow.callers).toBe("No callers hit");
-    // Nothing was lost, so there is no moment when losses stopped.
+    // Nothing was lost, so there is no moment when that stopped.
     expect(slow.recovery).toBeUndefined();
     const some = plain(drillWindowWords({ ...drillReportWindows[1], lost: 3 }, diagram));
-    expect(some.recovery).toBe("Losses stopped at the restore");
+    expect(some.recovery).toBe("Attempts stopped failing at the restore");
     expect(held.title).toMatch(/never restored$/);
     expect(held.recovery).toBe("Not restored before the run ended");
-    expect(spike.recovery).toBe("Still losing messages when the run ended");
+    expect(spike.recovery).toBe("Attempts were still failing when the run ended");
   });
 
   it("says which callers answered from a fallback, beside what was lost", () => {

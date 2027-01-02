@@ -724,9 +724,10 @@ describe("an outage a fallback answers for", () => {
     expect(fallback).toEqual([{ node: "page", requests: expect.any(Number) }]);
     expect(fallback[0].requests).toBeGreaterThanOrEqual(400);
     expect(fallback[0].requests).toBeLessThan(500);
-    // What has no fallback still costs every page.
-    expect(ranked(d, without.outcomes)).toEqual(["catalog", "reviews", "page"]);
-    expect(ranked(d, answered.outcomes)).toEqual(["catalog", "page"]);
+    // What has no fallback still costs every page. All the same share, so by pages lost: the open breaker costs more of
+    // them after the reviews are back, and a page that waited for the catalog is no second loss.
+    expect(ranked(d, without.outcomes)).toEqual(["reviews", "page", "catalog"]);
+    expect(ranked(d, answered.outcomes)).toEqual(["page", "catalog"]);
     for (const id of ["catalog", "page"]) expect(answered.by(id)).toMatchObject({ missing: 100, fallback: [] });
   });
 

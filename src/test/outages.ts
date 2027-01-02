@@ -4,6 +4,7 @@ import { damage, watch, type Account } from "../checks/outageDamage";
 import {
   outageSimulation,
   targetsOf,
+  type Down,
   type OutageOutcome,
   type OutagePlan,
   type OutageTarget,
@@ -118,7 +119,7 @@ export function accounts(d: DiagramFile, simulation?: string) {
   const plan = planOf(d, simulation);
   const ctx = buildContext(d);
   const ends = arrivalsOf(ctx, plan.simulation);
-  const play = (down?: string) => {
+  const play = (down?: string | Down) => {
     const { run, read, account } = watch(
       ctx,
       ends,

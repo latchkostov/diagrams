@@ -136,12 +136,14 @@ export function outageWords(o: OutageOutcome, name: (id: string) => string): { k
   // So few that it's back to normal: they are only on their way.
   const waiting = typeof o.recoveredMs === "number" ? 0 : o.waiting;
   return [
-    ...(o.missing !== 0 || o.lost || waiting || o.deadLettered || o.refused
+    ...(o.missing !== 0 || o.lost || o.attempts || waiting || o.deadLettered || o.refused
       ? [{ key: "missing", text: outageShare(o) }]
       : []),
     {
       key: "lost",
-      text: o.tries ? t("whatBreaks.attemptsFailed", { count: o.lost }) : t("whatBreaks.lost", { count: o.lost }),
+      text: o.attempts
+        ? t("whatBreaks.attemptsFailed", { count: o.attempts })
+        : t("whatBreaks.lost", { count: o.lost }),
     },
     ...(o.deadLettered ? [{ key: "dead", text: t("whatBreaks.deadLettered", { count: o.deadLettered }) }] : []),
     ...(o.refused ? [{ key: "refused", text: t("whatBreaks.refused", { count: o.refused }) }] : []),
