@@ -69,6 +69,7 @@ it("filters segment handles, the shaping preview and boundary focus controls fro
   try {
     expect(imageNodeFilter(new Html("edge-seg") as unknown as Node)).toBe(false);
     expect(imageNodeFilter(new Html("detail-group-chips") as unknown as Node)).toBe(false);
+    expect(imageNodeFilter(new Html("fe-card") as unknown as Node)).toBe(false);
     const preview = new Svg("edge-route-preview");
     expect(preview).toBeInstanceOf(SVGElement);
     expect(preview).not.toBeInstanceOf(HTMLElement);

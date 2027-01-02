@@ -21,7 +21,12 @@ const EXAMPLES = [
   "aks-app-config-key-vault",
 ];
 
-async function exportImage(page: Page, kind: "png" | "svg", heldTip = false): Promise<Buffer> {
+async function exportImage(
+  page: Page,
+  kind: "png" | "svg",
+  opts: { heldTip?: boolean; hoveredEdge?: string } = {},
+): Promise<Buffer> {
+  const { heldTip = false, hoveredEdge } = opts;
   await page.getByTestId("file-button").click();
   await page.getByTestId("file-more-formats").click();
   await expect(page.getByTestId("file-more-formats-menu")).toBeVisible();
@@ -34,8 +39,6 @@ async function exportImage(page: Page, kind: "png" | "svg", heldTip = false): Pr
     const outside = await page.getByTestId("file-button").boundingBox();
     if (!outside) throw new Error("Missing File button");
     await page.mouse.move(outside.x + outside.width / 2, outside.y + outside.height / 2);
-  }
-  if (heldTip) {
     await expect
       .poll(async () => {
         await page.getByTestId("edge-label-api-db").dispatchEvent("pointerover");
@@ -43,9 +46,22 @@ async function exportImage(page: Page, kind: "png" | "svg", heldTip = false): Pr
       })
       .toBe(1);
   }
+  if (hoveredEdge) {
+    // Keep the pointer over an edge whose message tip is loaded as the dialog closes:
+    // neither its hover halo nor its carried-types title may appear in the exported image.
+    const box = await page.getByTestId(hoveredEdge).boundingBox();
+    if (!box) throw new Error(`Missing ${hoveredEdge}`);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect
+      .poll(async () => {
+        await page.getByTestId(hoveredEdge).dispatchEvent("pointerover");
+        return page.getByTestId(hoveredEdge).textContent();
+      })
+      .toContain("Message types:");
+  }
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    heldTip ? page.getByTestId("image-export").press("Enter") : page.getByTestId("image-export").click(),
+    heldTip || hoveredEdge ? page.getByTestId("image-export").press("Enter") : page.getByTestId("image-export").click(),
   ]);
   if (heldTip) await expect(page.getByTestId("edge.message-tip-loading")).toHaveCount(1);
   return readFileSync(await download.path());
@@ -179,18 +195,21 @@ for (const slug of EXAMPLES)
           theme,
         );
         await openExample(page, slug);
-        if (slug === "branch-to-datacentre") {
-          // These goldens include the loaded hover reader's title. Make that
-          // prerequisite explicit; the held-chunk case above owns pending UI.
-          await page.getByTestId("edge-leaf-adc").hover();
-          await expect(page.getByTestId("edge-leaf-adc")).toContainText("Message types: Checkout, BackOffice");
-        }
-        const svg = (await exportImage(page, "svg", !!held)).toString("utf8");
+        const exportOpts = {
+          heldTip: !!held,
+          hoveredEdge: slug === "branch-to-datacentre" ? "edge-leaf-adc" : undefined,
+        };
+        const svg = (await exportImage(page, "svg", exportOpts)).toString("utf8");
         expect(svg).not.toMatch(/data-testid="[^"]*-loading"/);
+        expect(svg).not.toContain("Message types:");
         const { structure, ...digest } = await svgDigest(page, svg);
         expectGolden(`images/${slug}.${theme}.svg.json`, digest);
         expectGoldenText(`images/${slug}.${theme}.svg.txt`, structure);
-        const size = await expectGoldenPng(page, `images/${slug}.${theme}.png`, await exportImage(page, "png", !!held));
+        const size = await expectGoldenPng(
+          page,
+          `images/${slug}.${theme}.png`,
+          await exportImage(page, "png", exportOpts),
+        );
         expectGolden(`images/${slug}.${theme}.png.json`, { size });
       } finally {
         held?.release();

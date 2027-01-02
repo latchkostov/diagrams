@@ -106,7 +106,7 @@
   line-height: 1.15;
 }
 
-.ann-text:not(.is-selected):not(.is-editing):hover {
+:where(.react-flow:not([data-frame-capture])) .ann-text:not(.is-selected):not(.is-editing):hover {
   outline: 1px dashed var(--line-strong);
   outline-offset: 3px;
 }
@@ -210,7 +210,7 @@
   background: color-mix(in oklab, var(--ann) 6%, transparent);
 }
 
-.ann-zone-label:hover {
+:where(.react-flow:not([data-frame-capture])) .ann-zone-label:hover {
   background: color-mix(in oklab, var(--ann) 10%, transparent);
 }
 

@@ -303,6 +303,8 @@ const EDITING_ONLY = [
   "presence-layer",
   // Boundary focus controls share the viewport transform, but never belong in an export.
   "detail-group-chips",
+  // Hover and keyboard-focus popups (message types, dependency settings, node pips).
+  "fe-card",
 ];
 // SVG editing chrome (not an HTMLElement): the line an insert would split.
 const EDITING_ONLY_SVG = ["insert-line", "edge-end-line", "edge-route-preview"];

@@ -50,7 +50,7 @@
   stroke-width: 8;
 }
 
-.react-flow__edge:hover .fe-halo {
+:where(.react-flow:not([data-frame-capture])) .react-flow__edge:hover .fe-halo {
   stroke: color-mix(in oklab, var(--accent) 14%, transparent);
 }
 
@@ -302,7 +302,7 @@
 }
 
 /* Truncated: hover shows the whole text. */
-.fe-label.is-truncate:hover {
+:where(.react-flow:not([data-frame-capture])) .fe-label.is-truncate:hover {
   width: max-content;
   z-index: 2;
 }
@@ -340,7 +340,7 @@
   transition: opacity 0.12s;
 }
 
-.fe-label.is-dot:hover .fe-dot-tip {
+:where(.react-flow:not([data-frame-capture])) .fe-label.is-dot:hover .fe-dot-tip {
   opacity: 1;
 }
 

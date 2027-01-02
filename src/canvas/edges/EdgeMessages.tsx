@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import type { DiagramFile } from "../../model/types";
 import type { DiagramFlowEdge, FlowNode } from "../types";
 import { pointAlong } from "../geometry/path";
+import { registerFrameCapture } from "../camera/frameCapture";
 import { useEdgeRoute, useRoutingOptions } from "./useEdgeRoute";
 
 // The carried-types reader loads on intent (the first hover or focus on a flow) without the inspector's pickers,
@@ -50,6 +51,17 @@ export function EdgeMessages({ meta, graph }: { meta: Meta; graph?: Graph }) {
   const root = useStore((state) => state.domNode);
   const [hovered, setHovered] = useState<string>();
   const [focused, setFocused] = useState<string>();
+  const [capturing, setCapturing] = useState(false);
+  // Step aside for image exports so hover/focus titles and cards never bake into a picture, even if the pointer rests
+  // on an edge as a dialog closes or while the export runs.
+  useLayoutEffect(() => {
+    const viewport = root?.querySelector(".react-flow__viewport");
+    if (!viewport) return;
+    return registerFrameCapture(viewport, () => {
+      setCapturing(true);
+      return () => setCapturing(false);
+    });
+  }, [root]);
   useEffect(() => {
     if (!root) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -80,6 +92,7 @@ export function EdgeMessages({ meta, graph }: { meta: Meta; graph?: Graph }) {
       root.removeEventListener("focusout", focus);
     };
   }, [root]);
+  if (capturing) return null;
   return [...new Set([hovered, focused])].map(
     (id) =>
       id &&

@@ -71,14 +71,18 @@ export const takeOffLiveMarks = (viewport: Element): (() => void) => suspendAll(
 export function suspendFrameCapture(viewport: Element): () => void {
   const capture = of(captures, viewport);
   const style = styleOf(viewport);
+  const flow = typeof viewport.closest === "function" ? viewport.closest(".react-flow") : null;
   return suspendAll(
     capture,
     () => {
+      // Marked on the flow container (outside the cloned viewport) so canvas :hover styles never enter exports.
+      flow?.setAttribute("data-frame-capture", "");
       if (!style) return;
       capture.zoom = style.getPropertyValue("--rf-zoom-exact");
       style.setProperty("--rf-zoom-exact", "1");
     },
     () => {
+      flow?.removeAttribute("data-frame-capture");
       if (!style) return;
       if (capture.zoom) style.setProperty("--rf-zoom-exact", capture.zoom);
       else style.removeProperty("--rf-zoom-exact");
