@@ -37,6 +37,7 @@ export function options(argv: string[]): Config;
 export function positive(value: unknown, name: string): number;
 export function validatePorts(base: number): number;
 export function workerCount(cpus: number, memory: number, caps?: Pick<Config, "cpus" | "memory">): number;
+export function defaultLinuxMemory(workers: number, dockerMemory?: number): string;
 export function resourceRequest(config: Config, capacity: number): { workers: number; cpus: number; slots: number };
 export function admit<T extends { state: string; slots: number; sequence: number; worktree?: string; ports?: number }>(
   entries: T[],

@@ -27,6 +27,9 @@ owner's working reference and stay on this machine.
 - Gates share a CPU/RAM worker budget across local worktrees. Declare `--workers N`; Linux containers also
   declare `--cpus N`. Full defaults reserve the whole budget. A waiting gate reports holders every 15 seconds;
   exit 75 means busy: push and let CI run the full gate, or retry later. Never remove a live lock/sidecar.
+- On the shared Mac mini (when `~/mac-mini/run` exists), start heavy commands (test suites, Playwright, whole-package
+  type checks, builds, gates, containers) through `~/mac-mini/run diagrams <command>`, with at most 3 workers, no
+  WebKit, and without nesting it; see [docs/QUALITY.md](docs/QUALITY.md#shared-mac-mini-limits).
 - Compare browser benchmarks with the **Compare browser benchmarks** Actions workflow (base/head in one job),
   selecting `--grep`, mode and `BENCH_CPU`; see `docs/BENCHMARKS.md`. Avoid local heavy benchmark comparisons.
 - `pnpm dev`, `pnpm build`, `pnpm test` (Vitest), `pnpm test:e2e` (Playwright), `pnpm check` (all)

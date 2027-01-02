@@ -662,6 +662,8 @@ viewer's inline script and style (build output) and their hashes in the Content-
 pinned as data, icons by hash.
 
 `PARITY_BROWSER_HOST=1` runs the browser tier on the host instead, for debugging; expect differences off Linux.
+The container defaults to `--memory 6g` on every host including CI (measured peak 3.14 GiB at 3 workers); set
+`PARITY_MEMORY` (e.g. `PARITY_MEMORY=12g`) to override it for high-worker stress runs.
 
 The reader explicitly loads every font face/weight used by rendered text (with its actual characters), then awaits
 `document.fonts.ready`. Every React Flow node must have dimensions and be visible (React Flow hides unmeasured

@@ -14,13 +14,14 @@
 // PARITY_BROWSER_HOST=1 runs it on this machine instead (to debug; expect differences off Linux).
 // PARITY_PREBUILT=1 serves tests/.output/parity-dist as it is (skips the production build).
 // PARITY_PORT picks the preview server's port (default 6200).
+// PARITY_MEMORY sets Docker's --memory limit for the browser container (default 6g).
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import console from "node:console";
 import process from "node:process";
 import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, URL } from "node:url";
 import { createTempRun } from "./test-temp.mjs";
 import { workspaceModuleMounts } from "./workspace-mounts.mjs";
@@ -31,16 +32,56 @@ const OUTPUT = join(ROOT, "tests/.output/parity");
 const DIST = "tests/.output/parity-dist";
 /** Set inside the browser tier's container (below). */
 const IN_CONTAINER = process.env.PARITY_CONTAINER === "1";
+export const DEFAULT_PARITY_MEMORY = "6g";
 
-const args = process.argv.slice(2);
-const update = args.includes("--update");
-/** Inside the container: run the browser tier only; the caller cleans, summarises and checks staleness. */
-const inner = args.includes("--inner");
-const tierAt = args.indexOf("--tier");
-const tierArg = tierAt >= 0 ? args[tierAt + 1] : "all";
-const filters = args.filter((a, i) => !a.startsWith("--") && !(tierAt >= 0 && i === tierAt + 1));
-if (!["node", "browser", "all"].includes(tierArg)) fail(`--tier must be node, browser or all, not "${tierArg}"`);
-if (update && process.env.CI) fail("pnpm parity:update is refused on CI: goldens are updated on purpose, locally.");
+function fail(message) {
+  throw new Error(`parity: ${message}`);
+}
+
+export function parityMemory(value = process.env.PARITY_MEMORY) {
+  const memory = value?.trim();
+  if (!memory) return DEFAULT_PARITY_MEMORY;
+  if (!/^[1-9]\d*(?:[bkmg])?$/i.test(memory)) fail(`PARITY_MEMORY must be a Docker size (e.g. 6g), not "${value}"`);
+  return memory.toLowerCase();
+}
+
+export function parityContainerArgs({ image, inside, root = ROOT, env = process.env }) {
+  const rootHash = createHash("sha256").update(root).digest("hex").slice(0, 12);
+  return [
+    "run",
+    "--rm",
+    "--ipc=host",
+    "--memory",
+    parityMemory(env.PARITY_MEMORY),
+    ...(env.GATE_WORKERS ? ["--cpus", env.GATE_WORKERS] : []),
+    "-v",
+    `${root}:/work`,
+    // Linux's node_modules, kept between runs, one volume per checkout (two checkouts may run at once with different
+    // lockfiles); the pnpm store, content-addressed, is shared.
+    "-v",
+    `livediagrams-parity-node-modules-${rootHash}:/work/node_modules`,
+    ...workspaceModuleMounts(root, `livediagrams-parity-workspace-${rootHash}`),
+    // Outside the mount: pnpm would otherwise put its store beside the checkout (.pnpm-store).
+    "-v",
+    "livediagrams-parity-pnpm-store:/pnpm-store",
+    "-e",
+    "pnpm_config_store_dir=/pnpm-store",
+    "-e",
+    "npm_config_engine_strict=false",
+    "-w",
+    "/work",
+    "-e",
+    "PARITY_CONTAINER=1",
+    ...["CI", "GITHUB_ACTIONS", "PARITY_PORT", "PARITY_PREBUILT", "PARITY_CPU_THROTTLE", "PARITY_WORKERS"].flatMap(
+      (k) => (env[k] ? ["-e", `${k}=${env[k]}`] : []),
+    ),
+    image,
+    "bash",
+    "-c",
+    inside,
+  ];
+}
+
 /** A tier's parity files, as repository paths (what Vitest and Playwright match a filter against). */
 function tierFiles(tier) {
   const dir = join(ROOT, "tests/parity", tier);
@@ -49,16 +90,6 @@ function tierFiles(tier) {
         .filter((f) => f.endsWith(".parity.ts"))
         .map((f) => `tests/parity/${tier}/${f}`)
     : [];
-}
-// With filters, only the tiers that have a matching file run (Playwright fails when nothing matches); a filter that
-// matches nothing at all is an error.
-const matches = (tier) => !filters.length || tierFiles(tier).some((f) => filters.some((x) => f.includes(x)));
-const requested = inner ? ["browser"] : tierArg === "all" ? ["node", "browser"] : [tierArg];
-const tiers = requested.filter(matches);
-if (!tiers.length) fail(`no parity file under tests/parity/{${requested.join(",")}} matches ${filters.join(", ")}`);
-
-function fail(message) {
-  throw new Error(`parity: ${message}`);
 }
 
 function run(command, commandArgs, env = {}, shell = process.platform === "win32") {
@@ -73,10 +104,8 @@ function run(command, commandArgs, env = {}, shell = process.platform === "win32
   return result.status === 0;
 }
 
-const env = update ? { PARITY_UPDATE: "1" } : {};
-
 /** The browser tier, here: a production build, then Playwright against it. */
-function browserHere() {
+function browserHere(filters, env) {
   let built = true;
   if (process.env.PARITY_PREBUILT !== "1")
     built = run("pnpm", ["exec", "vite", "build", "--outDir", DIST, "--emptyOutDir", "--logLevel", "error"], {
@@ -89,7 +118,7 @@ function browserHere() {
 }
 
 /** The browser tier in Playwright's Linux image for the installed version, with this checkout mounted. */
-function browserInContainer() {
+function browserInContainer(filters, update) {
   const pkg = join(ROOT, "node_modules/@playwright/test/package.json");
   if (!existsSync(pkg)) fail("install the dependencies first (pnpm install)");
   const version = JSON.parse(readFileSync(pkg, "utf8")).version;
@@ -112,48 +141,26 @@ function browserInContainer() {
     owner ? `chown -R ${owner} tests/.output tests/parity/goldens 2>/dev/null || true` : "true",
     "exit $status",
   ].join("\n");
-  return run(
-    "docker",
-    [
-      "run",
-      "--rm",
-      "--ipc=host",
-      ...(process.env.GATE_WORKERS ? ["--cpus", process.env.GATE_WORKERS] : []),
-      "-v",
-      `${ROOT}:/work`,
-      // Linux's node_modules, kept between runs, one volume per checkout (two checkouts may run at once with different
-      // lockfiles); the pnpm store, content-addressed, is shared.
-      "-v",
-      `livediagrams-parity-node-modules-${createHash("sha256").update(ROOT).digest("hex").slice(0, 12)}:/work/node_modules`,
-      ...workspaceModuleMounts(
-        ROOT,
-        `livediagrams-parity-workspace-${createHash("sha256").update(ROOT).digest("hex").slice(0, 12)}`,
-      ),
-      // Outside the mount: pnpm would otherwise put its store beside the checkout (.pnpm-store).
-      "-v",
-      "livediagrams-parity-pnpm-store:/pnpm-store",
-      "-e",
-      "pnpm_config_store_dir=/pnpm-store",
-      "-e",
-      "npm_config_engine_strict=false",
-      "-w",
-      "/work",
-      "-e",
-      "PARITY_CONTAINER=1",
-      ...["CI", "GITHUB_ACTIONS", "PARITY_PORT", "PARITY_PREBUILT", "PARITY_CPU_THROTTLE", "PARITY_WORKERS"].flatMap(
-        (k) => (process.env[k] ? ["-e", `${k}=${process.env[k]}`] : []),
-      ),
-      image,
-      "bash",
-      "-c",
-      inside,
-    ],
-    {},
-    false,
-  );
+  return run("docker", parityContainerArgs({ image, inside }), {}, false);
 }
 
-function main() {
+function main(args = process.argv.slice(2)) {
+  const update = args.includes("--update");
+  /** Inside the container: run the browser tier only; the caller cleans, summarises and checks staleness. */
+  const inner = args.includes("--inner");
+  const tierAt = args.indexOf("--tier");
+  const tierArg = tierAt >= 0 ? args[tierAt + 1] : "all";
+  const filters = args.filter((a, i) => !a.startsWith("--") && !(tierAt >= 0 && i === tierAt + 1));
+  if (!["node", "browser", "all"].includes(tierArg)) fail(`--tier must be node, browser or all, not "${tierArg}"`);
+  if (update && process.env.CI) fail("pnpm parity:update is refused on CI: goldens are updated on purpose, locally.");
+  // With filters, only the tiers that have a matching file run (Playwright fails when nothing matches); a filter that
+  // matches nothing at all is an error.
+  const matches = (tier) => !filters.length || tierFiles(tier).some((f) => filters.some((x) => f.includes(x)));
+  const requested = inner ? ["browser"] : tierArg === "all" ? ["node", "browser"] : [tierArg];
+  const tiers = requested.filter(matches);
+  if (!tiers.length) fail(`no parity file under tests/parity/{${requested.join(",")}} matches ${filters.join(", ")}`);
+
+  const env = update ? { PARITY_UPDATE: "1" } : {};
   if (!inner) rmSync(OUTPUT, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   const ran = {};
   for (const tier of tiers) {
@@ -171,7 +178,11 @@ function main() {
         ],
         env,
       );
-    else ran.browser = IN_CONTAINER || process.env.PARITY_BROWSER_HOST === "1" ? browserHere() : browserInContainer();
+    else
+      ran.browser =
+        IN_CONTAINER || process.env.PARITY_BROWSER_HOST === "1"
+          ? browserHere(filters, env)
+          : browserInContainer(filters, update);
   }
   if (inner) return ran.browser ? 0 : 1;
 
@@ -260,10 +271,12 @@ function main() {
   return ok ? 0 : 1;
 }
 
-const temp = createTempRun("parity", { root: ROOT });
-Object.assign(process.env, temp.env);
-try {
-  process.exitCode = main();
-} finally {
-  temp.dispose();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const temp = createTempRun("parity", { root: ROOT });
+  Object.assign(process.env, temp.env);
+  try {
+    process.exitCode = main();
+  } finally {
+    temp.dispose();
+  }
 }

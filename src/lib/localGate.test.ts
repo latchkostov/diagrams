@@ -10,12 +10,14 @@ import { expect, it, vi } from "vitest";
 import {
   canStamp,
   checkTree,
+  defaultLinuxMemory,
   gitFiles,
   GIB,
   lockPort,
   options,
   plan,
   playwrightCounts,
+  resourceRequest,
   validatePorts,
   workerCount,
 } from "../../scripts/gate/logic.mjs";
@@ -81,6 +83,70 @@ it("sizes auto workers from capped resources even when Node sees the host", () =
   expect(workerCount(32, 64 * GIB, { cpus: 3, memory: "16g" })).toBe(2);
   expect(workerCount(32, 64 * GIB, { cpus: 0.5, memory: "512m" })).toBe(1);
   expect(workerCount(2, 7 * GIB, { cpus: 8, memory: "32g" })).toBe(1);
+});
+
+it("computes default Linux container memory from chosen workers and caps it at Docker VM memory", () => {
+  expect(defaultLinuxMemory(1, 16 * GIB)).toBe("6656m");
+  expect(defaultLinuxMemory(2, 16 * GIB)).toBe("9216m");
+  expect(defaultLinuxMemory(3, 16 * GIB)).toBe("11776m");
+  expect(defaultLinuxMemory(12, 64 * GIB)).toBe("34816m");
+  expect(defaultLinuxMemory(4, 12 * GIB)).toBe("12288m");
+  expect(defaultLinuxMemory(4, 12_601_012_224)).toBe("12017m");
+  expect(defaultLinuxMemory(12, 32 * GIB)).toBe("32768m");
+  expect(defaultLinuxMemory(3)).toBe("11776m");
+  expect(defaultLinuxMemory(3, Number.NaN)).toBe("11776m");
+  // Omitting --memory keeps full auto worker counts on CI and larger hosts.
+  expect(resourceRequest(options(["full", "--linux"]), 3)).toEqual({ workers: 3, cpus: 3, slots: 3 });
+  expect(resourceRequest(options(["full", "--linux"]), 12)).toEqual({ workers: 12, cpus: 12, slots: 12 });
+  expect(resourceRequest(options(["quick", "--linux"]), 12)).toEqual({ workers: 2, cpus: 2, slots: 2 });
+});
+
+it("defaults Docker --memory from chosen workers and Docker VM size without lowering explicit caps", async () => {
+  mkdirSync("tests/.output", { recursive: true });
+  const dir = mkdtempSync(resolve("tests/.output/gate-mem-"));
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const runCase = async (args: string[], dockerInfo: string) => {
+    const calls: string[][] = [];
+    const execute = async (bin: string, cmdArgs: string[]) => {
+      calls.push([bin, ...cmdArgs]);
+      if (cmdArgs[0] === "info") return { code: 0, text: dockerInfo };
+      if (cmdArgs[0] === "cp" && cmdArgs[1].endsWith("/.")) {
+        writeFileSync(
+          join(dir, "summary.json"),
+          JSON.stringify({ rows: [], reports: [], failures: 0, workers: 1, seconds: 0 }),
+        );
+      }
+      return { code: 0, text: "" };
+    };
+    await linuxRun(process.cwd(), config(["--linux", ...args]), [], dir, "test-head", {
+      command: execute,
+      required: execute,
+    });
+    const run = calls.find((c) => c[0] === "docker" && c[1] === "run");
+    if (!run) throw new Error("No container run");
+    return {
+      memory: run[run.indexOf("--memory") + 1],
+      modules: run.find((part) => part.startsWith("livediagrams-gate-modules-")),
+      inner: JSON.parse(readFileSync(join(dir, "config.json"), "utf8")).config,
+    };
+  };
+  try {
+    const uncapped = await runCase(["--workers", "2"], `linux-aarch64 ${16 * GIB}`);
+    expect(uncapped.memory).toBe("9216m");
+    expect(uncapped.modules).toMatch(/^livediagrams-gate-modules-linux-aarch64-[0-9a-f]{16}:\/work\/node_modules$/);
+    expect(uncapped.inner.memory).toBeUndefined();
+
+    const vmCapped = await runCase(["--workers", "4"], "linux-aarch64 12601012224");
+    expect(vmCapped.memory).toBe("12017m");
+    expect(vmCapped.inner.memory).toBeUndefined();
+
+    const explicit = await runCase(["--workers", "2", "--memory", "20g"], "linux-aarch64 12601012224");
+    expect(explicit.memory).toBe("20g");
+    expect(explicit.inner.memory).toBe("20g");
+  } finally {
+    log.mockRestore();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
 });
 
 it("keeps command stdout separate from diagnostic stderr", async () => {
