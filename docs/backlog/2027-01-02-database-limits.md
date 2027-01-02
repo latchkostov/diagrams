@@ -38,3 +38,8 @@ Each partition has one message in work at the database, so six partitions never 
 Expected doesn't know that. Six partitions, 200 ms and `querySlots: 8`: it says 40/s, and playback does 30/s. Without a limit,
 and for every other store, it says that there is none, also before `p4-w5`. Either Expected counts the partitions, or a
 database takes more than one message of a partition at a time, as a service does with its threads.
+
+## The wait of a service that calls one store or another
+
+With weighted connections to stores of different speed, Expected takes the slowest one for every call. In one design it says
+77/s, and playback does 105/s. The wait should be the average by weight.
