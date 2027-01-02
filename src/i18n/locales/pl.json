@@ -4456,7 +4456,7 @@
   "whatHelps.noDifference": "brak wyraźnej różnicy",
   "whatHelps.tooBigOne": "za duże do odtworzenia",
   "whatHelps.noShare": "nie udało się zmierzyć udziału",
-  "whatHelps.unsure": "nie da się ocenić: kilka komponentów dzieliło tę samą pracę",
+  "whatHelps.unsure": "nie da się ocenić: kilka komponentów przetwarzało tę samą wiadomość",
   "whatHelps.mixed": "w jednym miejscu dociera więcej, w innym mniej",
   "whatHelps.lessArrives": "dociera mniej",
   "whatHelps.moreArrives": "dociera więcej",

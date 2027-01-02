@@ -4456,7 +4456,7 @@
   "whatHelps.noDifference": "ingen tydlig skillnad",
   "whatHelps.tooBigOne": "för stor att spela upp",
   "whatHelps.noShare": "andelen kunde inte mätas",
-  "whatHelps.unsure": "går inte att avgöra: flera komponenter delade samma arbete",
+  "whatHelps.unsure": "går inte att avgöra: flera komponenter arbetade med samma meddelande",
   "whatHelps.mixed": "mer kommer fram på ett ställe, mindre på ett annat",
   "whatHelps.lessArrives": "mindre kommer fram",
   "whatHelps.moreArrives": "mer kommer fram",

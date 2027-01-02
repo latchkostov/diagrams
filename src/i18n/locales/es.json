@@ -4456,7 +4456,7 @@
   "whatHelps.noDifference": "sin diferencia clara",
   "whatHelps.tooBigOne": "muy grande para simular",
   "whatHelps.noShare": "no se pudo medir el porcentaje",
-  "whatHelps.unsure": "no se puede evaluar: varios componentes compartieron el mismo trabajo",
+  "whatHelps.unsure": "no se puede evaluar: varios componentes trabajaron en el mismo mensaje",
   "whatHelps.mixed": "llega más a un sitio, menos a otro",
   "whatHelps.lessArrives": "llega menos",
   "whatHelps.moreArrives": "llega más",

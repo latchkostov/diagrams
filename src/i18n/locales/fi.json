@@ -4456,7 +4456,7 @@
   "whatHelps.noDifference": "ei selvää eroa",
   "whatHelps.tooBigOne": "liian suuri toistettavaksi",
   "whatHelps.noShare": "osuutta ei voitu mitata",
-  "whatHelps.unsure": "ei voi arvioida: useampi komponentti jakoi saman työn",
+  "whatHelps.unsure": "ei voi arvioida: useampi komponentti käsitteli samaa viestiä",
   "whatHelps.mixed": "yhteen paikkaan pääsee perille enemmän, toiseen vähemmän",
   "whatHelps.lessArrives": "saapuu vähemmän",
   "whatHelps.moreArrives": "saapuu enemmän",

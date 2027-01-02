@@ -4456,7 +4456,7 @@
   "whatHelps.noDifference": "nema jasne razlike",
   "whatHelps.tooBigOne": "preveliko za puštanje",
   "whatHelps.noShare": "udeo nije mogao da se izmeri",
-  "whatHelps.unsure": "ne može da se proceni: više komponenti je delilo isti posao",
+  "whatHelps.unsure": "ne može da se proceni: više komponenti je obrađivalo istu poruku",
   "whatHelps.mixed": "na jednom mestu stiže više, na drugom manje",
   "whatHelps.lessArrives": "stiže manje",
   "whatHelps.moreArrives": "stiže više",

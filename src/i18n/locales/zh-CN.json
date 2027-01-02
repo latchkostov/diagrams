@@ -4456,7 +4456,7 @@
   "whatHelps.noDifference": "无明显差异",
   "whatHelps.tooBigOne": "规模过大无法播放",
   "whatHelps.noShare": "无法测得比例",
-  "whatHelps.unsure": "无法判断：多个组件分担了同一项工作",
+  "whatHelps.unsure": "无法判断：多个组件处理了同一条消息",
   "whatHelps.mixed": "一处到达量更多，另一处更少",
   "whatHelps.lessArrives": "到达量更少",
   "whatHelps.moreArrives": "到达量更多",

@@ -4456,7 +4456,7 @@
   "whatHelps.noDifference": "뚜렷한 차이 없음",
   "whatHelps.tooBigOne": "너무 커서 재생 불가",
   "whatHelps.noShare": "비율을 측정하지 못함",
-  "whatHelps.unsure": "판단할 수 없음: 여러 구성 요소가 같은 작업을 나눠 맡음",
+  "whatHelps.unsure": "판단할 수 없음: 여러 구성 요소가 같은 메시지를 처리함",
   "whatHelps.mixed": "한 곳은 더 많이 도착하고 다른 곳은 더 적게 도착함",
   "whatHelps.lessArrives": "도착량이 더 적음",
   "whatHelps.moreArrives": "도착량이 더 많음",
