@@ -1,14 +1,8 @@
-## Live still calls failed attempts lost messages
+## Live's headline, cards and deployment stories still call failed attempts lost messages
 
-What breaks first? tells messages lost for good from attempts that failed (`lostForGood` in `src/checks/outageDamage.ts`).
-Live can't yet: its drill report ("184 messages lost"), a saved simulation's result in the review report and the `drills`
-that agents get come from the engine's `dropped`, which counts a failed delivery even when the broker delivers it again and
-it arrives. So **Play this outage** can say "messages lost" for a row that says "attempts failed". What breaks first? follows
-each message, which Live's engine leaves out to stay small; a counter in the engine for failed deliveries that go back to
-their broker would tell most of it.
-
-## A lost request counts once more for every caller that waited
-
-With a chain of calls, What breaks first? adds up the request at each component that waited for it: 201 orders into an API
-that is down are "402 messages lost", beside 100% of the traffic. "How it's worked out" says so, but the number of orders
-would be easier to read. `lost` is also what the ranking goes by when two shares are equal, so that needs a decision.
+The drill report, a saved simulation's result in the review report and the `drills` that agents get say "attempts failed".
+These still say "lost", from the same engine counter (`dropped`), which also counts an attempt that was made again and
+arrived: the line when a run ends ("Lost 26 messages at Checkout API", `runResult.loss`), a component's card
+(`hover.lossVerdict`), and what a deployment cost elsewhere (`deploy.storyElsewhere`, and `lostElsewhere` for agents). The
+same words would do there. To say how many messages were really lost, Live's engine would have to follow each message: a
+counter for failed deliveries that go back to their broker doesn't cover callers that try again, nor callers that waited.

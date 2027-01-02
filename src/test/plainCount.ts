@@ -49,6 +49,8 @@ interface Seen {
   handled: Map<string, number>[];
   left: Set<string>[];
   totals: { lost: number; deadLettered: number; refused: number };
+  /** How many messages had an attempt that failed. */
+  failed: number;
   scale: number;
   drops: readonly Drop[];
 }
@@ -65,6 +67,7 @@ function play(
   const luck = createLuck(seed, { answered: (_, dots) => (answered += dots) });
   const drops: Drop[] = [];
   let lost = 0;
+  const failed = new Set<number>();
   let now = 0;
   const handled: Map<string, number>[] = [];
   const run = createSimulationRun(d, simulation, {
@@ -78,6 +81,7 @@ function play(
     },
     onLoss({ node, dots, connection, intentional, origin, at = 0 }) {
       lost += dots;
+      if (origin !== undefined) failed.add(origin);
       const what = JSON.stringify([origin, at, node, connection]);
       drops.push({ at, told: now, what, node, along: connection, gotThere: intentional !== "down", dots });
     },
@@ -93,6 +97,7 @@ function play(
     handled,
     left: [],
     totals: { lost: 0, deadLettered: 0, refused: 0 },
+    failed: 0,
     scale: run.state().scale ?? 1,
     drops,
   };
@@ -138,6 +143,7 @@ function play(
     };
   const all = (field: "rejected" | "deadLettered") => ids.reduce((sum, id) => sum + read(id, field), 0);
   seen.totals = { lost, deadLettered: all("deadLettered"), refused: all("rejected") - answered };
+  seen.failed = failed.size;
   return seen;
 }
 
@@ -397,17 +403,28 @@ export function disagreements(diagram: DiagramFile, target: OutageTarget, simula
 
   // How much: in all, over normal.
   const real = (dots: number) => (dots > ROUNDING ? Math.max(1, Math.round(dots * now.scale)) : 0);
-  for (const [key, usually] of [
-    ["lost", "Messages lost"],
+  // Every attempt that failed is counted here. Which of them are lost messages is tested in src/checks/outageTries.test.ts:
+  // no more than had one, and where none are, the attempts are what the ranking and the sheet say.
+  const { lost, attempts = 0 } = outcome;
+  const { usual: anyway } = s.moments;
+  const failed = [real(now.totals.lost - usual.totals.lost), real(usual.totals.lost)];
+  same("more messages lost than had an attempt that failed", lost > real(now.failed), false);
+  if (!lost) same("the ranking's attempts that failed", attempts, failed[0]);
+  if (!anyway.lost) same("the attempts that fail anyway", anyway.attempts ?? 0, failed[1]);
+  const onlyTries = !lost && !anyway.lost && !!(attempts || anyway.attempts);
+  const [more, before] = onlyTries ? failed : [lost, anyway.lost];
+  same(
+    "messages lost",
+    sheet.numbers(sheet.value(onlyTries ? "Attempts that failed" : "Messages lost")),
+    before ? (more ? [more, before] : [before]) : [more],
+  );
+  for (const [key, label] of [
     ["deadLettered", "Messages set aside in a dead-letter queue"],
     ["refused", "Messages turned away by a limit"],
   ] as const) {
     const [more, before] = [real(now.totals[key] - usual.totals[key]), real(usual.totals[key])];
     same(`the ranking's ${key}`, outcome[key], more);
-    // Which of the two it is, is tested in src/checks/outageTries.test.ts.
-    const label = key === "lost" && sheet.value(usually) === undefined ? "Attempts that failed" : usually;
-    if (key === "lost" || more)
-      same(label, sheet.numbers(sheet.value(label)), before ? (more ? [more, before] : [before]) : [more]);
+    if (more) same(label, sheet.numbers(sheet.value(label)), before ? [more, before] : [more]);
     else same(label, sheet.value(label), undefined);
   }
 

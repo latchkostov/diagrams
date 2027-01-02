@@ -25,9 +25,10 @@ export interface LossProvenance {
   intentional?: "down" | "fails";
   /** Sampled dots this loss counts in `dropped`: 1 for a whole dot, a partial dot's share of one. */
   dots: number;
-  /** With EngineOptions.luck: which message, and when (simulated ms). */
+  /** With EngineOptions.luck: which message, when (simulated ms), and the way it came (HandledMessage.lane). */
   origin?: number;
   at?: number;
+  lane?: number;
 }
 
 /** Why a particle is travelling along an edge. Drives its colour / style in the UI. */
@@ -693,6 +694,8 @@ export interface MessageLuck {
   arrived(who: Lucky, node: string, at: number, via?: string): void;
   /** What a component's limit had turned away was answered from a caller's fallback after all. */
   answered(node: string, dots: number): void;
+  /** A broker gave up on a copy and keeps it in a dead-letter queue. */
+  deadLettered(who: Lucky): void;
 }
 
 export interface EngineOptions {

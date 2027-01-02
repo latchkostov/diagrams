@@ -456,20 +456,19 @@ export function* playOutage(
   const onTheWay = by.some((id) => ends.onTheWay(id, usually.answering.has(id)));
   const share = !missing && !onTheWay ? null : missing;
   const { expectations } = run.state();
-  // Attempts that failed are lost messages only where that many never got there, nor to a dead-letter queue. With nothing
-  // missing, whatever failed on the way there was made up for.
+  // A message is lost only where less of it got there. With nothing missing, whatever failed on the way there was made up for.
   const countedIds = new Set(counted.map(({ id }) => id));
   const counts = (id: string) => {
     if (!countedIds.has(id)) return undefined;
     return ends.onTheWay(id, usually.answering.has(id)) ? share !== 0 || undefined : false;
   };
-  const gone = lostForGood(account, usually, counts) - lostForGood(usually, account, counts);
-  const tries = extra("lost") > Math.max(0, gone - Math.max(0, extra("deadLettered"))) + SOME;
+  const lost = real(lostForGood(account, usually, counts) - lostForGood(usually, account, counts));
+  const attempts = lost ? 0 : real(extra("lost"));
   const outcome: OutageOutcome = {
     ...outage,
     missing: share && wholeShare(share),
-    lost: real(extra("lost")),
-    ...(tries && { tries }),
+    lost,
+    ...(attempts && { attempts }),
     deadLettered: real(extra("deadLettered")),
     refused: real(extra("rejected")),
     waiting: real(waiting),
@@ -493,11 +492,13 @@ export function* playOutage(
   });
   const usual = (field: Field) => real(counted.reduce((sum, { id }) => sum + usually.totals.get(id)![field], 0));
   const open = ({ messages, done }: Account) => messages.filter((_, i) => done[i] === undefined).length;
+  const usualLost = real(lostForGood(usually));
+  const usualAttempts = usualLost ? 0 : usual("lost");
   const moments = {
     ...noticedBy(trouble, plan.startMs, outcome.callers),
     usual: {
-      lost: usual("lost"),
-      ...(usual("lost") > real(lostForGood(usually)) && { tries: true as const }),
+      lost: usualLost,
+      ...(usualAttempts && { attempts: usualAttempts }),
       deadLettered: usual("deadLettered"),
       refused: usual("rejected"),
     },

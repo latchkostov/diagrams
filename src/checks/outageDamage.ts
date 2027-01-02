@@ -29,6 +29,9 @@ interface Event {
   node: string;
   /** The share of the job a fallback answered: what didn't get to the stores on its way was answered all the same. */
   degraded?: number;
+  /** For a loss: the way it came, and that a dead-letter queue has that copy since, so it isn't lost by this. */
+  lane?: number;
+  dead?: true;
 }
 
 /** With how much of a message it was, and the way it came (HandledMessage.lane). */
@@ -157,6 +160,11 @@ export function watch(
       const { met } = seenAt(ways, way, origin, at);
       if (isDown(at)) met[origin] ||= 1;
     },
+    deadLettered({ family: { origin }, lane: dead = 0 }) {
+      // What was lost on the way on from that delivery: another copy can be lost all the same.
+      for (const e of (origin !== undefined && lost[origin]) || [])
+        for (let lane = e.lane; lane !== undefined; lane = lanes.get(lane)?.way) if (lane === dead) e.dead = true;
+    },
     answered: (node, dots) => refusedThenAnswered.set(node, (refusedThenAnswered.get(node) ?? 0) + dots),
   });
   const luck: typeof own = {
@@ -195,10 +203,10 @@ export function watch(
         if (way?.first[origin]) way.met[origin] ||= e.sync && h.answers && isDown(at) ? THERE : 2;
       }
     },
-    onLoss({ origin, at = 0, node, dots, connection, intentional }) {
+    onLoss({ origin, at = 0, node, dots, connection, intentional, lane }) {
       const out = intentional === "down";
       losses.push({ origin, at, told: (steps + 1) * STEP, node, dots, via: connection, out });
-      if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node });
+      if (origin !== undefined) (lost[origin] ??= []).push({ at, dots, node, lane });
       lostAt.set(node, (lostAt.get(node) ?? 0) + dots);
     },
   });
@@ -739,10 +747,10 @@ function measured(
 }
 
 /**
- * How many messages one run lost for good, where `Account.lost` has every attempt that failed: each message once per
- * component that lost it and didn't handle it after that (so also once per caller left without an answer), with nothing of
- * it on its way any more. Where arrivals count (`counts`; undefined: leave that component out), only if fewer of them
- * than in the `other` run. So a delivery that worked the second time isn't a lost message.
+ * How many messages one run lost for good, where `Account.lost` has every attempt that failed: each message once, however
+ * many of its copies and of the callers that waited for it were lost. Lost is one that a component lost and didn't handle
+ * after that, that no dead-letter queue has since, and with nothing of it on its way any more, unless its source gave up. Where arrivals count
+ * (`counts`; undefined: leave that component out), only if fewer of them than in the `other` run. So a delivery that worked the second time isn't a lost message.
  */
 export function lostForGood(
   account: Account,
@@ -751,18 +759,21 @@ export function lostForGood(
 ): number {
   let all = 0;
   for (const [origin, events] of account.lost.entries()) {
-    if (!events || account.done[origin] === undefined) continue;
+    if (!events) continue;
+    // What is still on its way can arrive, but not for a source that gave up on it: it's lost there, whatever goes on.
+    const source = account.done[origin] === undefined && JSON.parse(account.messages[origin].kind)[0];
     const [now, then] = [account.arrived[origin], other?.arrived[origin]];
     const short = !other || sum(answered(then, now)) > sum(answered(now, then)) + SOME;
     const gone = new Map<string, number>();
-    for (const { at, node, dots } of events) {
+    for (const { at, node, dots, dead } of events) {
+      if (dead || (source && node !== source)) continue;
       const counted = counts(node);
       if (counted === undefined || (counted && !short)) continue;
       // A broker has handled what it took in, and can give up on it later.
       if ((account.handled.get(node)?.[origin] ?? -1) >= at) continue;
       gone.set(node, Math.min(1, (gone.get(node) ?? 0) + dots));
     }
-    all += [...gone.values()].reduce((some, dots) => some + dots, 0);
+    all += Math.max(0, ...gone.values());
   }
   return all;
 }

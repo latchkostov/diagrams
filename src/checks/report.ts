@@ -63,7 +63,8 @@ export interface AgentDrill {
   fromSec: number;
   /** Absent when it held to the end of the run. */
   toSec?: number;
-  lost: number;
+  /** Every try counts, and every caller that waited: a message can count more than once, and still arrive. */
+  failedAttempts: number;
   callers?: string[];
   /** Requests each caller completed degraded, answering from a fallback. */
   fallback?: Record<string, number>;
@@ -179,7 +180,7 @@ function drill(simulation: string, w: DrillWindow): AgentDrill {
     target: clip(faultTarget(w.fault), MAX_OPTION),
     fromSec: seconds(w.startMs),
     ...(w.endMs === undefined ? {} : { toSec: seconds(w.endMs) }),
-    lost: Math.round(w.lost),
+    failedAttempts: Math.round(w.lost),
     ...(w.deploy && {
       deploy: {
         served: Math.round(w.deploy.served),

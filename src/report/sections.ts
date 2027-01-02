@@ -535,7 +535,8 @@ function simulations(s: ReportSource): Block[] {
             t("report.playedFor", { time: time(run.playedMs) }),
             t("report.seed", { seed: String(sim.seed ?? 1) }),
             (sim.scale ?? 1) !== 1 && t("checksCard.dotScale", { count: sim.scale! }),
-            outcome && (outcome.dropped ? t("whatBreaks.lost", { count: outcome.dropped }) : t("report.nothingLost")),
+            outcome &&
+              (outcome.dropped ? t("whatBreaks.attemptsFailed", { count: outcome.dropped }) : t("report.nothingLost")),
           ]),
         ),
         // Stopped before its end: nothing it shows so far is a verdict.
@@ -595,10 +596,14 @@ function outages(s: ReportSource): Block[] {
               [outageShareShort(o)],
               sentences([
                 // "2%" beside "No messages lost" reads as a mistake: what's missing is in the dead-letter queue.
-                ...(!o.lost && o.deadLettered ? [t("report.toDeadLetter", { count: o.deadLettered })] : []),
+                ...(!o.lost && !o.attempts && o.deadLettered
+                  ? [t("report.toDeadLetter", { count: o.deadLettered })]
+                  : []),
                 ...outageWords(o, name)
                   .filter(
-                    (w) => w.key !== "missing" && !(!o.lost && o.deadLettered && ["lost", "dead"].includes(w.key)),
+                    (w) =>
+                      w.key !== "missing" &&
+                      !(!o.lost && !o.attempts && o.deadLettered && ["lost", "dead"].includes(w.key)),
                   )
                   .map((w) => w.text),
                 outageRecovery(o, plan),
