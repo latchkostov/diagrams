@@ -12,7 +12,8 @@ import {
   HELP_KINDS,
   helpDifference,
   pairsOf,
-  runsFor,
+  HELP_RUNS,
+  type HelpBefore,
   type HelpKind,
   type HelpPair,
   type HelpTried,
@@ -28,7 +29,7 @@ import { runSeed } from "./runSeed";
 
 function play(d: DiagramFile, trouble: HelpTrouble, of: string, opts: Partial<HelpOptions> = {}) {
   const tried = { trouble, callers: new Map(), watchedMs: 0, before: [], after: {} } as unknown as HelpTried & {
-    before: OutageMeasure[];
+    before: HelpBefore[];
     after: Partial<Record<HelpKind, OutageMeasure[]>>;
   };
   const steps = playHelp(d, { node: of, trouble, wallMs: Infinity, ...opts });
@@ -110,7 +111,7 @@ describe("a slow component", () => {
     d.nodes[0].props = { ratePerSec: 1 };
     expect(play(d, "slow", "stock").end).toBe("traffic");
     expect(play(d, "cut", "shop-stock").end).toBe("traffic");
-    expect(play(d, "down", "stock", only("fallback")).end).toBe("complete");
+    expect(play(d, "down", "stock", only("fallback")).end).toBe("traffic");
   });
 });
 
@@ -138,16 +139,17 @@ describe("a cut connection", () => {
   });
 });
 
-const o = (share: number | null, recoveredMs: OutageMeasure["recoveredMs"] = 0, there?: number): OutageMeasure => ({
+const o = (share: number | null, recoveredMs: OutageMeasure["recoveredMs"] = 0, there = 1000): HelpBefore => ({
   share,
+  there,
   recoveredMs,
-  standIns: 0,
+  standIns: {},
+  places: { web: (-there * (share ?? 0)) / 100 },
   expectations: [],
-  ...(there !== undefined && { there }),
 });
 describe("what counts", () => {
   const eight = (before: (run: number) => number, after: (run: number) => number, there = 1000): HelpPair[] =>
-    Array.from({ length: 8 }, (_, run) => ({ before: o(before(run), 0, there), after: o(after(run)) }));
+    Array.from({ length: 8 }, (_, run) => ({ before: o(before(run), 0, there), after: o(after(run), 0, there) }));
 
   it("is only what every run shows, against every other run", () => {
     expect(
@@ -197,20 +199,22 @@ describe("what counts", () => {
       ).share,
     ).toBe(-1);
   });
-  it("is nothing that the engine's count of answered requests contradicts", () => {
-    const answered = (before: number, after: number) =>
-      helpDifference(
-        eight(
-          () => 30,
-          () => 20,
-        ).map((pair) => ({
-          before: { ...pair.before, succeeded: before },
-          after: { ...pair.after, succeeded: after },
-        })),
-      ).share;
-    expect(answered(500, 600)).toBe(-1);
-    expect(answered(500, 500)).toBe(-1);
-    expect(answered(500, 400)).toBe(0);
+  const at = (places: Record<string, number>, share: number) => ({ ...o(share), places });
+  const moving = (before: Record<string, number>, after: Record<string, number>) =>
+    helpDifference(Array.from({ length: 8 }, () => ({ before: at(before, 30), after: at(after, 20) })));
+  it("is only what one place gets more of, and none less", () => {
+    expect(moving({ web: -300 }, { web: -200 })).toMatchObject({ share: -1, mixed: false });
+    // The percentage moved, and nobody got more.
+    expect(moving({ web: -300 }, { web: -300 })).toMatchObject({ share: 0, mixed: false, doubtful: true });
+    expect(moving({ web: -300, app: 0 }, { web: -100, app: -100 })).toMatchObject({ share: 0, mixed: true });
+    // Too little to be worse, and enough.
+    expect(moving({ web: -300, app: 0 }, { web: -200, app: -19 }).share).toBe(-1);
+    expect(moving({ web: -300, app: 0 }, { web: -200, app: -21 }).share).toBe(0);
+    // One in seven of all the traffic was there, and every one of them gets through now.
+    const some = { ...o(14, 0, 20), places: { web: -20 } };
+    expect(helpDifference(Array.from({ length: 8 }, () => ({ before: some, after: at({ web: 0 }, 0) }))).share).toBe(
+      -1,
+    );
   });
   it("never back to normal is later than any time, and no later than never", () => {
     const back = (before: OutageMeasure["recoveredMs"], after: OutageMeasure["recoveredMs"]) =>
@@ -233,17 +237,18 @@ function measures(d: DiagramFile, pick: number, runs: number, counters = false) 
   const ends = arrivalsOf(ctx, plan0.simulation);
   const calls = ctx.topology.edges.filter((e) => e.sync);
   const way = calls[pick % calls.length];
+  const waiting = d.nodes.filter(({ id }) => ctx.role(id) === "source" && ctx.requests(id).length);
   const comps = d.nodes.filter(({ id }) => ctx.role(id) !== "source");
   const slow = comps[pick % comps.length].id;
   const troubles: Down[] = [
+    { node: slow },
     { node: slow, slow: true },
     { node: way.id, connection: { from: way.from, to: way.to } },
   ];
   interface Measured {
-    measure: OutageMeasure;
-    /** Requests answered in the normal run, by the engine's counter, and all that arrived in this one. */
-    succeeded?: number;
-    arrived?: number;
+    measure: HelpBefore;
+    /** At each source that waits: answers by the engine's own counter, with nothing wrong and in this run, and those that arrived. */
+    answers?: { normal: number; now: number; arrived: number }[];
   }
   const all: Measured[][] = troubles.map(() => []);
   const arrivedIn = (simulation: Simulation) => {
@@ -252,7 +257,14 @@ function measures(d: DiagramFile, pick: number, runs: number, counters = false) 
       watched.run.step(STEP);
       watched.read((at += STEP));
     }
-    return watched.account().arrived.reduce((sum, all) => sum + (all ?? []).reduce((a, { dots }) => a + dots, 0), 0);
+    const { arrived, totals } = watched.account();
+    return (source: string) => ({
+      now: totals.get(source)!.processed,
+      arrived: arrived.reduce(
+        (sum, all) => sum + (all ?? []).reduce((a, { node, dots }) => a + (node === source ? dots : 0), 0),
+        0,
+      ),
+    });
   };
   for (let run = 0; run < runs; run++) {
     const plan = { ...plan0, simulation: { ...plan0.simulation, seed: runSeed(plan0.simulation, run) } };
@@ -264,8 +276,10 @@ function measures(d: DiagramFile, pick: number, runs: number, counters = false) 
       all[i].push({
         measure: { ...measure, there: count },
         ...(counters && {
-          succeeded: normal.account.totals.get("web")!.processed,
-          arrived: arrivedIn(outageSimulation(plan, down)),
+          answers: waiting.map(({ id }) => ({
+            normal: normal.account.totals.get(id)!.processed,
+            ...arrivedIn(outageSimulation(plan, down))(id),
+          })),
         }),
       });
     });
@@ -277,30 +291,37 @@ describe("random designs", () => {
   const SEEDS = Array.from({ length: 12 }, (_, i) => i + 1);
 
   // Retries, timeouts, breakers and fallbacks are in most of these designs, and a third of them are sampled.
-  it("what arrived is what the engine's own counters show", { timeout: 120_000 }, () => {
-    let harmful = 0;
-    for (let seed = 1; seed <= 24; seed++) {
-      const d = randomShop(seed);
-      const onlyRequests = d.edges.every(({ kind }) => kind === "sync");
-      for (const { measure, succeeded, arrived } of measures(d, seed, 1, true).flat()) {
-        const { share } = measure;
-        // A request that succeeds on a retry, or from a fallback, arrived once; one that fails in the end never did.
-        if (onlyRequests) expect(arrived, `${seed}`).toBeCloseTo(measure.succeeded!, 2);
-        if (share === 0) expect(succeeded! - measure.succeeded!, `${seed}`).toBeLessThanOrEqual(2);
-        if (onlyRequests && share! > 3) expect(measure.succeeded, `${seed}`).toBeLessThan(succeeded!);
-        if (share! > 1) harmful++;
-      }
-    }
-    expect(harmful).toBeGreaterThan(10);
-  });
+  it(
+    "every source's answers are the engine's own count, and no percentage hides one that is missing",
+    { timeout: 120_000 },
+    () => {
+      let harmful = 0;
+      for (let seed = 1; seed <= 24; seed++)
+        for (const { measure, answers } of measures(randomShop(seed), seed, 1, true).flat()) {
+          const { share } = measure;
+          // A request that succeeds on a retry, or from a fallback, arrived once; one that fails in the end never did.
+          for (const { normal, now, arrived } of answers!) {
+            expect(arrived, `${seed}`).toBeCloseTo(now, 2);
+            if (share === 0) expect(normal - now, `${seed}`).toBeLessThanOrEqual(2);
+          }
+          if (share! > 1) harmful++;
+        }
+      expect(harmful).toBeGreaterThan(20);
+    },
+  );
 
+  /** By the first design's names. */
+  const named = (measure: OutageMeasure): OutageMeasure => ({
+    ...measure,
+    places: Object.fromEntries(Object.entries(measure.places).map(([id, n]) => [id.replace(/^other-/, ""), n])),
+  });
   it("the same design by other names is never better or worse", { timeout: 180_000 }, () => {
     for (const seed of SEEDS.slice(0, 6)) {
       const d = randomShop(seed);
-      const other = measures(renamed(d), seed, runsFor("slow"));
-      measures(d, seed, runsFor("slow")).forEach((runs, i) => {
-        if (runs.some(({ measure }) => measure.there! < ENOUGH)) return;
-        const pairs = runs.map(({ measure }, run) => ({ before: measure, after: other[i][run].measure }));
+      const other = measures(renamed(d), seed, HELP_RUNS);
+      measures(d, seed, HELP_RUNS).forEach((runs, i) => {
+        if (runs.some(({ measure }) => measure.there < ENOUGH)) return;
+        const pairs = runs.map(({ measure }, run) => ({ before: measure, after: named(other[i][run].measure) }));
         expect(helpDifference(pairs), `${seed}`).toMatchObject({
           share: pairs.some((p) => p.before.share === null) ? null : 0,
         });

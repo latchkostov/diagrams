@@ -68,6 +68,16 @@ export function randomShop(seed: number): DiagramFile {
     edges.push(edge("front", "watch", "async"));
   }
   if (chance(0.15)) edges.push({ ...edge("s0", "front", "async", { share: 0.1 }), id: "again" });
+  // Another client, which asks one of the services directly, and a log that gets a copy of every request.
+  const other = chance(0.4) ? pick(["front", "s0"]) : undefined;
+  if (other) {
+    nodes.push(node("app", "client.browser"));
+    asks("app", other);
+  }
+  if (chance(0.3)) {
+    nodes.push(service("log"));
+    edges.push(edge("front", "log", "async"));
+  }
   const scale = pick([undefined, undefined, 2, 5]);
   const ratePerSec = (nodes[0].props!.ratePerSec as number) * (scale ?? 1);
   // With more messages a dot, the capacity has to grow as well, or everything is overloaded.
@@ -86,7 +96,11 @@ export function randomShop(seed: number): DiagramFile {
         title: "S",
         seed,
         ...(scale && { scale }),
-        traffic: [{ id: "t", node: "web", shape: { kind: "constant", ratePerSec, durationMs: 30_000 } }],
+        traffic: ["web", ...(other ? ["app"] : [])].map((client) => ({
+          id: client,
+          node: client,
+          shape: { kind: "constant", ratePerSec, durationMs: 30_000 },
+        })),
       },
     ],
   } as unknown as DiagramFile;

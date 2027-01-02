@@ -1,15 +1,19 @@
-import type { HelpChange, HelpKind, HelpTried, HelpTrouble } from "../checks/helpPlan";
+import type { HelpBefore, HelpChange, HelpKind, HelpTried, HelpTrouble } from "../checks/helpPlan";
 import type { HelpView } from "../checks/helpRuns";
 import type { OutageMeasure } from "../checks/outagePlan";
 
 /** Fixed numbers: each state of What would help?, and each thing a line can say. */
-const o = (share: number | null, over: Partial<OutageMeasure> = {}): OutageMeasure => ({
+const o = (share: number | null, over: Partial<OutageMeasure> = {}): HelpBefore => ({
   share,
+  there: 1000,
   recoveredMs: 0,
-  standIns: 0,
+  standIns: {},
+  places: { shoppers: -10 * (share ?? 0) },
   expectations: [{ id: "confirmed", label: "Every order is confirmed", met: false }],
   ...over,
 });
+/** Eight runs that take turns between these. */
+const eight = <T>(...runs: T[]): T[] => Array.from({ length: 8 }, (_, run) => runs[run % runs.length]);
 const on = (kind: HelpKind, over: Partial<HelpChange> = {}): HelpChange => ({
   kind,
   edits: [
@@ -45,13 +49,16 @@ const all: HelpTried = {
     skipped: [{ kind: "queue", why: "set" }],
   },
   watchedMs: 45_000,
-  before: [o(33.2), o(31.4)],
+  before: eight(o(33.2), o(31.4)),
   after: {
-    timeout: [o(33.2), o(31.4)],
-    retry: [o(20.1), o(15.3)],
-    breaker: [o(36, { recoveredMs: 5000 }), o(35, { recoveredMs: null })],
-    fallback: [o(0, { standIns: 240, expectations: met }), o(0, { standIns: 236, expectations: met })],
-    replicas: [null, null],
+    timeout: [o(33.2)],
+    retry: eight(o(20.1), o(15.3)),
+    breaker: eight(o(36, { recoveredMs: 5000 }), o(35.5, { recoveredMs: null })),
+    fallback: eight(
+      o(0, { standIns: { checkout: 240 }, expectations: met }),
+      o(0, { standIns: { checkout: 236 }, expectations: met }),
+    ),
+    replicas: [null],
   },
 };
 const some: HelpTried = { ...all, after: { timeout: all.after.timeout, retry: all.after.retry } };
@@ -69,7 +76,7 @@ const slow: HelpTried = {
     skipped: [{ kind: "fallback", why: "set" }],
   },
   watchedMs: 15_000,
-  before: [44, 45.2, 43.1, 44.3, 44, 43.6, 44.9, 44.1].map((share) => o(share, { recoveredMs: null, there: 170 })),
+  before: [44, 45.2, 43.1, 44.3, 44, 43.6, 44.9, 44.1].map((share) => o(share, { recoveredMs: null })),
   after: {
     timeout: [o(41, { recoveredMs: 4000 }), o(52, { recoveredMs: null })],
     breaker: [o(44, { recoveredMs: null })],
@@ -119,7 +126,10 @@ export const whatHelpsViews: Record<string, { title: string; view: HelpView; tro
         tried: {
           ...all,
           choice: { changes: [on("fallback"), on("replicas", { value: 2, setTo: 3 })], skipped: [] },
-          after: { fallback: [o(null, { standIns: 240 }), o(null, { standIns: 236 })], replicas: [o(33.2), o(31.4)] },
+          after: {
+            fallback: [o(null, { standIns: { checkout: 240 } })],
+            replicas: [o(33.2)],
+          },
         },
       },
     },

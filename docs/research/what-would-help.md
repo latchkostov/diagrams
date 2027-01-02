@@ -51,26 +51,46 @@ Try it changes the diagram, and the change is there for the whole run.
 
 - **The same measure as the ranking.** Every outage is compared, message by message, with the unchanged diagram's own run
   with nothing down. So what a change costs while nothing is down counts against it.
-- **Two runs.** The first has the ranking's seed, so "before" is the number in the row. The second has the next
-  one in the 32 bits that the engine takes of a seed, so the two always differ. Both take the seed from the sweep, also for a saved simulation that has none.
-- **The share** moved when both runs move the same way by at least 2 percentage points, by the exact shares: they are rounded
-  only to be shown. When one of the four has no percentage, the line says that the share couldn't be measured.
-- **Back to normal** moved when both runs move the same way by at least 1 s. Never back to normal counts as later than any.
+- **Up to eight runs, and a run counts once.** Messages of one run depend on each other (one open breaker decides about
+  hundreds). A difference counts only when **every run with the change lies beyond every run without it**. Two designs that do the
+  same would show that once in 6,435 times. The first run has the ranking's seed, so "before" is the number in the row. The
+  others have the next ones in the 32 bits that the engine takes of a seed, also for a saved simulation that has none.
+- **The share** moved when it does so by at least 2 percentage points, by the exact shares: they are rounded only to be shown. Under 20
+  messages, nothing is compared. When a run has no percentage, the line says that the share couldn't be measured.
+- **Somebody has to get more, and nobody less.** A percentage adds up places, and one can hide another. So each place where
+  traffic ends is looked at by itself, over the same run with nothing wrong:
+  - a source that waits for answers, by **the engine's own final count** of them, after retries and fallbacks;
+  - any other place, by how many messages got there, **each counted once**, however often it was delivered.
+
+  Less is missing only when one of them clearly gets more by the rule above, and none gets less on average by as much: 2 in 100
+  of the messages that met the trouble, and at least 3. The
+  other way round for worse. Where one clearly gains and another loses, the line says so and gives no percentage.
+
+- **Back to normal** moved when it does so by at least 1 s in the same way. Never back to normal counts as later than any.
   When a run can't tell ([the three answers](drill-sheet.md#whose-trouble-since-when-and-until-when)), no difference is claimed
   and the line says "not clear".
-- **A saved expectation** is met with the change, or newly missed, when both runs say so. It counts also when the run with
+- **A saved expectation** is met with the change, or newly missed, when every run says so. It counts also when the run with
   nothing down misses it already.
-- Otherwise: "no clear difference". If the second run's percentages are 2 points or more from the first's, both are shown.
-- **Stand-ins** are always a line of their own: every answer a fallback gave, also in a caller that had another one. A
-  fallback counts as an answer, so without that line "33% → 0%" would hide what people got.
+- Otherwise: "no clear difference". If the runs' percentages are 2 points or more apart, the lowest and highest are shown.
+- **In a sampled run**, every second pair has dots twice as big. What only the size of the dots decides then shows as disagreement.
+- **It stops as soon as a run rules a difference out.** Most changes are done after one run.
+- **Stand-ins** are always a line of their own: the answers from a fallback by the callers that gave more of them with the change,
+  and how many those gave without it. A net number over all callers was wrong: a new fallback's 102 answers, less the 100
+  that another caller no longer needed, read as 2. A fallback counts as an answer, so without that line "33% → 0%" would hide
+  what people got.
+
+**What arrives twice arrived once.** The percentage itself (also in What breaks first?) counts a message at a place no more often
+than it normally gets there. And answers that sources wait for and deliveries further on are counted apart: 60 more copies in an
+audit log don't make up for 30 answers that never came.
 
 ## Budget
 
-Played in the sweep's own worker, which is downloaded by then: one, or two (one per run) for a diagram of 16 components
-or more on a computer with cores to spare. At most 2 × (1 normal run + 1 outage + 6 changes) = 16 runs, 60 s in all, with
-a watchdog. Measured on a busy Mac, one worker: 1 to 6 s for the small examples, 7 to 20 s for the largest (60 components).
+Played in the sweep's own worker, which is downloaded by then: one, or two that share the runs for a diagram of 16 components
+or more on a computer with cores to spare. At most 8 × (1 normal run + 1 outage + 6 changes) = 64 runs, 60 s in all, with
+a watchdog. It stops early where the first runs already disagree: the examples take 9 or so, not 64.
+Times are [below](#measured-1-january-2027).
 
-Both runs of a change come before the next change, so what was tried when time runs out is complete. **Try the rest** goes
+All runs of a change come before the next change, so what was tried when time runs out is complete. **Try the rest** goes
 on. Traffic too big to play is said; a change that alone makes too many messages says so on its line and the others go on.
 Stop, Esc, closing the list or the card, and an edit all stop it at once.
 
@@ -85,7 +105,7 @@ them current again.
 - **A breaker can look bad.** It keeps turning calls away for some seconds after the component is back. What it spares the
   component isn't in the percentage.
 - **A fallback always looks good.** See stand-ins, above.
-- **Two runs aren't proof.** In a diagram that leaves nothing to chance both runs are the same. The notes say so.
+- **Eight runs aren't proof.** In a diagram that leaves nothing to chance they are all the same.
 - **One setting at a time.** Two together can do more, or less, than each alone.
 - **The values are one choice.** Another timeout or another number of attempts can do something else.
 
@@ -122,21 +142,9 @@ that takes for granted.
 
 ### What counts
 
-The measure is the same: the traffic that hadn't arrived by the end of the run, when everything is back to normal, saved expectations and
-stand-ins, always against the unchanged diagram with nothing wrong. The rule is stricter. Messages of one run depend on
-each other (one open breaker decides about hundreds), so **a run counts once**:
-
-- Up to **8 runs** with the change and 8 without. A difference counts only when **every run with the change lies beyond every run
-  without it**, by 2 points of the traffic or 1 s in getting back to normal. Two designs that do the same would show that once in
-  6,435 times. [Compare how they run](https://github.com/latchkostov/diagrams/pull/611) came to the same rule by itself. The two
-  share no code yet: its limits are about two versions of a diagram, these about one change.
-- A difference of fewer than 3 simulated messages isn't one, so with few messages it takes more points. Under 20 messages, nothing is compared.
-- In a sampled run, every second pair has dots twice as big. What only the size of the dots decides then shows as disagreement.
-- **The engine's own count has the last word.** It counts the requests that were answered in the end, after retries and fallbacks,
-  at each source that waits. If that moves the other way in any run, no better or worse is claimed. A test on random designs
-  holds "arrived" to that count for slowdowns and cuts.
-- **It stops as soon as a run rules a difference out.** Most changes are done after one run.
-- An outage keeps its two runs, and every number it had.
+The measure and the rule are the same as for an outage, [above](#how-a-difference-is-decided).
+[Compare how they run](https://github.com/latchkostov/diagrams/pull/611) came to the same rule by itself. The two share no code yet: its
+limits are about two versions of a diagram, these about one change.
 
 ### What it refuses to say
 
@@ -153,14 +161,19 @@ difference" over "Back to normal: not within 15 s → after 1 s" would contradic
 ### Measured (1 January 2027)
 
 - **The same design twice.** Random designs with retries, timeouts, breakers, fallbacks, queues and limits, each against itself by
-  other names, which gives it other luck: 0 of 146 comparisons claimed a difference, about 109 of them with harm done. The rule of two
-  runs would have claimed 7.
-- **"Arrived" against the engine.** 262 slowdowns and cuts in 91 random designs: in the 64 of designs with only requests, as many arrived
-  as the engine counted as answered, and 0% never hid fewer answers.
-- **Built-in examples** with up to 25 components: of 18 cuts that did harm, a change helped in 16; of 19 slowdowns, in 8, and something
-  was clearly worse in 3 of each.
-- **Time.** Half of the targets take next to none, as there is nothing to try or the first run settles it. The longest took 7 s, and a slowdown in
-  the largest example 16 to 23 s, in one worker on a busy Mac.
+  other names, which gives it other luck: 0 of 614 comparisons (outage, slowdown, cut) claimed a difference, 426 of them with harm
+  done. The rule of two runs that outages had before claimed 13 in 269.
+- **"Arrived" against the engine.** In the same designs, 0% never hid more than two answers that a source was short of by
+  the engine's own count. In 24 of them every arrival was also compared with that count, and they were equal (`helpTrouble.test.ts`).
+- **Built-in examples** with up to 25 components: of 18 cuts that did harm, a change helped in 16; of 14 slowdowns, in 7; of 52 outages,
+  in 16. With two runs it was 18 outages. The two that went are both in Cache stampede, where later runs said otherwise.
+- **What breaks first?** In 43 examples, the percentages changed in two. Black Friday commerce has Push, Email and APNs down at
+  4% instead of 0% and SendGrid at 3%: what one channel got twice had made up for what the other never got. Its backbone
+  boundary went from 36% to 34%. Less than half a point changed in the other.
+- **Time.** More runs, and most of them not needed: all outages of these examples together took 467 runs instead of 306, and as
+  long in all (44 s, before 45 s). The longest took 9 s, in one worker on a busy Mac. The price is in the
+  largest example (60 components), at 1 to 1.5 s a run: a change that helps there needs all eight. Checkout API down took 48 s in one worker,
+  and on a busier Mac it ran out of its 60 s. The app shares those runs between two workers, which was not timed.
 
 ### Limits
 

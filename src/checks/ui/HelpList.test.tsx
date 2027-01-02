@@ -7,8 +7,9 @@ import { commentsPanel } from "../../canvas/comments/panel";
 import { whatHelpsViews } from "../../lab/whatHelpsFixture";
 import type { DiagramFile } from "../../model/types";
 import { edge, node } from "../../test/outages";
+import type { HelpBefore } from "../helpPlan";
 import type { HelpEvents } from "../helpClient";
-import type { OutageMeasure, OutageOutcome } from "../outagePlan";
+import type { OutageOutcome } from "../outagePlan";
 import { HelpList, HelpListView, type HelpListProps, type HelpListViewProps } from "./HelpList";
 import { WhatHelps } from "./WhatHelps";
 
@@ -65,7 +66,7 @@ it("shows every result in the fixed order, the ones that made it worse too, with
   expect(text("result-breaker")).toBe("33% → 36%");
   expect(text("result-replicas")).toBe("too big to play");
   expect(text("back-breaker")).toBe("Back to normal: at once → after 5 s");
-  expect(text("runs-retry")).toBe("The two runs: 33% → 20%, and 31% → 15%");
+  expect(text("runs-retry")).toBe("8 runs: 31% to 33% without it, 15% to 20% with it");
   for (const kind of order) expect(text(`gives-${kind}`)).not.toBe("");
   expect(text("gives-retry")).toContain("the same one can arrive twice");
   expect(text("left-set-retry")).toBe("Not on the calls from Admin: set already");
@@ -139,7 +140,7 @@ it("hands the focus on when Stop goes because everything was tried", async () =>
 
 const row = (over: Partial<OutageOutcome> = {}) =>
   ({ node: "db", missing: 33, fallback: [], failed: [], recoveredMs: 0, ...over }) as unknown as OutageOutcome;
-const measured: OutageMeasure = { share: 33, recoveredMs: 0, standIns: 0, expectations: [] };
+const measured: HelpBefore = { share: 33, there: 200, recoveredMs: 0, standIns: {}, places: {}, expectations: [] };
 const diagram: DiagramFile = {
   format: "diagrams/v2",
   title: "T",
@@ -280,7 +281,14 @@ it("is offered for a component or a call with a share of the traffic to win back
   expect(await offered(cut, false, "api-db")).not.toBeNull();
   // Nobody waits for an answer there, so there is no call to change.
   const passedOn = { ...diagram, edges: [edge("api", "db", "async")] };
-  expect(await offered(cut, false, "api-db", { ...editor, getDiagram: () => passedOn })).toBeNull();
+  const edited = { ...editor, getDiagram: () => passedOn };
+  expect(await offered(cut, false, "api-db", edited)).toBeNull();
+  // Results that are open stay to read when the connection becomes one.
+  const button = (await offered(cut, false, "api-db"))!;
+  await act(async () => button.click());
+  expect((await offered(cut, true, "api-db", edited))!.getAttribute("aria-expanded")).toBe("true");
+  await act(async () => find("checks-breaks-help-api-db")!.click());
+  expect(await offered(cut, true, "api-db", edited)).toBeNull();
 });
 
 it("plays a slowdown of the same component when asked, and keeps both results", async () => {
@@ -293,7 +301,7 @@ it("plays a slowdown of the same component when asked, and keeps both results", 
   expect(asked.stop).toHaveBeenCalledTimes(1);
   expect(asked.on).toHaveLength(2);
   const on = asked.on[1] as HelpEvents;
-  const slow = { ...measured, share: 44, recoveredMs: null, there: 200 };
+  const slow = { ...measured, share: 44, recoveredMs: null };
   await act(() => {
     on.step(choice);
     on.step({ kind: "before", run: 0, outcome: slow });
@@ -321,6 +329,7 @@ it("has no such choice for a cut connection", async () => {
   );
   expect(asked.on).toHaveLength(1);
   expect(find("checks-help-trouble-slow")).toBeNull();
+  expect(container.textContent).toContain("on this one connection");
 });
 
 it("says between which percentages the runs of a slowdown were, and what each change gives up there", async () => {

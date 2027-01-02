@@ -9,9 +9,14 @@ Left out of the [first version](../research/what-would-help.md).
 - **Whole boundaries.** Whose settings would be tried? They have several components and callers.
 - **One rule for paired runs.** Compare how they run (`src/compare/runs/judge.ts`) and slowdowns (`src/checks/helpPlan.ts`) both
   ask that every run of one lies beyond every run of the other. The comparison itself could be one function.
-- **"Messages lost" of what a queue delivers again.** What breaks first? counts each failed attempt as lost, also when a queue
-  then delivers the message again and all of them arrive: 0% missing beside "106 messages lost". Its notes say that retries
-  count, but the row reads as a loss.
+- **One worker goes on after the other ruled a change out.** In a large diagram two share the runs. Once a run of one rules a
+  difference out, the other still plays its own runs of that change, which can only add the lowest and highest to its line.
+- **Connections folded into "about the same as an outage".** In the ranking they are only names, so What would help? for them
+  starts from the connection's own menu (**What breaks if this is cut?**).
+- **The largest diagrams may need Try the rest.** With eight runs, an outage in Black Friday commerce takes 48 s in one worker, of the
+  60 s there are.
+- **Worse at one source, by less than 2 points of all traffic.** That reads "no clear difference", though its own answers are clearly
+  fewer: a breaker for Checkout API in Black Friday commerce costs web visitors about 110 more.
 - **Agents.** `rank_outages` could answer the same question with the same words.
 - **Translate the new messages** of `whatHelps`. They show in English until then.
 - **The ranking's own count of fallback answers.** What breaks first? counts requests that completed with a stand-in, over the

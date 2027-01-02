@@ -15,7 +15,7 @@ import { isMonitoring } from "../model/outageEligibility";
 import { buildContext, isBroker, type CheckContext } from "./context";
 import { startWork } from "./evidence";
 import { EVIDENCE_LIMITS } from "./evidenceLimits";
-import { damage, lostForGood, SAMPLE_MS, SOME, watch, type Account } from "./outageDamage";
+import { damage, lostForGood, placesOf, SAMPLE_MS, SOME, watch, type Account } from "./outageDamage";
 import { noticedBy, queuesOf, slowestAnswers } from "./outageMoments";
 import { trafficSent } from "./outageTraffic";
 import { troubleOf } from "./outageTrouble";
@@ -316,6 +316,18 @@ function busiest(ids: readonly string[], busy: (id: string) => number, rank: (id
   return { ids: sorted.slice(0, MOST), beyond: Math.max(0, sorted.length - MOST) };
 }
 
+/** See OutageMeasure.places. */
+function placesIn(normal: Account, now: Account, waits: (id: string) => boolean): Record<string, number> {
+  const [usually, today] = [placesOf(normal), placesOf(now)];
+  const count = (of: Account, arrived: ReadonlyMap<string, number>, id: string) =>
+    waits(id) ? of.totals.get(id)!.processed : (arrived.get(id) ?? 0);
+  return Object.fromEntries(
+    [...now.totals.keys()].flatMap((id) =>
+      waits(id) || usually.has(id) || today.has(id) ? [[id, count(now, today, id) - count(normal, usually, id)]] : [],
+    ),
+  );
+}
+
 /** Plays one outage and measures it against the run with nothing down. */
 export function* playOutage(
   ctx: CheckContext,
@@ -337,12 +349,14 @@ export function* playOutage(
   const account = watched.account();
   const usually = normal.account;
   const down = boundary?.down ?? (connection ? [] : [node]);
+  const waits = (id: string) => ctx.role(id) === "source" && ctx.requests(id).length > 0;
   const { missing, waiting } = damage(
     usually,
     account,
     plan,
     connection ? { id: node, ...connection } : down,
     ends.leads,
+    waits,
   );
   /** What a component counts over its own normal run. */
   type Field = Parameters<typeof more>[1];
@@ -400,11 +414,10 @@ export function* playOutage(
   const measure: OutageMeasure = {
     share,
     recoveredMs,
-    standIns: real(extra("fallback")),
-    succeeded: [...account.totals].reduce(
-      (sum, [id, { processed }]) => sum + (ctx.role(id) === "source" && ctx.requests(id).length ? processed : 0),
-      0,
+    standIns: Object.fromEntries(
+      [...account.totals].flatMap(([id, { fallback }]) => (fallback > SOME ? [[id, real(fallback)]] : [])),
     ),
+    places: placesIn(usually, account, waits),
     expectations: expectations.flatMap(({ id, label, status }) =>
       status === "pass" || status === "fail" ? [{ id, label, met: status === "pass" }] : [],
     ),

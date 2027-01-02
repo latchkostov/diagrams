@@ -5,7 +5,15 @@ import { edge, fast, node, sweep } from "../test/outages";
 import stampede from "../examples/cache-stampede.json";
 import { buildContext } from "./context";
 import { helpChanges } from "./helpChanges";
-import { HELP_KINDS, HELP_RUNS, helpDifference, pairsOf, type HelpKind, type HelpTried } from "./helpPlan";
+import {
+  HELP_KINDS,
+  HELP_RUNS,
+  helpDifference,
+  pairsOf,
+  type HelpBefore,
+  type HelpKind,
+  type HelpTried,
+} from "./helpPlan";
 import { wholeShare, type OutageMeasure } from "./outagePlan";
 import { playHelp, type HelpEnd, type HelpOptions } from "./helpPlay";
 
@@ -46,8 +54,8 @@ function play(d: DiagramFile, opts: Partial<HelpOptions> = {}) {
     callers: HelpTried["callers"];
     watchedMs: number;
     choice: HelpTried["choice"];
-    before: NonNullable<HelpTried["before"][number]>[];
-    after: Partial<Record<HelpKind, NonNullable<HelpTried["before"][number]>[]>>;
+    before: HelpBefore[];
+    after: Partial<Record<HelpKind, OutageMeasure[]>>;
   };
   let end: HelpEnd;
   for (;;) {
@@ -133,10 +141,12 @@ it("changes a database's calls, but doesn't run one more of a hosted one, and ha
 it("gets the answer that is known in advance", { timeout: 30_000 }, () => {
   const { before, did, after, end } = play(shop());
   expect(end).toBe("complete");
-  expect(before.map((o) => o.share)).toEqual([100, 100]);
+  expect(before.map((o) => o.share)).toEqual(Array(HELP_RUNS).fill(100));
   expect(did("fallback")).toMatchObject({ share: -1, recovery: 0 });
-  expect(after.fallback!.map((o) => o.share)).toEqual([0, 0]);
+  expect(after.fallback!.map((o) => o.share)).toEqual(Array(HELP_RUNS).fill(0));
   expect(Math.abs(did("fallback").standIns - 100)).toBeLessThanOrEqual(1);
+  // The first run rules the others out.
+  expect(after.retry).toHaveLength(1);
   for (const kind of ["timeout", "retry", "replicas", "queue"] as const)
     expect(did(kind), kind).toMatchObject({ share: 0, recovery: 0, standIns: 0 });
   expect(did("breaker")).toMatchObject({ share: 0, standIns: 0 });
@@ -157,7 +167,7 @@ it("stops when its time is up, with every change so far complete", () => {
   let now = 0;
   const { after, end } = play(shop(), { wallMs: 400, now: () => now++ });
   expect(end).toBe("time");
-  for (const runs of Object.values(after).slice(0, -1)) expect(runs).toHaveLength(2);
+  for (const runs of Object.values(after).slice(0, -1)) expect([1, HELP_RUNS]).toContain(runs.length);
 });
 
 it("goes on with what wasn't tried, and says when nothing reaches the component", () => {
@@ -172,14 +182,13 @@ it("goes on with what wasn't tried, and says when nothing reaches the component"
 
 const only = (kind: HelpKind) => HELP_KINDS.filter((k) => k !== kind);
 
-/** Only the outage as the diagram is, in each run: none of the changes is played. */
-function before(d: DiagramFile, opts: Partial<HelpOptions> = {}) {
-  const runs: OutageMeasure[] = [];
-  for (const step of playHelp(d, { node: "db", wallMs: Infinity, ...opts })) {
-    if (step.kind === "before") runs[step.run] = step.outcome;
-    if (runs.length === (opts.runs?.length ?? HELP_RUNS)) break;
-  }
-  return runs;
+/** Only the outage as the diagram is, in the first two runs: none of the changes is played. */
+function before(d: DiagramFile, { runs = [0, 1], ...opts }: Partial<HelpOptions> = {}) {
+  return runs.map((run): OutageMeasure => {
+    for (const step of playHelp(d, { node: "db", wallMs: Infinity, ...opts, runs: [run] }))
+      if (step.kind === "before") return step.outcome;
+    throw new Error("nothing was played");
+  });
 }
 /** The stampede example, whose outages depend on luck, as a saved simulation with this seed. */
 const lucky = (seed?: number) => {
@@ -221,8 +230,8 @@ it("claims no improvement when the share can't be measured any more", { timeout:
   const d = shop();
   d.edges.push(edge("stock", "shop", "sync", { share: 0.1 }));
   const { before, after, did } = play(d, { done: only("fallback") });
-  expect(before.map((o) => o.share)).toEqual([100, 100]);
-  expect(after.fallback!.map((o) => o.share)).toEqual([null, null]);
+  expect(before[0].share).toBe(100);
+  expect(after.fallback![0].share).toBeNull();
   expect(did("fallback").share).toBeNull();
 });
 
@@ -231,8 +240,11 @@ it("counts the stand-ins of a caller that answers from another fallback already"
   d.nodes.push(node("reviews", "service.node", { ...fast, failureRate: 1 }));
   d.edges.push(edge("shop", "reviews", "sync", { caller: { fallback: {} } }));
   const { after, did } = play(d, { done: only("fallback") });
-  expect(after.fallback!.map((o) => o.share)).toEqual([0, 0]);
-  expect(Math.abs(did("fallback").standIns - 100)).toBeLessThanOrEqual(1);
+  expect(after.fallback!.map((o) => o.share)).toEqual(Array(HELP_RUNS).fill(0));
+  const { standIns, standInsBefore } = did("fallback");
+  // Reviews, which the shop asks for next, always need one: 200 times with the stock service up, and now all 300 times.
+  expect(Math.abs(standInsBefore - 200)).toBeLessThanOrEqual(2);
+  expect(Math.abs(standIns - 400)).toBeLessThanOrEqual(2);
 });
 
 it("names an expectation that is met with a change though the normal run misses it too", { timeout: 30_000 }, () => {

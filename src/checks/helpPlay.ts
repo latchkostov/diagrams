@@ -10,10 +10,11 @@ import { EVIDENCE_LIMITS } from "./evidenceLimits";
 import { helpChanges } from "./helpChanges";
 import {
   ENOUGH,
+  HELP_RUNS,
   HELP_LIMITS,
   ruledOut,
-  runsFor,
   withChange,
+  type HelpBefore,
   type HelpChoice,
   type HelpKind,
   type HelpPair,
@@ -24,11 +25,11 @@ import { watchedMs, type Down, type OutageMeasure } from "./outagePlan";
 import { baseline, playNormal, playOutage, type Normal } from "./outageSweep";
 
 // What would help? (docs/research/what-would-help.md): plays one component's outage again as the diagram is, then with
-// one setting changed at a time, each of them twice with other luck. It's What breaks first's own measurement
+// one setting changed at a time, each of them up to eight times with other luck. It's What breaks first's own measurement
 // (outageSweep.ts): every outage is compared with the same run of the diagram as it is, with nothing down. So what a
 // change costs the traffic while nothing is down counts against it too.
-// A slowdown of the component, or a cut of one connection, goes the same way, with more runs and a stricter rule. Those
-// runs are only played as long as they can still show a clear difference: most changes are ruled out by the first.
+// A slowdown of the component, or a cut of one connection, goes the same way. Runs are only played as long as they can
+// still show a clear difference: most changes are ruled out by the first.
 
 export interface HelpOptions {
   /** The component; for a cut, the connection. */
@@ -48,7 +49,7 @@ export type HelpStep =
   /** What there is to try, and for how long each run goes on after the component is back. */
   | { kind: "choice"; choice: HelpChoice; watchedMs: number }
   /** The outage with nothing changed. */
-  | { kind: "before"; run: number; outcome: OutageMeasure }
+  | { kind: "before"; run: number; outcome: HelpBefore }
   /** The same with one change; null: that run got too big to play. */
   | { kind: "after"; run: number; change: HelpKind; outcome: OutageMeasure | null }
   | { kind: "slice" };
@@ -84,8 +85,8 @@ export function* playHelp(diagram: DiagramFile, opts: HelpOptions): Generator<He
   const changes = choice.changes.filter((c) => !done.has(c.kind));
   if (!changes.length) return "complete";
   const ends = arrivalsOf(ctx, traffic.simulation);
-  const runs = opts.runs ?? Array.from({ length: runsFor(trouble) }, (_, run) => run);
-  const known = new Map<number, { plan: typeof traffic; normal: Normal; before?: OutageMeasure }>();
+  const runs = opts.runs ?? Array.from({ length: HELP_RUNS }, (_, run) => run);
+  const known = new Map<number, { plan: typeof traffic; normal: Normal; before?: HelpBefore }>();
   const outage = (run: number, from: CheckContext) => {
     const { plan, normal } = known.get(run)!;
     return playOutage(from, ends, plan, normal, down, outOfTime);
@@ -96,32 +97,27 @@ export function* playHelp(diagram: DiagramFile, opts: HelpOptions): Generator<He
     try {
       // The first run is the one What breaks first played, so its percentage is the one in the ranking.
       const scale = resolveScale(traffic!.simulation.scale);
-      // Every second run of a sampled slowdown or cut has dots twice as big: what only their size decides then shows as
+      // Every second run of a sampled simulation has dots twice as big: what only their size decides then shows as
       // runs that disagree.
-      const bigger = trouble !== "down" && scale > 1 && run % 2 === 1;
+      const bigger = scale > 1 && run % 2 === 1;
       const simulation = { ...traffic!.simulation, seed: runSeed(traffic!.simulation, run) };
       const plan = { ...traffic!, simulation: bigger ? { ...simulation, scale: 2 * scale } : simulation };
       const normal = yield* playNormal(ctx, ends, plan, way ? [way] : [], outOfTime);
       if (!normal) return "time";
       const count = there(normal.account, down);
-      if (trouble === "down" ? !normal.account.visits.has(node) : count < ENOUGH) return "traffic";
-      const of: { plan: typeof plan; normal: Normal; before?: OutageMeasure } = { plan, normal };
+      if (count < ENOUGH) return "traffic";
+      const of: { plan: typeof plan; normal: Normal; before?: HelpBefore } = { plan, normal };
       known.set(run, of);
       const played = yield* outage(run, ctx);
       if (!played) return "time";
-      of.before = trouble === "down" ? played.measure : { ...played.measure, there: count };
+      of.before = { ...played.measure, there: count };
       yield { kind: "before", run, outcome: of.before };
     } catch (error) {
       if (error instanceof WorkBudgetError) return "tooBig";
       throw error;
     }
   }
-  if (trouble === "down")
-    for (const run of runs) {
-      const end = yield* know(run);
-      if (end) return end;
-    }
-  // Both runs of a change before the next one, so that when time runs out, what was tried can be told.
+  // Every run of a change before the next one, so that when time runs out, what was tried can be told.
   for (const change of changes) {
     const changed = buildContext(withChange(diagram, change));
     const pairs: HelpPair[] = [];

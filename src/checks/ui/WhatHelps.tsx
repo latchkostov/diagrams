@@ -37,7 +37,8 @@ export function WhatHelps(p: HelpListProps) {
   useLocale();
   const id = useId();
   const [open, setOpen] = useState(false);
-  if (!askable(p.outcome, p.editor)) return null;
+  // What is open stays to read, also when an edit leaves nothing to ask.
+  if (!open && !askable(p.outcome, p.editor)) return null;
   return (
     <>
       <button

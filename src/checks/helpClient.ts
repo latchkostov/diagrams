@@ -1,5 +1,5 @@
 import type { DiagramFile } from "../model/types";
-import { HELP_LIMITS, runsFor } from "./helpPlan";
+import { HELP_LIMITS, HELP_RUNS } from "./helpPlan";
 import type { HelpEnd, HelpOptions, HelpStep } from "./helpPlay";
 import { createWorker, GRACE_MS, workerCount } from "./outageClient";
 import type { HelpMessage, HelpRequest } from "./outageWorker";
@@ -26,7 +26,7 @@ export function askHelp(diagram: DiagramFile, on: HelpEvents, opts: HelpClientOp
   const { create = createWorker, workers: count, ...options } = opts;
   const of = Math.min(MOST_WORKERS, count ?? workerCount(diagram.nodes.length));
   const wallMs = opts.wallMs ?? HELP_LIMITS.wallMs;
-  const all = Array.from({ length: runsFor(opts.trouble) }, (_, run) => run);
+  const all = Array.from({ length: HELP_RUNS }, (_, run) => run);
   const workers: Worker[] = [];
   const ended: HelpEnd[] = [];
   let over = false;

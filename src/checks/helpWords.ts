@@ -10,7 +10,6 @@ import {
   CLEAR_POINTS,
   helpDifference,
   pairsOf,
-  runsDiffer,
   type HelpChange,
   type HelpKind,
   type HelpLeft,
@@ -123,8 +122,7 @@ export function helpLine(view: HelpTried, asked: HelpChange): HelpLine | undefin
   ];
   if (pairs === null) return { result: t("whatHelps.tooBigOne"), spoken: t("whatHelps.tooBigOne"), details: notes };
   const d = helpDifference(pairs);
-  const [{ before, after }, second] = pairs;
-  const many = !!view.trouble && view.trouble !== "down";
+  const [{ before, after }] = pairs;
   const words = { before: share(before), after: share(after) };
   const [was, is] = (["before", "after"] as const).map((of) =>
     back(
@@ -135,21 +133,31 @@ export function helpLine(view: HelpTried, asked: HelpChange): HelpLine | undefin
   // "No clear difference" above something that did change reads as a contradiction: where the share stayed what it was in
   // every run, both numbers say so.
   const onlyElse =
-    many &&
     (!!d.recovery || d.met.length + d.broken.length > 0) &&
     pairs.every((pair) => Math.abs((pair.after.share ?? Infinity) - (pair.before.share ?? 0)) < CLEAR_POINTS);
   const same =
     d.share === null
       ? t("whatHelps.noShare")
-      : onlyElse
-        ? change(words.before, words.after)
-        : t("whatHelps.noDifference");
+      : d.mixed
+        ? t("whatHelps.mixed")
+        : onlyElse
+          ? change(words.before, words.after)
+          : t("whatHelps.noDifference");
+  const slow = view.trouble === "slow";
+  const moved = () =>
+    d.share! < 0
+      ? slow
+        ? t("whatHelps.lessSlow", words)
+        : t("whatHelps.less", words)
+      : slow
+        ? t("whatHelps.moreSlow", words)
+        : t("whatHelps.more", words);
   return {
     result: d.share ? change(words.before, words.after) : same,
-    spoken: d.share ? (d.share < 0 ? t("whatHelps.less", words) : t("whatHelps.more", words)) : same,
+    spoken: d.share ? moved() : d.share === 0 && !d.mixed && onlyElse ? t("whatHelps.sameShare", words) : same,
     details: [
       ...(d.standIns
-        ? [{ key: "stand-ins", text: t("whatHelps.standIns", { count: d.standIns, before: before.standIns }) }]
+        ? [{ key: "stand-ins", text: t("whatHelps.standIns", { count: d.standIns, before: d.standInsBefore }) }]
         : []),
       // Where a run can't tell it says so, unless none can: that isn't a difference.
       ...(d.recovery || (d.recovery === null && was !== is)
@@ -160,19 +168,9 @@ export function helpLine(view: HelpTried, asked: HelpChange): HelpLine | undefin
         key: `broken-${i}`,
         text: t("whatBreaks.failedExpectation", { label: isolate(label) }),
       })),
-      // Without a clear difference the two runs are what shows why, when they have different numbers to show.
-      ...(many ? between(pairs) : []),
-      ...(!many && runsDiffer(pairs)
-        ? [
-            {
-              key: "runs",
-              text: t("whatHelps.runs", {
-                first: change(words.before, words.after),
-                second: change(share(second.before), share(second.after)),
-              }),
-            },
-          ]
-        : []),
+      // Without a clear difference the runs are what shows why, when they have different numbers to show. Where one place
+      // gains what another loses, a percentage of them together says neither.
+      ...(d.mixed || d.doubtful ? [] : between(pairs)),
       ...notes,
     ],
   };
@@ -180,6 +178,7 @@ export function helpLine(view: HelpTried, asked: HelpChange): HelpLine | undefin
 
 /** The lowest and highest share of all runs, unless they are all about what the line says already. */
 function between(pairs: readonly HelpPair[]): HelpLine["details"] {
+  if (pairs.length < 2) return [];
   const [was, is] = (["before", "after"] as const).map((of) => pairs.map((pair) => pair[of].share));
   const all = (shares: readonly (number | null)[]): shares is number[] => !shares.includes(null);
   if (!all(was) || !all(is)) return [];
@@ -228,7 +227,7 @@ export function helpStatus({ running, tried, early }: HelpView, trouble: HelpTro
   switch (early) {
     case undefined:
       if (!total) return t("whatHelps.nothing");
-      return trouble === "down" ? t("whatHelps.done", { count: total }) : t("whatHelps.doneAlone", { count: total });
+      return t("whatHelps.doneAlone", { count: total });
     case "traffic":
       return t("whatHelps.traffic");
     case "tooBig":

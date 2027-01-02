@@ -3,7 +3,7 @@ import { useCommentsPanel } from "../../canvas/comments/panel";
 import { Segmented } from "../../canvas/inspector/fields";
 import type { EditorApi } from "../../editor/types";
 import { t, useLocale } from "../../i18n";
-import { HELP_RUNS, runsFor, type HelpChange, type HelpTrouble } from "../helpPlan";
+import { HELP_RUNS, type HelpChange, type HelpTrouble } from "../helpPlan";
 import { helpDone, helpRuns, type HelpView } from "../helpRuns";
 import { helpLine, helpSkipped, helpStatus, helpTitle, slowdownDid } from "../helpWords";
 import { OUTAGE_MS, SLOW_TIMES, type OutageOutcome } from "../outagePlan";
@@ -154,18 +154,9 @@ export function HelpListView({ view, trouble = "down", onTrouble, stale, onTry, 
       <details className="checks-breaks-about">
         <summary data-testid="checks-help-about">{t("whatHelps.about")}</summary>
         <p>{t("whatHelps.aboutNotAdvice")}</p>
-        {trouble === "down" ? (
-          <>
-            <p>{t("whatHelps.aboutRuns", { runs: HELP_RUNS, seconds: OUTAGE_MS / 1000 })}</p>
-            <p>{t("whatHelps.aboutOutage")}</p>
-          </>
-        ) : (
-          <>
-            <p>{t("whatHelps.aboutManyRuns", { runs: runsFor(trouble), seconds: OUTAGE_MS / 1000 })}</p>
-            <p>{t("whatHelps.aboutNoTimes")}</p>
-          </>
-        )}
-        <p>{t("whatHelps.aboutAlone")}</p>
+        <p>{t("whatHelps.aboutManyRuns", { runs: HELP_RUNS, seconds: OUTAGE_MS / 1000 })}</p>
+        <p>{trouble === "down" ? t("whatHelps.aboutOutage") : t("whatHelps.aboutNoTimes")}</p>
+        <p>{trouble === "cut" ? t("whatHelps.aboutAloneCut") : t("whatHelps.aboutAlone")}</p>
       </details>
     </div>
   );

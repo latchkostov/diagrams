@@ -130,14 +130,15 @@ export interface OutageMeasure {
   /** Percent of the traffic that didn't arrive, exactly. Null as in OutageOutcome.missing. */
   share: number | null;
   recoveredMs: Recovery;
-  /** Answers from a fallback, over those the run with nothing down has. Real ones. */
-  standIns: number;
+  /** Answers that each caller gave from a fallback, in the whole run. Real ones. */
+  standIns: Record<string, number>;
   /** Every saved expectation that was decided, whatever the run with nothing down makes of it. */
   expectations: { id: string; label: string; met: boolean }[];
-  /** How many simulated messages were there while it lasted, which the share is about. For a slowdown or a cut only. */
-  there?: number;
-  /** How many requests got an answer in the end, by the engine's own count at the sources that wait for one. */
-  succeeded?: number;
+  /**
+   * How many simulated messages more, or fewer, than with nothing wrong: answered at each source that waits, by the engine's
+   * own count; and arrived at each other place where traffic ends, each message once.
+   */
+  places: Record<string, number>;
 }
 
 /** When things happen in one outage, for the drill sheet: times from its start, unless they say otherwise. Real messages. */

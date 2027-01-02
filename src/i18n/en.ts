@@ -5325,14 +5325,11 @@ const en = {
   // What the component goes through, as a choice of two: it's down, or it takes {times} times as long for everything.
   "whatHelps.trouble": "Try the changes while it is",
   "whatHelps.down": "Down",
-  "whatHelps.slow": "{times}× slower",
+  "whatHelps.slow": "{times, number}× slower",
   // What the slowdown does with nothing changed. {share}: "44%". {back}: "at once", "after 2 s", "not within 15 s" or "not clear".
   "whatHelps.slowDid":
-    "{times}× slower for {seconds, number} s, with nothing changed: {share} of the traffic hadn't arrived by the end of the run. Back to normal: {back}. How long answers took isn't compared.",
+    "{times, number}× slower for {seconds, number} s, with nothing changed: {share} of the traffic hadn't arrived by the end of the run. Back to normal: {back}. How long answers took isn't compared.",
   "whatHelps.running": "Trying one change at a time: {done, number} of {total, number}…",
-  "whatHelps.done":
-    "{count, plural, =1 {Tried # change, twice.} one {Tried # change, each alone and twice.} other {Tried # changes, each alone and twice.}}",
-  // The same for a slowdown or a cut connection.
   "whatHelps.doneAlone": "{count, plural, one {Tried # change.} other {Tried # changes, each alone.}}",
   "whatHelps.nothing":
     "There is nothing to try: this version only changes settings of a component and of the calls to it.",
@@ -5351,10 +5348,17 @@ const en = {
   // The same two for a screen reader.
   "whatHelps.less": "{after} of the traffic didn't arrive, down from {before}",
   "whatHelps.more": "{after} of the traffic didn't arrive, up from {before}",
+  // The same two for a slowdown, in which most of what is missing is only late.
+  "whatHelps.lessSlow": "{after} of the traffic hadn't arrived by the end of the run, down from {before}",
+  "whatHelps.moreSlow": "{after} of the traffic hadn't arrived by the end of the run, up from {before}",
+  // For a screen reader, where about as much is missing and only something else changed.
+  "whatHelps.sameShare": "about as much of the traffic is missing: {before} without the change, {after} with it",
   "whatHelps.noDifference": "no clear difference",
   "whatHelps.tooBigOne": "too big to play",
   // In place of "33% → 20%", when one of the runs has no percentage.
   "whatHelps.noShare": "the share couldn't be measured",
+  // The same place: it helps some of those who send or get the traffic, and costs others.
+  "whatHelps.mixed": "more arrives in one place, less in another",
   // The changes, as titles in the list. {time}: "20 ms", "1.5 s".
   "whatHelps.timeout": "Timeout of {time}",
   "whatHelps.retry": "Retries with a limit",
@@ -5384,7 +5388,7 @@ const en = {
   "whatHelps.left": "Not on the calls from {names}: {reason}",
   // One of {names} when one component makes several calls. {call}: its label, or what it asks for ("POST /orders").
   "whatHelps.callOf": "{name} ({call})",
-  // Answers from a fallback while it was down. {before}: how many there were without the change.
+  // Answers from a fallback in this run, by the callers that gave more of them with the change. {before}: how many those gave without it.
   "whatHelps.standIns":
     "{count, plural, one {# answer was a stand-in} other {# answers were stand-ins}}{before, plural, =0 {} other { (# before)}}",
   // {before}, {after}: one of the four below. In a right-to-left language the arrow points left.
@@ -5394,8 +5398,6 @@ const en = {
   "whatHelps.backNot": "not within {time}",
   "whatHelps.backUnknown": "not clear",
   "whatHelps.met": "Expectation met with this change: {label}",
-  // {first}, {second}: "33% → 20%".
-  "whatHelps.runs": "The two runs: {first}, and {second}",
   // The lowest and the highest percentage of several runs. {low}, {high}: without the change. {lowAfter}, {highAfter}: with it.
   "whatHelps.runsBetween":
     "{runs, plural, one {# run} other {# runs}}: {low} to {high} without it, {lowAfter} to {highAfter} with it",
@@ -5423,17 +5425,18 @@ const en = {
   "whatHelps.about": "How to read this",
   "whatHelps.aboutNotAdvice":
     "These are measurements of this simulation, not advice. The order is always the same, and not a ranking. Whether a change is worth what it gives up is for you to decide.",
-  "whatHelps.aboutRuns":
-    "The same outage of {seconds, number} s is played {runs, number} times with each change, with different luck. Only what both runs show counts: 2 percentage points of the traffic, or 1 second in getting back to normal. Where nothing is left to chance, both runs are the same.",
   "whatHelps.aboutOutage":
     "This is about a component that is down. Timeouts, more replicas and queue limits are for one that is slow or has too much to do, so they seldom show a difference here.",
-  // In place of the two above, for a slowdown or a cut connection.
   "whatHelps.aboutManyRuns":
     "The same {seconds, number} s of trouble are played up to {runs, number} times with each change, with different luck. A difference counts only when every run with the change lies beyond every run without it: by 2 percentage points of the traffic, or more where few messages pass, or by 1 second in getting back to normal. As soon as a run rules that out, the rest aren't played. The numbers beside a change are the first run's.",
+  // In place of the one about an outage, for a slowdown or a cut connection.
   "whatHelps.aboutNoTimes":
     "How long answers take isn't compared. Giving up sooner isn't an answer, and an answer can be late and still count as arrived.",
   "whatHelps.aboutAlone":
     "Each change is tried alone, with one value: on the component, or on every call to it that doesn't have the setting yet. Two together, or another value, can do something else.",
+  // The same for a cut connection.
+  "whatHelps.aboutAloneCut":
+    "Each change is tried alone, with one value, on this one connection. Two together, or another value, can do something else.",
   // Drill sheet: a page to run one outage as an exercise. Its dialog:
   "drillSheet.title": "Drill sheet",
   "drillSheet.subtitle": "One outage to practise: what the simulation expects, and lines for what only you know",

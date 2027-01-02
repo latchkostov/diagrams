@@ -278,6 +278,33 @@ function answered(events: readonly Event[] = [], other: readonly Event[] = []): 
   });
 }
 
+/**
+ * One message's arrivals, each place no more often than in the other run, or once: what is delivered twice, by a retry or
+ * again by a queue, arrived once, and doesn't make up for what is missing somewhere else.
+ */
+function once(events: readonly Event[], other: readonly Event[]): readonly Event[] {
+  if (events.length < 2) return events;
+  const left = new Map<string, number>();
+  for (const { node } of events)
+    if (!left.has(node)) left.set(node, Math.max(1, sum(other.filter((e) => e.node === node))));
+  return events.flatMap((e) => {
+    const dots = Math.min(e.dots, left.get(e.node)!);
+    left.set(e.node, left.get(e.node)! - dots);
+    return dots > SOME ? [dots === e.dots ? e : { ...e, dots }] : [];
+  });
+}
+
+/** How many messages arrived at each place, each counted once there. Where a source waits, those are its answers. */
+export function placesOf({ arrived }: Account): Map<string, number> {
+  const all = new Map<string, number>();
+  for (const events of arrived) {
+    const at = new Map<string, number>();
+    for (const { node, dots } of events ?? []) at.set(node, Math.min(1, (at.get(node) ?? 0) + dots));
+    for (const [node, dots] of at) all.set(node, (all.get(node) ?? 0) + dots);
+  }
+  return all;
+}
+
 /** One message in one run: where it arrived, when none of it was on its way any more, and if some still was, where. */
 interface Trip {
   arrived: readonly Event[];
@@ -432,6 +459,45 @@ export function damage(
   plan: Pick<OutagePlan, "simulation" | "startMs">,
   target: string | readonly string[] | Pick<CompiledEdge, "id" | "from">,
   leads: Leads,
+  /** The sources that wait for an answer. Their answers and what arrives further on are counted each by themselves. */
+  waits: (node: string) => boolean = () => false,
+): {
+  /** Null: nothing arrives anywhere. */
+  missing: number | null;
+  /** Messages still held up at the end, less those that normally are. */
+  waiting: number;
+} {
+  const all = measured(normal, now, plan, target, leads);
+  const isMet = (answers: boolean) =>
+    normal.arrived.some((events) => events?.some(({ node }) => waits(node) === answers));
+  /** Only the answers, or only the rest. */
+  const only = (of: Account, answers: boolean): Account => {
+    const arrived = of.arrived.map((events) => events?.filter(({ node }) => waits(node) === answers));
+    if (!answers) return { ...of, arrived };
+    // Once it's answered nothing more is to come, though a copy of it may still wait in a queue.
+    const done = [...of.done];
+    for (const [origin, events] of arrived.entries())
+      if (events && sum(events) > 1 - SOME)
+        done[origin] = Math.min(done[origin] ?? Infinity, readingOf(events.at(-1)!.at) * SAMPLE_MS);
+    return { ...of, arrived, done };
+  };
+  // Nothing that happens further on makes up for an answer that never came, nor the other way round.
+  const parts = isMet(true)
+    ? [true, false].flatMap((answers) =>
+        isMet(answers) ? [measured(only(normal, answers), only(now, answers), plan, target, leads)] : [],
+      )
+    : [all];
+  const usual = parts.reduce((sum, part) => sum + part.usual, 0);
+  const missing = parts.reduce((sum, part) => sum + part.missing, 0);
+  return { missing: usual ? (100 * missing) / usual : null, waiting: all.waiting };
+}
+
+function measured(
+  normal: Account,
+  now: Account,
+  plan: Pick<OutagePlan, "simulation" | "startMs">,
+  target: string | readonly string[] | Pick<CompiledEdge, "id" | "from">,
+  leads: Leads,
 ) {
   const { startMs } = plan;
   const backMs = startMs + OUTAGE_MS;
@@ -484,7 +550,8 @@ export function damage(
   for (const [origin, kind] of kindOf.entries()) {
     const { bornAt } = normal.messages[origin];
     const usually = trip(normal, now, origin);
-    const today = trip(now, normal, origin);
+    const again = trip(now, normal, origin);
+    const today = { ...again, arrived: once(again.arrived, usually.arrived) };
     const nowBehind = behind(usually, today, leads);
     const usuallyBehind = behind(today, usually, leads);
     const all = sum(usually.arrived);
@@ -573,12 +640,7 @@ export function damage(
       missing += weight * Math.min(1, (own + others) * (short / kind.short));
     }
   }
-  return {
-    /** Null: nothing arrives anywhere. */
-    missing: usual ? (100 * missing) / usual : null,
-    /** Messages still held up at the end, less those that normally are. */
-    waiting,
-  };
+  return { missing, usual, waiting };
 }
 
 /**
