@@ -14,14 +14,14 @@ const root = path.resolve(import.meta.dirname, "..");
 // The build's environment, taken before Vite loads anything: loading sets NODE_ENV=development in this process,
 // which would make the build a development one (and the private-example guard in vite.config.ts stop it).
 const env = { ...process.env };
-const { INTERNAL_DEFAULTS, readDeployment, resolveDeploymentEnv } = (
+const { INTERNAL_DEFAULTS, NO_VISITOR_COUNTS, readDeployment, resolveDeploymentEnv } = (
   await runnerImport(path.join(root, "scripts/deployment-env.ts"), { root, configFile: false, logLevel: "error" })
 ).module;
 
 // What the build will see: the shell, then the .env files, then the internal defaults. The child gets exactly
 // that, so the build and this summary agree.
 const resolved = resolveDeploymentEnv("production", root, INTERNAL_DEFAULTS);
-Object.assign(env, resolved);
+Object.assign(env, resolved, NO_VISITOR_COUNTS);
 
 const d = readDeployment(resolved);
 const on = (yes) => (yes ? "on" : "off");

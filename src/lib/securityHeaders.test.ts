@@ -90,6 +90,25 @@ describe("security headers", () => {
     expect(securityHeadersFor("/auth.html")["Content-Security-Policy"]).toContain("script-src 'self'");
   });
 
+  it("keeps the visitor-count page to this site, with and without ?embed, and its address to itself", () => {
+    for (const path of [
+      "/visit-count.html",
+      "/visit-count.html?embed=1",
+      "/visit-count.html?embed",
+      "/a/visit-count.html",
+    ]) {
+      const h = securityHeadersFor(path);
+      expect(h["Content-Security-Policy"], path).toBe(
+        "default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'",
+      );
+      expect(h["Referrer-Policy"], path).toBe("no-referrer");
+      expect(h["X-Content-Type-Options"], path).toBe("nosniff");
+    }
+    // Only that page.
+    for (const path of ["/", "/?embed=1", "/visit-count.js", "/privacy.html"])
+      expect(securityHeadersFor(path)["Referrer-Policy"], path).toBe("strict-origin-when-cross-origin");
+  });
+
   it("serves the <live-diagram> web component to other sites: CORS, cross-origin, cached for an hour", () => {
     for (const path of ["/embed/live-diagram.js", "/tools/diagrams/embed/live-diagram.js"]) {
       const h = securityHeadersFor(path);
@@ -144,6 +163,9 @@ describe("security headers", () => {
       ["/", { view: "canvas", example: "x" }],
       ["/auth.html", { code: "c", state: "s" }],
       ["/privacy.html", {}],
+      ["/visit-count.html", {}],
+      ["/visit-count.html", { embed: "1", leaked: "1" }],
+      ["/visit-count.js", {}],
       ["/skill/", {}],
       ["/livediagrams-skill.zip", {}],
       ["/embed/live-diagram.js", {}],

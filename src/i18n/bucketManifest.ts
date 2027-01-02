@@ -74,6 +74,8 @@ export const catalogBuckets = {
   ai: ["ai"],
   // Comparing two versions of a diagram, and its version history.
   compare: ["compare", "versions", "tracesUpdate"],
+  // The one-time line about visitor counts (livediagrams.dev only). Its switch, in File ▸ Privacy, is in core.
+  visits: ["visits"],
   // Never in the app's catalogs: pages and apps with their own bundles. The Confluence app is English-only.
   standalone: ["staticAuth", "staticSkill", "viewerForge"],
 } as const;

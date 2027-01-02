@@ -6,6 +6,8 @@ import { newDiagramsPrivate } from "../../lib/privacyPrefs";
 import type { Binding, InteropApi as Api } from "../useInterop";
 import { Menu, type MenuEntry } from "./Menu";
 import { Glyph } from "./glyphs";
+import { visitChoice, visitState } from "../../visits/choice";
+import { countsHere } from "../../visits/site";
 import { t } from "../../i18n";
 
 /**
@@ -343,6 +345,9 @@ export function SharedChip({ onKeep }: { onKeep: () => void }) {
   );
 }
 
+// Spelled out, not VISITOR_COUNTS (src/visits/site.ts), so the bundler drops the row and all it imports.
+declare const __VISITOR_COUNTS__: boolean;
+
 /** File ▸ Privacy: this diagram's Private switch, and the setting for new ones. */
 function privacyMenu(api: Api): MenuEntry[] {
   const privacy = api.privacy();
@@ -368,11 +373,35 @@ function privacyMenu(api: Api): MenuEntry[] {
     },
     { type: "note", text: t("privacy.note") },
     { type: "separator" },
+    ...(__VISITOR_COUNTS__ && countsHere() ? visitCounts() : []),
     {
       type: "item",
       testId: "privacy-clear-device",
       title: t("privacy.clear"),
       onSelect: () => api.openClearDevice(),
+    },
+  ];
+}
+
+/** The off switch for visitor counts, where there are any (livediagrams.dev). */
+function visitCounts(): MenuEntry[] {
+  const { state, because } = visitState();
+  const on = state !== "off";
+  return [
+    {
+      type: "item",
+      testId: "privacy-visits",
+      title: t("privacy.visits"),
+      desc:
+        because === "signal"
+          ? t("privacy.visitsSignal")
+          : because === "storage"
+            ? t("privacy.visitsStorage")
+            : t("privacy.visitsDesc"),
+      checked: on,
+      checkbox: true,
+      disabled: !!because,
+      onSelect: () => (on ? visitChoice.turnOff() : visitChoice.turnOn()),
     },
   ];
 }

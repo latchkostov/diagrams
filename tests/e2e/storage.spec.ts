@@ -350,7 +350,11 @@ test("the shortcuts dialog links the privacy page, which loads", async ({ page }
   await expect(link).toHaveAttribute("href", "privacy.html");
   const res = await page.request.get("./privacy.html");
   expect(res.status()).toBe(200);
-  expect(await res.text()).toContain("No analytics");
+  const privacy = await res.text();
+  // What livediagrams.dev counts (docs/research/visitor-analytics.md), and what there still is none of.
+  for (const text of ["Visitor counts", "Count my visits", "no cookies", "No ads, no tracking"])
+    expect(privacy).toContain(text);
+  expect(privacy).not.toContain("No analytics");
 });
 
 test("pending Save follows the first promoted copy (test cloud)", async ({ page }) => {

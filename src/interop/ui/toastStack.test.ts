@@ -3,7 +3,7 @@ import { TOAST_BOTTOM, toastBottom } from "./toastStack";
 import { feedbackPlacement } from "./toastFeedback";
 
 describe("toastBottom", () => {
-  const toast = { left: 400, right: 800 };
+  const toast = { left: 400, right: 800, height: 40 };
   it("rests at the bottom when nothing is in the way", () => {
     expect(toastBottom(toast, [], 900)).toBe(TOAST_BOTTOM);
     // A bar beside the toast, or high up, isn't in its way.
@@ -16,6 +16,19 @@ describe("toastBottom", () => {
     const live = { left: 100, right: 1000, top: 820, bottom: 882 };
     expect(toastBottom(toast, [hint], 900)).toBe(900 - 836 + 10);
     expect(toastBottom(toast, [hint, live], 900)).toBe(900 - 820 + 10);
+  });
+
+  it("stays clear of one that stands higher up, where it would reach it", () => {
+    // A phone's: the hint and the zoom controls raise the line about visitor counts past the bottom 200 px.
+    const hint = { left: 16, right: 420, top: 594, bottom: 677 };
+    const line = { left: 16, right: 420, top: 492, bottom: 583 };
+    for (const bars of [
+      [hint, line],
+      [line, hint],
+    ])
+      expect(toastBottom(toast, bars, 800)).toBe(800 - 492 + 10);
+    // With nothing below to raise it, the toast passes underneath.
+    expect(toastBottom(toast, [line], 800)).toBe(TOAST_BOTTOM);
   });
 });
 

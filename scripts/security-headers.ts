@@ -175,9 +175,22 @@ export const EMBED_SCRIPT_HEADERS: Record<string, string> = {
 };
 const isEmbedScript = (pathname: string) => /\/embed\/[^/]+\.js$/.test(pathname);
 
+/**
+ * The visitor-count page (scripts/visitor-counts.ts), which only the app itself may frame. It has one policy with and
+ * without `embed`, or any site could frame it as an embed: counting people who were never told, with that site's address.
+ * It needs its own script, Vercel's from this origin and the request that one makes, and says nothing about its address.
+ */
+export const COUNT_PAGE_HEADERS: Record<string, string> = {
+  ...COMMON_HEADERS,
+  "Referrer-Policy": "no-referrer",
+  "Content-Security-Policy": "default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'",
+};
+const isCountPage = (pathname: string) => /\/visit-count\.html$/.test(pathname);
+
 /** The headers for one request, the same as the Vercel rules below produce. */
 export function securityHeadersFor(url: string): Record<string, string> {
   const u = new URL(url, "http://localhost");
+  if (isCountPage(u.pathname)) return { ...COUNT_PAGE_HEADERS, "Cross-Origin-Opener-Policy": OPENER_POLICY };
   return {
     ...COMMON_HEADERS,
     "Content-Security-Policy": contentSecurityPolicy({ ...PUBLIC_SITE, embed: isEmbed(u.search) }),
@@ -186,6 +199,8 @@ export function securityHeadersFor(url: string): Record<string, string> {
   };
 }
 
+/** Every path but the visitor-count page's, which has its own rule: no two rules then set one header. */
+const ALL_BUT_COUNT = "/((?!visit-count\\.html$).*)";
 const EMBED_QUERY = [{ type: "query", key: "embed" }];
 const pairs = (h: Record<string, string>) => Object.entries(h).map(([key, value]) => ({ key, value }));
 
@@ -202,17 +217,18 @@ export function vercelConfig() {
     $schema: "https://openapi.vercel.sh/vercel.json",
     git: { deploymentEnabled: DEPLOY_BRANCHES },
     headers: [
-      { source: "/(.*)", headers: pairs(COMMON_HEADERS) },
+      { source: ALL_BUT_COUNT, headers: pairs(COMMON_HEADERS) },
       {
-        source: "/(.*)",
+        source: ALL_BUT_COUNT,
         missing: EMBED_QUERY,
         headers: pairs({ "Content-Security-Policy": contentSecurityPolicy({ ...PUBLIC_SITE, embed: false }) }),
       },
       {
-        source: "/(.*)",
+        source: ALL_BUT_COUNT,
         has: EMBED_QUERY,
         headers: pairs({ "Content-Security-Policy": contentSecurityPolicy({ ...PUBLIC_SITE, embed: true }) }),
       },
+      { source: "/visit-count.html", headers: pairs(COUNT_PAGE_HEADERS) },
       { source: "/((?!auth\\.html).*)", headers: pairs({ "Cross-Origin-Opener-Policy": OPENER_POLICY }) },
       { source: "/embed/([^/]+\\.js)", headers: pairs(EMBED_SCRIPT_HEADERS) },
     ],

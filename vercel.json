@@ -8,7 +8,7 @@
   },
   "headers": [
     {
-      "source": "/(.*)",
+      "source": "/((?!visit-count\\.html$).*)",
       "headers": [
         {
           "key": "Referrer-Policy",
@@ -25,7 +25,7 @@
       ]
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!visit-count\\.html$).*)",
       "missing": [
         {
           "type": "query",
@@ -40,7 +40,7 @@
       ]
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!visit-count\\.html$).*)",
       "has": [
         {
           "type": "query",
@@ -51,6 +51,27 @@
         {
           "key": "Content-Security-Policy",
           "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; frame-src 'self'; frame-ancestors *; form-action 'self'; base-uri 'self'; object-src 'none'"
+        }
+      ]
+    },
+    {
+      "source": "/visit-count.html",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=(), serial=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'"
         }
       ]
     },

@@ -73,6 +73,12 @@ export const INTERNAL_DEFAULTS: Partial<Record<DeploymentVariable, string>> = {
   VITE_PRIVATE_BY_DEFAULT: "1",
 };
 
+/**
+ * For a company's own copy, whatever the shell that builds it says: nothing that could put livediagrams.dev's visitor
+ * counts in it (scripts/visitor-counts.ts).
+ */
+export const NO_VISITOR_COUNTS = { VISITOR_COUNTS: "", VERCEL_ENV: "" } as const;
+
 export const DEFAULT_BRAND = "Live Diagrams";
 /** The longest brand name the top bar and the title take; longer ones are cut. */
 export const BRAND_MAX = 60;

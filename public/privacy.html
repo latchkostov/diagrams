@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Privacy policy for Live Diagrams (livediagrams.dev): what stays in your browser, what Google Drive, OneDrive and Dropbox access it uses, and how to revoke it."
+      content="Privacy policy for Live Diagrams (livediagrams.dev): what stays in your browser, what the site counts, what Google Drive, OneDrive and Dropbox access it uses, and how to revoke it."
     />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -101,17 +101,19 @@
     <main>
       <h1 data-testid="privacy-title">Privacy policy</h1>
       <p class="updated" data-testid="privacy-effective">
-        Live Diagrams at livediagrams.dev · effective 22 October 2026
+        Live Diagrams at livediagrams.dev · effective 31 December 2026
       </p>
 
       <p>
         Live Diagrams is a free, open-source tool for drawing distributed-systems diagrams and watching messages flow
         through them. It's made by Latch Kostov and runs entirely in your browser. There is no Live Diagrams server, no
         account and no database. The short version: your diagrams stay in your browser unless you choose to save them
-        somewhere else, and we never receive them.
+        somewhere else, and we never receive them. The site counts visits, without cookies and without anything from
+        your diagrams, and you can <a href="#visitor-counts" data-testid="privacy-counts-short">turn that off</a>.
       </p>
       <p>
-        Jump to: <a href="#your-diagrams">Your diagrams</a> · <a href="#google-drive">Google Drive</a> ·
+        Jump to: <a href="#your-diagrams">Your diagrams</a> ·
+        <a href="#visitor-counts" data-testid="privacy-counts-jump">Visitor counts</a> · <a href="#google-drive">Google Drive</a> ·
         <a href="#onedrive">OneDrive</a> · <a href="#dropbox">Dropbox</a> ·
         <a href="#self-hosting">Your company's own copy</a> ·
         <a href="#confluence" data-testid="privacy-confluence-jump">Confluence</a> ·
@@ -330,11 +332,57 @@
         </ul>
       </div>
 
-      <h2>No analytics, no ads, no tracking</h2>
+      <h2 id="visitor-counts" data-testid="privacy-counts-title">Visitor counts</h2>
+      <div data-testid="privacy-counts">
+        <p>
+          We'd like to know how many people use Live Diagrams and from which countries, so livediagrams.dev counts visits
+          with <a href="https://vercel.com/docs/analytics/privacy-policy">Vercel Web Analytics</a>. Vercel, which hosts
+          this site, does the counting for us. We see totals, never a list of people.
+        </p>
+        <ul>
+          <li>
+            <strong>What the page sends.</strong> One short message each time the app opens: that
+            <code>https://www.livediagrams.dev/</code> was opened. It's the same message whatever you have open. The title,
+            content, file name, link, room or simulation of a diagram is never in it, and neither is the site you came
+            from. Nothing you do in the app is counted.
+          </li>
+          <li>
+            <strong>What Vercel adds.</strong> From the request itself, as with every page you visit: the time, a rough
+            location (country, region and city, worked out from your IP address), your browser, operating system and kind
+            of device. Vercel says it stores this without tying it to a person or an IP address.
+          </li>
+          <li>
+            <strong>How people are told apart.</strong> No cookies. Vercel makes a code from the request that, it says,
+            works for one day and is then reset.
+          </li>
+          <li>
+            <strong>For how long.</strong> We can look back over one month of counts, or 12 if the site moves to Vercel's paid plan.
+            Vercel says it may keep the data for longer than that.
+          </li>
+          <li>
+            <strong>How to turn it off.</strong> Untick File → Privacy → <em>Count my visits</em>, or choose
+            <em>Turn off</em> in the line you see on your first visit. It stays off in that browser until you turn it on
+            again, or clear everything on the device. That forgets this choice too, so the line shows again first. A
+            visit that was counted before you turned it off stays counted. If your browser sends Do Not Track or Global
+            Privacy Control, or doesn't let this site keep settings, it's off already.
+          </li>
+          <li>
+            <strong>Told first.</strong> A line in the app says so on your first visit, and stays until you close it.
+            That visit is counted when you close the line, or once it has been on your screen for 20 seconds with nothing
+            in front of it. Leave before then and nothing is counted. Your browser's storage keeps one word about this:
+            that you've been told, or that you turned it off.
+          </li>
+          <li>
+            <strong>Never counted:</strong> visits with a private diagram open, this page and the site's other pages,
+            diagrams embedded in other sites, the Confluence app, Interactive HTML files and a company's own copy.
+          </li>
+        </ul>
+      </div>
+
+      <h2>No ads, no tracking</h2>
       <p>
-        Live Diagrams has no analytics, no tracking pixels, no ads and no cookies of its own. We don't sell, rent or share
-        anyone's data, because we never receive it. Fonts and icons are served from this site, not from a third
-        party.
+        Live Diagrams has no ads, no tracking pixels and no cookies of its own, and it doesn't follow you to other sites. We
+        don't sell or rent anyone's data. Fonts and icons are served from this site, not from a third party.
       </p>
       <p>
         A strict Content-Security-Policy means the page can only talk to this site and the storage providers you
@@ -481,13 +529,16 @@
       </p>
 
       <h2>Children</h2>
-      <p>Live Diagrams isn't directed at children under 13 and doesn't knowingly collect anything from anyone.</p>
+      <p>
+        Live Diagrams isn't directed at children under 13 and doesn't knowingly collect anything about them beyond the
+        visitor counts above.
+      </p>
 
       <h2 id="contact">Changes and contact</h2>
       <p>
         If this policy changes, the new version is posted here with a new effective date, and every change shows in
         the site's <a href="https://github.com/latchkostov/diagrams">public source code</a>. We'll never start using
-        data in a new way without asking you first.
+        data in a new way without telling you first, in the app.
       </p>
       <p>
         Privacy questions or requests:

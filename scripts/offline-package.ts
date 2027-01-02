@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { cpSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, win32 } from "node:path";
 import { hostingTemplates, type HostingOptions } from "./self-host-templates";
+import { NO_VISITOR_COUNTS } from "./deployment-env";
 import { prepareSite } from "./prepare-site";
 import { combinedNotes } from "./fragments";
 
@@ -15,6 +16,7 @@ export function offlineBuildEnv(
       throw new Error(`Offline build requires ${key} to be unset (including .env files)`);
   return {
     ...shell,
+    ...NO_VISITOR_COUNTS,
     VITE_E2E: "",
     VITE_COLLAB: "off",
     VITE_DISABLE_SHARE_LINKS: "1",
