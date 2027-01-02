@@ -2,7 +2,7 @@ import type { EditorApi } from "../../editor/types";
 import { t } from "../../i18n";
 import { revisionAtLeast } from "../../model/revisions";
 import type { DiagramFile } from "../../model/types";
-import { offersIdempotent } from "../../planning/idempotent";
+import { changesExpected, offersIdempotent } from "../../planning/idempotent";
 
 /**
  * Whether a component does a message only once (`idempotent`, docs/SIMULATION.md). In a diagram from before that
@@ -38,6 +38,9 @@ export function IdempotentField({
       <span>
         {t("inspector.idempotent")}
         <small>{on ? t("inspector.idempotentNote") : t("inspector.idempotentHint")}</small>
+        {changesExpected(diagram) && (
+          <small data-testid="inspector-idempotent-moves">{t("inspector.idempotentMoves")}</small>
+        )}
       </span>
     </label>
   );

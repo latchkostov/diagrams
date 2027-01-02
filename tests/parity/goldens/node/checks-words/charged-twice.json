@@ -46,27 +46,7 @@
           "others": [
             {
               "label": "It's idempotent (it has an idempotency key)",
-              "ops": [
-                {
-                  "op": "update",
-                  "target": "top-pay",
-                  "props": {
-                    "caller": {
-                      "deadlineMs": 1000,
-                      "retry": {
-                        "maxAttempts": 2,
-                        "backoffMs": 100,
-                        "strategy": "exponential",
-                        "maxBackoffMs": 1000,
-                        "jitter": 1,
-                        "retryOn": ["timeout"],
-                        "budget": { "percent": 100, "minPerSec": 10 },
-                        "idempotent": true
-                      }
-                    }
-                  }
-                }
-              ]
+              "ops": [{ "op": "update", "target": "top-payments", "props": { "idempotent": true } }]
             }
           ]
         }
@@ -110,27 +90,7 @@
           "others": [
             {
               "label": "It's idempotent (it has an idempotency key)",
-              "ops": [
-                {
-                  "op": "update",
-                  "target": "top-pay",
-                  "props": {
-                    "caller": {
-                      "deadlineMs": 1000,
-                      "retry": {
-                        "maxAttempts": 2,
-                        "backoffMs": 100,
-                        "strategy": "exponential",
-                        "maxBackoffMs": 1000,
-                        "jitter": 1,
-                        "retryOn": ["timeout"],
-                        "budget": { "percent": 100, "minPerSec": 10 },
-                        "idempotent": true
-                      }
-                    }
-                  }
-                }
-              ]
+              "ops": [{ "op": "update", "target": "top-payments", "props": { "idempotent": true } }]
             }
           ]
         }

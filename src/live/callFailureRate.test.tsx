@@ -152,3 +152,26 @@ it("keeps the failure rate in [0, 1] over random retries, breakers, delays and r
     { numRuns: propertyRuns(50) },
   );
 });
+
+it("says that timed-out calls may have gone through, unless the component really is idempotent", () => {
+  const diagram = waitingFixture();
+  const call = diagram.edges.find((e) => e.id === "call")!;
+  call.props = {
+    ...call.props,
+    caller: { retry: { maxAttempts: 2, backoffMs: 10, strategy: "fixed", retryOn: ["timeout"] } },
+  };
+  const said = (revision: "p4-w5" | "p4-w6", stencil = "service.node") => {
+    const nodes = diagram.nodes.map((n) =>
+      n.id === call.to ? { ...n, stencil, props: { ...n.props, idempotent: true } } : n,
+    );
+    const d: DiagramFile = { ...diagram, format: "diagrams/v2", planning: { revision }, nodes };
+    const engine = createEngine({ seed: 7, scale: 1 });
+    engine.load(d);
+    const snapshot = realSnapshot(engine.snapshot());
+    snapshot.edges.call.calls = { ...snapshot.edges.call.calls!, requests: 5, attempts: 5, ambiguous: 3 };
+    return renderToStaticMarkup(<CallsReadout diagram={d} node={call.from} snapshot={snapshot} />).includes(
+      "calls-ambiguous-call",
+    );
+  };
+  expect([said("p4-w6"), said("p4-w5"), said("p4-w6", "nginx")]).toEqual([false, true, true]);
+});

@@ -93,6 +93,24 @@ it("says nothing of copies to a component that recognises them, where that is pl
   expect(told("p4-w6")).toContain("retry-budget");
 });
 
+it('"It\'s idempotent" makes the component so where playback does it, and marks the call elsewhere', () => {
+  noReplay();
+  for (const revision of ["p4-w5", "p4-w6"] as const) {
+    const d = diagram();
+    d.planning!.revision = revision;
+    const option = findings(d).find((f) => f.rule === "retry-idempotency")!.fix!.options![0];
+    const result = applyOps(d, option.ops);
+    if (!result.ok) throw new Error("fix refused");
+    const pay = result.diagram.edges.find((e) => e.id === "pay")!;
+    const payments = result.diagram.nodes.find((n) => n.id === pay.to)!;
+    expect(payments.props!.idempotent).toBe(revision === "p4-w6" ? true : undefined);
+    expect((pay.props!.caller as { retry: { idempotent?: boolean } }).retry.idempotent).toBe(
+      revision === "p4-w6" ? undefined : true,
+    );
+    expect(findings(result.diagram).some((f) => f.rule === "retry-idempotency")).toBe(false);
+  }
+});
+
 it("older revisions never request resilience worker results or read disabled waiting checks", () => {
   const d = diagram();
   d.planning!.revision = "p3-w1";

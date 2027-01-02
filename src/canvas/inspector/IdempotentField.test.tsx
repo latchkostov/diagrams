@@ -7,12 +7,14 @@ import type { DiagramFile, PlanningModel } from "../../model/types";
 import { IdempotentField } from "./IdempotentField";
 
 let host: HTMLElement, root: Root;
+let edges: DiagramFile["edges"] = [];
 const setNodeProps = vi.fn(),
   updateMeta = vi.fn();
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
+  edges = [];
   for (const mock of [setNodeProps, updateMeta]) mock.mockClear();
 });
 afterEach(async () => {
@@ -34,7 +36,7 @@ async function show(
     planning: { revision },
     title: "x",
     nodes: [{ id: "pay", stencil, label: "x", x: 0, y: 0, props }, ...others],
-    edges: [],
+    edges,
   };
   const editor = { getDiagram: () => diagram, setNodeProps, updateMeta } as unknown as EditorApi;
   await act(() => root.render(<IdempotentField editor={editor} diagram={diagram} nodeId="pay" />));
@@ -59,6 +61,18 @@ it("moves an older diagram to the version that plays it, in the same step", asyn
   await act(() => box()!.click());
   expect(updateMeta).toHaveBeenLastCalledWith({ planning: { revision: "p4-w6" } }, merge);
   expect(setNodeProps).toHaveBeenLastCalledWith("pay", { idempotent: true }, merge);
+});
+
+it("says before it's switched on that Expected will count more", async () => {
+  const note = () => host.querySelector('[data-testid="inspector-idempotent-moves"]');
+  const db = { id: "db", stencil: "postgres", label: "DB", x: 0, y: 0, props: { latencyMs: 200 } };
+  await show({}, { revision: "p4-w4", others: [db] });
+  expect(note()).toBeNull();
+  edges = [{ id: "e", from: "pay", to: "db", kind: "sync" }];
+  await show({}, { revision: "p4-w4", others: [db] });
+  expect(note()!.textContent).toContain("Expected also counts");
+  await show({}, { revision: "p4-w5", others: [db] });
+  expect(note()).toBeNull();
 });
 
 it("isn't offered where the move would change something else, nor to what does no work of its own", async () => {

@@ -58,30 +58,7 @@
         ],
         "needsChoice": false,
         "options": [
-          {
-            "kind": null,
-            "ops": [
-              {
-                "op": "update",
-                "target": "top-pay",
-                "props": {
-                  "caller": {
-                    "deadlineMs": 1000,
-                    "retry": {
-                      "maxAttempts": 2,
-                      "backoffMs": 100,
-                      "strategy": "exponential",
-                      "maxBackoffMs": 1000,
-                      "jitter": 1,
-                      "retryOn": ["timeout"],
-                      "budget": { "percent": 100, "minPerSec": 10 },
-                      "idempotent": true
-                    }
-                  }
-                }
-              }
-            ]
-          }
+          { "kind": null, "ops": [{ "op": "update", "target": "top-payments", "props": { "idempotent": true } }] }
         ]
       }
     }
@@ -103,7 +80,7 @@
       "errors": [],
       "warnings": [],
       "summary": "1 changed",
-      "results": [{ "i": 0, "op": "update", "id": "top-pay" }],
+      "results": [{ "i": 0, "op": "update", "id": "top-payments" }],
       "nodes": 8,
       "edges": 6,
       "findingsAfter": []

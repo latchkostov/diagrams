@@ -321,12 +321,35 @@ export function unsure(
       })
     );
   });
-  // Something is done again only after a call that failed, or came too late.
-  const repeats = calls.some(({ edge }) => {
-    const { failed, late, refused } = outcome(edge);
-    return failed + late + refused > 0;
-  });
-  const skipping = new Set(repeats ? design.diagram.nodes.flatMap(({ id }) => (props[id].idempotent ? [id] : [])) : []);
+  /**
+   * What a component calls that may have finished when the component fails, and is then done again with it: what answers
+   * too late, or beside another call that fails, and the same of a callee that fails.
+   */
+  const undone = (id: string, seen = new Set<string>()): CompiledEdge[] => {
+    if (seen.has(id)) return [];
+    seen.add(id);
+    const made = (topology.outgoing.get(id) ?? []).filter(isCall).map((edge) => ({ edge, ...outcome(edge) }));
+    const bad = made.filter(
+      ({ edge, failed, late, refused }) =>
+        !callerOf(design, edge)?.fallback && (edge.deny || failed + late + refused > 0),
+    );
+    if (!bad.length) return [];
+    return made.flatMap(({ edge, failed, late }) => [
+      ...(late > 0 || (roles.get(id) !== "gateway" && bad.some((b) => b.edge !== edge)) ? [edge] : []),
+      ...(failed > 0 ? undone(edge.to, seen) : []),
+    ]);
+  };
+  const again = [
+    ...calls.flatMap(({ edge, classes }) => {
+      if (![...classes.values()].some(({ m }) => attempts(edge, m) > 1 + 1e-9)) return [];
+      return [...(outcome(edge).late > 0 ? [edge] : []), ...undone(edge.to)];
+    }),
+    ...[...brokers.deliveries().values()].flatMap((d) => (d.attempts > 1 + 1e-9 ? undone(d.to) : [])),
+  ];
+  const repeated = reach(again);
+  const skipping = new Set(
+    design.diagram.nodes.flatMap(({ id }) => (props[id].idempotent && repeated.has(id) ? [id] : [])),
+  );
   const aside = topology.edges.filter((e) => callerOf(design, e)?.onMiss);
   return {
     full: limited(full),

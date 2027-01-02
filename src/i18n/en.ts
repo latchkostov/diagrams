@@ -541,7 +541,10 @@ const en = {
   "inspector.idempotent": "Idempotent",
   "inspector.idempotentHint": "When a message it finished comes again, it gives the same answer and does nothing more.",
   "inspector.idempotentNote":
-    "A copy still takes a thread, and its time. Real ones forget what they did after a while.",
+    "A copy still takes as long as the component's own work. Real ones forget what they did after a while.",
+  // Under the switch in an older diagram, which it moves to the newest version of the simulation.
+  "inspector.idempotentMoves":
+    "Switching it on moves this diagram to a newer version. There, Expected also counts the time that stores and gateways take.",
   "inspector.redelivery": "Redelivery delay",
   "inspector.redeliveryHint":
     "How long a failed message stays hidden before the broker offers it again (a visibility timeout). On a log, the wait between attempts.",

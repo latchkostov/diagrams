@@ -185,6 +185,8 @@ export interface Work extends ExecutionWork<Group> {
   route?: RouteDecision;
   /** Its idempotent component did this before: it only gets its answer. */
   skipped?: true;
+  /** At an idempotent component: the try whose answer this copy waits for. */
+  copyOf?: Work;
 }
 export interface RouteDecision {
   edge: Edge;
@@ -447,7 +449,7 @@ export interface DeliveryPart {
 /** Every location that can own a live message, including exclusive continuations. */
 export function* liveWork(node: Node, groupsByConsumer: ReadonlyMap<string, Group[]>): IterableIterator<Work> {
   const seen = new Set<Work>();
-  for (const collection of [node.working, node.takeovers, queuedWork(node, groupsByConsumer)])
+  for (const collection of [node.working, node.takeovers, node.copies ?? [], queuedWork(node, groupsByConsumer)])
     for (const work of collection)
       if (!seen.has(work)) {
         seen.add(work);
@@ -515,6 +517,7 @@ class WorkRecord implements Work {
   slotted: Work["slotted"] = undefined;
   route: Work["route"] = undefined;
   skipped: Work["skipped"] = undefined;
+  copyOf: Work["copyOf"] = undefined;
   thread: Work["thread"] = undefined;
   requestLease: Work["requestLease"] = undefined;
   localThread: Work["localThread"] = undefined;

@@ -8,7 +8,7 @@
   "shareLink": {
     "status": 0,
     "prefix": "https://www.livediagrams.dev/#d=",
-    "decoded": { "sha256": "cba5cf5ac0d6533e844bede1cf13935b856861b0365417926f678b5740c10bec", "bytes": 5215 },
+    "decoded": { "sha256": "eb7c634842210d8a94e537dd1a932f895a4def25860d371cb4044c583475d53c", "bytes": 5206 },
     "sameAsFile": true,
     "warned": false
   },
@@ -177,7 +177,7 @@
             "description": "Watch how many charges each bank makes for the same 60 orders.",
             "seed": 7,
             "scale": 1,
-            "durationMs": 35000,
+            "durationMs": 41000,
             "traffic": [
               {
                 "id": "top-orders",
@@ -228,8 +228,8 @@
                 "action": { "do": "fault", "fault": { "kind": "slow", "node": "bottom-bank", "factor": 1 } }
               },
               {
-                "atMs": 25000,
-                "action": { "do": "note", "text": "The banks are fast again. At the top 24 orders were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice.", "focus": ["top-payments", "bottom-payments"] }
+                "atMs": 31000,
+                "action": { "do": "note", "text": "That was all 60 orders. At the top 24 were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice.", "focus": ["top-payments", "bottom-payments"] }
               }
             ],
             "expectations": [

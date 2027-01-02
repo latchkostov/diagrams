@@ -461,16 +461,19 @@ already called something. What counts and why: [duplicate work](research/duplica
   (`src/sim/once.ts`). Every try of the same work shares a note. Nobody keeps a list: a note is gone once nothing can
   send its work again.
 - **No number** is shown for a component, for the rest of the run, once one of its messages can't be told apart: parts of a dot
-  that went separate ways, a queue's message that another consumer had first, or a gateway that sent the next try to another target.
+  that went separate ways, a full queue that dropped some of it, a queue's message that another consumer had first, or a gateway that sent the next try to another target.
 - **`idempotent: true`** makes a component do such work once. It still takes the copy in, with a thread and its own time, and
   then only answers (`skipped`). A copy that comes while the first is at work waits for its answer, without a thread. A first try
   that failed is forgotten, and the next one does the work. Playback never forgets what was done. Real ones do after a while.
 - **Live** says `12 done again` or `12 copies skipped` under the component, and has both in its card. It doesn't say that
   repeating did harm: a repeated read counts too.
 - **The `retry-idempotency` check** leaves out calls to an idempotent component. Expected and Monthly use don't take off what
-  is skipped. Monthly use says so on the rows behind one, if calls to it fail or come too late.
+  is skipped. Monthly use says so on the rows behind one that work can reach again: after a call that came too late and is tried
+  again, or when a caller that had already called it fails, and is tried or delivered again. Its quick fix "It's idempotent"
+  sets `idempotent` on the component from `p4-w6`, and `retry.idempotent` on the call before.
 - **Earlier revisions** count nothing and ignore the setting. Switching it on moves the diagram to `p4-w6`, in the same undo step.
-  The switch isn't offered where that would change something else.
+  The switch isn't offered where a run would play otherwise. From before `p4-w5`, Expected and the checks that go by it then also
+  count the time that stores and gateways take. The switch says so before it's used.
 
 ## A hot key
 

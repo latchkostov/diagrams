@@ -229,7 +229,7 @@
       "description": "Watch how many charges each bank makes for the same 60 orders.",
       "seed": 7,
       "scale": 1,
-      "durationMs": 35000,
+      "durationMs": 41000,
       "traffic": [
         {
           "id": "top-orders",
@@ -351,10 +351,10 @@
           }
         },
         {
-          "atMs": 25000,
+          "atMs": 31000,
           "action": {
             "do": "note",
-            "text": "The banks are fast again. At the top 24 orders were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice.",
+            "text": "That was all 60 orders. At the top 24 were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice.",
             "focus": [
               "top-payments",
               "bottom-payments"

@@ -1,7 +1,8 @@
 import { managedKind } from "../model/admissionPresets";
 import { brokerRole } from "../model/brokerRoutes";
 import { revisionAtLeast } from "../model/revisions";
-import type { DiagramFile } from "../model/types";
+import type { DiagramFile, DiagramNode } from "../model/types";
+import type { NodeSimProps } from "../sim/types";
 import { isDatabase, takesQueryLimit } from "../sim/defaults";
 import { stencilRole } from "../stencils/roles";
 
@@ -24,18 +25,22 @@ export function offersQueryLimit(d: DiagramFile, stencil: string): boolean {
   return takesQueryLimit(stencil, d.planning) || (isDatabase(stencil) && movesAlone(d));
 }
 
+/** What a setting of a component is in the diagram, and in its simulations at the start and later. */
+export const savedValues = (d: DiagramFile, n: DiagramNode, key: keyof NodeSimProps): unknown[] => [
+  n.props?.[key],
+  ...(d.simulations ?? []).flatMap((s) => [
+    s.setup?.props?.[n.id]?.[key],
+    ...(s.timeline ?? []).map(({ action }) =>
+      action.do === "props" && action.node === n.id ? action.props[key] : undefined,
+    ),
+  ]),
+];
+
 /** The other databases with a saved limit that doesn't count yet, and does as soon as this one's is set. */
 export function wokenQueryLimits(d: DiagramFile, id: string): string[] {
   if (revisionAtLeast(d.planning?.revision, "p4-w5")) return [];
-  const saved = (node: string) =>
-    (d.simulations ?? []).some(
-      (s) =>
-        s.setup?.props?.[node]?.querySlots !== undefined ||
-        s.timeline?.some(
-          ({ action }) => action.do === "props" && action.node === node && action.props.querySlots !== undefined,
-        ),
-    );
   return d.nodes
-    .filter((n) => n.id !== id && isDatabase(n.stencil) && (n.props?.querySlots !== undefined || saved(n.id)))
+    .filter((n) => n.id !== id && isDatabase(n.stencil))
+    .filter((n) => savedValues(d, n, "querySlots").some((value) => value !== undefined))
     .map((n) => n.label);
 }

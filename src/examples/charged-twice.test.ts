@@ -2,6 +2,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import type { DiagramFile } from "../model/types";
 import { validateDiagram } from "../interop/native";
 import { LiveController } from "../live/controller";
+import { currentHealth } from "../live/healthWindow";
+import { runEndResult } from "../live/runEndResult";
 import data from "./charged-twice.json";
 
 const diagram = data as unknown as DiagramFile;
@@ -54,10 +56,16 @@ const SAYS: Record<string, () => void> = {
     expect(now.orders.processed - was.orders.processed).toBe(10);
     expect(now.orders.failed).toBe(0);
   },
-  // "At the top 24 orders were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies"
-  25: () => {
-    for (const seconds of [25, 35]) {
+  // "That was all 60 orders. At the top 24 were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies"
+  31: () => {
+    for (const seconds of [31, 41]) {
       const [top, bottom] = [at("top", seconds), at("bottom", seconds)];
+      expect(at("top", seconds).orders.processed + top.orders.failed).toBe(60);
+      // The red label counts what was lost in the last 10 seconds: a number of its own beside "22".
+      expect([
+        currentHealth(top.orders).dropped,
+        currentHealth(controller.getState().snapshot.nodes["top-shop"]).dropped,
+      ]).toEqual([0, 0]);
       expect(top.bank.repeated).toBe(24);
       expect(top.orders.failed).toBe(22);
       expect(bottom.payments.skipped).toBe(24);
@@ -72,7 +80,12 @@ describe("every note is true when it's shown", () => {
 });
 
 it("has one goal that fails at the top and holds at the bottom", () => {
-  expect(at("top", 35).bank.processed).toBe(84);
-  expect(at("bottom", 35).bank.processed).toBe(60);
+  expect(at("top", 41).bank.processed).toBe(84);
+  expect(at("bottom", 41).bank.processed).toBe(60);
   expect(slow.expectations!.map((e) => e.value)).toEqual([60, 60]);
+});
+
+it("ends with what it cost, not with a recovery or a queue it never had", () => {
+  controller.seek(41_000);
+  expect(runEndResult(controller.getState(), diagram)?.replace(/[\u2068\u2069]/g, "")).toMatch(/^Lost 22 messages at /);
 });

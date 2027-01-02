@@ -2614,7 +2614,12 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       return true;
     }
     if (before === undefined || (once.by ??= node.id) !== node.id) return false;
-    if (once.first && once.first !== work && once.first.residentWeight !== undefined) {
+    const { first } = once;
+    if (first && first !== work && first.residentWeight !== undefined) {
+      // It can only answer for as many requests as it does itself.
+      if (sizeOf(first.message) + 1e-9 < Math.max(once.size, sizeOf(work.message))) return false;
+      work.copyOf = first;
+      finishThreadWork(node, work);
       retireThread(node, work);
       endResources(node, work);
       endThreadAdmission(work);
@@ -2628,9 +2633,8 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     return false;
   }
 
-  function skip(node: Node, work: Work): void {
+  function skip(node: Node, work: Work, degraded = work.message.once!.degraded): void {
     work.skipped = true;
-    const { degraded } = work.message.once!;
     if (degraded) attempt(node, work).degraded = degraded;
     settleWork(node, work, "success");
   }
@@ -2640,14 +2644,15 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     const waiting = node.copies!;
     node.copies = undefined;
     for (const work of waiting) {
-      const { first, done } = work.message.once!;
-      if (done === undefined && first!.residentWeight !== undefined) {
+      const first = work.copyOf!;
+      if (first.residentWeight !== undefined) {
         (node.copies ??= []).push(work);
         continue;
       }
       wakeDelivery(work);
-      if (done === undefined) settleWork(node, work, first!.attempt?.outcome?.cause ?? "error", false);
-      else skip(node, work);
+      const { outcome, degraded } = first.attempt ?? {};
+      if (outcome?.ok && node.status !== "down") skip(node, work, degraded);
+      else settleWork(node, work, node.status === "down" ? "callee-down" : (outcome?.cause ?? "error"), false);
     }
   }
 
@@ -2968,6 +2973,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
     const original = work.message;
     const sibling = { ...copy(node, original), attempts: original.attempts, represented: sizeOf(original) - kept };
     work.message = { ...original, represented: kept };
+    cutOnce(work.message, sibling, kept, sibling.represented);
     if (work.cohort !== undefined) work.cohort = kept;
     if (work.attempt) work.attempt.message = work.message;
     // As with half-open probes, the retained branch determines the caller cohort's one outcome.
@@ -3016,6 +3022,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
   function splitDot(node: Node, work: Work, admitted: number, refused: number): void {
     const sibling: Message = { ...copy(node, work.message), attempts: work.message.attempts, represented: refused };
     work.message = { ...work.message, represented: admitted };
+    cutOnce(work.message, sibling, admitted, refused);
     if (work.cohort !== undefined) work.cohort = admitted;
     if (work.attempt) work.attempt.message = work.message;
     // The refused part leaves the broker's counters now, as scale 1 acknowledges a rejected delivery.

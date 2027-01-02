@@ -12,7 +12,7 @@ What counts, with its reasons, is in [the research note](../research/duplicate-w
 - **Nothing instead of a guess.** When nobody can tell, there is no label. A number that is too low would look like good news.
 - **What a real one can't do is said once it's on:** it forgets after a while.
 - **One step back.** In an older diagram the switch also moves it to the version that plays it. One undo takes both back. Where
-  that would change something else, the switch isn't there.
+  a run would play otherwise, the switch isn't there. Where only Expected counts more, a line under it says so first.
 
 ### UX review
 
@@ -20,6 +20,8 @@ Tried at 1440×900, light and dark, in Properties, on the canvas, on the card an
 
 - The bank in the example is slowed just enough that a second try still gets the first one's answer in time. So the same switch
   visibly saves the order, and doesn't only avoid the second charge.
+- The example's last note comes once the red "Lost" labels are gone. They count the last ten seconds, and stood beside the
+  note's total with another number.
 - Checks names only the payment at the top, which shows what the switch is for before anybody presses play.
 
 ### Left as it is

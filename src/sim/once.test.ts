@@ -5,7 +5,8 @@ import type { DiagramEdge, DiagramFile, DiagramNode, PlanningModel } from "../mo
 import { randomTraffic } from "../test/randomTraffic";
 import { cohortArrivals, drive, expectScaleEquivalent, sameArrivals } from "../test/scaleEquivalence";
 import { createEngine } from "./engine";
-import { assertLedgerInvariants, assertOutcomeInvariants } from "./resourceInvariants";
+import { resourceLesson } from "../model/autoscalingLessons";
+import { assertLedgerInvariants, assertOutcomeInvariants, assertResourceInvariants } from "./resourceInvariants";
 import { createSimulationRun } from "./simulation";
 import type { EdgeSimProps, HandledMessage, NodeSimProps, SimEngine } from "./types";
 
@@ -429,6 +430,124 @@ describe("dots for several messages", () => {
         expect(Math.abs(sampled.nodes[id].repeated! * 10 - one.nodes[id].repeated!)).toBeLessThanOrEqual(
           10 * 11 + 0.02 * one.nodes[id].repeated!,
         );
+  });
+});
+
+describe("copies that wait", () => {
+  const start = (d: DiagramFile, scale: number, luck?: ReturnType<typeof createLuck>) => {
+    const engine = createEngine({
+      scale,
+      seed: 3,
+      maxParticles: 0,
+      luck,
+      verifyLedger: assertLedgerInvariants,
+      verifyOutcomes: assertOutcomeInvariants,
+      verifyResources: assertResourceInvariants,
+    });
+    engine.load(d);
+    return engine;
+  };
+  const guarded = (caller: Caller, pay: NodeSimProps = {}, bank: NodeSimProps = {}, charge: Caller = {}) =>
+    idempotent(
+      design(
+        [node("pay", "service.go", pay), node("bank", "service.go", { latencyMs: 300, ...bank })],
+        [call("source", "pay", caller), call("pay", "bank", charge)],
+      ),
+      "pay",
+    );
+
+  it("get no answer from a try that lost a part of its requests to a full queue", () => {
+    const caller: Caller = {
+      deadlineMs: 200,
+      retry: { maxAttempts: 2, backoffMs: 50, strategy: "fixed", retryOn: ["timeout"] },
+    };
+    const queue = (limit: number) => ({ queue: { limit, whenFull: "drop-oldest" as const } });
+    const engine = start(guarded(caller, { concurrency: 4, replicas: 1, ...queue(10) }), 10);
+    const until = (ms: number) => engine.step(ms - engine.snapshot().time);
+    engine.inject("source", 1);
+    until(20);
+    engine.inject("source", 1);
+    until(230);
+    engine.setNodeProps("pay", queue(14));
+    engine.inject("source", 1);
+    until(240);
+    engine.setNodeProps("pay", { concurrency: 100 });
+    engine.setNodeProps("bank", { latencyMs: 150 });
+    until(20_000);
+    const { source, pay, bank } = engine.snapshot().nodes;
+    expect(pay.shed).toBeGreaterThan(0);
+    // Whoever got an answer was charged.
+    expect(bank.processed).toBeGreaterThanOrEqual(source.processed - 1e-9);
+    expect(pay.inFlight).toBe(0);
+  });
+
+  it("are found at their component", () => {
+    const engine = start(
+      guarded({ deadlineMs: 200, retry: { ...RETRY, maxAttempts: 2 } }, {}, { latencyMs: 2000 }),
+      1,
+      createLuck(3),
+    );
+    engine.inject("source", 1);
+    // Both tries wait: the first for the bank, the second for the first.
+    engine.step(400);
+    const at: string[] = [];
+    engine.whereabouts!((_, where) => at.push(where));
+    expect(at.filter((where) => where === "pay")).toHaveLength(2);
+  });
+
+  it("fail with the try they waited for, whatever a later one does", () => {
+    let waited = 0;
+    for (let ms = 200; ms <= 420; ms += 10) {
+      const engine = start(
+        guarded(
+          { deadlineMs: 100, retry: { ...RETRY, maxAttempts: 3 } },
+          { latencyMs: 20 },
+          { latencyMs: ms, failureRate: 1 },
+          // The reply is work too, so the first one fails in the same round in which the third is looked up.
+          { wait: "non-blocking", replyMs: 60 },
+        ),
+        1,
+      );
+      engine.inject("source", 1);
+      let first = 0;
+      for (let at = 10; at <= 2000; at += 10) {
+        engine.step(10);
+        const { failed } = engine.snapshot().nodes.pay;
+        if (failed && !first) first = at;
+        // The second one came 150 ms after the first, and had its own 20.
+        if (first && at === first + 10 && first > 200) {
+          waited++;
+          expect(failed, `bank ${ms} ms`).toBeGreaterThanOrEqual(2);
+        }
+      }
+      expect(engine.snapshot().nodes.pay.inFlight, `bank ${ms} ms`).toBe(0);
+    }
+    expect(waited).toBeGreaterThan(15);
+  });
+
+  it("have all their CPU work done, also what goes on after they gave up their thread", () => {
+    const d = guarded(
+      { deadlineMs: 200, retry: { ...RETRY, maxAttempts: 3 } },
+      {
+        latencyMs: 20,
+        concurrency: 7,
+        replicas: 2,
+        resources: { ...resourceLesson("cpu-worker"), cpuMsPerMessage: 200 },
+      },
+      { latencyMs: 900, concurrency: 100 },
+      { wait: "blocking" },
+    );
+    for (const scale of [1, 5]) {
+      const engine = start(d, scale);
+      for (let i = 0; i < 5; i++) {
+        engine.inject("source", 5 / scale);
+        engine.step(200);
+      }
+      engine.step(20_000);
+      const { pay } = engine.snapshot().nodes;
+      expect(pay.inFlight, `scale ${scale}`).toBe(0);
+      expect(pay.resources!.executedCpuMs, `scale ${scale}`).toBeCloseTo(pay.processed * scale * 200, 3);
+    }
   });
 });
 

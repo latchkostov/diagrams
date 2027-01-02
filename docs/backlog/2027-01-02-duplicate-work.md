@@ -30,3 +30,25 @@ The Patterns menu has no such pattern yet. The example "Charged twice, or once" 
 
 Brokers also deliver again what was done, when the acknowledgement is lost or comes too late. Playback never does that, so a
 consumer's own work is never done twice by its broker, only what it calls.
+
+## "The queue drained" at the end of a run that had none
+
+After a run, a call with a retry budget that failed and then works again gets "{name} recovered: successful requests returned to
+{rate} and the queue drained." Nothing checks that there ever was a queue, and after the traffic ends the rate is that of a half-empty
+window. A frame doesn't say how long a queue once was. It needs that number, or another sentence in every language. The example "Charged
+twice, or once" runs on until its calls have left the window, and ends with what it lost.
+
+## Queries at once moves an older diagram without a word about Expected
+
+Setting a limit from before `p4-w5` also makes Expected count the time of stores and gateways, as **Idempotent** does. That
+switch says so first (`changesExpected` in `src/planning/idempotent.ts`). The limit's field should too.
+
+## A call marked idempotent, to a component that isn't
+
+`retry.idempotent` on a call still silences the check, while Live says "done again". It's the older answer, and what somebody
+says of a real API. On `p4-w6` the check could ask about the component instead.
+
+## A dot that lost a part to a full queue
+
+What stays is work that nobody can recognise again, so an idempotent component does its next try in full and no number is shown. Its
+requests are known, though: the caller tries exactly those again.

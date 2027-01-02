@@ -1,5 +1,5 @@
 {
-  "file": { "sha256": "31b7315d342e7193cc91d67d176b7921efca7bdefc70080cc4d170eb73aec521", "bytes": 17530 },
+  "file": { "sha256": "3ba81cfc932e07d4ae9c23dc7f9450aadf03a5b19613fc29df46889625484492", "bytes": 17521 },
   "payload": {
     "version": 1,
     "diagram": {
@@ -159,7 +159,7 @@
           "description": "Watch how many charges each bank makes for the same 60 orders.",
           "seed": 7,
           "scale": 1,
-          "durationMs": 35000,
+          "durationMs": 41000,
           "traffic": [
             {
               "id": "top-orders",
@@ -207,8 +207,8 @@
               "action": { "do": "fault", "fault": { "kind": "slow", "node": "bottom-bank", "factor": 1 } }
             },
             {
-              "atMs": 25000,
-              "action": { "do": "note", "text": "The banks are fast again. At the top 24 orders were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice.", "focus": ["top-payments", "bottom-payments"] }
+              "atMs": 31000,
+              "action": { "do": "note", "text": "That was all 60 orders. At the top 24 were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice.", "focus": ["top-payments", "bottom-payments"] }
             }
           ],
           "expectations": [

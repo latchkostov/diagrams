@@ -1,7 +1,7 @@
 {
   "withIcons": {
-    "sha256": "8302b968e260629236730bd6ca02d3d06c1b171a3a5f6ace705dff1293127743",
-    "bytes": 23382,
+    "sha256": "c049973b731785d095def1dbe381b4a8df44f0fd39f4cba5b45ce48aad38175c",
+    "bytes": 23373,
     "inlined": { "client.browser": "client-browser 0022934839e05a07", "generic.service": "generic-service 6ec0da29f56c9e80", "service.node": "nodejs ad81b1a87b698cc5" }
   },
   "readBack": [
@@ -166,7 +166,7 @@
             "description": "Watch how many charges each bank makes for the same 60 orders.",
             "seed": 7,
             "scale": 1,
-            "durationMs": 35000,
+            "durationMs": 41000,
             "traffic": [
               {
                 "id": "top-orders",
@@ -217,8 +217,8 @@
                 "action": { "do": "fault", "fault": { "kind": "slow", "node": "bottom-bank", "factor": 1 } }
               },
               {
-                "atMs": 25000,
-                "action": { "do": "note", "text": "The banks are fast again. At the top 24 orders were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice.", "focus": ["top-payments", "bottom-payments"] }
+                "atMs": 31000,
+                "action": { "do": "note", "text": "That was all 60 orders. At the top 24 were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice.", "focus": ["top-payments", "bottom-payments"] }
               }
             ],
             "expectations": [

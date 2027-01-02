@@ -1,7 +1,7 @@
 {
   "run": {
-    "time": 35000,
-    "totalMs": 35000,
+    "time": 41000,
+    "totalMs": 41000,
     "done": true,
     "scale": 1,
     "multipliers": { "traffic": 1, "capacity": 1 },
@@ -21,9 +21,9 @@
       { "atMs": 16000, "kind": "note", "label": "At the bottom Payments knows the order. The second try waits for the first one's answer: one charge, and the order goes through." },
       { "atMs": 19000, "kind": "fault", "label": "Slow down: Bank" },
       { "atMs": 19000, "kind": "fault", "label": "Slow down: Bank" },
-      { "atMs": 25000, "kind": "note", "label": "The banks are fast again. At the top 24 orders were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice." },
       { "atMs": 30000, "kind": "traffic", "label": "top-orders ends" },
-      { "atMs": 30000, "kind": "traffic", "label": "bottom-orders ends" }
+      { "atMs": 30000, "kind": "traffic", "label": "bottom-orders ends" },
+      { "atMs": 31000, "kind": "note", "label": "That was all 60 orders. At the top 24 were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice." }
     ]
   },
   "checkpoints": [
@@ -82,20 +82,34 @@
         "bottom-payments": { "processed": 83, "throughput": 2.1767444546537247, "replicas": [2, 2, 0] },
         "bottom-bank": { "processed": 59, "throughput": 2.176645638537616, "replicas": [2, 2, 0] }
       }
+    },
+    {
+      "atMs": 40000,
+      "inSystem": 0,
+      "nodes": {
+        "top-shop": { "processed": 38, "failed": 22, "dropped": 22, "throughput": 0.00016292247276591672, "replicas": [1, 1, 0] },
+        "top-orders": { "processed": 38, "failed": 22, "dropped": 22, "throughput": 0.00016292247276591672, "replicas": [2, 2, 0] },
+        "top-payments": { "processed": 84, "throughput": 0.00016293154188062018, "replicas": [2, 2, 0] },
+        "top-bank": { "processed": 84, "throughput": 0.00016293154188062018, "replicas": [2, 2, 0] },
+        "bottom-shop": { "processed": 60, "throughput": 0.00016292411447453944, "replicas": [1, 1, 0] },
+        "bottom-orders": { "processed": 60, "throughput": 0.00016292411447453944, "replicas": [2, 2, 0] },
+        "bottom-payments": { "processed": 84, "throughput": 0.00016292855563176115, "replicas": [2, 2, 0] },
+        "bottom-bank": { "processed": 60, "throughput": 0.00016292406938703044, "replicas": [2, 2, 0] }
+      }
     }
   ],
   "final": {
-    "atMs": 35000,
+    "atMs": 41000,
     "inSystem": 0,
     "real": {
-      "top-shop": { "processed": 38, "failed": 22, "dropped": 22, "throughput": 0.024179838871992515, "replicas": [1, 1, 0] },
-      "top-orders": { "processed": 38, "failed": 22, "dropped": 22, "throughput": 0.024179838871992515, "replicas": [2, 2, 0] },
-      "top-payments": { "processed": 84, "throughput": 0.02418118484795597, "replicas": [2, 2, 0] },
-      "top-bank": { "processed": 84, "throughput": 0.02418118484795597, "replicas": [2, 2, 0] },
-      "bottom-shop": { "processed": 60, "throughput": 0.02418008252315558, "replicas": [1, 1, 0] },
-      "bottom-orders": { "processed": 60, "throughput": 0.02418008252315558, "replicas": [2, 2, 0] },
-      "bottom-payments": { "processed": 84, "throughput": 0.02418074164932895, "replicas": [2, 2, 0] },
-      "bottom-bank": { "processed": 60, "throughput": 0.024180075831575932, "replicas": [2, 2, 0] }
+      "top-shop": { "processed": 38, "failed": 22, "dropped": 22, "throughput": 0.000059935828235395294, "replicas": [1, 1, 0] },
+      "top-orders": { "processed": 38, "failed": 22, "dropped": 22, "throughput": 0.000059935828235395294, "replicas": [2, 2, 0] },
+      "top-payments": { "processed": 84, "throughput": 0.00005993916457624436, "replicas": [2, 2, 0] },
+      "top-bank": { "processed": 84, "throughput": 0.00005993916457624436, "replicas": [2, 2, 0] },
+      "bottom-shop": { "processed": 60, "throughput": 0.000059936432186245996, "replicas": [1, 1, 0] },
+      "bottom-orders": { "processed": 60, "throughput": 0.000059936432186245996, "replicas": [2, 2, 0] },
+      "bottom-payments": { "processed": 84, "throughput": 0.00005993806599668285, "replicas": [2, 2, 0] },
+      "bottom-bank": { "processed": 60, "throughput": 0.00005993641559947834, "replicas": [2, 2, 0] }
     },
     "edges": { "top-in": 60, "top-pay": 84, "top-charge": 84, "bottom-in": 60, "bottom-pay": 84, "bottom-charge": 60 }
   },
@@ -148,6 +162,12 @@
       "-",
       "-",
       "-",
+      "-",
+      "-",
+      "-",
+      "-",
+      "-",
+      "-",
       "-"
     ]
   },
@@ -157,7 +177,7 @@
     { "atMs": 10500, "text": "Orders gives up after a second and tries again. But the first try goes on, and the card is charged.", "focus": ["top-orders", "top-bank"] },
     { "atMs": 13000, "text": "At the top the second try charges the card again. Both tries take too long, so the order fails all the same.", "focus": ["top-payments", "top-bank"] },
     { "atMs": 16000, "text": "At the bottom Payments knows the order. The second try waits for the first one's answer: one charge, and the order goes through.", "focus": ["bottom-payments", "bottom-bank"] },
-    { "atMs": 25000, "text": "The banks are fast again. At the top 24 orders were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice.", "focus": ["top-payments", "bottom-payments"] }
+    { "atMs": 31000, "text": "That was all 60 orders. At the top 24 were charged twice, and 22 of those failed. At the bottom Payments skipped 24 copies, and nobody paid twice.", "focus": ["top-payments", "bottom-payments"] }
   ],
   "latency": {
     "journeys": { "done": 120, "retried": 48, "deadLettered": 0, "dropped": 22, "blocked": 0, "partial": 0, "truncated": 0 },

@@ -1,8 +1,8 @@
 {
   "evidence": {
-    "played": [{ "id": "slow-bank", "title": "A slow bank for 12 seconds", "playedMs": 35000, "capped": false }],
+    "played": [{ "id": "slow-bank", "title": "A slow bank for 12 seconds", "playedMs": 41000, "capped": false }],
     "expectationSummaries": [
-      { "id": "slow-bank", "title": "A slow bank for 12 seconds", "playedMs": 35000, "scale": 1, "total": 2, "complete": true, "passed": 1, "failed": 1, "pending": 0, "failedLabels": ["Top: at most 60 charges for 60 orders"] }
+      { "id": "slow-bank", "title": "A slow bank for 12 seconds", "playedMs": 41000, "scale": 1, "total": 2, "complete": true, "passed": 1, "failed": 1, "pending": 0, "failedLabels": ["Top: at most 60 charges for 60 orders"] }
     ],
     "outcomeSummaries": [
       [
@@ -10,7 +10,7 @@
         {
           "id": "slow-bank",
           "title": "A slow bank for 12 seconds",
-          "playedMs": 35000,
+          "playedMs": 41000,
           "scale": 1,
           "dropped": 44,
           "destinations": [
@@ -84,30 +84,7 @@
         ],
         "needsChoice": false,
         "options": [
-          {
-            "kind": null,
-            "ops": [
-              {
-                "op": "update",
-                "target": "top-pay",
-                "props": {
-                  "caller": {
-                    "deadlineMs": 1000,
-                    "retry": {
-                      "maxAttempts": 2,
-                      "backoffMs": 100,
-                      "strategy": "exponential",
-                      "maxBackoffMs": 1000,
-                      "jitter": 1,
-                      "retryOn": ["timeout"],
-                      "budget": { "percent": 100, "minPerSec": 10 },
-                      "idempotent": true
-                    }
-                  }
-                }
-              }
-            ]
-          }
+          { "kind": null, "ops": [{ "op": "update", "target": "top-payments", "props": { "idempotent": true } }] }
         ]
       }
     },
@@ -165,27 +142,7 @@
           "others": [
             {
               "label": "It's idempotent (it has an idempotency key)",
-              "ops": [
-                {
-                  "op": "update",
-                  "target": "top-pay",
-                  "props": {
-                    "caller": {
-                      "deadlineMs": 1000,
-                      "retry": {
-                        "maxAttempts": 2,
-                        "backoffMs": 100,
-                        "strategy": "exponential",
-                        "maxBackoffMs": 1000,
-                        "jitter": 1,
-                        "retryOn": ["timeout"],
-                        "budget": { "percent": 100, "minPerSec": 10 },
-                        "idempotent": true
-                      }
-                    }
-                  }
-                }
-              ]
+              "ops": [{ "op": "update", "target": "top-payments", "props": { "idempotent": true } }]
             }
           ]
         }

@@ -1,7 +1,7 @@
 import type { DiagramFile } from "../model/types";
-import { revisionAtLeast } from "../model/revisions";
 import type { EdgeSimProps, SimSnapshot } from "../sim/types";
 import { t } from "../i18n";
+import { resolveNodeProps } from "../sim/defaults";
 import { retryIdempotency } from "../sim/resiliencePresets";
 import { callFailureRate } from "./callFailureRate";
 import { isolate } from "./bidi";
@@ -75,7 +75,7 @@ export function CallsReadout({
             )}
             {breaker && <BreakerReadout id={e.id} breaker={breaker} calls={calls} testId={`calls-breaker-${e.id}`} />}
             {!!calls.ambiguous &&
-              !(target?.props?.idempotent && revisionAtLeast(diagram.planning?.revision, "p4-w6")) &&
+              !(target && resolveNodeProps(diagram, target).idempotent) &&
               retryIdempotency((e.props?.caller as EdgeSimProps["caller"])?.retry, request?.address.method) !==
                 true && (
                 <p data-testid={`calls-ambiguous-${e.id}`}>{t("resilience.ambiguous", { count: calls.ambiguous })}</p>
