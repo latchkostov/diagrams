@@ -1,0 +1,32 @@
+{
+  "autoLayout": {
+    "viewport": "translate(-8.06144px, 287.791px) scale(1.00154)",
+    "nodes": {
+      "top-shop": { "kind": "node", "box": "translate(40px, 40px) 220×72", "text": "Web shop 2 orders a second" },
+      "top-orders": { "kind": "node", "box": "translate(400px, 40px) 220×72", "text": "Orders waits 1 s, tries twice" },
+      "top-payments": { "kind": "node", "box": "translate(762px, 40px) 220×72", "text": "Payments keeps no keys" },
+      "top-bank": { "kind": "node", "box": "translate(1122px, 40px) 220×72", "text": "Bank charges the card" },
+      "bottom-shop": { "kind": "node", "box": "translate(40px, 160px) 220×72", "text": "Web shop 2 orders a second" },
+      "bottom-orders": { "kind": "node", "box": "translate(400px, 160px) 220×72", "text": "Orders waits 1 s, tries twice" },
+      "bottom-payments": { "kind": "node", "box": "translate(762px, 160px) 220×72", "text": "Payments idempotent" },
+      "bottom-bank": { "kind": "node", "box": "translate(1122px, 160px) 220×72", "text": "Bank charges the card" }
+    },
+    "edges": { "top-in": "M260,76 L400,76", "top-pay": "M620,76 L762,76", "top-charge": "M982,76 L1122,76", "bottom-in": "M260,196 L400,196", "bottom-pay": "M620,196 L762,196", "bottom-charge": "M982,196 L1122,196" },
+    "labels": {}
+  },
+  "tidy": {
+    "viewport": "translate(-152.998px, 287.791px) scale(1.00154)",
+    "nodes": {
+      "top-shop": { "kind": "node", "box": "translate(0px, 0px) 220×72", "text": "Web shop 2 orders a second" },
+      "top-orders": { "kind": "node", "box": "translate(360px, 0px) 220×72", "text": "Orders waits 1 s, tries twice" },
+      "top-payments": { "kind": "node", "box": "translate(720px, 0px) 220×72", "text": "Payments keeps no keys" },
+      "top-bank": { "kind": "node", "box": "translate(1080px, 0px) 220×72", "text": "Bank charges the card" },
+      "bottom-shop": { "kind": "node", "box": "translate(0px, 120px) 220×72", "text": "Web shop 2 orders a second" },
+      "bottom-orders": { "kind": "node", "box": "translate(360px, 120px) 220×72", "text": "Orders waits 1 s, tries twice" },
+      "bottom-payments": { "kind": "node", "box": "translate(720px, 120px) 220×72", "text": "Payments idempotent" },
+      "bottom-bank": { "kind": "node", "box": "translate(1080px, 120px) 220×72", "text": "Bank charges the card" }
+    },
+    "edges": { "top-in": "M220,36 L360,36", "top-pay": "M580,36 L720,36", "top-charge": "M940,36 L1080,36", "bottom-in": "M220,156 L360,156", "bottom-pay": "M580,156 L720,156", "bottom-charge": "M940,156 L1080,156" },
+    "labels": {}
+  }
+}
