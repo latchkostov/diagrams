@@ -49,6 +49,7 @@ import {
 import { newDiagramsPrivate } from "../lib/privacyPrefs";
 import { LINK_OPEN, SHARE_LINKS } from "../lib/deployment";
 import { PRIVACY_REQUEST } from "../lib/usePrivacy";
+import { PRACTISE_REQUEST } from "../challenges/practice/request";
 import { COMPARE_REQUEST, type VersionPair } from "../compare/request";
 import type { OpenedTraces } from "../tracesUpdate/TracesUpdateDialog";
 import { EDIT_TOGETHER } from "../lib/roomEntry";
@@ -93,6 +94,7 @@ import {
   PrivacyDialog,
   ClearDeviceDialog,
   CompareDialog,
+  PractiseDialog,
   TracesUpdateDialog,
   ShareChooserDialog,
   ShareDialog,
@@ -184,6 +186,7 @@ type DialogState =
    * File ▸ Versions: `diagram` as it was when the dialog opened; with two versions already chosen, or the version
    * history.
    */
+  | { kind: "practise"; diagram: DiagramFile; source: string }
   | { kind: "compare"; diagram: DiagramFile; source: string; pair?: VersionPair; versions?: "list" | "save" }
   | { kind: "paste" }
   /** A CSV of times and requests, for the traffic of a simulation that starts at `node`. */
@@ -1193,8 +1196,8 @@ export function useInterop({
 
   // The privacy confirmation is about one document: another one opening (Back, a link, another tab's
   // navigation, even while the dialog's code is still downloading) closes it.
-  // So are Share… (its rows act on the diagram open now), a comparison with it and newer traces for it.
-  const compares = dialog?.kind === "compare" || dialog?.kind === "traces-update";
+  // So are Share… (its rows act on the diagram open now), a comparison with it, newer traces for it and a practice.
+  const compares = dialog?.kind === "compare" || dialog?.kind === "traces-update" || dialog?.kind === "practise";
   if (
     (dialog?.kind === "privacy" || dialog?.kind === "chooser" || compares) &&
     (dialog.source !== slug || (compares && view !== "canvas"))
@@ -1240,6 +1243,18 @@ export function useInterop({
     window.addEventListener(COMPARE_REQUEST, onRequest);
     return () => window.removeEventListener(COMPARE_REQUEST, onRequest);
   }, [slug]);
+
+  // Practise an outage: the palette and the Checks card ask for it (src/challenges/practice).
+  const startPractice = useRef(() => {});
+  useLayoutEffect(() => {
+    startPractice.current = () =>
+      attempt("open", () => setDialog({ kind: "practise", diagram: current(), source: slug }));
+  });
+  useEffect(() => {
+    const onRequest = () => startPractice.current();
+    window.addEventListener(PRACTISE_REQUEST, onRequest);
+    return () => window.removeEventListener(PRACTISE_REQUEST, onRequest);
+  }, []);
 
   // The badge beside the title asks for the dialog: it explains, and turns Private off on confirmation.
   useEffect(() => {
@@ -1543,6 +1558,7 @@ export function useInterop({
           onClose={() => setDialog(null)}
         />
       )}
+      {dialog?.kind === "practise" && <PractiseDialog diagram={dialog.diagram} onClose={() => setDialog(null)} />}
       {dialog?.kind === "traces-update" && (
         <TracesUpdateDialog
           opened={dialog.opened}

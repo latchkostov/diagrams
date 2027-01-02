@@ -1,16 +1,11 @@
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Icon } from "../components/Icon";
-import { msg, t } from "../i18n";
+import { t } from "../i18n";
 import type { DiagramFile } from "../model/types";
 import { suspectName, suspects } from "./incident";
 import { isOpen, type Investigation } from "./investigation";
-import { TROUBLES, type Incident, type Trouble } from "./types";
-
-const TROUBLE: Record<Trouble, () => string> = {
-  slow: msg("challenge.onCall.slow"),
-  errors: msg("challenge.onCall.errors"),
-  cut: msg("challenge.onCall.cut"),
-};
+import { LookAt, TroubleChoice } from "./LookAt";
+import { TROUBLES, type Incident } from "./types";
 
 /** What users see, the numbers of what you look at, and your answer. The same place and look as a challenge's panel. */
 export function OnCallPanel({
@@ -46,7 +41,6 @@ export function OnCallPanel({
   const { looking, trouble, finding, missing, hints } = state;
   const open = isOpen(state);
   const name = looking ? suspectName(diagram, looking) : undefined;
-  const { components, connections } = suspects(diagram);
   const end = useRef<HTMLHeadingElement>(null);
   const result = useRef<HTMLDivElement>(null);
   /** The button that was pressed goes: the keyboard's place moves to what it brought. */
@@ -113,57 +107,10 @@ export function OnCallPanel({
           </div>
         )}
         <p data-testid="on-call-problem">{incident.problem()}</p>
-        <h2>
-          <label htmlFor={`${id}-look`}>{t("challenge.onCall.look")}</label>
-        </h2>
-        <select
-          id={`${id}-look`}
-          className="on-call-select"
-          aria-describedby={`${id}-hint`}
-          data-testid="on-call-look"
-          value={looking ?? ""}
-          onChange={(event) => investigation.look(event.target.value)}
-        >
-          <option value="" disabled>
-            {t("challenge.onCall.choose")}
-          </option>
-          <optgroup label={t("challenge.onCall.components")}>
-            {components.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </optgroup>
-          <optgroup label={t("challenge.onCall.connections")}>
-            {connections.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </optgroup>
-        </select>
-        <p className="challenge-quiet on-call-hint" id={`${id}-hint`}>
-          {t("challenge.onCall.lookHint")}
-        </p>
-        {looking && readings(looking)}
-        {!open && (
-          <fieldset className="on-call-trouble" data-testid="on-call-trouble">
-            <legend>{t("challenge.onCall.trouble")}</legend>
-            {TROUBLES.map((kind) => (
-              <label key={kind}>
-                <input
-                  type="radio"
-                  name={`${id}-trouble`}
-                  value={kind}
-                  checked={trouble === kind}
-                  data-testid={`on-call-trouble-${kind}`}
-                  onChange={() => investigation.say(kind)}
-                />
-                {TROUBLE[kind]()}
-              </label>
-            ))}
-          </fieldset>
-        )}
+        <LookAt {...suspects(diagram)} looking={looking} onLook={investigation.look}>
+          {looking && readings(looking)}
+        </LookAt>
+        {!open && <TroubleChoice troubles={TROUBLES} trouble={trouble} onSay={investigation.say} />}
         {/* Always there: a screen reader only reads what's added to a region it already knows. */}
         <div className="challenge-result" role="status" ref={result} data-testid="on-call-result">
           {!open &&

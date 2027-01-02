@@ -144,6 +144,15 @@ export const CompareDialog = lazyComponent(
       status,
     ),
 );
+/** Practise an outage on a copy of the open diagram: it runs there, drawn by the canvas and Live. */
+export const PractiseDialog = lazyComponent(
+  () =>
+    withCatalogs(
+      ["challenges", "simulation", "liveView"],
+      import("../../challenges/practice/PractiseDialog").then((m) => m.practiseWhenReady()),
+    ),
+  loadingDialog(() => t("menu.practise")),
+);
 /** Traces of the system in the open diagram: a new diagram, or what changed in this one (src/tracesUpdate). */
 export const TracesUpdateDialog = lazyComponent(
   () =>

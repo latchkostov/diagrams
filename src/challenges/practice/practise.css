@@ -1,0 +1,144 @@
+/* Practise an outage (./PractiseDialog.tsx): an incident's panel (../onCall.css) and a canvas, over the whole window. */
+
+.practise-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-dialog);
+  background: var(--bg);
+}
+.practise {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  color: var(--text);
+  outline: none;
+}
+.practise-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: 48px;
+  padding-block: max(4px, env(safe-area-inset-top)) 4px;
+  padding-inline: 16px 10px;
+  border-block-end: 1px solid var(--line);
+  background: var(--surface);
+}
+.practise-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.practise-head h2:focus {
+  outline: none;
+}
+.practise-status {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  max-inline-size: 46ch;
+  margin-inline: auto;
+  padding: 24px;
+  color: var(--text-2);
+  line-height: 1.5;
+  text-align: center;
+}
+.practise-status:has(+ .practise-progress) {
+  flex: none;
+  margin-block-start: auto;
+  padding-block-end: 4px;
+}
+.practise-progress {
+  min-block-size: 1.5em;
+  margin: 0 auto auto;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.practise-status[data-empty="true"] {
+  display: contents;
+}
+.practise-body {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+}
+.practise-stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.practise-tools {
+  flex: none;
+  justify-content: flex-end;
+  margin: 0;
+  padding: 6px 12px;
+  border-block-end: 1px solid var(--line);
+  background: var(--surface);
+}
+.practise-canvas {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.challenge-solved .lv-story {
+  max-block-size: none;
+  margin-block-start: 12px;
+}
+.challenge-solved .practise-changed {
+  margin-block: 16px 4px;
+  font-size: 12.5px;
+}
+.practise-changes {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.practise-changes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.practise-changes b {
+  grid-column: 1 / -1;
+}
+.practise-changes b + span {
+  color: var(--text-2);
+}
+
+/* The system first, and the panel under it: as an incident has it. */
+@media (max-width: 639px) {
+  .practise-body {
+    flex-direction: column-reverse;
+  }
+  .practise-body .challenge-panel {
+    padding-block-end: env(safe-area-inset-bottom);
+  }
+  .practise-head .icon-btn {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
+/* What's usual, on a line of its own under each number. */
+.practise .on-call-readings > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 0;
+}
+.practise .on-call-readings dd {
+  text-align: end;
+}
+.practise .on-call-usual {
+  grid-column: 2;
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 400;
+}

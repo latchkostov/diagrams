@@ -131,13 +131,15 @@ function canvasChunks() {
       const own = [...reach([canvas])].filter((id) => !initial.has(id));
       // Code that only ever loads with the canvas: its own modules, what they alone import dynamically (the
       // live session, its dialogs, ...), the version comparison (it opens over the canvas and draws with its
-      // renderers; the shell imports it), an incident on call (a canvas that runs, drawn by Live: what it needs of
-      // either must not move into the parts that the gallery and the palette download), and the Lab (a development
-      // tool made of canvases).
+      // renderers; the shell imports it), an incident on call and a practice of one (a canvas that runs, drawn by
+      // Live: what it needs of either must not move into the parts that the gallery and the palette download), and
+      // the Lab (a development tool made of canvases).
       const withCanvas = new Set(own);
       const lazy = ids.filter((id) => info(id)?.dynamicImporters.length);
       const overCanvas = (id: string) =>
-        /[/\\]src[/\\](?:lab[/\\]LabView|compare[/\\]CompareDialog|challenges[/\\]OnCallApp)\.tsx$/.test(id);
+        /[/\\]src[/\\](?:lab[/\\]LabView|compare[/\\]CompareDialog|challenges[/\\](?:OnCallApp|practice[/\\]PractiseDialog))\.tsx$/.test(
+          id,
+        );
       for (let grew = true; grew;) {
         grew = false;
         for (const id of lazy) {

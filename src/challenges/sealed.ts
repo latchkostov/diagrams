@@ -1,8 +1,8 @@
 import { LiveController, type LiveState } from "../live/controller";
-import type { DiagramFile } from "../model/types";
+import type { DiagramFile, Simulation } from "../model/types";
 import type { NodeSimState, SimSnapshot } from "../sim/types";
 import { incidentRun, OPENS_AT, REPLAY_AT } from "./incident";
-import { Crossings } from "./readings";
+import { Crossings, uncounted } from "./measures";
 import type { Incident } from "./types";
 
 // The one place that keeps an incident's secret. Live draws and says everything from its controller, so what this one
@@ -16,28 +16,60 @@ function unmarked<T extends { sinceFault?: unknown }>({ sinceFault: _, ...measur
   return measured;
 }
 
-function sealNode(node: NodeSimState): NodeSimState {
-  const { rollout: _, latency, cacheDetails, ...kept } = node;
+function sealNode(node: NodeSimState, losses: boolean): NodeSimState {
+  const { rollout: _, outageDropped: __, latency, cacheDetails, ...kept } = node;
   return {
     ...kept,
+    // Nothing in a system that's practised on is down by itself: what is, was taken down.
+    status: "up",
+    ...(!losses && { dropped: 0 }),
     ...(latency && { latency: unmarked(latency) }),
     ...(cacheDetails && { cacheDetails: unmarked(cacheDetails) }),
   };
 }
 
 /** In place: Live knows a snapshot by its identity (src/live/snapshotContinuity.ts), and the engine hands out a copy. */
-function seal(snap: SimSnapshot): SimSnapshot {
+function seal(snap: SimSnapshot, losses: boolean): SimSnapshot {
   if (sealedAlready.has(snap)) return snap;
   sealedAlready.add(snap);
   delete snap.faults;
-  for (const [id, node] of Object.entries(snap.nodes)) snap.nodes[id] = sealNode(node);
+  for (const [id, node] of Object.entries(snap.nodes)) snap.nodes[id] = sealNode(node, losses);
   // A state's line is a fault's or a release's ("new version going out"), and a cut connection is named in the loss.
-  snap.events = snap.events.filter((e) => e.kind !== "status" && !e.text.endsWith("(link cut)"));
+  snap.events = snap.events.filter(
+    (e) => e.kind !== "status" && !e.text.endsWith("(link cut)") && (losses || e.kind !== "drop"),
+  );
   return snap;
 }
 
+/** In place, as `seal`. */
+function spare(snap: SimSnapshot, id: string | undefined): SimSnapshot {
+  snap.nodes = uncounted(snap.nodes, id);
+  return snap;
+}
+
+/** A run with the fault on it, but for what `spared` didn't do itself. */
+class SparingController extends LiveController {
+  constructor(
+    diagram: DiagramFile,
+    private readonly spared: string,
+  ) {
+    super(diagram);
+  }
+  override snapshot(): SimSnapshot {
+    return spare(super.snapshot(), this.spared);
+  }
+}
+
 export class SealedController extends LiveController {
-  constructor(diagram: DiagramFile) {
+  /**
+   * `losses`: whether the canvas may show what was lost, and where. For a component that is down that's the answer, and
+   * for a cut connection it's the wrong one: the far end. `spared`: see `uncounted` (./measures.ts).
+   */
+  constructor(
+    diagram: DiagramFile,
+    private readonly losses = true,
+    private readonly spared?: string,
+  ) {
     super(diagram);
     const tells = this.getState;
     let from: LiveState | undefined;
@@ -51,7 +83,7 @@ export class SealedController extends LiveController {
     };
   }
   override snapshot(): SimSnapshot {
-    return seal(super.snapshot());
+    return spare(seal(super.snapshot(), this.losses ?? true), this.spared);
   }
 }
 
@@ -63,25 +95,38 @@ export interface Played {
   crossings: Crossings;
 }
 
-/**
- * A running incident, a while after it began. `reveal`: as Live plays any other run, from just before it. `pause`
- * runs after every simulated second, so the page stays responsive while this gets there.
- */
-export async function playIncident(
-  incident: Incident,
+export interface PlayOptions {
+  /** As Live plays any other run, from just before the fault. */
+  reveal?: boolean;
+  /** Runs after every simulated second, so the page stays responsive while this gets there. */
+  pause?(): Promise<void>;
+  /** Nobody waits for it any more: it stops there. */
+  stopped?(): boolean;
+  /** SealedController's. */
+  losses?: boolean;
+  spared?: string;
+}
+
+/** A system with something wrong in it, a while after that began. */
+export async function playSealed(
   diagram: DiagramFile,
-  { reveal = false, pause }: { reveal?: boolean; pause?(): Promise<void> } = {},
+  simulation: Simulation,
+  { reveal = false, pause, stopped, losses, spared }: PlayOptions = {},
 ): Promise<Played> {
-  const controller = reveal ? new LiveController(diagram) : new SealedController(diagram);
+  const controller = !reveal
+    ? new SealedController(diagram, losses, spared)
+    : spared === undefined
+      ? new LiveController(diagram)
+      : new SparingController(diagram, spared);
   // A click on a dot is a click on its connection here: there's no card to show a traced message.
   controller.traceMessage = () => false;
-  controller.selectSimulation(incidentRun(incident));
+  controller.selectSimulation(simulation);
   controller.setPlaying(true);
   const crossings = new Crossings();
   // Published every second, as Live does while it runs: the ten-second counts are made of that.
   const stop = crossings.follow(controller);
   const end = reveal ? REPLAY_AT : OPENS_AT;
-  for (let at = 0; at < end; at += 1_000) {
+  for (let at = 0; at < end && !stopped?.(); at += 1_000) {
     controller.advance(1_000);
     controller.publish();
     await pause?.();
@@ -89,3 +134,6 @@ export async function playIncident(
   stop();
   return { key: ++runs, controller, crossings };
 }
+
+export const playIncident = (incident: Incident, diagram: DiagramFile, options?: PlayOptions): Promise<Played> =>
+  playSealed(diagram, incidentRun(incident), options);

@@ -59,6 +59,7 @@ const AWAITING = new Set([
   "menu.csvTraffic",
   "menu.whatBreaksDown",
   "menu.whatBreaksCut",
+  "menu.practise",
   "menu.comment",
   "menu.commentHere",
   "menu.comments",
