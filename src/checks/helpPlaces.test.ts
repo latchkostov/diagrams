@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import "../sim/cache/cacheRuntime";
 import type { DiagramFile } from "../model/types";
-import { outages, play, played, together } from "../test/helpMeasures";
+import { messagesAt, outages, play, played, together } from "../test/helpMeasures";
 import { edge, node, seeded, sweep } from "../test/outages";
 import { randomSystem } from "../test/randomSystems";
 import { arrivalsOf } from "./arrivals";
@@ -306,9 +306,106 @@ describe("several consumers are one place", () => {
     const ctx = buildContext(d);
     const { simulation } = baseline(d, "s")!;
     const normal = played(ctx, arrivalsOf(ctx, simulation), simulation);
-    const [places] = placesOf(normal, normal, (id) => id);
+    const { normally: places } = placesOf(normal, normal, (id) => id);
     expect(normal.totals.get("audit")!.processed).toBeGreaterThan(210);
     expect(places.get("audit")).toBeLessThanOrEqual(200);
     expect(places.get("audit")).toBeGreaterThan(190);
   });
+});
+
+// A retry asks the same again: what it makes is a copy, and no second message. An order and its shipment are two.
+describe("an order and its shipment in one queue", () => {
+  /** Two of the eight, which all show the same: helpBranches.heavy.test.ts plays them all. */
+  const RUNS = [0, 1];
+  const RETRY = { maxAttempts: 3, backoffMs: 100, retryOn: ["transient", "throttled", "timeout"] };
+  const notify = (ends: string) => [edge(ends, "notify", "async")];
+  const design = (
+    svc: object,
+    caller: object,
+    {
+      first = "async" as "async" | "sync",
+      nodes = [] as DiagramFile["nodes"],
+      edges = [] as DiagramFile["edges"],
+    } = {},
+  ) =>
+    file(
+      {
+        nodes: [
+          node("web", "client.browser"),
+          service("shop"),
+          service("svc", svc),
+          service("shipments"),
+          node("notify", "aws.sqs"),
+          service("email"),
+          service("push"),
+          ...nodes,
+        ],
+        edges: [
+          edge("web", "shop", first),
+          edge("shop", "shipments", "async"),
+          ...(edges.length ? edges : [edge("shop", "svc", "sync", { caller }), ...notify("svc")]),
+          ...notify("shipments"),
+          edge("notify", "email", "async"),
+          edge("notify", "push", "async"),
+        ],
+      },
+      { web: { ratePerSec: 10, durationMs: 30_000 } },
+    );
+  /** By run: how many more orders and shipments there are with the change, by the engine's account. */
+  const more = (d: DiagramFile, { pairs, change }: ReturnType<typeof play>, at: string[]) =>
+    messagesAt(
+      d,
+      { node: "svc", slow: true },
+      change!,
+      at,
+      pairs.map((_, run) => run),
+    ).map(({ before, after }) => after[1] - before[1]);
+
+  it("a retry storm that costs orders doesn't help", { timeout: 60_000 }, () => {
+    const d = design({ latencyMs: 180, concurrency: 8 }, { deadlineMs: 600 });
+    const played = play(d, "slow", "svc", "retry", RUNS);
+    // The engine: about 140 orders fewer in every run, each with its shipment.
+    expect(Math.max(...more(d, played, ["shipments"]))).toBeLessThan(-100);
+    expect(played.did).toMatchObject({ share: 0, arrives: "less", mixed: false });
+  });
+  it("nor where somebody waits for the answer", { timeout: 60_000 }, () => {
+    const d = design({ latencyMs: 180, concurrency: 8 }, { deadlineMs: 600 }, { first: "sync" });
+    const played = play(d, "slow", "svc", "retry", RUNS);
+    expect(Math.max(...more(d, played, ["shipments"]))).toBeLessThan(-100);
+    expect(played.did).toMatchObject({ arrives: "less", mixed: false });
+  });
+  it("a timeout that costs orders says so, however often the others are asked again", { timeout: 60_000 }, () => {
+    const d = design({ latencyMs: 250, concurrency: 50 }, { retry: RETRY });
+    const played = play(d, "slow", "svc", "timeout", RUNS);
+    expect(Math.max(...more(d, played, ["shipments"]))).toBeLessThan(-50);
+    expect(played.did).toMatchObject({ arrives: "less", mixed: false });
+  });
+  it("redelivered orders don't stand in for shipments", { timeout: 60_000 }, () => {
+    const caller = { deadlineMs: 500 };
+    const d = design({ latencyMs: 250, concurrency: 50 }, caller, {
+      nodes: [node("q1", "aws.sqs", { redeliveryMs: 100, maxDeliveryCount: 3 }), service("orders")],
+      edges: [
+        edge("shop", "q1", "async", { emits: "order" }),
+        edge("q1", "orders", "async"),
+        edge("orders", "svc", "sync", { caller }),
+        edge("shipments", "svc", "sync", { caller }),
+        edge("svc", "notify", "async", { filter: ["order"] }),
+      ],
+    });
+    const [of] = outages(d, ["svc"]);
+    expect(of.places.email).toBeLessThan(0);
+    const played = play(d, "slow", "svc", "breaker", RUNS);
+    const [{ before }] = played.pairs;
+    const [usually, now] = [
+      normally(d),
+      messagesAt(d, { node: "svc", slow: true }, played.change!, ["shipments"], [0]),
+    ];
+    // Every shipment that is missing is missed, whatever else came twice.
+    expect(before.places.email).toBeLessThanOrEqual(now[0].before[1] - usually + 2);
+  });
+  const normally = (d: DiagramFile) => {
+    const ctx = buildContext(d);
+    const { simulation } = baseline(d, "s")!;
+    return played(ctx, arrivalsOf(ctx, simulation), simulation).totals.get("shipments")!.processed;
+  };
 });

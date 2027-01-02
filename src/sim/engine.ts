@@ -2739,6 +2739,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
       dots: dotsOf(message),
       at: time,
       origin: message.family.origin,
+      lane: message.lane,
       degraded: attempt?.degraded ?? 0,
     });
   }

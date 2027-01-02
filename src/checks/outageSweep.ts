@@ -325,8 +325,9 @@ const trafficFrom = ({ traffic, timeline = [] }: Simulation): ReadonlySet<string
 
 /**
  * Which place each component counts for: itself, or where consumers of one queue take each other's messages, all that only
- * some of them lead to, as one: what one of them misses, another got. Only where each of them takes every message, and
- * nothing gets there but through that queue; otherwise one could hide what another loses.
+ * some of them lead to, as one: what one of them misses, another got. Only where each of them takes every message and does
+ * the same with it, in one place, and nothing gets there but through that queue; otherwise one could hide what another
+ * loses.
  */
 function placesAs(ctx: CheckContext, ends: Arrivals, fed: ReadonlySet<string>): (id: string) => string {
   const as = new Map<string, string>();
@@ -343,7 +344,21 @@ function placesAs(ctx: CheckContext, ends: Arrivals, fed: ReadonlySet<string>): 
     const ways = new Set(edges.map((e) => e.id));
     const alone = (id: string) =>
       !fed.has(id) && !as.has(id) && ctx.incoming(id).every((e) => e.deny || ways.has(e.id) || some.has(e.from));
-    if ([...some].every(alone)) for (const id of some) as.set(id, members[0]);
+    /** What a consumer does with a message: where it passes it on, and so on along the one way that only some have. */
+    const does = (id: string) => {
+      const steps: unknown[] = [];
+      for (let at: string | undefined = id; at;) {
+        const on = ctx.topology.edges.filter((e) => e.from === at && !e.deny);
+        const own = on.filter((e) => some.has(e.to));
+        if (own.length > 1 || steps.length > some.size) return undefined;
+        steps.push(on.map((e) => JSON.stringify([e.sync, e.share, e.filter, own.includes(e) ? "" : e.to])).sort());
+        at = own[0]?.to;
+      }
+      return JSON.stringify(steps);
+    };
+    const first = does(members[0]);
+    if (first && members.every((id) => does(id) === first) && [...some].every(alone))
+      for (const id of some) as.set(id, members[0]);
   }
   return (id) => as.get(id) ?? id;
 }
@@ -356,19 +371,29 @@ function placesIn(
   now: Account,
   waits: (id: string) => boolean,
   fed: ReadonlySet<string>,
-): Record<string, number> {
+): Pick<OutageMeasure, "places" | "copies"> {
   const as = placesAs(ctx, ends, fed);
-  const [usually, today] = placesOf(normal, now, (id) => (waits(id) ? id : as(id)));
+  const {
+    normally: usually,
+    now: today,
+    copies,
+  } = placesOf(
+    normal,
+    now,
+    (id) => (waits(id) ? id : as(id)),
+    (id) => !waits(id),
+  );
   const count = (of: Account, arrived: ReadonlyMap<string, number>, id: string) =>
     waits(id) ? of.totals.get(id)!.processed : (arrived.get(id) ?? 0);
-  return Object.fromEntries(
+  const places = Object.fromEntries(
     [...now.totals.keys()].flatMap((id) =>
       waits(id) || usually.has(id) || today.has(id) ? [[id, count(now, today, id) - count(normal, usually, id)]] : [],
     ),
   );
+  return { places, copies };
 }
 
-/** Plays one outage and measures it against the run with nothing down. */
+/** Plays one outage and measures it against the run with nothing down. Only What would help? asks for its `measure`. */
 export function* playOutage(
   ctx: CheckContext,
   ends: Arrivals,
@@ -378,7 +403,7 @@ export function* playOutage(
   outOfTime: () => boolean,
 ): Generator<
   Slice,
-  { outcome: OutageOutcome; measure: OutageMeasure; moments: Omit<OutageMoments, "answers"> } | undefined,
+  { outcome: OutageOutcome; measure: () => OutageMeasure; moments: Omit<OutageMoments, "answers"> } | undefined,
   void
 > {
   const endMs = plan.simulation.durationMs!;
@@ -451,17 +476,17 @@ export function* playOutage(
     ),
     failed: expectations.filter((e) => e.status === "fail" && normal.passed.has(e.id)).map((e) => e.label),
   };
-  const measure: OutageMeasure = {
+  const measure = (): OutageMeasure => ({
     share,
     recoveredMs,
     standIns: Object.fromEntries(
       [...account.totals].flatMap(([id, { fallback }]) => (fallback > SOME ? [[id, real(fallback)]] : [])),
     ),
-    places: placesIn(ctx, ends, usually, account, waits, trafficFrom(plan.simulation)),
+    ...placesIn(ctx, ends, usually, account, waits, trafficFrom(plan.simulation)),
     expectations: expectations.flatMap(({ id, label, status }) =>
       status === "pass" || status === "fail" ? [{ id, label, met: status === "pass" }] : [],
     ),
-  };
+  });
   const usual = (field: Field) => real(counted.reduce((sum, { id }) => sum + usually.totals.get(id)![field], 0));
   const open = ({ messages, done }: Account) => messages.filter((_, i) => done[i] === undefined).length;
   const moments = {

@@ -60,12 +60,15 @@ Try it changes the diagram, and the change is there for the whole run.
 - **Somebody has to get more, and nobody less.** A percentage adds up places, and one can hide another. So each place where
   traffic ends is looked at by itself, over the same run with nothing wrong:
   - a source that waits for answers, by **the engine's own final count** of them, after retries and fallbacks;
-  - any other place, by how many messages got there. One message counts **as often as its kind always does there** with
-    nothing wrong, mostly once: an order can make two notifications. Copies from retries don't count.
+  - any other place, by how many messages got there, **once for each way one came**. An order and its shipment put their
+    notifications on the same queue two ways, so those are two. What is asked again or delivered again comes the same way as
+    before, so it's a copy, and doesn't stand in for the other. The engine tells the way of each message it handles: the
+    connections it took, whichever consumer of a queue or target of a gateway had it. Where two of those had the same
+    message, only one of them counts.
 
   Consumers of one queue that take each other's messages, and what only some of them lead to, are one place: what one
-  misses, another got. Only where each of them takes every message (no filter, no share of 0) and nothing gets there but
-  through that queue. In doubt they stay apart.
+  misses, another got. Only where each of them takes every message (no filter, no share of 0) and does the same with it, and
+  nothing gets there but through that queue. In doubt they stay apart.
 
   Less is missing only when one of them clearly gets more by the rule above, and none gets less on average by as much: 2 in 100
   of the messages that met the trouble, and at least 3. The
@@ -75,6 +78,9 @@ Try it changes the diagram, and the change is there for the whole run.
   that stays open afterwards costs more answers all the same. Where only the places show that, by the same rule, the line says it in
   words, without a percentage.
 
+- **No percentage with copies in it.** The ranking's percentage counts every delivery. Where copies are 2 in 100 or more of the
+  messages that met the trouble, with the change or without it, it isn't shown as a difference: the line says "less arrives" or "more
+  arrives" instead, by the places.
 - **Back to normal** moved when it does so by at least 1 s in the same way. Never back to normal counts as later than any.
   When a run can't tell ([the three answers](drill-sheet.md#whose-trouble-since-when-and-until-when)), no difference is claimed
   and the line says "not clear".
@@ -173,8 +179,11 @@ difference" over "Back to normal: not within 15 s → after 1 s" would contradic
 ### Measured (1 January 2027)
 
 - **The same design twice.** Random designs with retries, timeouts, breakers, fallbacks, queues and limits, each against itself by
-  other names, which gives it other luck: 0 of 960 comparisons (outage, slowdown, cut) claimed a difference, 675 of them with harm
+  other names, which gives it other luck: 0 of 355 comparisons (outage, slowdown, cut) claimed a difference, 263 of them with harm
   done. The rule of two runs that outages had before claimed 13 in 269.
+- **One message that makes two or three**, which meet again in one queue or store, after deadlines, retries and redelivery: in
+  120 random designs (`helpBranches.heavy.test.ts`) each place's number is what the engine handled in each branch, and no claim
+  goes against it.
 - **"Arrived" against the engine.** In the same designs, 0% never hid more than two answers that a source was short of by
   the engine's own count. In 40 of them every answer was also compared with that count, and they were equal
   (`helpTrouble.heavy.test.ts`).

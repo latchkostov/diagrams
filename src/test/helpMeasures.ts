@@ -7,7 +7,9 @@ import {
   HELP_RUNS,
   helpDifference,
   pairsOf,
+  withChange,
   type HelpBefore,
+  type HelpChange,
   type HelpKind,
   type HelpTried,
   type HelpTrouble,
@@ -55,6 +57,7 @@ export function play(
     "before" | "after"
   > & { before: HelpBefore[]; after: Partial<Record<HelpKind, (OutageMeasure | null)[]>> };
   const done = HELP_KINDS.filter((other) => other !== kind);
+  let change: HelpChange | undefined;
   for (const step of playHelp(d, {
     node: of,
     trouble,
@@ -63,13 +66,14 @@ export function play(
     wallMs: Infinity,
     done,
   })) {
+    if (step.kind === "choice") change = step.choice.changes.find((c) => c.kind === kind);
     if (step.kind === "before") tried.before[step.run] = step.outcome;
     if (step.kind === "after") (tried.after[step.change] ??= [])[step.run] = step.outcome;
   }
   const pairs = runs
     ? runs.map((run) => ({ before: tried.before[run], after: tried.after[kind]![run]! }))
     : pairsOf(tried, kind)!;
-  return { pairs, did: helpDifference(pairs) };
+  return { pairs, did: helpDifference(pairs), change };
 }
 
 /** What the engine counted with nothing down and with each of these down, and what the ranking makes of it. */
@@ -82,10 +86,38 @@ export function outages(d: DiagramFile, downs: string[], simulation: string | nu
   return downs.map((id) => {
     const way = ways.find((e) => e.id === id);
     const down = { node: id, ...(way && { connection: { from: way.from, to: way.to } }) };
-    const { outcome, measure } = finish(playOutage(ctx, ends, plan, normal, down, () => false))!;
+    const { outcome, measure: measured } = finish(playOutage(ctx, ends, plan, normal, down, () => false))!;
+    const measure = measured();
     const now = played(ctx, ends, outageSimulation(plan, down)).totals;
     const done = (node: string) => [normal.account.totals.get(node)!.processed, now.get(node)!.processed];
     return { share: measure.share, outcome, places: measure.places, done };
+  });
+}
+
+/**
+ * How many messages of its own each of these components handled in an outage, by run, before and with a change: by the
+ * engine's account of who handled what, whatever What would help? makes of it. The first number leaves out the last second,
+ * in which some can still be on their way from there.
+ */
+export function messagesAt(
+  d: DiagramFile,
+  down: Down,
+  change: HelpChange,
+  at: readonly string[],
+  runs: readonly number[],
+): { before: [least: number, most: number]; after: [least: number, most: number] }[] {
+  const plan0 = baseline(d, "s")!;
+  return runs.map((run) => {
+    const plan = { ...plan0, simulation: { ...plan0.simulation, seed: runSeed(plan0.simulation, run) } };
+    const [before, after] = [d, withChange(d, change)].map((diagram) => {
+      const ctx = buildContext(diagram);
+      const { handled } = played(ctx, arrivalsOf(ctx, plan.simulation), outageSimulation(plan, down));
+      const until = (ms: number) =>
+        at.reduce((sum, id) => sum + handled.get(id)!.filter((time) => time !== undefined && time <= ms).length, 0);
+      const end = plan.simulation.durationMs!;
+      return [until(end - 1000), until(end)] as [number, number];
+    });
+    return { before, after };
   });
 }
 
@@ -135,7 +167,7 @@ export function measures(d: DiagramFile, pick: number, runs: number, counters = 
       const count = there((down.connection ? ways : visits).get(down.node)?.met);
       const { measure } = finish(playOutage(ctx, ends, plan, normal, down, () => false))!;
       all[i].push({
-        measure: { ...measure, there: count },
+        measure: { ...measure(), there: count },
         ...(counters && {
           answers: waiting.map(({ id }) => ({
             normal: normal.account.totals.get(id)!.processed,

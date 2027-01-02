@@ -153,7 +153,10 @@ export interface HelpDifference {
   mixed: boolean;
   /** Whether some place is clearly up or down. */
   moves: boolean;
-  /** Every run's percentages moved, and the places don't bear it out: nothing is to be said of those percentages. */
+  /**
+   * Nothing is to be said of the percentages: every run's moved and the places don't bear it out, or copies from retries
+   * and redeliveries are in them.
+   */
   doubtful: boolean;
   /** Back to normal: -1 is sooner, 1 later, 0 no clear difference. Null: a run can't tell. */
   recovery: -1 | 0 | 1 | null;
@@ -231,7 +234,10 @@ export function helpDifference(pairs: readonly HelpPair[]): HelpDifference {
   const clear = (way: number) => moves.some((m) => m.clear === way);
   const mean = (way: number) => moves.some((m) => m.mean === way);
   const moved = shares && apart(shares, CLEAR_POINTS);
-  const share = moved && (clear(-moved) && !mean(moved) ? moved : 0);
+  const copies = pairs.some(({ before, after }) =>
+    [before, after].some((of) => (100 * (of.copies ?? 0)) / before.there >= least),
+  );
+  const share = moved && (clear(-moved) && !mean(moved) && !copies ? moved : 0);
   const [up, down] = [clear(1), clear(-1)];
   const mixed = (up && mean(-1)) || (down && mean(1));
   const [first] = pairs;

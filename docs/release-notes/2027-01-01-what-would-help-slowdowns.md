@@ -10,7 +10,8 @@ what they are for. Now it also plays the two troubles in which they matter.
 - **Stricter, for outages too.** Up to eight runs with each change instead of two, and a difference counts only when every run
   with it lies beyond every run without it. Where the runs differ, the lowest and highest of them are shown.
 - **Somebody gets more, and nobody less.** Each source that waits for answers is judged by how many it got in the end, and every other
-  place by the messages that got there, without the copies from retries. Where one gains and another loses, the line says so, without a percentage.
+  place by the messages that got there, without the copies from retries: an order and its
+  shipment are two notifications, the same one sent twice is one. Where one gains and another loses, the line says so, without a percentage.
 - **"Less arrives".** A breaker that stays open after the trouble can cost more answers than the percentage has room for. The line
   then says that less arrives, or more, in words.
 - **Every stand-in counts.** The number of answers from a fallback is that of the callers that gave more of them.

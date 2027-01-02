@@ -110,7 +110,7 @@ export function* playHelp(diagram: DiagramFile, opts: HelpOptions): Generator<He
       known.set(run, of);
       const played = yield* outage(run, ctx);
       if (!played) return "time";
-      of.before = { ...played.measure, there: count };
+      of.before = { ...played.measure(), there: count };
       yield { kind: "before", run, outcome: of.before };
     } catch (error) {
       if (error instanceof WorkBudgetError) return "tooBig";
@@ -126,7 +126,7 @@ export function* playHelp(diagram: DiagramFile, opts: HelpOptions): Generator<He
       if (end) return end;
       let outcome: OutageMeasure | null | undefined;
       try {
-        outcome = (yield* outage(run, changed))?.measure;
+        outcome = (yield* outage(run, changed))?.measure();
       } catch (error) {
         // Retries can multiply the messages past what fits: that is about this change, not the others.
         if (!(error instanceof WorkBudgetError)) throw error;

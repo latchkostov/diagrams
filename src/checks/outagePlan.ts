@@ -136,9 +136,11 @@ export interface OutageMeasure {
   expectations: { id: string; label: string; met: boolean }[];
   /**
    * How many simulated messages more, or fewer, than with nothing wrong: answered at each source that waits, by the engine's
-   * own count; and arrived at each other place where traffic ends, each message once.
+   * own count; and arrived at each other place where traffic ends, without copies.
    */
   places: Record<string, number>;
+  /** Copies of messages that `share` takes for messages, more or fewer than with nothing wrong. Missing: none. */
+  copies?: number;
 }
 
 /** When things happen in one outage, for the drill sheet: times from its start, unless they say otherwise. Real messages. */
