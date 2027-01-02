@@ -49,13 +49,24 @@ export function randomWorkers(seed: number): Workers {
     edge("svc", "audit", "async"),
     ...(apart ? [edge("svc2", "audit2", "async")] : []),
   ];
+  // The record can be a message, for whichever of two senders is free.
+  const senders = !apart && chance(0.4) ? ["email", "push"] : undefined;
+  if (senders) {
+    nodes.splice(
+      nodes.findIndex(({ id }) => id === "audit"),
+      1,
+      node("audit", "aws.sqs"),
+      ...senders.map((id) => service(id)),
+    );
+    edges.push(...senders.map((id) => edge("audit", id, "async")));
+  }
   // Without one, its queue never gives up.
   if (chance(0.5)) {
     nodes.push(node("dead", "aws.sqs"));
     edges.push(edge("q1", "dead", "async", { dlq: true }));
   }
   const places: Workers["places"] = [
-    { at: apart ? ["audit", "audit2"] : ["audit"], by: [apart ? ["svc", "svc2"] : ["svc"]] },
+    { at: apart ? ["audit", "audit2"] : (senders ?? ["audit"]), by: [apart ? ["svc", "svc2"] : ["svc"]] },
   ];
   // Each ends there, or they all write to one place after that, or each to one of its own.
   const ends = pick(["there", "together", "apart"] as const);

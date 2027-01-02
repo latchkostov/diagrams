@@ -5357,6 +5357,8 @@ const en = {
   "whatHelps.tooBigOne": "too big to play",
   // In place of "33% → 20%", when one of the runs has no percentage.
   "whatHelps.noShare": "the share couldn't be measured",
+  // The same place. One consumer of a queue gave up on a message and another got it, or they shared it, so what was done twice isn't known.
+  "whatHelps.unsure": "can't tell: several components shared the same work",
   // The same place: it helps some of those who send or get the traffic, and costs others.
   "whatHelps.mixed": "more arrives in one place, less in another",
   // The same place, when the percentages don't show it: somebody who sends or gets the traffic gets less, and nobody more; or the other way round.

@@ -7,6 +7,7 @@ import { randomSystem } from "../test/randomSystems";
 import { arrivalsOf } from "./arrivals";
 import { buildContext } from "./context";
 import { placesOf } from "./outageDamage";
+import { ruledOut } from "./helpPlan";
 import { baseline } from "./outageSweep";
 
 // What would help? says that something helps only where somebody gets more, and nobody less: an answer that never came
@@ -315,7 +316,7 @@ describe("several consumers are one place", () => {
     const ctx = buildContext(d);
     const { simulation } = baseline(d, "s")!;
     const normal = played(ctx, arrivalsOf(ctx, simulation), simulation);
-    const { normally: places } = placesOf(normal, normal, (id) => id, arrivalsOf(ctx, simulation).leads);
+    const { normally: places } = placesOf(normal, normal, (id) => id);
     expect(normal.totals.get("audit")!.processed).toBeGreaterThan(210);
     expect(places.get("audit")).toBeLessThanOrEqual(200);
     expect(places.get("audit")).toBeGreaterThan(190);
@@ -370,19 +371,19 @@ describe("an order and its shipment in one queue", () => {
     const played = play(d, "slow", "svc", "retry", RUNS);
     // The engine: about 140 orders fewer in every run, each with its shipment.
     expect(Math.max(...more(d, played, ["shipments"]))).toBeLessThan(-100);
-    expect(played.did).toMatchObject({ share: 0, arrives: "less", mixed: false });
+    expect(played.did).toMatchObject({ unsure: false, share: 0, arrives: "less", mixed: false });
   });
   it("nor where somebody waits for the answer", { timeout: 60_000 }, () => {
     const d = design({ latencyMs: 180, concurrency: 8 }, { deadlineMs: 600 }, { first: "sync" });
     const played = play(d, "slow", "svc", "retry", RUNS);
     expect(Math.max(...more(d, played, ["shipments"]))).toBeLessThan(-100);
-    expect(played.did).toMatchObject({ arrives: "less", mixed: false });
+    expect(played.did).toMatchObject({ unsure: false, arrives: "less", mixed: false });
   });
   it("a timeout that costs orders says so, however often the others are asked again", { timeout: 60_000 }, () => {
     const d = design({ latencyMs: 250, concurrency: 50 }, { retry: RETRY });
     const played = play(d, "slow", "svc", "timeout", RUNS);
     expect(Math.max(...more(d, played, ["shipments"]))).toBeLessThan(-50);
-    expect(played.did).toMatchObject({ arrives: "less", mixed: false });
+    expect(played.did).toMatchObject({ unsure: false, arrives: "less", mixed: false });
   });
   it("redelivered orders don't stand in for shipments", { timeout: 60_000 }, () => {
     const caller = { deadlineMs: 500 };
@@ -408,12 +409,13 @@ describe("an order and its shipment in one queue", () => {
   });
 });
 
-// One that gives up leaves what its call did, and another one gets the message and does it all.
+// One that gives up leaves what its call did, and another one gets the message and does it all. What is a copy then can't be
+// told, so nothing is said of the change.
 describe("consumers that time out and try again", () => {
   const RUNS = [0, 1];
   const SLOW = { node: "svc", slow: true } as const;
   const caller = { deadlineMs: 500 };
-  const workers = (shipments: boolean, dead = false) =>
+  const workers = ({ shipments = false, dead = false, senders = false } = {}) =>
     file(
       {
         nodes: [
@@ -423,7 +425,8 @@ describe("consumers that time out and try again", () => {
           service("w1"),
           service("w2"),
           service("svc", { latencyMs: 180, concurrency: 50 }),
-          service("audit"),
+          // A log, or a queue that two senders take from.
+          ...(senders ? [node("audit", "aws.sqs"), service("email"), service("push")] : [service("audit")]),
           ...(dead ? [node("dead", "aws.sqs")] : []),
         ],
         edges: [
@@ -440,6 +443,7 @@ describe("consumers that time out and try again", () => {
           edge("w1", "svc", "sync", { caller }),
           edge("w2", "svc", "sync", { caller }),
           edge("svc", "audit", "async"),
+          ...(senders ? [edge("audit", "email", "async"), edge("audit", "push", "async")] : []),
           ...(dead ? [edge("q1", "dead", "async", { dlq: true })] : []),
         ],
       },
@@ -447,31 +451,46 @@ describe("consumers that time out and try again", () => {
     );
   const all = [["w1", "w2"]];
   it.each([
-    ["breaker", false],
-    ["fallback", false],
-    ["breaker", true],
-    ["fallback", true],
-  ] as const)("lose nothing that another one does: %s, with shipments: %s", { timeout: 60_000 }, (kind, shipments) => {
-    const d = workers(shipments);
-    const { pairs, did, change } = play(d, "slow", "svc", kind, RUNS);
+    ["breaker", {}],
+    ["fallback", {}],
+    ["breaker", { shipments: true }],
+    ["fallback", { shipments: true }],
+    // Fallback saves orders here, and retries cost some: neither may read as a loss in the other place.
+    ["fallback", { dead: true, senders: true }],
+    ["retry", { dead: true, senders: true }],
+  ] as const)("say nothing of a change: %s, %o", { timeout: 60_000 }, (kind, design) => {
+    const { pairs, did } = play(workers(design), "slow", "svc", kind, RUNS);
+    expect(pairs[0].before.twice).toBeGreaterThan(20);
+    expect(did).toMatchObject({ unsure: true, share: 0, arrives: undefined, mixed: false, met: [], broken: [] });
+  });
+  it("nor that there's no difference, where messages are lost for good", { timeout: 60_000 }, () => {
+    const d = workers({ dead: true });
+    const { pairs, did, change } = play(d, "slow", "svc", "breaker", RUNS);
     for (const { normal, before, after } of messagesIn(d, SLOW, change!, RUNS)) {
-      expect(before(all)[1]).toBe(normal(all)[1]);
-      expect(after(all)[1]).toBe(normal(all)[1]);
+      // Lost by both, though the record of them arrived; and more of them with the change.
+      expect(before(all)[1]).toBeLessThan(normal(all)[1] - 50);
+      expect(before(["svc"])[1]).toBe(normal(["svc"])[1]);
+      expect(after(all)[1]).toBeLessThan(before(all)[1] - 20);
     }
-    for (const { places } of pairs.flatMap(({ before, after }) => [before, after])) {
-      expect(places.w1).toBe(0);
-      expect(places.audit).toBe(0);
-    }
-    expect(did).toMatchObject({ share: 0, arrives: undefined, mixed: false });
+    expect(ruledOut(pairs)).toBe(true);
+    expect(did.unsure).toBe(true);
   });
-  it("have lost what none of them does, though the record of it arrived", { timeout: 60_000 }, () => {
-    const d = workers(false, true);
-    const { pairs, change } = play(d, "slow", "svc", "breaker", [0]);
-    const [{ normal, before }] = messagesIn(d, SLOW, change!, [0]);
-    const lost = before(all)[1] - normal(all)[1];
-    expect(lost).toBeLessThan(-50);
-    expect(before(["svc"])[1]).toBe(normal(["svc"])[1]);
-    expect(pairs[0].before.places.w1).toBe(lost);
-    expect(pairs[0].before.places.audit).toBe(0);
-  });
+  it(
+    "but retries to one component, and one consumer in place of another, are no such thing",
+    { timeout: 60_000 },
+    () => {
+      const one = workers();
+      const alone = {
+        ...one,
+        nodes: one.nodes.filter(({ id }) => id !== "w2"),
+        edges: one.edges.filter(({ from, to }) => from !== "w2" && to !== "w2"),
+      };
+      expect(play(alone, "slow", "svc", "retry", [0]).pairs[0].after.twice).toBe(0);
+      // With w1 down, w2 has its messages.
+      const [of] = outages(one, ["w1"]);
+      expect(of.done("w2")[1]).toBeGreaterThan(of.done("w2")[0] + 30);
+      // But for one that w1 had just then.
+      expect(of.twice).toBeLessThan(3);
+    },
+  );
 });

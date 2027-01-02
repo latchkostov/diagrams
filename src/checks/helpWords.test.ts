@@ -154,3 +154,23 @@ it("says nothing of a percentage when one place gains what another loses", () =>
   expect([line.result, line.spoken]).toEqual(Array(2).fill("more arrives in one place, less in another"));
   expect(JSON.stringify(line.details)).not.toContain("%");
 });
+
+it("says only that it can't tell where several components shared the work", () => {
+  const change: HelpChange = { kind: "fallback", edits: [] };
+  const line = (twice: number) =>
+    helpLine(
+      {
+        callers: new Map(),
+        choice: { changes: [change], skipped: [] },
+        watchedMs: 15_000,
+        before: runs({ ...o(65), twice }),
+        after: { fallback: runs({ ...o(0), standIns: { web: 300 } }) },
+      },
+      change,
+    )!;
+  const words = "can't tell: several components shared the same work";
+  expect(line(500)).toMatchObject({ result: words, spoken: words });
+  // What the change gives up is true all the same.
+  expect(line(500).details.map((d) => d.key)).toEqual(["gives"]);
+  expect(line(1).result).toContain("→");
+});

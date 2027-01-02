@@ -374,17 +374,17 @@ function placesIn(
   now: Account,
   waits: (id: string) => boolean,
   fed: ReadonlySet<string>,
-): Pick<OutageMeasure, "places" | "copies"> {
+): Pick<OutageMeasure, "places" | "copies" | "twice"> {
   const as = placesAs(ctx, ends, fed);
   const {
     normally: usually,
     now: today,
     copies,
+    twice,
   } = placesOf(
     normal,
     now,
     (id) => (waits(id) ? id : as(id)),
-    ends.leads,
     (id) => !waits(id),
   );
   const count = (of: Account, arrived: ReadonlyMap<string, number>, id: string) =>
@@ -394,7 +394,7 @@ function placesIn(
       waits(id) || usually.has(id) || today.has(id) ? [[id, count(now, today, id) - count(normal, usually, id)]] : [],
     ),
   );
-  return { places, copies };
+  return { places, copies, twice };
 }
 
 /** Plays one outage and measures it against the run with nothing down. Only What would help? asks for its `measure`. */

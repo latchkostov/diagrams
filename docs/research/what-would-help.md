@@ -63,9 +63,7 @@ Try it changes the diagram, and the change is there for the whole run.
   - any other place, by how many messages got there, **once for each way one came**. An order and its shipment put their
     notifications on the same queue two ways, so those are two. What is asked again or delivered again comes the same way as
     before, so it's a copy, and doesn't stand in for the other. The engine tells the way of each message it handles: the
-    connections it took, whichever consumer of a queue or target of a gateway had it. Where two of those
-    finish the same message, only one of them counts. One that gives up finishes nothing, but what its calls did by then stays
-    done, and counts once however often it's done again.
+    connections it took.
 
   Consumers of one queue that take each other's messages, and what only some of them lead to, are one place: what one
   misses, another got. Only where each of them takes every message (no filter, no share of 0) and does the same with it, and
@@ -76,6 +74,14 @@ Try it changes the diagram, and the change is there for the whole run.
   of the messages that met the trouble, and at least 3. The
   other way round for worse. Where one clearly gains and another loses, the line says so and gives no percentage.
 
+- **"Can't tell: several components shared the same work".** When a consumer of a queue gives up on a message and another one gets
+  it, both can have done part of the work, and no count says which part is the copy. Rules for that were wrong in one more setup each
+  time. So it's only noticed: one message that came the same way to two components, where that isn't one place at the end of the
+  way. With 2 in 100 or more of the messages that met the trouble (and at least 3) like that, in the run with nothing wrong, without the
+  change or with it, nothing is said of that change, also not "no clear difference". A gateway that sends a retry to another target does
+  the same. A retry to one component doesn't, nor does one consumer with the messages that another had in the other run.
+  In a sampled run a queue also divides each dot among its consumers. Where those pass it on, that looks the same, so nothing
+  is said there either.
 - **"Less arrives", "more arrives".** The percentage is about what ten seconds of traffic bring, and can't get worse than all of it. A breaker
   that stays open afterwards costs more answers all the same. Where only the places show that, by the same rule, the line says it in
   words, without a percentage.
@@ -181,12 +187,12 @@ difference" over "Back to normal: not within 15 s → after 1 s" would contradic
 ### Measured (1 January 2027)
 
 - **The same design twice.** Random designs with retries, timeouts, breakers, fallbacks, queues and limits, each against itself by
-  other names, which gives it other luck: 0 of 465 comparisons (outage, slowdown, cut) claimed a difference, 336 of them with harm
+  other names, which gives it other luck: 0 of 392 comparisons (outage, slowdown, cut) claimed a difference, 286 of them with harm
   done. The rule of two runs that outages had before claimed 13 in 269.
 - **One message that makes two or three**, which meet again in one queue or store, after deadlines, retries and redelivery: in
   120 random designs (`helpBranches.heavy.test.ts`) each place's number is what the engine handled in each branch, and no claim
-  goes against it. In 60 more, consumers of one queue time out at a service that writes a record of each request: what
-  they finished and the records are again the engine's numbers, also where a message is lost though its record arrived.
+  goes against it. In 60 more, consumers of one queue time out at a service that writes a record of each request. There it mostly can't
+  tell, and what it does say is never against the engine's numbers. In the built-in examples no change is like that.
 - **"Arrived" against the engine.** In the same designs, 0% never hid more than two answers that a source was short of by
   the engine's own count. In 40 of them every answer was also compared with that count, and they were equal
   (`helpTrouble.heavy.test.ts`).

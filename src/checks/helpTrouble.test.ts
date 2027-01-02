@@ -211,6 +211,17 @@ describe("what counts", () => {
       -1,
     );
   });
+  it("says nothing once one run has too many messages that several components shared", () => {
+    const pairs = (twice: number) =>
+      Array.from({ length: 8 }, (_, run) => ({
+        before: at({ web: -300 }, 30),
+        after: { ...at({ web: -200 }, 20), twice: run === 5 ? twice : 0 },
+      }));
+    const { there } = pairs(0)[0].before;
+    expect(helpDifference(pairs(Math.ceil(there / 50) + 3))).toMatchObject({ unsure: true, share: 0, moves: false });
+    expect(ruledOut(pairs(there))).toBe(true);
+    expect(helpDifference(pairs(1))).toMatchObject({ unsure: false, share: -1 });
+  });
   it("stays ruled out with more runs, so two workers that stop at different ones agree", () => {
     // In the first run only one place clearly gains. In the others another one loses too.
     const before = { ...o(30), places: { a: 0, b: 0 } };

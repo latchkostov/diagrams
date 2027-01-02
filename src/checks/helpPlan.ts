@@ -142,6 +142,11 @@ export const ENOUGH = 20;
 const FEW = 3;
 
 export interface HelpDifference {
+  /**
+   * Too many messages were shared by several components to tell what is a copy: nothing is said of the change, also not that
+   * it makes no difference.
+   */
+  unsure: boolean;
   /** Traffic that didn't arrive: -1 is less of it, 1 more, 0 no clear difference. Null: a run has no percentage. */
   share: -1 | 0 | 1 | null;
   /**
@@ -190,8 +195,8 @@ function apart(pairs: readonly [before: number, after: number][], least: number)
  * runs too. So two workers that stop at different runs agree.
  */
 export function ruledOut(pairs: readonly HelpPair[]): boolean {
-  const { moves, recovery, met, broken } = helpDifference(pairs);
-  return !moves && !recovery && !met.length && !broken.length;
+  const { unsure, moves, recovery, met, broken } = helpDifference(pairs);
+  return unsure || (!moves && !recovery && !met.length && !broken.length);
 }
 
 /** Every run's two shares. Null when one of them is missing: no number stands for that, least of all 0. */
@@ -200,8 +205,25 @@ function sharesOf(pairs: readonly HelpPair[]): [before: number, after: number][]
   return shares.every((pair): pair is [number, number] => !pair.includes(null)) ? shares : null;
 }
 
+const UNSURE: HelpDifference = {
+  unsure: true,
+  share: 0,
+  arrives: undefined,
+  mixed: false,
+  moves: false,
+  doubtful: true,
+  recovery: 0,
+  met: [],
+  broken: [],
+  standIns: 0,
+  standInsBefore: 0,
+};
+
 /** What one change did. Nothing is claimed that one of the runs doesn't show. */
 export function helpDifference(pairs: readonly HelpPair[]): HelpDifference {
+  const many = (there: number) => Math.max(FEW, (CLEAR_POINTS / 100) * there);
+  if (pairs.some(({ before, after }) => Math.max(before.twice ?? 0, after.twice ?? 0) >= many(before.there)))
+    return UNSURE;
   const shares = sharesOf(pairs);
   const recoveries = pairs.flatMap(({ before, after }): [number, number][] => {
     const [was, is] = [recovery(before), recovery(after)];
@@ -243,6 +265,7 @@ export function helpDifference(pairs: readonly HelpPair[]): HelpDifference {
   const [first] = pairs;
   const more = Object.entries(first?.after.standIns ?? {}).filter(([id, n]) => n > (first.before.standIns[id] ?? 0));
   return {
+    unsure: false,
     share,
     arrives: mixed || up === down ? undefined : up ? "more" : "less",
     mixed,

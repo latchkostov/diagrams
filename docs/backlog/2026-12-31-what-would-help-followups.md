@@ -36,5 +36,7 @@ Left out of the [first version](../research/what-would-help.md).
   of a loss: a review found 1% where 133 of 300 shipments were lost. What would help? counts without them and shows no such
   percentage as a difference, but the line on what the slowdown does by itself still has it. `placesOf` (`src/checks/outageDamage.ts`)
   could be the percentage's own count.
+- **"Can't tell" in sampled runs.** A queue divides each dot among its consumers. Where those call something or pass it on, What would
+  help? takes that for a message that several had, and says nothing of any change. One dot for one message would do it (scale 1).
 - **A dot split in two.** In a sampled run a limit can let part of a dot through. A copy of that part, asked again, counts as the other
   part, up to one dot.

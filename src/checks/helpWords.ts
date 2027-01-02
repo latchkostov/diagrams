@@ -122,6 +122,7 @@ export function helpLine(view: HelpTried, asked: HelpChange): HelpLine | undefin
   ];
   if (pairs === null) return { result: t("whatHelps.tooBigOne"), spoken: t("whatHelps.tooBigOne"), details: notes };
   const d = helpDifference(pairs);
+  if (d.unsure) return { result: t("whatHelps.unsure"), spoken: t("whatHelps.unsure"), details: notes };
   const [{ before, after }] = pairs;
   const words = { before: share(before), after: share(after) };
   const [was, is] = (["before", "after"] as const).map((of) =>

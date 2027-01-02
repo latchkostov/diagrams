@@ -141,6 +141,8 @@ export interface OutageMeasure {
   places: Record<string, number>;
   /** Copies of messages that `share` takes for messages, more or fewer than with nothing wrong. Missing: none. */
   copies?: number;
+  /** Messages that several components handled, in this run or with nothing wrong: `places` can count those twice. Missing: none. */
+  twice?: number;
 }
 
 /** When things happen in one outage, for the drill sheet: times from its start, unless they say otherwise. Real messages. */

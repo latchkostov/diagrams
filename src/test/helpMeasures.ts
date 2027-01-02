@@ -90,7 +90,7 @@ export function outages(d: DiagramFile, downs: string[], simulation: string | nu
     const measure = measured();
     const now = played(ctx, ends, outageSimulation(plan, down)).totals;
     const done = (node: string) => [normal.account.totals.get(node)!.processed, now.get(node)!.processed];
-    return { share: measure.share, outcome, places: measure.places, done };
+    return { share: measure.share, outcome, places: measure.places, twice: measure.twice, done };
   });
 }
 

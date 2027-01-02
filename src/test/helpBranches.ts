@@ -36,6 +36,8 @@ export function branchesOf(seed: number) {
         least: after[0] - before[1],
         most: after[1] - before[0],
         says: at(pairs[i].after) - at(pairs[i].before),
+        // Few enough to go by: more of them, and nothing is said.
+        twice: (pairs[i].before.twice ?? 0) + (pairs[i].after.twice ?? 0),
       };
     }),
   };
@@ -46,9 +48,10 @@ export function expectBranches(seed: number): number {
   const of = branchesOf(seed);
   if (!of) return 0;
   const { did, runs } = of;
-  for (const { least, most, says } of runs) {
-    expect(says, `${seed}`).toBeGreaterThan(least - 1);
-    expect(says, `${seed}`).toBeLessThan(most + 1);
+  if (did.unsure) return 1;
+  for (const { least, most, says, twice } of runs) {
+    expect(says, `${seed}`).toBeGreaterThan(least - twice - 1);
+    expect(says, `${seed}`).toBeLessThan(most + twice + 1);
   }
   if (did.share === -1 || did.arrives === "more")
     expect(Math.min(...runs.map(({ most }) => most)), `${seed}`).toBeGreaterThan(0);
@@ -86,7 +89,8 @@ export function workersOf(seed: number) {
         const [before, after] = (["before", "after"] as const).map((of) => {
           const [least, most] = run[of](by);
           const says = sum(at.map((id) => pairs[i][of].places[id] ?? 0));
-          return { says, least: least - usualMost, most: most - usualLeast };
+          const twice = pairs[i][of].twice ?? 0;
+          return { says, twice, least: least - usualMost, most: most - usualLeast };
         });
         return { before, after };
       }),
@@ -98,10 +102,19 @@ export function workersOf(seed: number) {
 export function expectWorkers(seed: number): number {
   const of = workersOf(seed);
   if (!of) return 0;
-  for (const { at, runs } of of.places)
-    for (const { says, least, most } of runs.flatMap(({ before, after }) => [before, after])) {
-      expect(says, `${seed}: ${at.join()}`).toBeGreaterThan(least - 1);
-      expect(says, `${seed}: ${at.join()}`).toBeLessThan(most + 1);
+  const { did, places } = of;
+  if (did.unsure) return 1;
+  for (const { at, runs } of places)
+    for (const { says, twice, least, most } of runs.flatMap(({ before, after }) => [before, after])) {
+      expect(says, `${seed}: ${at.join()}`).toBeGreaterThan(least - twice - 1);
+      expect(says, `${seed}: ${at.join()}`).toBeLessThan(most + twice + 1);
     }
+  /** Whether every run leaves room for more, or for less, in one of the places. */
+  const can = (way: 1 | -1) =>
+    places.some(({ runs }) =>
+      runs.every(({ before, after }) => (way > 0 ? after.most - before.least > 0 : after.least - before.most < 0)),
+    );
+  if (did.share === -1 || did.arrives === "more" || did.mixed) expect(can(1), `${seed}`).toBe(true);
+  if (did.share === 1 || did.arrives === "less" || did.mixed) expect(can(-1), `${seed}`).toBe(true);
   return 1;
 }
