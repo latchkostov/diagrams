@@ -74,3 +74,32 @@ it.each([
     vi.unstubAllGlobals();
   }
 });
+
+it("Escape on an SVG edge passes the edge to keepFocus", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const { api } = editorHarness(nestedBoundariesFixture);
+  const wrap = document.createElement("div");
+  wrap.dataset.testid = "canvas-wrap";
+  document.body.append(wrap);
+  const root = createRoot(wrap);
+  const keepFocus = vi.fn();
+  function Canvas() {
+    useCanvasShortcuts(api, { enabled: true, onEscape: () => {}, keepFocus });
+    return null;
+  }
+  try {
+    await act(() => root.render(<Canvas />));
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const edge = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    edge.setAttribute("class", "react-flow__edge");
+    edge.setAttribute("tabindex", "0");
+    svg.append(edge);
+    wrap.append(svg);
+    edge.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(keepFocus).toHaveBeenCalledExactlyOnceWith(edge);
+  } finally {
+    await act(() => root.unmount());
+    wrap.remove();
+    vi.unstubAllGlobals();
+  }
+});

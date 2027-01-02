@@ -239,7 +239,7 @@ ul:not(.tasks) > li:has(> .blank:last-child)::before {
   margin: 16mm 15mm;
 }
 @page sheet {
-  margin: 8mm 12mm;
+  margin: 7mm 10mm;
 }
 @page wide {
   size: landscape;
@@ -331,11 +331,11 @@ ul:not(.tasks) > li:has(> .blank:last-child)::before {
   /* A drill sheet is meant to be one page: smaller, and without rules between its parts. */
   .sheet {
     page: sheet;
-    font-size: 8.5pt;
-    line-height: 1.25;
+    font-size: 8pt;
+    line-height: 1.22;
   }
   .sheet :is(p, ul, ol, .table) {
-    margin-bottom: 2pt;
+    margin-bottom: 1.75pt;
   }
   .sheet li {
     margin: 0.5pt 0;
@@ -345,24 +345,27 @@ ul:not(.tasks) > li:has(> .blank:last-child)::before {
   }
   .sheet h1 {
     margin-bottom: 1pt;
-    font-size: 14pt;
+    font-size: 13pt;
   }
   .sheet h2 {
-    margin: 4pt 0 1.5pt;
-    padding-top: 1.5pt;
+    margin: 3.5pt 0 1pt;
+    padding-top: 1pt;
     border-top-width: 1px;
-    font-size: 10.5pt;
+    font-size: 9.5pt;
   }
   .sheet table {
-    font-size: 8.5pt;
-    line-height: 1.25;
+    font-size: 8pt;
+    line-height: 1.22;
   }
   .sheet :is(th, td) {
-    padding: 2pt 5pt;
+    padding: 1.75pt 5pt;
     border-color: var(--quiet);
   }
   .sheet ul > li:has(> .blank:last-child) {
-    padding-top: 4pt;
+    padding-top: 3.5pt;
+  }
+  .sheet .section-happened .blank {
+    margin-top: 0.7em;
   }
   /* A time is short: it stays on its step's own line. */
   .sheet .section-steps .blank {
@@ -388,6 +391,7 @@ ul:not(.tasks) > li:has(> .blank:last-child)::before {
     grid-column: 1 / -1;
   }
   .sheet .section-basis {
-    font-size: 7.5pt;
+    font-size: 7.25pt;
+    line-height: 1.18;
   }
 }

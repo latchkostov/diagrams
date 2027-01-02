@@ -70,6 +70,8 @@ export function capturePendingTypeAhead(): { stop: () => PendingTypeAhead; resum
   const typed = { inputs };
   const onInput = (event: Event) => {
     if (captures.at(-1) !== capture) return;
+    // A modal dialog opened over a pending menu owns its own keyboard input.
+    if (event.target instanceof Element && event.target.closest('[aria-modal="true"]')) return;
     const input = inputFrom(event);
     if (!input || !nextInput({ text: null }, input, true)) return;
     inputs.push(input);

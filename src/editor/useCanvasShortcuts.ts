@@ -61,7 +61,7 @@ export function useCanvasShortcuts(
      * Esc cleared the selection on `from` (a node or an edge): keep focus on it once React Flow has blurred it.
      * The canvas's focus controller does this; without one, it's done here.
      */
-    keepFocus?: (from: HTMLElement | null) => void;
+    keepFocus?: (from: HTMLElement | SVGElement | null) => void;
   },
 ) {
   const optsRef = useRef(opts);
@@ -225,12 +225,12 @@ export function useCanvasShortcuts(
           if (optsRef.current.canEscape?.() === false) return;
           // Don't stop propagation: the app also uses Esc to leave presentation mode.
           optsRef.current.onEscape();
-          const onNode = e.target instanceof Element && !!e.target.closest(".react-flow__node");
-          if ((hasAny || onNode) && inCanvas(e.target)) {
+          const onItem = e.target instanceof Element && !!e.target.closest(".react-flow__node, .react-flow__edge");
+          if ((hasAny || onItem) && inCanvas(e.target)) {
             pendingEscape ??= { event: e, timer: window.setTimeout(finishEscape, 0) };
-            // React Flow blurs the node it unselects a frame later, which left focus on the page: Tab then started
-            // from the top. Focus stays on the node (now unselected), the canvas's tab stop.
-            const was = e.target instanceof HTMLElement ? e.target : null;
+            // React Flow blurs the node or edge it unselects a frame later, which left focus on the page: Tab then
+            // started from the top. Focus stays on the item (now unselected), the canvas's tab stop.
+            const was = e.target instanceof HTMLElement || e.target instanceof SVGElement ? e.target : null;
             if (optsRef.current.keepFocus) optsRef.current.keepFocus(was);
             else
               requestAnimationFrame(() =>

@@ -320,3 +320,30 @@ it("focus inside a pending modal's loading frame doesn't leave a pending rename;
   }
   expect(port.elsewhere?.(close)).toBe(true);
 });
+
+it("a pending menu capture does not swallow typing or Enter inside an open modal dialog", () => {
+  const dialog = Object.assign(document.createElement("div"), { role: "dialog" });
+  dialog.setAttribute("aria-modal", "true");
+  const input = document.createElement("input");
+  const outside = document.createElement("div");
+  dialog.append(input);
+  document.body.append(dialog, outside);
+  const pending = capturePendingTypeAhead();
+  const press = (target: Element, key: string) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  try {
+    expect(press(input, "w")).toBe(false);
+    expect(press(input, "Enter")).toBe(false);
+    expect(press(outside, "a")).toBe(true);
+    expect(press(outside, "Enter")).toBe(true);
+    expect(pending.stop().inputs).toEqual([
+      { key: { key: "a", ctrlKey: false, metaKey: false, altKey: false } },
+      { key: { key: "Enter", ctrlKey: false, metaKey: false, altKey: false } },
+    ]);
+  } finally {
+    pending.stop();
+  }
+});

@@ -1,4 +1,13 @@
-import { test, expect, savedDiagram, gotoCanvas, gotoLive, waitForSelectionSettled, STORAGE_KEYS } from "./fixtures";
+import {
+  test,
+  expect,
+  savedDiagram,
+  gotoCanvas,
+  gotoLive,
+  waitForSelectionSettled,
+  pageLoadTimeout,
+  STORAGE_KEYS,
+} from "./fixtures";
 import type { Page } from "@playwright/test";
 import { lazySurfaces, type LazySurfaceId } from "../../src/lib/lazySurfaces";
 import { readFileSync } from "node:fs";
@@ -379,7 +388,10 @@ for (const [id, , , policy] of lazySurfaces) {
       mode = "fail";
       release();
       await expect.poll(() => page.evaluate((key) => window.__lazySurfaces?.states()[key]?.state, id)).toBe("failed");
-      await expect(page.getByTestId(framed(id) ? "lazy-dialog-retry" : "lazy-load-retry")).toBeVisible();
+      // The first failure toast downloads the Toaster chunk on demand, which can queue behind idle preloads.
+      await expect(page.getByTestId(framed(id) ? "lazy-dialog-retry" : "lazy-load-retry")).toBeVisible({
+        timeout: pageLoadTimeout(),
+      });
       if (framed(id)) {
         await expect(page.getByTestId("lazy-dialog-error")).toBeVisible();
         await expect(page.getByTestId("lazy-load-retry")).toHaveCount(0);

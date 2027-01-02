@@ -379,10 +379,19 @@ export async function play(page: Page, action: ResolvedKeyboardStep) {
       await page.keyboard.press("Enter");
     } else {
       // Enter on an unselected canvas item pins its readout. Escape keeps focus on that item.
+      const itemId = action.read.replace(/^(node|edge)-/, "");
       while (await page.evaluate(() => !!window.__tutorial?.snapshot().selected.length)) {
         await page.keyboard.press("Escape");
         await animationFrames(page);
       }
+      await expect
+        .poll(
+          async () =>
+            (await page.getByTestId("tutorial-step").getAttribute("data-step")) !== step ||
+            (await page.evaluate((id) => document.activeElement?.getAttribute("data-id") === id, itemId)),
+        )
+        .toBe(true);
+      if ((await page.getByTestId("tutorial-step").getAttribute("data-step")) !== step) return;
       await page.keyboard.press("Enter");
     }
     await expect
