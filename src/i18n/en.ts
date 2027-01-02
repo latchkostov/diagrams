@@ -525,6 +525,18 @@ const en = {
     "With {partitions, number} {unit, select, shards {shards, shard} other {partitions, partition}} 1 gets every message. In a real topic it may be another one.",
   "inspector.hotKeyOnePartition":
     "There is one {unit, select, shards {shard} other {partition}}, so it gets every message, whatever the key.",
+  // A database's limit on the queries it works on at the same time, all callers together.
+  "inspector.queryLimit": "Queries at once",
+  "inspector.queryLimitNone": "No limit",
+  "inspector.queryLimitSummary": "At most {limit, number}",
+  "inspector.queryLimitMost": "Most at the same time",
+  "inspector.queryLimitHint":
+    "All callers share this limit. When it's reached, the next queries wait here, first come, first served. It isn't the number of open connections.",
+  // {rate} is queries a second, like "200/s".
+  "inspector.queryLimitNote": "At {ms, number} ms a query, that's at most about {rate}.",
+  "inspector.queryLimitDormant": "This saved limit doesn't count yet. Type it again to use it.",
+  // {names}: other databases in the same diagram.
+  "inspector.queryLimitOthers": "Setting a limit also turns on the one saved for {names}.",
   "inspector.redelivery": "Redelivery delay",
   "inspector.redeliveryHint":
     "How long a failed message stays hidden before the broker offers it again (a visibility timeout). On a log, the wait between attempts.",
@@ -4860,6 +4872,10 @@ const en = {
   "hover.threadsBusy": "All {count} threads are busy.",
   // They were within the last three seconds, and are not now. There may have been fewer or more of them.
   "hover.threadsLately": "All threads were busy a moment ago.",
+  // A database that works on a limited number of queries at once.
+  "hover.queriesFull": "At its limit of {limit} queries at once; the next ones wait.",
+  // It was within the last three seconds, and is not now.
+  "hover.queriesLately": "It was at its limit of queries a moment ago.",
   // A queue or a lag that grew within the last three seconds, and doesn't now.
   "hover.grewLately": "Work piled up until a moment ago.",
   "hover.retryVerdict": "Retries amplify the load to {ratio}× the original requests.",
@@ -4883,6 +4899,12 @@ const en = {
   "hover.cpu": "CPU",
   "hover.memory": "Memory",
   "hover.queue": "Queue",
+  // Over "8/8": the queries a database works on, of the most it takes at once.
+  "hover.queries": "Queries",
+  // On a small label under the database: the same numbers, and how many wait.
+  "hover.queriesNow": "{working}/{limit} queries · {waiting} waiting",
+  "hover.queriesDetail":
+    "Works on {working} of at most {limit} queries at once. {waiting} waiting, first come, first served.",
   "hover.inFlight": "In flight",
   "hover.lost": "Lost",
   "hover.processed": "Processed",
@@ -7765,10 +7787,15 @@ const en = {
   "findings.putInFront": "Put {name} in front",
   "findings.capacityName": "Can't keep up",
   "findings.capacityAbout":
-    "A service or broker over 100% at the diagram's own rates has a backlog that only grows. Uses Show capacity's analysis at free-play rates (each source's rate), and reports the busiest service or broker.",
+    "A service or broker over 100% at the diagram's own rates has a backlog that only grows. Uses Show capacity's analysis at free-play rates (each source's rate), and reports the busiest service, broker or database with a limit on its queries.",
   "findings.capacityTitle": "{name} can't keep up",
   "findings.capacity":
     "At the diagram's own rates{rates, select, own {} all { ({rate} per source)} other { (sources without a rate send {rate})}}, it gets {offered} and {handles, select, true {handles {capacity} ({percent})} other {can't handle any}}: {managed, select, true {{rejected} may be rejected.} other {its backlog only grows.}}",
+  // A database that works on a limited number of queries at once, at most {capacity}.
+  "findings.capacityDatabase":
+    "At the diagram's own rates{rates, select, own {} all { ({rate} per source)} other { (sources without a rate send {rate})}}, it gets {offered} and handles {capacity} ({percent}): queries wait, in it or in what calls it.",
+  "findings.capacityDatabaseWhy":
+    "A database with a limit works on that many queries at once, whoever sends them. More replicas of its callers don't add to it.",
   // {replicas} is a number too, and it decides nothing here: put it where no word has to agree with it.
   "findings.capacityIdle":
     "{idle, plural, one {{idle} of its {replicas} replicas sits idle} other {{idle} of its {replicas} replicas sit idle}}: a consumer group can't use more consumers than partitions.",
@@ -8787,6 +8814,8 @@ const en = {
     "{total, plural, one {{name}: {idle} of {total} replica idle} other {{name}: {idle} of {total} replicas idle}}",
   "capacityView.idleDetail": "A consumer group can't use more consumers than partitions. {text}",
   "capacityView.over": "{name} is over capacity",
+  // A database over its own limit of queries at once.
+  "capacityView.databaseHelp": "Shorter queries, or a higher limit, let it take more.",
   "capacityView.near": "{name} is near capacity",
   "capacityView.overMore":
     "{count, plural, one {{name} and {count} more are over capacity} other {{name} and {count} more are over capacity}}",

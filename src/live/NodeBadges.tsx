@@ -533,6 +533,16 @@ const NodeBadge = memo(function NodeBadge(
               ⏳ {t("resilience.queueOf", { count: s.queueDepth ?? 0, limit: s.queueLimit })}
             </span>
           )}
+          {!!s.queryLimit && s.backlog > 0 && !down && (
+            <span className="lv-metric" data-testid={`node-queries-${node.id}`}>
+              ⌛{" "}
+              {t("hover.queriesNow", {
+                working: formatCount(s.inFlight),
+                limit: formatCount(s.queryLimit),
+                waiting: formatCount(s.backlog),
+              })}
+            </span>
+          )}
           {rejected > 0 && (
             <span className="lv-metric is-blocked" data-testid={`node-rejected-${node.id}`}>
               {t("admission.rejected")} · {formatCount(rejected)}

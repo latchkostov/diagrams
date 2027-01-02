@@ -143,6 +143,11 @@ const publicExamples: PublicExample[] = (
       summary: msg("examples.paymentTimeoutSummary"),
     },
     {
+      slug: "connection-pooler",
+      theme: "reliability",
+      summary: "One rush on two databases, one behind a pooler",
+    },
+    {
       slug: "scale-on-busy-threads",
       omitShows: ["partitions"],
       theme: "reliability",

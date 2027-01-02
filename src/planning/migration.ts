@@ -149,7 +149,7 @@ export function upgradeCaching(d: DiagramFile): DiagramFile {
   return next;
 }
 
-/** P4 adopts each broker's vendor delivery defaults (model/deliveryPolicy), p4-w3's kept refusals (keepsRefusedDeliveries) and p4-w4's logs (Kinesis, Event Hubs, Lambda); authored values are kept. */
+/** P4 adopts each broker's vendor delivery defaults (model/deliveryPolicy), p4-w3's kept refusals (keepsRefusedDeliveries) and p4-w4's logs (Kinesis, Event Hubs, Lambda) and p4-w5's queries at once on a database; authored values are kept. */
 export function upgradeDelivery(d: DiagramFile): DiagramFile {
   const next = revisionAtLeast(d.planning?.revision, "p3-w3") ? structuredClone(d) : upgradeCaching(d);
   next.planning = { ...next.planning!, revision: "p4-w5" };

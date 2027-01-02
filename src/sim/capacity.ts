@@ -83,6 +83,8 @@ export interface NodeCapacity {
   assignment?: BrokerSpec;
   /** A network device: its throughput ceiling sets the capacity (a gateway's otherwise isn't modeled). */
   device?: boolean;
+  /** A database that works on this many queries at once, whatever the number of replicas. */
+  queryLimit?: number;
   /**
    * A topic with a hot key: the part of its messages its busiest partition gets, what its readers could take with the
    * messages spread evenly, and, by consumer, the most the topic can take before one of its readers is full.
@@ -1494,6 +1496,7 @@ export function analyzeCapacity(
       idleReplicas: entry.replicas - entry.active,
       ...(assigned.get(id)?.spec ? { assignment: assigned.get(id)!.spec } : {}),
       ...(entry.role === "gateway" && entry.props.device ? { device: true } : {}),
+      ...(entry.role === "store" && entry.props.concurrency < Infinity ? { queryLimit: entry.props.concurrency } : {}),
       ...(entry.props.admission ? { managed: true } : {}),
     };
   }
@@ -1709,6 +1712,8 @@ export function analyzeCapacity(
       suggestion = `${bottleneck.label}: raise replicas from ${bottleneck.replicas} to ${desired}.`;
     } else if (entries.get(bottleneck.id)?.props.device)
       suggestion = `${bottleneck.label}: pick a bigger size, or add units to an active-active cluster.`;
+    else if (bottleneck.queryLimit)
+      suggestion = `${bottleneck.label}: make its queries shorter, or let it work on more of them at once.`;
     else suggestion = `${bottleneck.label}: reduce latency or increase downstream consumer capacity.`;
   }
   if (!converged) suggestion += " Cycle demand did not converge; inspect feedback routes.";

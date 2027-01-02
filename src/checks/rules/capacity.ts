@@ -13,21 +13,24 @@ import { PLATFORM } from "../../planning/scalingPlan";
 
 import type { Finding, CheckRule } from "../types";
 
-// 7. capacity: the busiest processor or broker can't keep up at the diagram's own (free-play) rates: the
+// 7. capacity: the busiest processor, broker or database with a limit can't keep up at the diagram's own (free-play) rates: the
 // same analysis as live view's Show capacity, without going live. Saved simulations aren't checked: most
 // overload something on purpose, to tell a story, and live view's heat map is the place for those.
-// Gateways and stores are left out: their capacity is a single-lane planning estimate. Planning and the fix
+// Gateways and other stores are left out: their capacity is a single-lane planning estimate. Planning and the fix
 // are live view's own (src/sim/capacityPlanning.ts).
 
 /** The checks that replace this one's warning for a caller whose threads wait (src/checks/requestFindings.ts). */
 export const WAIT_RULES = ["blocked-threads", "scaling-blind"] as const;
+
+/** Its callers may hold back what it can't take, give up or refuse: only that something waits is sure. */
+const DATABASE_WAITS = "queries wait, in it or in what calls it.";
 
 export const capacity: CheckRule = {
   id: "capacity",
   name: "Can't keep up",
   about:
     "A service or broker over 100% at the diagram's own rates has a backlog that only grows. " +
-    "Uses Show capacity's analysis at free-play rates (each source's rate), and reports the busiest service or broker.",
+    "Uses Show capacity's analysis at free-play rates (each source's rate), and reports the busiest service, broker or database with a limit on its queries.",
   detect(ctx) {
     // A caller the waiting checks diagnose gets their finding instead of this one, but only when they run in this
     // check (a capacity-only check, or one with them turned off, keeps the capacity warning).
@@ -140,7 +143,11 @@ export const capacity: CheckRule = {
           !(!n.status && isBroker(ctx, n.id) && ctx.routes(n.id).some((e) => !e.deny && waitTargets.has(e.to))) &&
           n.offered > 0 &&
           n.utilization >= 1 &&
-          (n.role === "processor" || !!n.device || !!n.managed || (isBroker(ctx, n.id) && ctx.routes(n.id).length > 0)),
+          (n.role === "processor" ||
+            !!n.device ||
+            !!n.managed ||
+            !!n.queryLimit ||
+            (isBroker(ctx, n.id) && ctx.routes(n.id).length > 0)),
       )
       .sort((a, b) => byUse(a, b) || order.get(a.id)! - order.get(b.id)!);
     const top = candidates[0];
@@ -204,7 +211,7 @@ export const capacity: CheckRule = {
         target: top.id,
         elements: [top.id],
         title: `${name} can't keep up`,
-        message: `${load.text}: ${admissionRejection ? admissionRejection.text : "its backlog only grows."}${idle}${analysis.converged ? "" : " A feedback loop didn't settle, so these are estimates."}`,
+        message: `${load.text}: ${top.queryLimit ? DATABASE_WAITS : admissionRejection ? admissionRejection.text : "its backlog only grows."}${idle}${analysis.converged ? "" : " A feedback loop didn't settle, so these are estimates."}`,
         words: {
           kind: "capacity",
           name,
@@ -212,10 +219,12 @@ export const capacity: CheckRule = {
           ...(top.idleReplicas > 0 && !top.assignment
             ? { idle: { replicas: top.idleReplicas, of: top.replicas } }
             : {}),
+          ...(top.queryLimit ? { database: true } : {}),
           estimate: !analysis.converged,
         },
-        rationale:
-          "A service that gets more than it can handle never catches up: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
+        rationale: top.queryLimit
+          ? "A database with a limit works on that many queries at once, whoever sends them. More replicas of its callers don't add to it."
+          : "A service that gets more than it can handle never catches up: latency and backlog grow until something times out. Live view's Show capacity has the same numbers.",
         ...(brokerAssignment ? { brokerAssignment } : {}),
         ...(admissionRejection ? { admissionRejection } : {}),
         ...(fix ? { fix } : {}),

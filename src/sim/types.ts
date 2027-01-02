@@ -120,6 +120,8 @@ export interface NodeSimState {
   /** Pushed work waiting under the queue policy, excluding broker work and continuations. */
   queueDepth?: number;
   queueLimit?: number;
+  /** A database that works on at most this many queries at once, all callers together: `backlog` waits for one of them. */
+  queryLimit?: number;
   rejected?: number;
   rejectionReasons?: Record<string, number>;
   /** A router's refusals by request route id ("" for requests without an address). */

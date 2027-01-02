@@ -110,6 +110,13 @@ export function refresh(
       health.rejected > health.shed ? t("hover.rejectedVerdict", { count: health.rejected - health.shed }) : "",
       s.shed ? t("resilience.shedDetail", { count: s.shed }) : "",
       s.queueLimit !== undefined ? t("resilience.queueOf", { count: s.queueDepth ?? 0, limit: s.queueLimit }) : "",
+      s.queryLimit
+        ? t("hover.queriesNow", {
+            working: formatCount(s.inFlight),
+            limit: formatCount(s.queryLimit),
+            waiting: formatCount(s.backlog),
+          })
+        : "",
       s.latency ? latencyLabel(s.latency) : "",
       cacheReadout(s)?.label ?? "",
       s.failingOver ? t("hover.failoverVerdict") : "",

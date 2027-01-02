@@ -43,12 +43,20 @@ Live shows where. It also keeps the total exact when dots get bigger, which refu
 
 ## The pooler
 
-A pooler is a proxy whose Request to the database has a pool, so it needs nothing new. What it changes here is **where**
-queries wait, not how many get through. At the database, a query nobody waits for any more still runs. At the pooler, a
-timeout on its own Request takes a waiting query out of the line before the database sees it.
+A pooler is a service whose threads are its connections: 25 threads, each of which waits for the database. It needs
+nothing new. It changes **where** queries wait, not how many the database can take. What helps is a line that ends: with
+a longest wait on its queue, a query that waited too long is turned away before the database sees it.
+
+Measured on the example (20 queries at once, 200 ms each, 12 seconds of 160 a second where 100 fit, callers that wait
+2 seconds): straight at the database, no answer came in time from second 14 to 35, because it kept working on queries
+nobody waited for. Behind the pooler about 100 a second went through all the time, and every order from second 23.
+
+A timeout on the pooler's own call doesn't do this. A query that gets its connection just before its time is up is given
+up while it runs, its connection goes to the next one, and the line moves into the database after all. Measured too.
 
 ## Old diagrams
 
 A new revision, `p4-w5`, on top of `p4-w4`, and the limit is its only difference. Earlier revisions keep ignoring the
 setting, so saved diagrams and shared runs give the same numbers. In a `p4-w4` diagram, setting the limit in the
-inspector moves the diagram to `p4-w5` in the same undo step. Older diagrams get it with the upgrade they're already offered.
+inspector moves the diagram to `p4-w5` in the same undo step. So it does from `p3-w3`, when the diagram has no brokers
+and no managed components, which `p4` treats differently. Others get it with the upgrade they're already offered.

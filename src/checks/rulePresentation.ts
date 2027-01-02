@@ -113,7 +113,15 @@ function hotKeyWords(w: Extract<FindingWords, { kind: "hot-partition" }>): Words
 function capacityWords(w: Extract<FindingWords, { kind: "capacity" }>, f: Finding): Words {
   const assigned = f.brokerAssignment;
   const message = [
-    loadWords(w, f.admissionRejection?.rate),
+    w.database
+      ? t("findings.capacityDatabase", {
+          rates: !w.unset ? "own" : w.unset.all ? "all" : "some",
+          rate: rate(w.unset?.rate ?? 0),
+          offered: rate(w.offered),
+          capacity: rate(w.capacity ?? 0),
+          percent: plainPercent(w.percent ?? 0),
+        })
+      : loadWords(w, f.admissionRejection?.rate),
     assigned &&
       `${t("broker.assigned", { active: assigned.active, configured: assigned.configured })} · ${assignmentLabel(assigned.spec)}.`,
     w.idle && t("findings.capacityIdle", { idle: w.idle.replicas, replicas: w.idle.of }),
@@ -122,7 +130,7 @@ function capacityWords(w: Extract<FindingWords, { kind: "capacity" }>, f: Findin
   return {
     title: t("findings.capacityTitle", { name: w.name }),
     message: message.filter(Boolean).join(" "),
-    rationale: t("findings.capacityWhy"),
+    rationale: w.database ? t("findings.capacityDatabaseWhy") : t("findings.capacityWhy"),
   };
 }
 

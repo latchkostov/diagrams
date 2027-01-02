@@ -61,6 +61,8 @@ export type FindingWords =
       capacity?: number;
       percent?: number;
       idle?: { replicas: number; of: number };
+      /** A database over its limit of queries at once. */
+      database?: true;
       estimate: boolean;
     }
   | {

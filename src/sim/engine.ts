@@ -4450,8 +4450,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           status: node.status,
           backlog,
           lag,
-          inFlight:
-            node.role === "store" && usesLedger(node) ? node.threadWeight.work / scale : threadOccupancy(node),
+          inFlight: node.role === "store" && usesLedger(node) ? node.threadWeight.work / scale : threadOccupancy(node),
           ...(node.waits && node.role === "processor"
             ? {
                 threads: {
@@ -4483,6 +4482,7 @@ export function createEngine(opts: EngineOptions = {}): SimEngine {
           ...(node.props.admission || node.table || node.props.queue || node.shed
             ? { rejected: roundDots(node.rejected), rejectionReasons: roundCounts(node.rejectionReasons) }
             : {}),
+          ...(node.role === "store" && usesLedger(node) ? { queryLimit: node.props.concurrency / scale } : {}),
           ...(node.table ? { routeRejections: roundCounts(node.routeRejections) } : {}),
           ...(held(node) ? { failingOver: true } : {}),
           throughput: node.throughput,
