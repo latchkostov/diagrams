@@ -5322,9 +5322,18 @@ const en = {
     "Only the first minute of this simulation is played, so its end-of-run expectations aren't checked.",
   // What would help?: the same outage again, with one change at a time.
   "whatHelps.starting": "Replaying this outage…",
+  // What the component goes through, as a choice of two: it's down, or it takes {times} times as long for everything.
+  "whatHelps.trouble": "Try the changes while it is",
+  "whatHelps.down": "Down",
+  "whatHelps.slow": "{times}× slower",
+  // What the slowdown does with nothing changed. {share}: "44%". {back}: "at once", "after 2 s", "not within 15 s" or "not clear".
+  "whatHelps.slowDid":
+    "{times}× slower for {seconds, number} s, with nothing changed: {share} of the traffic hadn't arrived by the end of the run. Back to normal: {back}. How long answers took isn't compared.",
   "whatHelps.running": "Trying one change at a time: {done, number} of {total, number}…",
   "whatHelps.done":
     "{count, plural, =1 {Tried # change, twice.} one {Tried # change, each alone and twice.} other {Tried # changes, each alone and twice.}}",
+  // The same for a slowdown or a cut connection.
+  "whatHelps.doneAlone": "{count, plural, one {Tried # change.} other {Tried # changes, each alone.}}",
   "whatHelps.nothing":
     "There is nothing to try: this version only changes settings of a component and of the calls to it.",
   "whatHelps.stopped": "Stopped after {done, number} of {total, number} changes.",
@@ -5335,6 +5344,8 @@ const en = {
   "whatHelps.stopHint": "Stop trying changes (Esc)",
   // Over the list. Each line says "33% → 20%": the traffic that didn't arrive, without and with the change.
   "whatHelps.column": "Traffic that didn't arrive, before → after",
+  // The same for a slowdown, in which most of what is missing is only late.
+  "whatHelps.columnSlow": "Traffic that hadn't arrived by the end of the run, before → after",
   // {before}, {after}: percentages. Shown from left to right in every language, so keep the arrow.
   "whatHelps.change": "{before} → {after}",
   // The same two for a screen reader.
@@ -5364,6 +5375,11 @@ const en = {
   "whatHelps.fallbackGives": "Callers get a stand-in, such as an old or an empty answer, and not the real one.",
   "whatHelps.replicasGives": "More to run and pay for. This outage takes all replicas down together.",
   "whatHelps.queueGives": "Turns work away when the queue is full. That matters while the component is up.",
+  // The same for a slowdown or a cut connection.
+  "whatHelps.timeoutGivesUp": "Gives up on answers that are only slow.",
+  "whatHelps.breakerGivesAfter": "Turns calls away for a while, also just after the trouble is over.",
+  "whatHelps.replicasGivesSlow": "More to run and pay for. This slowdown slows all replicas.",
+  "whatHelps.queueGivesSlow": "Turns work away when the queue is full.",
   // {names}: the components whose calls don't get the setting. {reason}: one of those below, as "set already".
   "whatHelps.left": "Not on the calls from {names}: {reason}",
   // One of {names} when one component makes several calls. {call}: its label, or what it asks for ("POST /orders").
@@ -5380,6 +5396,9 @@ const en = {
   "whatHelps.met": "Expectation met with this change: {label}",
   // {first}, {second}: "33% → 20%".
   "whatHelps.runs": "The two runs: {first}, and {second}",
+  // The lowest and the highest percentage of several runs. {low}, {high}: without the change. {lowAfter}, {highAfter}: with it.
+  "whatHelps.runsBetween":
+    "{runs, plural, one {# run} other {# runs}}: {low} to {high} without it, {lowAfter} to {highAfter} with it",
   "whatHelps.try": "Try it",
   "whatHelps.tryNamed": "Try it: {change}",
   "whatHelps.tryHint": "Changes the diagram, as one step you can undo",
@@ -5408,6 +5427,11 @@ const en = {
     "The same outage of {seconds, number} s is played {runs, number} times with each change, with different luck. Only what both runs show counts: 2 percentage points of the traffic, or 1 second in getting back to normal. Where nothing is left to chance, both runs are the same.",
   "whatHelps.aboutOutage":
     "This is about a component that is down. Timeouts, more replicas and queue limits are for one that is slow or has too much to do, so they seldom show a difference here.",
+  // In place of the two above, for a slowdown or a cut connection.
+  "whatHelps.aboutManyRuns":
+    "The same {seconds, number} s of trouble are played up to {runs, number} times with each change, with different luck. A difference counts only when every run with the change lies beyond every run without it: by 2 percentage points of the traffic, or more where few messages pass, or by 1 second in getting back to normal. As soon as a run rules that out, the rest aren't played. The numbers beside a change are the first run's.",
+  "whatHelps.aboutNoTimes":
+    "How long answers take isn't compared. Giving up sooner isn't an answer, and an answer can be late and still count as arrived.",
   "whatHelps.aboutAlone":
     "Each change is tried alone, with one value: on the component, or on every call to it that doesn't have the setting yet. Two together, or another value, can do something else.",
   // Drill sheet: a page to run one outage as an exercise. Its dialog:

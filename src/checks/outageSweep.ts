@@ -29,6 +29,7 @@ import {
   toTenth,
   targetsOf,
   type BoundaryMembers,
+  type Down,
   wholeShare,
   type OutageMeasure,
   type OutageMoments,
@@ -315,8 +316,6 @@ function busiest(ids: readonly string[], busy: (id: string) => number, rank: (id
   return { ids: sorted.slice(0, MOST), beyond: Math.max(0, sorted.length - MOST) };
 }
 
-type Down = Pick<OutageOutcome, "node" | "boundary" | "connection">;
-
 /** Plays one outage and measures it against the run with nothing down. */
 export function* playOutage(
   ctx: CheckContext,
@@ -402,6 +401,10 @@ export function* playOutage(
     share,
     recoveredMs,
     standIns: real(extra("fallback")),
+    succeeded: [...account.totals].reduce(
+      (sum, [id, { processed }]) => sum + (ctx.role(id) === "source" && ctx.requests(id).length ? processed : 0),
+      0,
+    ),
     expectations: expectations.flatMap(({ id, label, status }) =>
       status === "pass" || status === "fail" ? [{ id, label, met: status === "pass" }] : [],
     ),

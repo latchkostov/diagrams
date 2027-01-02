@@ -91,6 +91,8 @@ test("by keyboard alone: Esc stops it and leaves the card open, and it can go on
   await page.keyboard.press("Enter");
   await expect(help(page, "stop")).toBeVisible();
   await expect(breaks(page, "help-checkout-api")).toBeFocused();
+  // The choice of trouble is one stop, before the button that ends it.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(help(page, "stop")).toBeFocused();
   await page.keyboard.press("Escape");
@@ -107,9 +109,7 @@ test("by keyboard alone: Esc stops it and leaves the card open, and it can go on
   await expect(page.getByTestId("checks-help")).toHaveAttribute("data-status", "running");
 });
 
-test("is there for a component in a collapsed boundary, and not for a whole boundary or a cut connection", async ({
-  page,
-}) => {
+test("is there for a component in a collapsed boundary, and not for a whole boundary", async ({ page }) => {
   await gotoCanvas(page, "outbox-saga-checkout");
   await command(page, "Collapse all", "view.collapse-all");
   await rank(page);
@@ -123,10 +123,39 @@ test("is there for a component in a collapsed boundary, and not for a whole boun
   await openRow(page, "kafka");
   await expect(breaks(page, "play-kafka")).toBeVisible();
   await expect(breaks(page, "help-kafka")).toHaveCount(0);
+});
+
+test("plays the component slow, or the connection cut, instead of down", async ({ page, consoleErrors }) => {
+  await gotoCanvas(page, "optional-reviews");
+  await rank(page);
+  await openRow(page, "catalog");
+  await breaks(page, "help-catalog").click();
+  await tried(page);
+  await expect(help(page, "did")).toHaveCount(0);
+  await help(page, "trouble-slow").click();
+  await tried(page);
+  await expect(help(page, "did")).toContainText("5× slower for 10 s");
+  await expect(help(page, "rows").getByTestId(/^checks-help-row-/)).toHaveCount(3);
+  await expect(help(page, "stand-ins-fallback")).toHaveCount(0);
+  // The outage's own results are still there.
+  await help(page, "trouble-down").click();
+  await expect(help(page, "result-fallback")).toContainText("0%");
+
+  await page.keyboard.press("Escape");
+  await page.getByTestId("checks-card").waitFor({ state: "hidden" });
+  await command(page, "what breaks", "canvas.what-breaks");
   await breaks(page, "kinds-connection").click();
-  const cut = breaks(page, "rows").getByTestId(/^checks-breaks-detail-/);
-  await expect(cut).toHaveCount(1);
-  await expect(cut.getByTestId(/^checks-breaks-help-/)).toHaveCount(0);
+  await openRow(page, "views");
+  await breaks(page, "help-views").click();
+  await tried(page);
+  await expect(help(page, "trouble-slow")).toHaveCount(0);
+  // Nobody is told that nothing comes, so visitors who wait for ever are still waiting at the end. A timeout ends that.
+  await expect(help(page, "back-timeout")).toContainText("not within");
+  await help(page, "try-timeout").click();
+  await expect
+    .poll(async () => (await savedCurrentDiagram(page)).edges.find((e) => e.id === "views")?.props?.caller)
+    .toHaveProperty("deadlineMs");
+  expectNoErrors(consoleErrors);
 });
 
 for (const theme of ["light", "dark"])
@@ -137,6 +166,8 @@ for (const theme of ["light", "dark"])
     await rank(page);
     await openRow(page, "catalog");
     await breaks(page, "help-catalog").click();
+    await tried(page);
+    await help(page, "trouble-slow").click();
     await tried(page);
     const list = page.getByTestId("checks-help");
     await help(page, "try-fallback").scrollIntoViewIfNeeded();

@@ -24,14 +24,20 @@ const HelpList = lazyComponent<HelpListProps>(
     ) : null,
 );
 
-/** One component that was down, with a share of the traffic to win back: a boundary's outage has no one setting to change. */
-const askable = (o: OutageOutcome) => !o.boundary && !o.connection && shownShare(o) > 0;
+/**
+ * One component that was down, or a cut connection on which a caller waits for its answer, with a share of the traffic to
+ * win back: a boundary's outage has no one setting to change, and what is only passed on has none either.
+ */
+const askable = (o: OutageOutcome, { getDiagram }: HelpListProps["editor"]) =>
+  !o.boundary &&
+  shownShare(o) > 0 &&
+  (!o.connection || (getDiagram().edges.find((e) => e.id === o.node)?.kind ?? "sync") === "sync");
 
 export function WhatHelps(p: HelpListProps) {
   useLocale();
   const id = useId();
   const [open, setOpen] = useState(false);
-  if (!askable(p.outcome)) return null;
+  if (!askable(p.outcome, p.editor)) return null;
   return (
     <>
       <button

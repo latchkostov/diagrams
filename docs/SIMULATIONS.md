@@ -336,7 +336,8 @@ A row's count is every attempt that failed. It says "messages lost" only where t
 **What would help?** (`src/checks/helpPlay.ts`, in the same worker) plays one component's outage again, first as the
 diagram is and then with one setting changed at a time, each with two seeds. The changes are chosen in
 `src/checks/helpChanges.ts` and what counts as a difference is in `src/checks/helpPlan.ts`; the reasons are in
-[the plan](research/what-would-help.md).
+[the plan](research/what-would-help.md). It does the same for ten seconds of the component being five times slower, and for a cut
+of one connection, with up to eight seeds and a stricter rule.
 
 **Drill sheet…** (`src/checks/outageReplay.ts`, in the same worker) plays one outage once more with the ranking's seed and
 traffic, so its totals are the row's own, and notes when things happen (`src/checks/outageMoments.ts`): who first has

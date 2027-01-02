@@ -5,6 +5,9 @@ import { SWEEP_LIMITS, type OutageMeasure } from "./outagePlan";
 // What would help?, the parts both sides need: the changes there are to try, and how two outages compare. No engine
 // import: the Checks card reads this on the main thread. docs/research/what-would-help.md has the reasons.
 
+/** What the component goes through: an outage, ten seconds of being slow, or a cut of one connection to it. */
+export type HelpTrouble = "down" | "slow" | "cut";
+
 /** The settings it tries, in the order a request meets them. Also the order of the results: never best first. */
 export const HELP_KINDS = ["timeout", "retry", "breaker", "fallback", "replicas", "queue"] as const;
 export type HelpKind = (typeof HELP_KINDS)[number];
@@ -85,6 +88,8 @@ export function helpCallers(diagram: DiagramFile, node: string): ReadonlyMap<str
 
 /** What's measured so far for one outage, by run. */
 export interface HelpTried {
+  /** Missing: an outage. */
+  trouble?: HelpTrouble;
   /** As they were called in the diagram that was played: the results outlast an edit of it. */
   callers: ReadonlyMap<string, HelpCaller>;
   choice: HelpChoice;
@@ -94,15 +99,28 @@ export interface HelpTried {
   /** null: that run got too big to play. */
   after: Partial<Record<HelpKind, readonly (OutageMeasure | null | undefined)[]>>;
 }
-/** A change whose every run has played: compared, or null when it was too big. Undefined: not tried yet. */
-export function pairsOf({ before, after }: HelpTried, kind: HelpKind): HelpPair[] | null | undefined {
-  const runs = Array.from({ length: HELP_RUNS }, (_, run) => ({ before: before[run], after: after[kind]?.[run] }));
-  if (runs.some((r) => r.after === null)) return null;
-  return runs.every((r): r is HelpPair => !!r.before && !!r.after) ? runs : undefined;
+/**
+ * A change whose every run has played, or enough of them to rule out any clear difference: compared, or null when it was
+ * too big. Undefined: not tried yet.
+ */
+export function pairsOf({ trouble, before, after }: HelpTried, kind: HelpKind): HelpPair[] | null | undefined {
+  const all = Array.from({ length: runsFor(trouble) }, (_, run) => ({
+    before: before[run],
+    after: after[kind]?.[run],
+  }));
+  if (all.some((r) => r.after === null)) return null;
+  const played = all.filter((r): r is HelpPair => !!r.before && !!r.after);
+  return played.length === all.length || (all[0] === played[0] && ruledOut(played)) ? played : undefined;
 }
 
 /** Each outage is played with this much luck: a difference counts only when both runs show it. */
 export const HELP_RUNS = 2;
+/**
+ * A slowdown or a cut: luck decides more of what they do, so a difference counts only when every run with the change lies
+ * beyond every run without it. With eight of each, the same design twice would do that once in 6,435 times.
+ */
+const MORE_RUNS = 8;
+export const runsFor = (trouble: HelpTrouble = "down") => (trouble === "down" ? HELP_RUNS : MORE_RUNS);
 export const HELP_LIMITS = { wallMs: SWEEP_LIMITS.wallMs } as const;
 
 /** The same outage before and after one change, with the same luck. */
@@ -115,6 +133,10 @@ export interface HelpPair {
 export const CLEAR_POINTS = 2;
 /** How much sooner or later, at least, it's back to normal in both runs. */
 export const CLEAR_MS = 1000;
+
+/** Fewer simulated messages than this there, and nothing is claimed; nor for a difference of fewer than FEW of them. */
+export const ENOUGH = 20;
+const FEW = 3;
 
 export interface HelpDifference {
   /** Traffic that didn't arrive: -1 is less of it, 1 more, 0 no clear difference. Null: a run has no percentage. */
@@ -141,6 +163,26 @@ function agreed(pairs: readonly [before: number, after: number][], least: number
   return steps.every((step) => step <= SAME - least) ? -1 : steps.every((step) => step >= least - SAME) ? 1 : 0;
 }
 
+/** -1 or 1 when every run after lies beyond every run before, by at least `least`. */
+function apart(pairs: readonly [before: number, after: number][], least: number): -1 | 0 | 1 {
+  const [before, after] = [0, 1].map((side) => pairs.map((pair) => pair[side]));
+  /** Never against never is no difference. */
+  const beyond = (high: readonly number[], low: readonly number[]) => {
+    const [from, to] = [Math.max(...low), Math.min(...high)];
+    return from < to && to - from >= least - SAME;
+  };
+  return !pairs.length ? 0 : beyond(before, after) ? -1 : beyond(after, before) ? 1 : 0;
+}
+
+/** Of a slowdown or a cut, whose every `before` says how many messages were there. */
+const strict = (pairs: readonly HelpPair[]) => pairs[0]?.before.there !== undefined;
+/** Whether these runs leave no room for any clear difference, whatever the next ones show. */
+export function ruledOut(pairs: readonly HelpPair[]): boolean {
+  if (!strict(pairs)) return false;
+  const { share, recovery, met, broken } = helpDifference(pairs);
+  return !share && !recovery && !met.length && !broken.length;
+}
+
 /** Every run's two shares. Null when one of them is missing: no number stands for that, least of all 0. */
 function sharesOf(pairs: readonly HelpPair[]): [before: number, after: number][] | null {
   const shares = pairs.map(({ before, after }) => [before.share, after.share]);
@@ -165,9 +207,16 @@ export function helpDifference(pairs: readonly HelpPair[]): HelpDifference {
       .filter(({ id }) => rest.every((run) => run.some((e) => e.id === id)))
       .map(({ id, label }) => ({ id, label }));
   };
+  const differ = strict(pairs) ? apart : agreed;
+  const few = (100 * FEW) / Math.min(...pairs.map(({ before }) => before.there ?? Infinity));
+  let share = shares && differ(shares, Math.max(CLEAR_POINTS, few));
+  // The engine's own count of answered requests has to agree: where it says the opposite, nothing is claimed.
+  const contradicts = ({ before, after }: HelpPair) =>
+    share! * ((after.succeeded ?? 0) - (before.succeeded ?? 0)) >= FEW;
+  if (share && strict(pairs) && pairs.some(contradicts)) share = 0;
   return {
-    share: shares && agreed(shares, CLEAR_POINTS),
-    recovery: recoveries.length < pairs.length ? null : agreed(recoveries, CLEAR_MS),
+    share,
+    recovery: recoveries.length < pairs.length ? null : differ(recoveries, CLEAR_MS),
     met: turned(true),
     broken: turned(false),
     standIns: pairs[0]?.after.standIns ?? 0,

@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useCommentsPanel } from "../../canvas/comments/panel";
+import { Segmented } from "../../canvas/inspector/fields";
 import type { EditorApi } from "../../editor/types";
 import { t, useLocale } from "../../i18n";
-import { HELP_RUNS, type HelpChange } from "../helpPlan";
+import { HELP_RUNS, runsFor, type HelpChange, type HelpTrouble } from "../helpPlan";
 import { helpDone, helpRuns, type HelpView } from "../helpRuns";
-import { helpLine, helpSkipped, helpStatus, helpTitle } from "../helpWords";
-import { OUTAGE_MS, type OutageOutcome } from "../outagePlan";
+import { helpLine, helpSkipped, helpStatus, helpTitle, slowdownDid } from "../helpWords";
+import { OUTAGE_MS, SLOW_TIMES, type OutageOutcome } from "../outagePlan";
 import { tryHelp } from "./tryHelp";
 
 // What would help?, under an outage in What breaks first?: what each change did to the same outage. Loaded when it's first
@@ -13,6 +14,10 @@ import { tryHelp } from "./tryHelp";
 
 export interface HelpListViewProps {
   view: HelpView;
+  /** What the component goes through; or the connection, when it's cut. */
+  trouble?: HelpTrouble;
+  /** Without it there's no choice of trouble. */
+  onTrouble?(trouble: HelpTrouble): void;
   /** The results aren't about the diagram as it is now. */
   stale: boolean;
   /** Without it there's no Try it: this person may only look. */
@@ -21,7 +26,7 @@ export interface HelpListViewProps {
   onStop(): void;
 }
 
-export function HelpListView({ view, stale, onTry, onRun, onStop }: HelpListViewProps) {
+export function HelpListView({ view, trouble = "down", onTrouble, stale, onTry, onRun, onStop }: HelpListViewProps) {
   useLocale();
   const id = useId();
   const status = useRef<HTMLParagraphElement>(null);
@@ -36,8 +41,21 @@ export function HelpListView({ view, stale, onTry, onRun, onStop }: HelpListView
     if (!shows) hadFocus.current = false;
   }, [shows]);
   const untried = changes.filter((c) => !running && !helpDone(tried).includes(c.kind));
+  const did = tried && slowdownDid(tried);
   return (
     <div className="checks-help" data-testid="checks-help" data-status={running ? "running" : (early ?? "done")}>
+      {onTrouble && (
+        <Segmented<HelpTrouble>
+          value={trouble}
+          label={t("whatHelps.trouble")}
+          testId="checks-help-trouble"
+          options={[
+            { value: "down", label: t("whatHelps.down") },
+            { value: "slow", label: t("whatHelps.slow", { times: SLOW_TIMES }) },
+          ]}
+          onChange={onTrouble}
+        />
+      )}
       <div className="checks-sims-row">
         <p
           className="checks-sims-text"
@@ -47,7 +65,7 @@ export function HelpListView({ view, stale, onTry, onRun, onStop }: HelpListView
           ref={status}
           data-testid="checks-help-status"
         >
-          {stale && !running && early !== "edit" ? t("whatHelps.stale") : helpStatus(view)}
+          {stale && !running && early !== "edit" ? t("whatHelps.stale") : helpStatus(view, trouble)}
         </p>
         {shows && (
           <button
@@ -63,9 +81,14 @@ export function HelpListView({ view, stale, onTry, onRun, onStop }: HelpListView
           </button>
         )}
       </div>
+      {did && (
+        <p className="checks-breaks-note" data-testid="checks-help-did">
+          {did}
+        </p>
+      )}
       {tried && changes.length > 0 && (
         <p className="checks-breaks-note" id={id}>
-          {t("whatHelps.column")}
+          {trouble === "slow" ? t("whatHelps.columnSlow") : t("whatHelps.column")}
         </p>
       )}
       {tried && changes.length > 0 && (
@@ -131,8 +154,17 @@ export function HelpListView({ view, stale, onTry, onRun, onStop }: HelpListView
       <details className="checks-breaks-about">
         <summary data-testid="checks-help-about">{t("whatHelps.about")}</summary>
         <p>{t("whatHelps.aboutNotAdvice")}</p>
-        <p>{t("whatHelps.aboutRuns", { runs: HELP_RUNS, seconds: OUTAGE_MS / 1000 })}</p>
-        <p>{t("whatHelps.aboutOutage")}</p>
+        {trouble === "down" ? (
+          <>
+            <p>{t("whatHelps.aboutRuns", { runs: HELP_RUNS, seconds: OUTAGE_MS / 1000 })}</p>
+            <p>{t("whatHelps.aboutOutage")}</p>
+          </>
+        ) : (
+          <>
+            <p>{t("whatHelps.aboutManyRuns", { runs: runsFor(trouble), seconds: OUTAGE_MS / 1000 })}</p>
+            <p>{t("whatHelps.aboutNoTimes")}</p>
+          </>
+        )}
         <p>{t("whatHelps.aboutAlone")}</p>
       </details>
     </div>
@@ -152,13 +184,15 @@ export interface HelpListProps {
 }
 
 export function HelpList({ editor, outcome, traffic, stale, isStale, stopRef }: HelpListProps) {
-  const view = useSyncExternalStore(helpRuns.subscribe, () => helpRuns.get(outcome));
+  const [chosen, setChosen] = useState<"down" | "slow">("down");
+  const trouble = outcome.connection ? "cut" : chosen;
+  const view = useSyncExternalStore(helpRuns.subscribe, () => helpRuns.get(outcome, trouble));
   // Who may edit here: false for somebody who may only view the room (src/canvas/comments/CommentsHost.tsx).
   const canEdit = useCommentsPanel().write;
   /** False: the diagram isn't the ranking's just now, so there's nothing to play. */
   const run = () => {
     if (isStale()) return false;
-    helpRuns.start(outcome, editor.getDiagram(), traffic);
+    helpRuns.start(outcome, editor.getDiagram(), traffic, trouble);
     return true;
   };
   const latest = useRef(run);
@@ -171,16 +205,18 @@ export function HelpList({ editor, outcome, traffic, stale, isStale, stopRef }: 
       // Nothing plays where nobody can see it or stop it.
       helpRuns.stop("closed");
     };
-  }, [outcome, stopRef]);
+  }, [outcome, trouble, stopRef]);
   // It starts by itself when it's opened, or once an Undo makes the ranking current again.
   useEffect(() => {
     if (stale) return void helpRuns.stop("edit");
-    const before = helpRuns.get(outcome);
+    const before = helpRuns.get(outcome, trouble);
     if (!before || before.early === "closed") setRefused(!latest.current());
-  }, [outcome, stale]);
+  }, [outcome, trouble, stale]);
   return (
     <HelpListView
       view={view ?? (stale || refused ? { running: false, early: "closed" } : { running: true })}
+      trouble={trouble}
+      onTrouble={outcome.connection ? undefined : (to) => setChosen(to === "slow" ? "slow" : "down")}
       stale={stale}
       onRun={run}
       onStop={() => helpRuns.stop()}

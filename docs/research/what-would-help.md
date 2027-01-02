@@ -91,12 +91,83 @@ them current again.
 
 ## Where it shows
 
-- Only for components, and only with a percentage of 1 or more. A whole boundary or a cut connection has no button: several
-  components' settings, or none, would be in question.
+- For components and, since the [second version](#slowdowns-and-cut-connections), cut connections, and only with a percentage
+  of 1 or more. A whole boundary has no button: several components' settings would be in question.
 - A component inside a collapsed boundary works as any other; the row names the boundary, as it does now.
 - The Checks card isn't there in Live, while presenting or in read-only views. In a room, somebody who may only view has the
   card: they get the results, without Try it.
 
 ## Left out
 
-New components, pairs of changes, slow or overloaded components, cost, agents, and Live's own fix suggestions.
+New components, pairs of changes, overloaded components, cost, agents, and Live's own fix suggestions.
+
+## Slowdowns and cut connections
+
+The second version (January 2027). A timeout, a breaker and a queue limit do little in an outage that refuses calls at once.
+They are for a component that is slow, or a connection on which nobody is told that nothing comes.
+
+### What is offered
+
+- **5× slower.** In the list of a component, a choice: **Down** (as before) or **5× slower**. Everything the component does takes
+  five times as long for 10 s, at the moment its outage would start. Five is what the retry storm check uses. One line says what
+  that does with nothing changed, as no row of the ranking does. The same six changes are tried.
+- **A cut connection**, in the ranking's Connections, when its caller waits for the answer. Only settings of that one call are
+  tried: timeout, retries, breaker and fallback. Nothing on the component behind it could bridge the cut.
+
+Of 237 components in the built-in examples with up to 25 components, a slowdown to a fifth keeps part of the traffic from
+arriving in 21, and is only felt afterwards in 17 more. So "0%, back to normal at once" is a common answer, and a good one to know.
+
+Retries whose safety isn't known also repeat calls that ran out of time here, as nothing else fails. Their line already says what
+that takes for granted.
+
+### What counts
+
+The measure is the same: the traffic that hadn't arrived by the end of the run, when everything is back to normal, saved expectations and
+stand-ins, always against the unchanged diagram with nothing wrong. The rule is stricter. Messages of one run depend on
+each other (one open breaker decides about hundreds), so **a run counts once**:
+
+- Up to **8 runs** with the change and 8 without. A difference counts only when **every run with the change lies beyond every run
+  without it**, by 2 points of the traffic or 1 s in getting back to normal. Two designs that do the same would show that once in
+  6,435 times. [Compare how they run](https://github.com/latchkostov/diagrams/pull/611) came to the same rule by itself. The two
+  share no code yet: its limits are about two versions of a diagram, these about one change.
+- A difference of fewer than 3 simulated messages isn't one, so with few messages it takes more points. Under 20 messages, nothing is compared.
+- In a sampled run, every second pair has dots twice as big. What only the size of the dots decides then shows as disagreement.
+- **The engine's own count has the last word.** It counts the requests that were answered in the end, after retries and fallbacks,
+  at each source that waits. If that moves the other way in any run, no better or worse is claimed. A test on random designs
+  holds "arrived" to that count for slowdowns and cuts.
+- **It stops as soon as a run rules a difference out.** Most changes are done after one run.
+- An outage keeps its two runs, and every number it had.
+
+### What it refuses to say
+
+- **That answers got faster.** A change that gives up sooner makes times shorter, and less arrives. Times could only be compared when
+  everything got through without stand-ins, which is hardly ever so with these changes. So there is no such line, and the
+  list says that they aren't compared.
+- **That sooner back to normal is better by itself.** Work that was turned away isn't waited for. The share stands above it, and when its
+  runs differ, the lowest and highest of them do too.
+- **Why**, and which change to take.
+
+Where the share stayed what it was in every run and only the rest changed, the line gives both numbers ("100% → 100%"), as "no clear
+difference" over "Back to normal: not within 15 s → after 1 s" would contradict itself.
+
+### Measured (1 January 2027)
+
+- **The same design twice.** Random designs with retries, timeouts, breakers, fallbacks, queues and limits, each against itself by
+  other names, which gives it other luck: 0 of 146 comparisons claimed a difference, about 109 of them with harm done. The rule of two
+  runs would have claimed 7.
+- **"Arrived" against the engine.** 262 slowdowns and cuts in 91 random designs: in the 64 of designs with only requests, as many arrived
+  as the engine counted as answered, and 0% never hid fewer answers.
+- **Built-in examples** with up to 25 components: of 18 cuts that did harm, a change helped in 16; of 19 slowdowns, in 8, and something
+  was clearly worse in 3 of each.
+- **Time.** Half of the targets take next to none, as there is nothing to try or the first run settles it. The longest took 7 s, and a slowdown in
+  the largest example 16 to 23 s, in one worker on a busy Mac.
+
+### Limits
+
+The same 60 s, worker and watchdog; at most two workers. What was tried when time runs out is complete, and **Try the rest** goes on.
+
+### Left out
+
+Whole boundaries (whose calls? there is no one setting), 2× and 10×, slowdowns of a component whose outage costs nothing, a ranking
+of slowdowns, playing the slowdown in Live from here (right-click the component in Live does it), pairs such as a timeout with a
+breaker, response times, and agents.

@@ -76,3 +76,16 @@ it("rounds a share only to show it", () => {
     spoken: "the share couldn't be measured",
   });
 });
+
+it("gives both numbers where a cut's share stayed the same and something else didn't", () => {
+  const change: HelpChange = { kind: "timeout", edits: [] };
+  const runs = <T>(one: T) => Array.from({ length: 8 }, () => one);
+  const cut = (before: OutageMeasure, after: OutageMeasure) => {
+    const choice = { changes: [change], skipped: [] };
+    const tried = { callers: new Map(), choice, watchedMs: 15_000, trouble: "cut" as const };
+    return helpLine({ ...tried, before: runs({ ...before, there: 400 }), after: { timeout: runs(after) } }, change)!;
+  };
+  expect(plain(cut(o(100, null), o(100, 1000)).result)).toBe("100% → 100%");
+  expect(plain(cut(o(100, null), o(100, null)).result)).toBe("no clear difference");
+  expect(plain(cut(o(30, null), o(20, 1000)).result)).toBe("30% → 20%");
+});

@@ -1,11 +1,13 @@
 import type { DiagramFile } from "../model/types";
-import { HELP_LIMITS, HELP_RUNS } from "./helpPlan";
+import { HELP_LIMITS, runsFor } from "./helpPlan";
 import type { HelpEnd, HelpOptions, HelpStep } from "./helpPlay";
 import { createWorker, GRACE_MS, workerCount } from "./outageClient";
 import type { HelpMessage, HelpRequest } from "./outageWorker";
 
-// Plays What would help? in the sweep's worker: one for a small diagram, or one for each of the two runs on a larger one
-// with cores to spare. Stopping terminates them, at once, as it does a sweep (./outageClient.ts).
+// Plays What would help? in the sweep's worker: one for a small diagram, or two that share the runs of a larger one on a
+// computer with cores to spare. Stopping terminates them, at once, as it does a sweep (./outageClient.ts).
+
+const MOST_WORKERS = 2;
 
 export interface HelpEvents {
   step(step: Exclude<HelpStep, { kind: "slice" }>): void;
@@ -13,7 +15,7 @@ export interface HelpEvents {
   end(end: HelpEnd | "failed" | "unsupported"): void;
 }
 
-export interface HelpClientOptions extends Pick<HelpOptions, "node" | "simulation" | "done" | "wallMs"> {
+export interface HelpClientOptions extends Pick<HelpOptions, "node" | "trouble" | "simulation" | "done" | "wallMs"> {
   /** Tests: the workers and how many. */
   create?: () => Worker;
   workers?: number;
@@ -22,9 +24,9 @@ export interface HelpClientOptions extends Pick<HelpOptions, "node" | "simulatio
 /** Starts it; the returned function stops it, after which no event arrives. */
 export function askHelp(diagram: DiagramFile, on: HelpEvents, opts: HelpClientOptions): () => void {
   const { create = createWorker, workers: count, ...options } = opts;
-  const of = Math.min(HELP_RUNS, count ?? workerCount(diagram.nodes.length));
+  const of = Math.min(MOST_WORKERS, count ?? workerCount(diagram.nodes.length));
   const wallMs = opts.wallMs ?? HELP_LIMITS.wallMs;
-  const all = Array.from({ length: HELP_RUNS }, (_, run) => run);
+  const all = Array.from({ length: runsFor(opts.trouble) }, (_, run) => run);
   const workers: Worker[] = [];
   const ended: HelpEnd[] = [];
   let over = false;
@@ -51,7 +53,7 @@ export function askHelp(diagram: DiagramFile, on: HelpEvents, opts: HelpClientOp
         if (data.kind === "error") finish("failed");
         else if (data.kind === "end") {
           ended.push(data.end);
-          // A change needs both runs, so what one of them can't play, neither can. Out of time waits for the other, which
+          // A change needs the runs of both, so what one of them can't play, neither can. Out of time waits for the other, which
           // may still finish a run that the first has.
           if (data.end === "traffic" || data.end === "tooBig") finish(data.end);
           else if (ended.length === of) finish(ended.find((end) => end !== "complete") ?? "complete");

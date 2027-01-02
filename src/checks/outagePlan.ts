@@ -134,6 +134,10 @@ export interface OutageMeasure {
   standIns: number;
   /** Every saved expectation that was decided, whatever the run with nothing down makes of it. */
   expectations: { id: string; label: string; met: boolean }[];
+  /** How many simulated messages were there while it lasted, which the share is about. For a slowdown or a cut only. */
+  there?: number;
+  /** How many requests got an answer in the end, by the engine's own count at the sources that wait for one. */
+  succeeded?: number;
 }
 
 /** When things happen in one outage, for the drill sheet: times from its start, unless they say otherwise. Real messages. */
@@ -230,7 +234,13 @@ export function outageOrder(rank: (node: string) => number) {
 const byId = (a: OutageOutcome, b: OutageOutcome) => (a.node < b.node ? -1 : 1);
 
 /** How a target goes down, or comes back: these faults at the same moment. */
-function faultsOf({ node, boundary, connection }: Down): ((on: boolean) => Extract<TimelineAction, { do: "fault" }>)[] {
+function faultsOf({
+  node,
+  boundary,
+  connection,
+  slow,
+}: Down): ((on: boolean) => Extract<TimelineAction, { do: "fault" }>)[] {
+  if (slow) return [(on) => ({ do: "fault", fault: { kind: "slow", node, factor: on ? SLOW_TIMES : 1 } })];
   if (connection) return [(cut) => ({ do: "fault", fault: { kind: "link", edge: node, cut } })];
   if (!boundary) return [(down) => ({ do: "fault", fault: { kind: "node", node, down }, drill: "dependency-outage" })];
   // The boundary's own fault takes everything in it down: only right when nothing in it keeps going.
@@ -239,7 +249,10 @@ function faultsOf({ node, boundary, connection }: Down): ((on: boolean) => Extra
   return boundary.down.map((node) => (down) => ({ do: "fault", fault: { kind: "node", node, down } }));
 }
 
-type Down = Pick<OutageOutcome, "node" | "boundary" | "connection">;
+/** What goes down; or, for What would help? alone, the component that is only slow. */
+export type Down = Pick<OutageOutcome, "node" | "boundary" | "connection"> & { slow?: true };
+/** How many times as long a slow component takes for everything. */
+export const SLOW_TIMES = 5;
 
 /** Points apart, at most, that two shares say about the same. */
 const ABOUT = 5;

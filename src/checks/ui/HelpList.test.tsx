@@ -42,9 +42,10 @@ afterEach(async () => {
 });
 
 const show = async (state: string, over: Partial<HelpListViewProps> = {}) => {
-  const { view, stale = false } = whatHelpsViews[state];
+  const { view, trouble, stale = false } = whatHelpsViews[state];
   const p: HelpListViewProps = {
     view,
+    trouble,
     stale,
     onTry: vi.fn(),
     onRun: vi.fn(),
@@ -260,10 +261,10 @@ it("says that a share couldn't be measured, and what runs when the simulation ha
   expect(text("row-replicas")).toContain("Replicas set to 3 (2 run in this simulation)");
 });
 
-it("is offered for a component with a share of the traffic to win back, and for nothing else", async () => {
-  const offered = async (o: OutageOutcome, stale = false) => {
-    await act(() => root.render(<WhatHelps {...host({ outcome: o, stale })} />));
-    return find("checks-breaks-help-db") as HTMLButtonElement | null;
+it("is offered for a component or a call with a share of the traffic to win back, and for nothing else", async () => {
+  const offered = async (o: OutageOutcome, stale = false, id = "db", on = editor) => {
+    await act(() => root.render(<WhatHelps {...host({ outcome: o, stale, editor: on })} />));
+    return find(`checks-breaks-help-${id}`) as HTMLButtonElement | null;
   };
   expect((await offered(row()))!.disabled).toBe(false);
   expect((await offered(row(), true))!.disabled).toBe(true);
@@ -272,7 +273,62 @@ it("is offered for a component with a share of the traffic to win back, and for 
     row({ missing: 0.4 }),
     row({ missing: null }),
     row({ boundary: { down: ["db"], keeps: [] } }),
-    row({ connection: { from: "api", to: "db" } }),
+    row({ missing: 0, node: "api-db", connection: { from: "api", to: "db" } }),
   ])
     expect(await offered(o)).toBeNull();
+  const cut = row({ node: "api-db", connection: { from: "api", to: "db" } });
+  expect(await offered(cut, false, "api-db")).not.toBeNull();
+  // Nobody waits for an answer there, so there is no call to change.
+  const passedOn = { ...diagram, edges: [edge("api", "db", "async")] };
+  expect(await offered(cut, false, "api-db", { ...editor, getDiagram: () => passedOn })).toBeNull();
+});
+
+it("plays a slowdown of the same component when asked, and keeps both results", async () => {
+  const p = host();
+  await act(() => root.render(<HelpList {...p} />));
+  const change = { kind: "breaker" as const, edits: [{ id: "api-db", props: {} }] };
+  const choice = { kind: "choice" as const, choice: { changes: [change], skipped: [] }, watchedMs: 15_000 };
+  await act(() => (asked.on[0] as HelpEvents).step(choice));
+  await act(async () => at("trouble-slow").click());
+  expect(asked.stop).toHaveBeenCalledTimes(1);
+  expect(asked.on).toHaveLength(2);
+  const on = asked.on[1] as HelpEvents;
+  const slow = { ...measured, share: 44, recoveredMs: null, there: 200 };
+  await act(() => {
+    on.step(choice);
+    on.step({ kind: "before", run: 0, outcome: slow });
+    // The first run leaves no room for a difference, so it's the only one.
+    on.step({ kind: "after", change: "breaker", run: 0, outcome: slow });
+    on.end("complete");
+  });
+  expect(text("status")).toBe("Tried 1 change.");
+  expect(text("did")).toContain(
+    "44% of the traffic hadn't arrived by the end of the run. Back to normal: not within 15 s.",
+  );
+  expect(text("result-breaker")).toBe("no clear difference");
+  // The outage was stopped by the switch, so it goes on by itself.
+  await act(async () => at("trouble-down").click());
+  expect(asked.on).toHaveLength(3);
+  expect(find("checks-help-did")).toBeNull();
+  await act(async () => at("trouble-slow").click());
+  expect(asked.on).toHaveLength(3);
+  expect(text("result-breaker")).toBe("no clear difference");
+});
+
+it("has no such choice for a cut connection", async () => {
+  await act(() =>
+    root.render(<HelpList {...host({ outcome: row({ node: "api-db", connection: { from: "api", to: "db" } }) })} />),
+  );
+  expect(asked.on).toHaveLength(1);
+  expect(find("checks-help-trouble-slow")).toBeNull();
+});
+
+it("says between which percentages the runs of a slowdown were, and what each change gives up there", async () => {
+  await show("slow");
+  expect(text("result-replicas")).toBe("44% → 13%");
+  expect(text("runs-replicas")).toBe("8 runs: 43% to 45% without it, 12% to 14% with it");
+  expect(text("result-timeout")).toBe("no clear difference");
+  expect(text("runs-timeout")).toBe("2 runs: 44% to 45% without it, 41% to 52% with it");
+  expect(text("gives-replicas")).toContain("slows all replicas");
+  expect(text("gives-timeout")).not.toContain("refuses calls");
 });
