@@ -458,7 +458,7 @@ already called something. What counts and why: [duplicate work](research/duplica
 - **Counted** are services, functions, outside APIs and stores without cache rules (`repeated` in a frame). Two
   connections are two ways, so a fan-out to one component is no duplicate. Nor is a try after one that failed there.
 - **How:** a message carries a note of who finished it, and what it sends gets notes under that one, one for each connection
-  (`src/sim/engine/once.ts`). Every try of the same work shares a note. Nobody keeps a list: a note is gone once nothing can
+  (`src/sim/once.ts`). Every try of the same work shares a note. Nobody keeps a list: a note is gone once nothing can
   send its work again.
 - **No number** is shown for a component, for the rest of the run, once one of its messages can't be told apart: parts of a dot
   that went separate ways, a queue's message that another consumer had first, or a gateway that sent the next try to another target.

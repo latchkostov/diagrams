@@ -5,7 +5,7 @@ import type { AsideFetch } from "./cache/cacheAside";
 import { joinCover, shareCovers } from "./covers";
 import { createResources } from "./engine/resources";
 import { createBroker } from "./engine/broker";
-import { cutOnce, doneBefore, onceMore } from "./engine/once";
+import { cutOnce, doneBefore, onceMore } from "./once";
 import { createExecutionReservations } from "./executionReservations";
 import { revisionAtLeast } from "../model/revisions";
 import { keepsRefusedDeliveries } from "../model/deliveryPolicy";

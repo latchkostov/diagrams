@@ -19,7 +19,28 @@ import type { BreakerState } from "../breaker";
 import type { NodeStatus, ParticleKind } from "../types";
 import type { Cover } from "../covers";
 import type { Keyed, Keys, Lines, Reader } from "../keyedLines";
-import type { Once } from "./once";
+
+/**
+ * What a message carries about itself from p4-w6. All tries of one piece of work share one: what it's sent from holds it,
+ * so it's gone as soon as nothing can send that work again.
+ */
+export interface Once {
+  /** The connection it came along, or the broker's group: the first try's is found by it. */
+  way?: string;
+  /** All of the requests it stands for. */
+  size: number;
+  /** Who sent something on from it or finished it. By anybody else it's another component's work. */
+  by?: string;
+  /** How many of its requests are done. */
+  done?: number;
+  /** The share of the answer that a fallback gave. */
+  degraded?: number;
+  /** Parts of it went separate ways, or another component had it first: nobody can tell what was done before. */
+  unsure?: boolean;
+  /** At an idempotent component: who works on it. */
+  first?: Work;
+  next?: Once[];
+}
 
 export interface Message {
   /**
